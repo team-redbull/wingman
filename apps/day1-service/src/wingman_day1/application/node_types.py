@@ -10,8 +10,14 @@ confirmed; and the answer says which kept the hub unread. Many deployments
 run without live status (the lab among them), and the create form's logical
 nodepool (a node type, a NodePool per zone) must work there too.
 
+With ``DAY1_ZONE_LABEL_SPLIT`` (ADR-0073) and the hub read, an InfraEnv off the
+convention is split by the zone labels its Agents carry (``agent_zones``),
+each zone with its Agent counts. Never from the repo: no repo knows which Agent
+carries which zone, so without the hub such an InfraEnv is one NodePool, and
+the answer says the split is on (``zone_label_split``) for the form to say why.
+
 The fleet's node types, the flavor editor's suggestions, are every Customer
-MCE's, each read the same way.
+MCE's, each read the same way (never split: its names are what it suggests).
 """
 
 from __future__ import annotations
@@ -76,6 +82,8 @@ class MceNodeTypes:
     """Why the hub was not read, in words; ``None`` from the hub."""
     zones: tuple[MceZone, ...]
     node_types: tuple[NodeType, ...]
+    zone_label_split: bool = False
+    """``DAY1_ZONE_LABEL_SPLIT``: an InfraEnv off the convention is split, from the hub only."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,20 +128,25 @@ class NodeTypeService:
         status: StatusService | None,
         *,
         default_zones: Sequence[str],
+        zone_label_split: bool = False,
     ) -> None:
-        """``status`` reads the hubs (``None``: live status off); ``default_zones`` every site's."""
+        """``status`` reads the hubs (``None``: live status off); ``default_zones`` every site's.
+
+        ``zone_label_split`` splits an InfraEnv off the convention by its Agents' zones.
+        """
         self._sites = sites
         self._clusters = clusters
         self._status = status
         self._defaults = tuple(default_zones)
+        self._split = zone_label_split
 
     async def for_mce(self, mce: str) -> MceNodeTypes:
         """``mce``'s node types and its zones; an MCE the repo and its hub lack is a 404."""
         tree = await self._sites.tree()
         site = next((s for s, m in tree.mces if m == mce), None)
-        found = await self._hub(mce)
+        found = await self._hub(mce, split=self._split)
         if isinstance(found, tuple):
-            return _from_hub(mce, site, found)
+            return _from_hub(mce, site, found, split=self._split)
         if site is None:
             raise ResourceNotFoundError(f"MCE {mce!r} does not exist in the day1 repo")
         repo = await self._repo(tree)
@@ -147,6 +160,7 @@ class NodeTypeService:
             STATUS_OFF if isinstance(found, Unread) else _unreadable(found),
             tuple(MceZone(z.zone, False, z.seen_in) for z in zones),
             self._repo_types(repo, mce, site),
+            self._split,
         )
 
     async def fleet(self) -> tuple[FleetNodeType, ...]:
@@ -164,11 +178,11 @@ class NodeTypeService:
                 seen[node_type.name] = ((*mces, mce), confirmed or hub)
         return tuple(FleetNodeType(n, mces, c) for n, (mces, c) in sorted(seen.items()))
 
-    async def _hub(self, mce: str) -> HubRead:
+    async def _hub(self, mce: str, *, split: bool = False) -> HubRead:
         if self._status is None:
             return Unread.STATUS_OFF
         try:
-            return await self._status.node_types(mce)
+            return await self._status.node_types(mce, zone_label_split=split)
         except HubError as exc:
             return f"{type(exc).__name__.removesuffix('Error')}: {exc}"
 
@@ -187,12 +201,15 @@ def _unreadable(failure: str) -> str:
     return f"The MCE could not be read ({failure}): its node types and zones are the day1 repo's."
 
 
-def _from_hub(mce: str, site: str | None, types: tuple[NodeType, ...]) -> MceNodeTypes:
-    """The hub's answer: its node types, and the zones its InfraEnvs serve, all confirmed."""
+def _from_hub(
+    mce: str, site: str | None, types: tuple[NodeType, ...], *, split: bool
+) -> MceNodeTypes:
+    """The hub's answer: its node types, and the zones its InfraEnvs or Agents serve, confirmed."""
     seen: dict[str, list[str]] = {}
     for node_type in types:
+        what = "Agents of InfraEnv" if node_type.zone_label else "InfraEnv"
         for zone in node_type.zones:
             if zone.zone is not None:
-                seen.setdefault(zone.zone, []).append(f"InfraEnv {zone.infra_env}")
+                seen.setdefault(zone.zone, []).append(f"{what} {zone.infra_env}")
     zones = tuple(MceZone(z, True, tuple(seen[z])) for z in in_zone_order(seen))
-    return MceNodeTypes(mce, site, Source.HUB, None, None, zones, types)
+    return MceNodeTypes(mce, site, Source.HUB, None, None, zones, types, split)

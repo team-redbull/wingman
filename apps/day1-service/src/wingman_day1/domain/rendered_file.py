@@ -16,7 +16,9 @@ silently, a create checks the rendered file: the values-file contract
   (ADR-0071), which :func:`render_new_file` composes into ``nodepool_name``;
 - each nodepool's ``replicas`` as given, a zone's 0 included (ADR-0072);
 - each convention InfraEnv's zone as its ``nodeLabels``' ``topology.kubernetes.io/zone``,
-  which :func:`render_new_file` adds (ADR-0072's 2026-11-28 amendment).
+  which :func:`render_new_file` adds (ADR-0072's 2026-11-28 amendment);
+- each zone's Agent selector on a shared InfraEnv as its ``matchAgentLabels``
+  (``match_agent_labels``, ADR-0073), which the spread adds.
 
 A flavor that gives one of the newer inputs is also refused at its save
 while the template does not read it (``specs.rule_problems``). The newer
@@ -36,6 +38,7 @@ from wingman_day1.domain import (
     scale_down_policy,
     zone_inputs,
     zone_labels,
+    zone_selectors,
 )
 from wingman_day1.domain.cluster_file import (
     WorkflowKeys,
@@ -73,6 +76,7 @@ def rendered_problems(inputs: Mapping[str, object], rendered: str) -> list[str]:
         *nodepool_names.rendered_problems(inputs, written),
         *zone_inputs.rendered_problems(inputs, written),
         *zone_labels.rendered_problems(inputs, written),
+        *zone_selectors.rendered_problems(inputs, written),
     ]
 
 
@@ -83,10 +87,12 @@ def input_problems(inputs: Mapping[str, object], owned: WorkflowKeys) -> list[st
     needs no setting (ADR-0062); the excluded Agent labels are the
     deployment's, never sent otherwise (ADR-0065); a NodePool's name is its
     InfraEnv and an optional suffix, unique in the cluster (ADR-0071); a
-    logical nodepool's zones are one node type's (ADR-0072).
+    logical nodepool's zones are one node type's (ADR-0072), by Agent label only
+    with ``DAY1_ZONE_LABEL_SPLIT`` (ADR-0073).
     """
     return [
         *zone_inputs.input_problems(inputs),
+        *zone_selectors.input_problems(inputs, enabled=owned.zone_label_split),
         *zone_labels.input_problems(inputs),
         *nodepool_infra_envs.input_problems(inputs, enabled=owned.infra_envs),
         *scale_down_policy.input_problems(inputs),

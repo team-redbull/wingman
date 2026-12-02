@@ -8,6 +8,10 @@
  * `topology.kubernetes.io/zone` label where it reads the MCE
  * (`GET /mces/{mce}/node-types`); the name alone gives the rest.
  *
+ * With `DAY1_ZONE_LABEL_SPLIT` and the hub read (ADR-0073), a node type off
+ * the convention is `zone_label`: its zones are its one InfraEnv's Agents'
+ * zone labels, every zone the same InfraEnv.
+ *
  * The web's one parser of the convention (day1's is
  * `wingman_day1.domain.node_types`): Inventory Management's zone and size
  * filters read it too.
@@ -68,11 +72,14 @@ export function sizeLabel(size: string): string {
   return size === "mtl" ? "bare metal" : `VM · ${size.slice(2)} vCPU`;
 }
 
-/** A node type in a customer's words: `bare metal · az1 · az2`; its zones alone off the convention, if named. */
+/**
+ * A node type in a customer's words: `bare metal · az1 · az2`; its zones alone
+ * off the convention, if named, and `zones by Agent label` when its Agents' zones split it.
+ */
 export function describeNodeType(type: NodeType): string | undefined {
   const parsed = type.zones.map((z) => parseInfraEnvName(z.infra_env)).find((p) => p !== null);
   const zones = type.zones.some((z) => z.zone) ? type.zones.map((z) => zoneLabel(z.zone)) : [];
-  const parts = [...(parsed ? [sizeLabel(parsed.size)] : []), ...zones];
+  const parts = [...(parsed ? [sizeLabel(parsed.size)] : []), ...(type.zone_label ? ["zones by Agent label"] : []), ...zones];
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
@@ -96,11 +103,14 @@ export function nodeTypeFor(infraEnv: string, nodeTypes: readonly NodeType[] | n
   return found ?? nodeTypes?.find((t) => t.name === nodeTypeOf(infraEnv)) ?? null;
 }
 
-/** The zone of `infraEnv`: the hub's, when `nodeTypes` lists it; else its name's. */
+/**
+ * The zone of `infraEnv`: the hub's, when `nodeTypes` lists it; else its name's.
+ * An InfraEnv split by its Agents' zones (`zone_label`) is in several: none of them.
+ */
 export function zoneOf(infraEnv: string, nodeTypes?: readonly NodeType[] | null): string | null {
-  const listed = nodeTypes?.flatMap((t) => t.zones).find((z) => z.infra_env === infraEnv);
+  const listed = nodeTypes?.filter((t) => !t.zone_label).flatMap((t) => t.zones).find((z) => z.infra_env === infraEnv);
   return listed ? listed.zone : splitInfraEnv(infraEnv).zone;
 }
 
-/** Every InfraEnv the node types name, in their order. */
-export const infraEnvsOf = (nodeTypes: readonly NodeType[]): string[] => nodeTypes.flatMap((t) => t.zones.map((z) => z.infra_env));
+/** Every InfraEnv the node types name, once each, in their order. */
+export const infraEnvsOf = (nodeTypes: readonly NodeType[]): string[] => [...new Set(nodeTypes.flatMap((t) => t.zones.map((z) => z.infra_env)))];

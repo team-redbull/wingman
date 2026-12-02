@@ -6,24 +6,49 @@
  * the first of each appears. A NodePool named off the rule, or drawing from
  * no InfraEnv, is one alone. Read from the names alone, as day1's drift reads
  * them (`wingman_day1.domain.logical_pools`).
+ *
+ * A NodePool on an InfraEnv off the convention with a zone of its own (its
+ * Agent selector's, `matchAgentLabels`, else its zone label's: ADR-0073) is
+ * named `<InfraEnv>-<zone>[-<suffix>]`: its suffix is what follows the zone,
+ * and it never groups with a NodePool of that InfraEnv that has no zone.
  */
 
-import { nodeTypeOf, zoneOf } from "@/lib/node-types";
+import { nodeTypeOf, parseInfraEnvName, zoneOf } from "@/lib/node-types";
 import { followsRule } from "@/lib/nodepool-names";
+import { ZONE_LABEL } from "@/lib/zone-labels";
 import type { NodeType } from "@/types";
 
-/** What grouping reads of a file entry: its written `name` and its InfraEnv. */
+/** What grouping reads of a file entry: its written `name`, its InfraEnv and its own zone ({@link entryZone}). */
 export interface PoolNames {
   name: string | null | undefined;
   infraEnv: string | null | undefined;
+  zone?: string | null;
 }
 
-/** `node type\u0000suffix`, or `null` when the entry groups with no other. */
-function logicalKey({ name, infraEnv }: PoolNames): string | null {
+const labelOf = (labels: unknown): string | null => {
+  const value = labels && typeof labels === "object" && !Array.isArray(labels) ? (labels as Record<string, unknown>)[ZONE_LABEL] : undefined;
+  return typeof value === "string" && value ? value : null;
+};
+
+/** A file entry's own zone: its `matchAgentLabels`' zone, else its `nodeLabels`' (ADR-0073). */
+export const entryZone = (matchAgentLabels: unknown, nodeLabels: unknown): string | null => labelOf(matchAgentLabels) ?? labelOf(nodeLabels);
+
+/** What the entry's name starts with: `<InfraEnv>-<zone>` when it carries the zone of an InfraEnv off the convention. */
+function baseOf({ name, infraEnv, zone }: PoolNames & { infraEnv: string }): string {
+  if (!zone || parseInfraEnvName(infraEnv)) return infraEnv;
+  const zoned = `${infraEnv}-${zone}`;
+  return name && followsRule(name, zoned) ? zoned : infraEnv;
+}
+
+/** `node type\u0000suffix\u0000zoned`, or `null` when the entry groups with no other. */
+function logicalKey(names: PoolNames): string | null {
+  const { name, infraEnv } = names;
   if (!infraEnv) return null;
-  if (!name || name === infraEnv) return `${nodeTypeOf(infraEnv)}\u0000`;
-  if (!followsRule(name, infraEnv)) return null;
-  return `${nodeTypeOf(infraEnv)}\u0000${name.slice(infraEnv.length + 1)}`;
+  const base = baseOf({ ...names, infraEnv });
+  const zoned = base === infraEnv ? "" : "zoned";
+  if (!name || name === base) return `${nodeTypeOf(infraEnv)}\u0000\u0000${zoned}`;
+  if (!followsRule(name, base)) return null;
+  return `${nodeTypeOf(infraEnv)}\u0000${name.slice(base.length + 1)}\u0000${zoned}`;
 }
 
 export interface LogicalPool<T> {
@@ -40,7 +65,8 @@ export function logicalPools<T>(entries: readonly T[], read: (entry: T) => PoolN
   entries.forEach((entry, index) => {
     const names = read(entry);
     const key = logicalKey(names);
-    const member = { index, entry, zone: names.infraEnv ? zoneOf(names.infraEnv, nodeTypes) : null };
+    const own = names.infraEnv && !parseInfraEnvName(names.infraEnv) ? (names.zone ?? null) : null;
+    const member = { index, entry, zone: own ?? (names.infraEnv ? zoneOf(names.infraEnv, nodeTypes) : null) };
     const found = key === null ? undefined : groups.find((g) => g.key === key);
     if (found) {
       found.pool.members.push(member);

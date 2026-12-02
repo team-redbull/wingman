@@ -237,6 +237,174 @@ items:
     bmc_host: 192.0.2.73
     macs: ["02:00:00:00:07:05", "02:00:00:00:07:06"]
 
+  # ── ocp4-prod-mce-site1-a: an InfraEnv per hardware type, its Agents by zone ──
+  # hp-gen11-site1-64c names no zone, as the user's InfraEnvs (ADR-0073): its
+  # Agents in mce.yaml (hubs:) carry topology.kubernetes.io/zone, az1 to az3,
+  # two bound to a cluster that is gone and one with no zone. With
+  # DAY1_ZONE_LABEL_SPLIT the create form shows node type hp-gen11-site1-64c in
+  # three zones, each with its Agents.
+  - id: srv_000000000000000000000000000000801
+    name: ocp-hp-gen11-site1-64c-HPFAKE0801
+    vendor: hp
+    server_type: physical
+    model: ProLiant DL360 Gen11
+    site_id: site1
+    source_provider: ONEVIEW
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: INSTALLED_TO_INVENTORY
+    cluster_name: null
+    mce_name: ocp4-prod-mce-site1-a
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: null
+    last_seen_at: "2026-11-11T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: HPFAKE0801
+    bmc_host: 192.0.2.181
+    macs: ["02:00:00:00:08:01", "02:00:00:00:08:02"]
+  - id: srv_000000000000000000000000000000802
+    name: ocp-hp-gen11-site1-64c-HPFAKE0802
+    vendor: hp
+    server_type: physical
+    model: ProLiant DL360 Gen11
+    site_id: site1
+    source_provider: ONEVIEW
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: INSTALLED_TO_INVENTORY
+    cluster_name: null
+    mce_name: ocp4-prod-mce-site1-a
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: null
+    last_seen_at: "2026-11-11T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: HPFAKE0802
+    bmc_host: 192.0.2.182
+    macs: ["02:00:00:00:08:03", "02:00:00:00:08:04"]
+  - id: srv_000000000000000000000000000000803
+    name: ocp-hp-gen11-site1-64c-HPFAKE0803
+    vendor: hp
+    server_type: physical
+    model: ProLiant DL360 Gen11
+    site_id: site1
+    source_provider: ONEVIEW
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: INSTALLED
+    cluster_name: null
+    mce_name: ocp4-prod-mce-site1-a
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: null
+    last_seen_at: "2026-11-11T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: HPFAKE0803
+    bmc_host: 192.0.2.183
+    macs: ["02:00:00:00:08:05", "02:00:00:00:08:06"]
+  - id: srv_000000000000000000000000000000804
+    name: ocp-hp-gen11-site1-64c-HPFAKE0804
+    vendor: hp
+    server_type: physical
+    model: ProLiant DL360 Gen11
+    site_id: site1
+    source_provider: ONEVIEW
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: INSTALLED_TO_INVENTORY
+    cluster_name: null
+    mce_name: ocp4-prod-mce-site1-a
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: null
+    last_seen_at: "2026-11-11T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: HPFAKE0804
+    bmc_host: 192.0.2.184
+    macs: ["02:00:00:00:08:07", "02:00:00:00:08:08"]
+  - id: srv_000000000000000000000000000000805
+    name: ocp-hp-gen11-site1-64c-HPFAKE0805
+    vendor: hp
+    server_type: physical
+    model: ProLiant DL360 Gen11
+    site_id: site1
+    source_provider: ONEVIEW
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: INSTALLED
+    cluster_name: null
+    mce_name: ocp4-prod-mce-site1-a
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: null
+    last_seen_at: "2026-11-11T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: HPFAKE0805
+    bmc_host: 192.0.2.185
+    macs: ["02:00:00:00:08:09", "02:00:00:00:08:0a"]
+  - id: srv_000000000000000000000000000000806
+    name: ocp-hp-gen11-site1-64c-HPFAKE0806
+    vendor: hp
+    server_type: physical
+    model: ProLiant DL360 Gen11
+    site_id: site1
+    source_provider: ONEVIEW
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: INSTALLED_TO_INVENTORY
+    cluster_name: null
+    mce_name: ocp4-prod-mce-site1-a
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: null
+    last_seen_at: "2026-11-11T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: HPFAKE0806
+    bmc_host: 192.0.2.186
+    macs: ["02:00:00:00:08:0b", "02:00:00:00:08:0c"]
+  - id: srv_000000000000000000000000000000807
+    name: ocp-hp-gen11-site1-64c-HPFAKE0807
+    vendor: hp
+    server_type: physical
+    model: ProLiant DL360 Gen11
+    site_id: site1
+    source_provider: ONEVIEW
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: INSTALLED_TO_INVENTORY
+    cluster_name: null
+    mce_name: ocp4-prod-mce-site1-a
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: null
+    last_seen_at: "2026-11-11T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: HPFAKE0807
+    bmc_host: 192.0.2.187
+    macs: ["02:00:00:00:08:0d", "02:00:00:00:08:0e"]
+
   # ── ocp4-prod-mce-site1-b: spare servers, free Agents (MCE placement, ADR-0050)
   # Registered to the MCE, in no cluster, each a free Agent in mce.yaml: two Dell
   # R650, one in maintenance (so one usable), and two HP Gen12.

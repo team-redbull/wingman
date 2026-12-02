@@ -50,6 +50,7 @@ from wingman_day1.domain.scale_down_policy import edit_problems as policy_proble
 from wingman_day1.domain.upgrades import version_problems
 from wingman_day1.domain.used_agents import used_labels
 from wingman_day1.domain.zone_labels import edit_problems as zone_label_problems
+from wingman_day1.domain.zone_selectors import edit_problems as selector_problems
 
 AUTOMATION_KEYS: Final = ("vlanId", "dhcp_values", "mcFiles", "mcConfigMap", "tuningConfigmap")
 """Written by the provision-cluster workflow (the segment) and CI; never by Wingman."""
@@ -375,6 +376,8 @@ class WorkflowKeys:
     """``DAY1_MULTI_INFRAENV_NODEPOOLS`` (ADR-0064): a nodepool may draw from several InfraEnvs."""
     excluded_agent_labels: tuple[str, ...] = ()
     """``DAY1_EXCLUDED_AGENT_LABELS`` (ADR-0065): what every new agent nodepool excludes."""
+    zone_label_split: bool = False
+    """``DAY1_ZONE_LABEL_SPLIT`` (ADR-0073): a create may split an InfraEnv by Agent zone label."""
 
     @property
     def used_agent_labels(self) -> tuple[str, ...]:
@@ -408,7 +411,8 @@ def edit_problems(
     renamed (``nodepool_names.edit_problems``, ADR-0071; ``cluster_name`` is
     the chart's ``clusterName`` when the caller knows it); one of a convention
     InfraEnv labels its Nodes with its zone (``zone_labels.edit_problems``,
-    ADR-0072).
+    ADR-0072), and no NodePool's Agent selector changes (``zone_selectors``,
+    ADR-0073).
     With ``owned.versions`` so must
     the version keys the upgrade workflow owns (``upgrades.version_problems``),
     and with ``owned.replicas`` each NodePool's replicas as ``main`` (the file
@@ -439,6 +443,7 @@ def edit_problems(
     if _parses(current):  # one that does not names no NodePool to tell the new ones from
         problems += name_problems(old, new, cluster_name=cluster_name)
         problems += zone_label_problems(old, new, cluster_name=cluster_name)
+        problems += selector_problems(old, new, key=lambda i, e: entry_key(i, e, cluster_name))
     return problems + infra_env_problems(old, new, enabled=owned.infra_envs)
 
 

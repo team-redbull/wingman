@@ -84,4 +84,10 @@ def node_type_service(
     status: StatusService | None,
 ) -> NodeTypeService:
     """Node types and zones: through ``status`` with a hub, else from the day1 repo."""
-    return NodeTypeService(sites, clusters, status, default_zones=settings.default_zones)
+    return NodeTypeService(
+        sites,
+        clusters,
+        status,
+        default_zones=settings.default_zones,
+        zone_label_split=settings.day1_zone_label_split,
+    )

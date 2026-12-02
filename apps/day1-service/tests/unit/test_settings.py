@@ -424,3 +424,13 @@ def test_every_site_has_three_zones_by_default_and_a_deployment_sets_its_own(
 def test_a_default_zone_off_the_convention_or_given_twice_is_refused(zones: str) -> None:
     with pytest.raises(ValidationError, match="DAY1_DEFAULT_ZONES"):
         dev(day1_default_zones=zones)
+
+
+def test_the_zone_label_split_is_off_by_default_and_travels_with_the_workflow_keys(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR-0073: off, an InfraEnv off the naming convention is one NodePool, as before."""
+    assert dev().day1_zone_label_split is False
+    assert dev().workflow_keys().zone_label_split is False
+    monkeypatch.setenv("DAY1_ZONE_LABEL_SPLIT", "true")
+    assert dev().workflow_keys().zone_label_split is True

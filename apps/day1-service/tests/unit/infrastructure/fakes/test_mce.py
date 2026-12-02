@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from wingman_core.testing.fixtures import default_fixture_root
+from wingman_day1.domain.agent_zones import split, to_split
 from wingman_day1.domain.mce_capacity import (
     ExcludedNodes,
     SpareServers,
@@ -24,6 +25,7 @@ from wingman_day1.domain.node_pools import (
     UpdateProgress,
     nodes_by_pool,
 )
+from wingman_day1.domain.node_types import AgentCount, node_types
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.infrastructure.fakes.fleet import PHASE_SECONDS, FakeUninstallWorkflow, load_fleet
 from wingman_day1.infrastructure.fakes.hub import FakeHubApi
@@ -210,7 +212,7 @@ async def test_the_demo_hubs_tell_the_placement_story() -> None:
         "ocp4-prod-mce-site1-c": (40, ExcludedNodes(control_plane=3, not_ready=1)),
     }
     assert {m: spare_servers(rows(), m) for m in mces} == {
-        "ocp4-prod-mce-site1-a": SpareServers(total=6, usable=6),
+        "ocp4-prod-mce-site1-a": SpareServers(total=11, usable=11),
         "ocp4-prod-mce-site1-b": SpareServers(total=4, usable=3),
         "ocp4-prod-mce-site1-c": None,
     }
@@ -242,3 +244,17 @@ async def test_the_demo_has_infra_envs_labelled_by_the_naming_convention() -> No
         "topology.kubernetes.io/zone": "az1",
     }
     assert by_name["dell-r650-site1-96c-768gb"].agent_labels == {}, "made before the convention"
+
+
+async def test_the_demo_has_an_infra_env_per_hardware_type_with_agents_by_zone() -> None:
+    """ADR-0073: hp-gen11-site1-64c names no zone; its Agents carry az1 to az3, one none."""
+    hub = fake()
+    types = node_types(await hub.infra_envs(SITE1_A, namespace=None))
+    agents = await hub.infra_env_agents(SITE1_A, infra_envs=to_split(types), namespace=None)
+    (found,) = [t for t in split(types, agents) if t.name == "hp-gen11-site1-64c"]
+    assert [(z.zone, z.agents) for z in found.zones] == [
+        ("az1", AgentCount(3, 2, 1)),
+        ("az2", AgentCount(2, 1, 1)),
+        ("az3", AgentCount(1, 1, 0)),
+    ]
+    assert (found.zone_label, found.unzoned_agents) == (True, 1)

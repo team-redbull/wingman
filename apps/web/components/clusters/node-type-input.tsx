@@ -10,8 +10,9 @@ import { composeName, SUFFIX_INPUT } from "@/lib/nodepool-names";
 import { cn, plural } from "@/lib/utils";
 import { ZONE_LABEL } from "@/lib/zone-labels";
 import {
-  NODE_TYPE, chooseNodeType, formPools, listedType, setZoneReplicas, spreadOverZones, spreadType, zoneCounts, zoneValue,
+  NODE_TYPE, chooseNodeType, formPools, listedType, setZoneReplicas, spreadOverZones, spreadType, zoneBase, zoneCounts, zoneValue,
 } from "@/lib/zone-form";
+import { OneNodePoolWhy, ZoneAgents, ZoneSplitNote } from "@/components/clusters/zone-split-note";
 import type { MceZones, NodeType } from "@/types";
 
 /** What the create form knows of the MCE's node types and of each nodepool's sizing. */
@@ -83,12 +84,14 @@ function typedOption(query: string, mceZones: MceZones | null | undefined): Comb
 function ZonesNote({ index, pool, zones }: { index: number; pool: Record<string, unknown>; zones: ZoneContext }) {
   const type = listedType(pool, zones.nodeTypes);
   const own = text(pool.infra_env);
+  if (type?.zone_label && type.zones.length > 0) return <ZoneSplitNote index={index} type={type} />;
   if (type && type.zones.length > 0) {
     const where = type.zones.map((z) => zoneLabel(z.zone)).join(", ");
     const checked = type.zones.every((z) => z.confirmed);
     const first = type.zones[0];
     const labelled = first.zone && parseInfraEnvName(first.infra_env) ? `, its Nodes labelled ${ZONE_LABEL}=${first.zone}` : "";
     return (
+      <>
       <p className="text-xs text-muted-foreground" data-testid={`nodepool-${index}-zones-note`}>
         {type.zones.length > 1 ? (
           <>
@@ -101,6 +104,8 @@ function ZonesNote({ index, pool, zones }: { index: number; pool: Record<string,
           <>One NodePool, on InfraEnv <span className="font-mono">{first.infra_env}</span>{labelled}. Not checked on the MCE: {uncheckedWhy(zones.mceZones)}.</>
         )}
       </p>
+      <OneNodePoolWhy index={index} type={type} mceZones={zones.mceZones} />
+      </>
     );
   }
   const whole = own ? nodeTypeFor(own, zones.nodeTypes) : null;
@@ -183,23 +188,28 @@ export function NodeTypesSource({ zones }: { zones: MceZones | null | undefined 
   );
 }
 
-/** One replicas input per zone, each with its InfraEnv and NodePool; read-only under a ratio or a lock. */
+/**
+ * One replicas input per zone, each with its InfraEnv and NodePool; read-only
+ * under a ratio or a lock. A zone by Agent label (ADR-0073) is keyed and named
+ * `<InfraEnv>-<zone>` and says how many Agents carry it.
+ */
 function ZoneReplicas({ index, pool, type, zones, locked }: {
   index: number; pool: Record<string, unknown>; type: NodeType; zones: ZoneContext; locked: boolean;
 }) {
   const why = zones.fixed(index) ?? (locked ? "locked by the flavor" : null);
-  const counts = zoneCounts(pool, type.zones, why !== null);
+  const counts = zoneCounts(pool, type, why !== null);
   const suffix = text(pool[SUFFIX_INPUT]);
   const total = counts.reduce<number>((sum, c) => sum + (c ?? 0), 0);
   const problem = zones.problems[index];
   return (
     <div className="space-y-2" role="group" aria-label={`Nodepool ${index + 1} replicas per zone`} data-testid={`nodepool-${index}-zones`}>
       <ul className="divide-y rounded-lg border">
-        {type.zones.map((zone) => {
-          const value = zoneValue(pool, zone.infra_env, why !== null);
-          const name = composeName(zone.infra_env, suffix);
+        {type.zones.map((zone, j) => {
+          const key = zoneBase(type, zone);
+          const value = zoneValue(pool, key, why !== null);
+          const name = composeName(key, suffix);
           return (
-            <li key={zone.infra_env} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" data-testid={`nodepool-${index}-zone-${zone.infra_env}`}>
+            <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" data-testid={`nodepool-${index}-zone-${key}`}>
               <span className="w-16 shrink-0 font-mono text-sm font-medium">{zoneLabel(zone.zone)}</span>
               <input
                 type="number"
@@ -210,14 +220,15 @@ function ZoneReplicas({ index, pool, type, zones, locked }: {
                 className={cn(fieldInputClassName, "w-24 font-mono tabular-nums", why !== null && "bg-muted/30 text-muted-foreground")}
                 value={value === undefined || value === null ? "" : String(value)}
                 aria-label={`Nodepool ${index + 1} replicas in ${zoneLabel(zone.zone)}`}
-                onChange={(e) => zones.setPool(index, setZoneReplicas(pool, zone.infra_env, e.target.value === "" ? "" : Number(e.target.value)))}
+                onChange={(e) => zones.setPool(index, setZoneReplicas(pool, key, e.target.value === "" ? "" : Number(e.target.value)))}
               />
               <span className="min-w-0 break-all font-mono text-[11px] text-muted-foreground" title={name === zone.infra_env ? "This zone's InfraEnv, and its NodePool's name" : "This zone's InfraEnv"}>
                 {zone.infra_env}
                 {name !== zone.infra_env && <span title="This zone's NodePool"> → NodePool {name}</span>}
               </span>
+              {zone.agents && <ZoneAgents testId={`nodepool-${index}-zone-${key}-agents`} zone={zone.zone} agents={zone.agents} replicas={counts[j]} />}
               {!zone.confirmed && (
-                <span className="text-[11px] text-muted-foreground/80 italic" data-testid={`nodepool-${index}-zone-${zone.infra_env}-unchecked`}>
+                <span className="text-[11px] text-muted-foreground/80 italic" data-testid={`nodepool-${index}-zone-${key}-unchecked`}>
                   not checked on the MCE: {uncheckedWhy(zones.mceZones)}
                 </span>
               )}

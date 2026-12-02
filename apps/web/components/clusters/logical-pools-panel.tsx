@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { AlertTriangle, Layers } from "lucide-react";
 import { load } from "@/lib/infra-envs";
-import { groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
+import { entryZone, groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
 import { plural } from "@/lib/utils";
 import { ZONE_LABEL } from "@/lib/zone-labels";
 
@@ -42,7 +42,12 @@ function differing(pool: LogicalPool<Entry>): string[] {
  */
 export function LogicalPoolsPanel({ text }: { text: string }) {
   const groups = useMemo(
-    () => logicalPools(entriesOf(text), (e) => ({ name: typeof e.name === "string" ? e.name : null, infraEnv: typeof e.infraEnvName === "string" ? e.infraEnvName : null })).filter((g) => g.members.length > 1),
+    () =>
+      logicalPools(entriesOf(text), (e) => ({
+        name: typeof e.name === "string" ? e.name : null,
+        infraEnv: typeof e.infraEnvName === "string" ? e.infraEnvName : null,
+        zone: entryZone(e.matchAgentLabels, e.nodeLabels),
+      })).filter((g) => g.members.length > 1),
     [text]
   );
   if (groups.length === 0) return null;

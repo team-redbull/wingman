@@ -174,6 +174,17 @@ class Day1Settings(BaseSettings):
     # herzi's label is (WorkflowKeys.used_agent_labels).
     day1_excluded_agent_labels: str = ""
 
+    # ── A node type off the naming convention, split by zone label (ADR-0073) ─
+    # Off by default. On, with live status: an InfraEnv named per hardware type
+    # (no zone in its name) is a node type whose zones are the
+    # topology.kubernetes.io/zone values its Agents carry, one NodePool each
+    # on that InfraEnv, selecting its zone's Agents (matchAgentLabels) and named
+    # <InfraEnv>-<zone>[-<suffix>]. Needs hostedclusters-setup patch 0003 and a
+    # specs-project template that writes match_agent_labels. herzi refuses such
+    # a NodePool's selector today: keep it off where herzi refills the pools
+    # (docs/upgrade/3.73-to-3.74.md). Off: such an InfraEnv is one NodePool.
+    day1_zone_label_split: bool = False
+
     # ── MCE placement (ADR-0050): always on; this needs the hubs ─────────────
     # The cost of one hosted control plane: with CLUSTER_STATUS_ENABLED, an MCE
     # is offered for a new cluster only with at least this many free pods
@@ -260,6 +271,7 @@ class Day1Settings(BaseSettings):
             self.scale_nodepools,
             self.day1_multi_infraenv_nodepools,
             parse_agent_labels(self.day1_excluded_agent_labels),
+            self.day1_zone_label_split,
         )
 
     @field_validator("quick_links_hub_name")

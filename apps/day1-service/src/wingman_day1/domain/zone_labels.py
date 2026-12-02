@@ -34,7 +34,10 @@ adds, and never on one that exists:
   labelled with their zone.
 
 An InfraEnv off the convention names no zone Wingman can trust at create, so
-Wingman writes none for it, and a label a person set there is theirs.
+Wingman writes none for it, and a label a person set there is theirs; unless
+its NodePool selects one zone's Agents (``zone_selectors``, ADR-0073): its zone
+is then the selector's, and everything above holds for it as for a
+convention InfraEnv's (:func:`entry_zone`).
 """
 
 from __future__ import annotations
@@ -45,7 +48,9 @@ from typing import Final, cast
 
 from wingman_day1.domain.node_types import ZONE_LABEL, parse
 from wingman_day1.domain.nodepool_names import entry_key, infra_env_of, rendered_name
-from wingman_day1.domain.zone_inputs import zone_infra_envs
+from wingman_day1.domain.zone_inputs import zone_entries
+from wingman_day1.domain.zone_selectors import INPUT as SELECTOR
+from wingman_day1.domain.zone_selectors import selector_zone
 
 INPUT: Final = "node_labels"
 FILE_KEY: Final = "nodeLabels"
@@ -56,6 +61,11 @@ def zone_of(infra_env: object) -> str | None:
     """The zone a convention InfraEnv's name gives (``az1`` for ``r760-mtl-az1``); else ``None``."""
     found = parse(infra_env) if isinstance(infra_env, str) else None
     return found.zone if found else None
+
+
+def entry_zone(entry: Mapping[str, object]) -> str | None:
+    """A file entry's own zone: its convention InfraEnv's, else the zone its selector takes."""
+    return zone_of(infra_env_of(entry)) or selector_zone(entry)
 
 
 def _mapping(value: object) -> dict[str, object]:
@@ -96,7 +106,10 @@ def with_zone_labels(inputs: Mapping[str, object]) -> dict[str, object]:
         return dict(inputs)
     out: list[object] = []
     for item in cast("Sequence[object]", raw):
-        zone = zone_of(item.get("infra_env")) if isinstance(item, Mapping) else None
+        zone = None
+        if isinstance(item, Mapping):
+            entry = cast("Mapping[str, object]", item)
+            zone = zone_of(entry.get("infra_env")) or selector_zone(entry, SELECTOR)
         if zone is None:
             out.append(item)
             continue
@@ -112,8 +125,8 @@ def input_problems(inputs: Mapping[str, object]) -> list[str]:
         given = _mapping(pool.get(INPUT)).get(ZONE_LABEL)
         if given is None:
             continue
-        infra_envs = zone_infra_envs(pool) or [pool.get("infra_env")]
-        zones = [(str(env), zone) for env in infra_envs if (zone := zone_of(env)) is not None]
+        found = zone_entries(pool) or [(str(pool.get("infra_env")), None)]
+        zones = [(env, z) for env, label in found if (z := label or zone_of(env)) is not None]
         if any(zone != given for _, zone in zones):
             own = ", ".join(f"{env}: {zone}" for env, zone in zones)
             problems.append(
@@ -164,19 +177,22 @@ def edit_problems(
     problems: list[str] = []
     for index, entry in _pools(new, "nodepool"):
         infra_env = infra_env_of(entry)
-        zone = zone_of(infra_env)
+        zone = entry_zone(entry)
         if zone is None or entry_key(index, entry, cluster_name) in before:
             continue
         given = _mapping(entry.get(FILE_KEY)).get(ZONE_LABEL)
         where = f"nodepool[{index}].{FILE_KEY}"
+        named = zone_of(infra_env) is not None
+        whose = f"InfraEnv {infra_env}'s zone" if named else "the zone its Agent selector takes"
         if given is None:
             problems.append(
                 f"{where}: a new NodePool labels its Nodes with its zone (ADR-0072): write "
-                f"{ZONE_LABEL}: {zone} in its {FILE_KEY} (InfraEnv {infra_env}'s zone)"
+                f"{ZONE_LABEL}: {zone} in its {FILE_KEY} ({whose})"
             )
         elif given != zone:
+            held = f"InfraEnv {infra_env} is in" if named else "its Agent selector takes"
             problems.append(
-                f"{where}: {ZONE_LABEL} is {given!r}, but InfraEnv {infra_env} is in zone {zone}: "
+                f"{where}: {ZONE_LABEL} is {given!r}, but {held} zone {zone}: "
                 f"write {ZONE_LABEL}: {zone}"
             )
     return problems
@@ -203,7 +219,7 @@ def zone_labels_missing(
     """
     found: list[ZoneLabelMissing] = []
     for index, entry in _pools(values, "nodepool"):
-        zone = zone_of(infra_env_of(entry))
+        zone = entry_zone(entry)
         if zone is not None and ZONE_LABEL not in _mapping(entry.get(FILE_KEY)):
             name = rendered_name(entry, cluster_name=cluster_name) or f"nodepool[{index}]"
             found.append(ZoneLabelMissing(index, name, zone))

@@ -25,6 +25,7 @@ from wingman_day1.domain.machines import (
     SET_NAME_LABEL,
 )
 from wingman_day1.domain.names import HostedClusterRef
+from wingman_day1.domain.node_types import ZONE_LABEL
 from wingman_day1.domain.servers import ServerRow
 
 JSON = dict[str, Any]
@@ -318,12 +319,18 @@ def agent_object(
     scenario: str,
     taken_by: str | None,
     hostname: str | None,
+    zone: str | None = None,
 ) -> JSON:
-    """``server``'s Agent in ``infra_env``'s pool, bound to Machine ``taken_by`` when it is."""
+    """``server``'s Agent in ``infra_env``'s pool, bound to Machine ``taken_by`` when it is.
+
+    ``zone`` is its ``topology.kubernetes.io/zone`` label (ADR-0073), when it has one.
+    """
     host = server.name.lower()
     labels = {BMH_LABEL: host, INFRA_ENV_LABEL: infra_env}
     if taken_by is not None:
         labels[AGENT_MACHINE_REF_LABEL] = taken_by
+    if zone is not None:
+        labels[ZONE_LABEL] = zone
     state, stage = _AGENT_STATE.get(scenario, _INSTALLED_STATE)
     installing = scenario == "installing"
     return {

@@ -20,6 +20,12 @@
  * request sends a logical nodepool as `node_type` and
  * `zones: [{infra_env, replicas}]` for every zone, 0 included
  * (`wingman_day1.domain.zone_inputs`).
+ *
+ * A node type off the convention may be split by its Agents' zone labels
+ * (ADR-0073, `DAY1_ZONE_LABEL_SPLIT`, with the hub read: `zone_label`): every
+ * zone is the same InfraEnv, so a zone is keyed and named by
+ * `<InfraEnv>-<zone>` ({@link zoneBase}), it is spread even in one zone, and
+ * the request gives each zone's `zone` beside its InfraEnv.
  */
 
 import { nodeTypeOf, parseInfraEnvName, zoneLabel } from "@/lib/node-types";
@@ -54,14 +60,25 @@ export function listedType(pool: Pool, nodeTypes: NodeTypes): NodeType | null {
   return name && nodeTypes ? (nodeTypes.find((t) => t.name === name) ?? null) : null;
 }
 
+/** Whether a node type is spread over its zones: several of them, or zones by Agent label (ADR-0073). */
+const isSpread = (type: NodeType): boolean => Boolean(type.zone_label) || type.zones.length > 1;
+
+/**
+ * A zone's key on the form and its NodePool's name before the suffix: its
+ * InfraEnv, or on a shared InfraEnv (`zone_label`) `<InfraEnv>-<zone>`.
+ */
+export function zoneBase(type: NodeType, zone: NodeTypeZone): string {
+  return type.zone_label && zone.zone ? `${zone.infra_env}-${zone.zone}` : zone.infra_env;
+}
+
 /**
  * The node type a nodepool is spread over: its listed `node_type`, when that
- * has several zones; `null` for one NodePool (no list, an InfraEnv of its own,
- * or a node type in one zone, sent as that zone's InfraEnv).
+ * has several zones or zones by Agent label; `null` for one NodePool (no list,
+ * an InfraEnv of its own, or a node type in one zone, sent as that zone's InfraEnv).
  */
 export function spreadType(pool: Pool, nodeTypes: NodeTypes): NodeType | null {
   const type = listedType(pool, nodeTypes);
-  return type && type.zones.length > 1 ? type : null;
+  return type && isSpread(type) ? type : null;
 }
 
 /** A whole number of at least 0, from a number or its digits; `null` for anything else. */
@@ -70,38 +87,45 @@ function count(value: unknown): number | null {
   return typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value) : null;
 }
 
-/** What a zone's replicas input holds: the nodepool's own under a ratio or a lock (`fixed`), else the zone's. */
-export function zoneValue(pool: Pool, infraEnv: string, fixed: boolean): unknown {
+/** What a zone's replicas input holds, by its {@link zoneBase}: the nodepool's own under a ratio or a lock (`fixed`), else the zone's. */
+export function zoneValue(pool: Pool, key: string, fixed: boolean): unknown {
   const zones = isMap(pool[ZONE_REPLICAS]) ? pool[ZONE_REPLICAS] : {};
-  return fixed || zones[infraEnv] === undefined ? pool.replicas : zones[infraEnv];
+  return fixed || zones[key] === undefined ? pool.replicas : zones[key];
 }
 
-/** The nodepool after a node type is picked: its zones start over; in one zone, that zone's InfraEnv is its own. */
+/** The nodepool after a node type is picked: its zones start over; in one zone of its own InfraEnv, that InfraEnv is its own. */
 export function chooseNodeType(pool: Pool, name: string | null, nodeTypes: NodeTypes): Pool {
-  const zones = nodeTypes?.find((t) => t.name === name)?.zones ?? [];
-  const next: Pool = { ...pool, [NODE_TYPE]: name ?? "", infra_env: zones.length === 1 ? zones[0].infra_env : "" };
+  const type = nodeTypes?.find((t) => t.name === name);
+  const zones = type?.zones ?? [];
+  const one = zones.length === 1 && !type?.zone_label;
+  const next: Pool = { ...pool, [NODE_TYPE]: name ?? "", infra_env: one ? zones[0].infra_env : "" };
   delete next[ZONE_REPLICAS];
   return next;
 }
 
-/** The nodepool with one zone's replicas set (as typed). */
-export const setZoneReplicas = (pool: Pool, infraEnv: string, value: unknown): Pool => ({
+/** The nodepool with one zone's replicas set (as typed), by its {@link zoneBase}. */
+export const setZoneReplicas = (pool: Pool, key: string, value: unknown): Pool => ({
   ...pool,
-  [ZONE_REPLICAS]: { ...(isMap(pool[ZONE_REPLICAS]) ? pool[ZONE_REPLICAS] : {}), [infraEnv]: value },
+  [ZONE_REPLICAS]: { ...(isMap(pool[ZONE_REPLICAS]) ? pool[ZONE_REPLICAS] : {}), [key]: value },
 });
 
 /** A nodepool on one InfraEnv (a flavor's older preset) spread over every zone of its node type. */
 export const spreadOverZones = (pool: Pool, nodeTypes: NodeTypes): Pool =>
   chooseNodeType(pool, nodeTypeOf(text(pool.infra_env)), nodeTypes);
 
-/** The InfraEnvs a nodepool's NodePools draw from, for their names: its listed node type's zones; `null` without one. */
+/**
+ * A nodepool's NodePools' names before the suffix: its listed node type's
+ * zones' {@link zoneBase} (the zone's InfraEnv, `<InfraEnv>-<zone>` on a
+ * shared one); `null` without one.
+ */
 export function zoneInfraEnvs(pool: Pool, nodeTypes: NodeTypes): string[] | null {
-  return listedType(pool, nodeTypes)?.zones.map((z) => z.infra_env) ?? null;
+  const type = listedType(pool, nodeTypes);
+  return type ? type.zones.map((z) => zoneBase(type, z)) : null;
 }
 
 /** Every zone's replicas as the request sends them; `null` for a zone not a whole number of at least 0. */
-export function zoneCounts(pool: Pool, zones: readonly NodeTypeZone[], fixed: boolean): (number | null)[] {
-  return zones.map((z) => count(zoneValue(pool, z.infra_env, fixed)));
+export function zoneCounts(pool: Pool, type: NodeType, fixed: boolean): (number | null)[] {
+  return type.zones.map((z) => count(zoneValue(pool, zoneBase(type, z), fixed)));
 }
 
 /**
@@ -121,11 +145,11 @@ export function zonedRequest(
     if (!isMap(raw)) return raw;
     const pool = without(raw, [NODE_TYPE, ZONE_REPLICAS]);
     const listed = listedType(raw, nodeTypes);
-    if (listed?.zones.length === 1) return { ...pool, infra_env: listed.zones[0].infra_env };
+    if (listed && !isSpread(listed) && listed.zones.length === 1) return { ...pool, infra_env: listed.zones[0].infra_env };
     const type = spreadType(raw, nodeTypes);
     if (!type) return pool;
-    const counts = zoneCounts(raw, type.zones, fixed(i));
-    const zones = type.zones.map((z, j) => ({ infra_env: z.infra_env, replicas: counts[j] }));
+    const counts = zoneCounts(raw, type, fixed(i));
+    const zones = type.zones.map((z, j) => ({ infra_env: z.infra_env, ...(type.zone_label ? { zone: z.zone } : {}), replicas: counts[j] }));
     const config = without(pool, ["infra_env", "replicas"]);
     return { ...config, ...(locked(i) ? { replicas: pool.replicas } : {}), [NODE_TYPE]: type.name, zones };
   });
@@ -171,7 +195,7 @@ export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes
     }
     const type = spreadType(pool, nodeTypes);
     if (!type) return;
-    const counts = zoneCounts(pool, type.zones, fixed(i));
+    const counts = zoneCounts(pool, type, fixed(i));
     const bad = type.zones.find((_, j) => counts[j] === null);
     if (bad) found[i] = `${zoneLabel(bad.zone)}: replicas are a whole number of at least 0`;
     else if (counts.every((c) => c === 0)) found[i] = "Every zone has 0 replicas: give one at least a replica";
@@ -183,8 +207,10 @@ export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes
 function zoneLabelProblem(pool: Pool, nodeTypes: NodeTypes): string | null {
   const labels = isMap(pool.node_labels) ? pool.node_labels : {};
   if (!(ZONE_LABEL in labels)) return null;
-  const infraEnvs = zoneInfraEnvs(pool, nodeTypes) ?? (text(pool.infra_env) ? [text(pool.infra_env)] : []);
-  const zones = infraEnvs.map((env) => parseInfraEnvName(env)?.zone).filter((z): z is string => Boolean(z));
+  const type = listedType(pool, nodeTypes);
+  const own = (env: string, zone: string | null) => (type?.zone_label ? zone : parseInfraEnvName(env)?.zone);
+  const listed = type?.zones.map((z) => own(z.infra_env, z.zone)) ?? [];
+  const zones = (type ? listed : [parseInfraEnvName(text(pool.infra_env))?.zone]).filter((z): z is string => Boolean(z));
   return zones.some((zone) => zone !== labels[ZONE_LABEL])
     ? `Leave ${ZONE_LABEL} out of its node labels: Wingman sets each zone's own (${zones.join(", ")})`
     : null;

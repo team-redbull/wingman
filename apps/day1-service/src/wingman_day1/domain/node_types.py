@@ -115,6 +115,17 @@ def zone_of(infra_env: str, agent_labels: Mapping[str, str] | None = None) -> st
 
 
 @dataclass(frozen=True, slots=True)
+class AgentCount:
+    """An InfraEnv's Agents carrying one zone label: how many, free and bound (``agent_zones``)."""
+
+    total: int
+    free: int
+    """The Agent provider would take it now (``node_pools.why_not_free``)."""
+    bound: int
+    """A cluster's Machine holds it."""
+
+
+@dataclass(frozen=True, slots=True)
 class Zone:
     """One zone of a node type on an MCE: the InfraEnv that serves it."""
 
@@ -122,6 +133,8 @@ class Zone:
     infra_env: str
     confirmed: bool = True
     """Seen on the MCE's hub; ``False`` when inferred from the day1 repo."""
+    agents: AgentCount | None = None
+    """Of a zone-label split (:attr:`NodeType.zone_label`): its InfraEnv's Agents with the zone."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,9 +143,13 @@ class NodeType:
 
     name: str
     zones: tuple[Zone, ...]
+    zone_label: bool = False
+    """Its zones are its one InfraEnv's Agents' zone labels, a NodePool each (``agent_zones``)."""
+    unzoned_agents: int | None = None
+    """Of an InfraEnv off the convention, with the split on: its Agents with no zone label."""
 
 
-def _natural(text: str | None) -> tuple[object, ...]:
+def natural(text: str | None) -> tuple[object, ...]:
     """``az2`` before ``az10``; an unnamed zone first."""
     if text is None:
         return ()
@@ -146,6 +163,6 @@ def node_types(infra_envs: Iterable[InfraEnvObservation]) -> tuple[NodeType, ...
         zone = zone_of(infra_env.name, infra_env.agent_labels)
         grouped.setdefault(node_type_of(infra_env.name), []).append(Zone(zone, infra_env.name))
     return tuple(
-        NodeType(name, tuple(sorted(zones, key=lambda z: (_natural(z.zone), z.infra_env))))
+        NodeType(name, tuple(sorted(zones, key=lambda z: (natural(z.zone), z.infra_env))))
         for name, zones in sorted(grouped.items())
     )

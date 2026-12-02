@@ -135,7 +135,7 @@ async def test_every_mce_is_counted_by_pool_as_server_scan_reports_it(
     site1_a = next(m for m in body["mces"] if m["mce"] == SITE1_A)
     assert (site1_a["infra_envs_from"], site1_a["infra_envs_error"]) == ("mce", None)
     assert (site1_a["site"], site1_a["known"]) == ("site1", True)
-    assert (site1_a["servers"], site1_a["in_clusters"], site1_a["available"]) == (16, 10, 6)
+    assert (site1_a["servers"], site1_a["in_clusters"], site1_a["available"]) == (23, 12, 11)
     pools = {p["infra_env"]: p for p in site1_a["pools"]}
     assert pools[R650] == {
         "infra_env": R650,
@@ -165,7 +165,7 @@ async def test_every_mce_is_counted_by_pool_as_server_scan_reports_it(
         "redbull.io/size is missing",
         "redbull.io/site is missing",
     ], "the workflow refuses a pool draw into it"
-    assert pools[None]["available"] == 6, "no InfraEnv's labels name a server made before them"
+    assert pools[None]["available"] == 11, "no InfraEnv's labels name a server made before them"
     unknown = next(m for m in body["mces"] if m["mce"] == "ocp4-prod-mce-site1-c")
     assert unknown["known"] is False
 

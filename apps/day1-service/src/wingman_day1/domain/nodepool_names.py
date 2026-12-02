@@ -35,6 +35,11 @@ Where the rule applies:
   creates another with new nodes, so Wingman never renames one (Edit cluster
   shows existing names read-only, and nothing Wingman writes changes one).
 
+A zone's NodePool on a shared InfraEnv (ADR-0073: an InfraEnv off the
+convention split by its Agents' zone labels) is ``<InfraEnv>-<zone>[-<suffix>]``,
+the zone always, so the node type's NodePools differ: still ``<InfraEnv>-<suffix>``
+by the rule, its zone the suffix's first part.
+
 Everything that finds a NodePool by name reads both shapes with
 :func:`rendered_name` (``name``, else ``<clusterName>-<infraEnvName>``), and
 the edit rules match an entry across two versions of a file with
@@ -51,7 +56,9 @@ from typing import Final, cast
 
 from wingman_day1.domain.names import dns_label_problems
 from wingman_day1.domain.template import FieldType, TemplateField
-from wingman_day1.domain.zone_inputs import zone_infra_envs
+from wingman_day1.domain.zone_inputs import zone_entries
+from wingman_day1.domain.zone_selectors import INPUT as SELECTOR
+from wingman_day1.domain.zone_selectors import selector_zone, zone_base
 
 SUFFIX_INPUT: Final = "name_suffix"
 """The form's input in each ``nodepools[]`` entry: the part a person adds. Never rendered."""
@@ -177,15 +184,17 @@ def form_schema(schema: Sequence[TemplateField]) -> list[TemplateField]:
 def name_of(pool: Mapping[str, object]) -> str | None:
     """A nodepool input's NodePool name: ``nodepool_name`` as sent, else its InfraEnv and suffix.
 
+    A zone's physical nodepool on a shared InfraEnv adds its zone (ADR-0073).
     ``None`` without an InfraEnv (a KubeVirt nodepool): its name is the template's.
     """
     infra_env = _text(pool.get(INFRA_ENV_INPUT))
     if infra_env is None:
         return None
+    base = zone_base(infra_env, selector_zone(pool, SELECTOR))
     suffix = pool.get(SUFFIX_INPUT)
     if isinstance(suffix, str) and suffix:
-        return compose(infra_env, suffix)
-    return _text(pool.get(NAME_INPUT)) or infra_env
+        return compose(base, suffix)
+    return _text(pool.get(NAME_INPUT)) or base
 
 
 def _pool_problems(
@@ -222,12 +231,13 @@ def _pool_problems(
 
 
 def _zone_names(
-    where: str, pool: Mapping[str, object], zones: list[str]
+    where: str, pool: Mapping[str, object], zones: list[tuple[str, str | None]]
 ) -> tuple[list[str], list[str]]:
     """A logical nodepool's problems and its NodePools' names, one per zone (ADR-0072).
 
-    Every zone's NodePool is ``<zone's InfraEnv>[-<suffix>]``: the suffix is
-    the nodepool's, shared by its zones.
+    Every zone's NodePool is ``<zone's InfraEnv>[-<suffix>]``, or on a shared
+    InfraEnv ``<InfraEnv>-<zone>[-<suffix>]`` (ADR-0073): the suffix is the
+    nodepool's, shared by its zones.
     """
     at, suffix = f"{where}.{SUFFIX_INPUT}", pool.get(SUFFIX_INPUT)
     problems = suffix_problems(at, suffix)
@@ -238,10 +248,12 @@ def _zone_names(
         )
     if problems:
         return problems, []
-    names = [compose(zone, suffix if isinstance(suffix, str) else None) for zone in zones]
-    for i, (name, zone) in enumerate(zip(names, zones, strict=True)):
-        shown = at if suffix else f"{where}.zones[{i}].{INFRA_ENV_INPUT}"
-        problems += name_problems(shown, name, zone)
+    own = suffix if isinstance(suffix, str) else None
+    names = [compose(zone_base(env, zone), own) for env, zone in zones]
+    for i, (name, (env, zone)) in enumerate(zip(names, zones, strict=True)):
+        field = "zone" if zone else INFRA_ENV_INPUT
+        shown = at if suffix else f"{where}.zones[{i}].{field}"
+        problems += name_problems(shown, name, env)
     return problems, names
 
 
@@ -257,7 +269,7 @@ def input_problems(inputs: Mapping[str, object], *, preset: bool = False) -> lis
     problems: list[str] = []
     seen: dict[str, int] = {}
     for index, pool in nodepool_entries(inputs, "nodepools"):
-        where, zones = f"nodepools[{index}]", zone_infra_envs(pool)
+        where, zones = f"nodepools[{index}]", zone_entries(pool)
         if zones is None:
             found, name, at = _pool_problems(where, pool, preset=preset)
             names = [] if name is None else [name]

@@ -306,6 +306,19 @@ def test_multi_infraenv_nodepools_are_off_unless_enabled() -> None:
     assert "multiInfraEnvNodepools" in wrong.stderr
 
 
+def test_the_zone_label_split_is_off_unless_enabled() -> None:
+    """ADR-0073: ``day1.zoneLabelSplit.enabled`` sets DAY1_ZONE_LABEL_SPLIT, off by default and
+    for values kept from a release before it; not a boolean, the schema refuses it."""
+    assert render()["wingman-config"]["data"]["DAY1_ZONE_LABEL_SPLIT"] == "false"
+    kept = render("--set", "day1.zoneLabelSplit=null")["wingman-config"]["data"]
+    assert kept["DAY1_ZONE_LABEL_SPLIT"] == "false"
+    on = render("--set", "day1.zoneLabelSplit.enabled=true")["wingman-config"]["data"]
+    assert on["DAY1_ZONE_LABEL_SPLIT"] == "true"
+    wrong = template("--set-string", "day1.zoneLabelSplit.enabled=yes")
+    assert wrong.returncode != 0
+    assert "zoneLabelSplit" in wrong.stderr
+
+
 @pytest.mark.parametrize("key", ["serverScanRefresh", "segmentsArea", "serverScanArea"])
 def test_the_removed_areas_switches_are_accepted_and_render_nothing(key: str) -> None:
     """The Segments and Server Scan areas were removed in 3.52.1 (ADR-0066):

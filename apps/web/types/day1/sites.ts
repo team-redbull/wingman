@@ -37,6 +37,13 @@ export interface OpenShiftVersions {
 /** Where day1 read a node type: the MCE's InfraEnvs live, or inferred from the day1 repo (ADR-0072, 2026-12-02). */
 export type NodeTypeSource = "hub" | "day1";
 
+/** The InfraEnv's Agents carrying a zone's label (ADR-0073): all, free, bound to a cluster. */
+export interface AgentCount {
+  total: number;
+  free: number;
+  bound: number;
+}
+
 /** One zone of a node type on an MCE: the InfraEnv that serves it (ADR-0072). */
 export interface NodeTypeZone {
   /** The InfraEnv's `topology.kubernetes.io/zone` label, else its name's zone; `null`: unnamed. */
@@ -44,6 +51,8 @@ export interface NodeTypeZone {
   infra_env: string;
   /** Seen on the MCE's hub; `false` when inferred from the day1 repo (`<node type>-<zone>`). */
   confirmed: boolean;
+  /** Of a `zone_label` node type: the InfraEnv's Agents that carry this zone (since 3.74.0). */
+  agents?: AgentCount | null;
 }
 
 /** `GET /api/day1/mces/{mce}/node-types`: a node type (`r760-mtl`), InfraEnvs that differ only by zone. */
@@ -52,6 +61,14 @@ export interface NodeType {
   /** In zone order. */
   zones: NodeTypeZone[];
   source: NodeTypeSource;
+  /**
+   * Its zones are its one InfraEnv's Agents' `topology.kubernetes.io/zone` values
+   * (ADR-0073, `DAY1_ZONE_LABEL_SPLIT`): each zone's NodePool draws from that
+   * InfraEnv and selects the zone's Agents. Since 3.74.0.
+   */
+  zone_label?: boolean;
+  /** With the split on, of an InfraEnv off the naming convention: its Agents with no usable zone. */
+  unzoned_agents?: number | null;
 }
 
 /** A zone of an MCE's site: whether its hub serves it, and what shows it (`seed …`, `DAY1_DEFAULT_ZONES`, …). */
@@ -70,6 +87,8 @@ export interface MceZones {
   unread: "status-off" | "hub-unreadable" | null;
   detail: string | null;
   zones: MceZone[];
+  /** `DAY1_ZONE_LABEL_SPLIT` (ADR-0073): with the hub read, an InfraEnv off the convention splits by its Agents' zones. */
+  zone_label_split?: boolean;
 }
 
 /** `GET /api/day1/node-types`: a node type some Customer MCE has, and which (the flavor editor's suggestions). */

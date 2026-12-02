@@ -160,3 +160,34 @@ What there was:
   `nodepool-names.spec.ts`: the create form's suffix and its preview, a
   clash shown before sending, and Edit cluster with an existing NodePool
   read-only and an added one named from a suffix.
+
+## Amendment (2026-12-02): a zone's NodePool on a shared InfraEnv carries its zone
+
+ADR-0073 splits an InfraEnv off the naming convention (`hp-gen11-site1-64c`)
+by its Agents' zone labels: every zone's NodePool draws from that one
+InfraEnv. Named `<InfraEnv>[-<suffix>]` as above, the zones' NodePools would
+all have one name.
+
+1. **A zone's NodePool on a shared InfraEnv is `<InfraEnv>-<zone>[-<suffix>]`**
+   (`hp-gen11-site1-64c-az1`, `hp-gen11-site1-64c-az1-gpu`): the zone always,
+   so the node type's NodePools differ, and the logical nodepool's one suffix
+   after it. It is still `<InfraEnv>-<suffix>` by decision 1 (its zone the
+   suffix's first part), at most 63 characters and the cluster's only one;
+   a clash with another nodepool's `<InfraEnv>-<suffix>` is refused at the
+   suffix as before. Day1 composes it (`nodepool_names.name_of` reads the
+   zone from the nodepool's `match_agent_labels`, `_zone_names` from each
+   zone's `zone`); the web mirrors it (`lib/zone-form.ts` `zoneBase`, through
+   `lib/nodepool-names.ts`).
+2. **Found as before.** The name is always written, so `rendered_name`
+   (`name`, else the derived `<clusterName>-<InfraEnv>`) reads it unchanged,
+   and `entry_key` matches it across two files by that name.
+3. **An edit that adds one** with a zone selector (`matchAgentLabels`) writes
+   `name: <InfraEnv>-<zone>[-<suffix>]` (`zone_selectors.edit_problems`); an
+   existing NodePool keeps its name and its selector.
+4. **The logical grouping** strips the zone before the suffix
+   (`logical_pools`): `hp-gen11-site1-64c-az1-gpu` and `-az2-gpu` are one
+   logical nodepool, suffix `gpu`.
+
+Verified by `test_zone_selectors.py` (the names, the 63 limit, a clash, the
+edit, the grouping) and `test_zone_label_split_api.py` (a create's names); in
+the web by `lib/zone-label-split.test.ts` and `zone-label-split.spec.ts`.

@@ -455,3 +455,19 @@ warning, a legacy name one NodePool, the hub's list as before, the flavor
 editor's suggestions); the specs that mocked the 501 now mock day1's answer
 without live status and pick or type the node type (`create-from-flavor`,
 `flavor-create`, `logical-nodepools` and the others).
+
+## Amendment (2026-12-02): a node type off the convention, split by its Agents' zones (ADR-0073)
+
+Decision 1 makes a name off the convention its own node type in one zone. With
+`DAY1_ZONE_LABEL_SPLIT` on and live status, ADR-0073 gives such a node type
+the zones its Agents carry (`topology.kubernetes.io/zone`), one NodePool each
+on the same InfraEnv, selecting its zone's Agents (`matchAgentLabels`). The
+node type is still read from the name alone (decision 1), so this ADR's
+grouping holds: a split file's NodePools are one node type, and
+`logical_pools` reads each one's zone from its selector, else its zone label
+(ADR-0073 decision 7). A logical nodepool's `zones` may give their `zone`
+(decision 8's request), each a NodePool on the one InfraEnv. Without the hub
+nothing is split: the earlier 2026-12-02 amendment (the day1 repo's node
+types) keeps such an InfraEnv one NodePool, unchanged. The two splits never
+meet on one node type: a convention name is split by InfraEnv, any other by
+label.
