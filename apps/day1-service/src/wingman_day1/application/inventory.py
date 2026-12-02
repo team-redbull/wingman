@@ -5,8 +5,9 @@ ADR-0057. The counts are server-scan's, through the one cached
 repo's folders (read-only); each MCE's InfraEnvs and their agentLabels come
 from its hub, cached as for the create form, and name each pool's servers
 (``domain/infra_env_pools.py``). Without them (live status off, or the hub
-unreadable) the pools are the InfraEnvs the MCE's day1 cluster files name,
-their servers' names unknown, and the MCE says why its own list is unknown.
+unreadable) the pools are the InfraEnvs the MCE's day1 cluster files name
+(``named_infra_envs``, as the create form's node types), their servers'
+names unknown, and the MCE says why its own list is unknown.
 server-scan unreadable fails the read: the page is its numbers.
 
 Each MCE's used Agents (``domain/used_agents.py``: herzi's
@@ -40,6 +41,7 @@ from typing import Final
 
 from wingman_core.domain.users import User
 from wingman_day1.application.clusters import ClusterFile, ClusterService
+from wingman_day1.application.named_infra_envs import named_by_files
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.domain.add_server import (
     WAIVER_NEEDS_NAMES,
@@ -204,7 +206,7 @@ class InventoryService:
             asyncio.gather(*(self._used(mce, rows) for _, mce in tree.mces)),
             self._clusters.clusters(),
         )
-        named = _named_by_files(files)
+        named = named_by_files(files)
         mces = tuple(
             mce_inventory(
                 site,
@@ -376,20 +378,6 @@ class InventoryService:
             return [Pool.observed(infra_env) for infra_env in found], None
         except HubError as exc:
             return [], f"{type(exc).__name__.removesuffix('Error')}: {exc}"
-
-
-def _named_by_files(files: Sequence[ClusterFile]) -> dict[str, list[str]]:
-    """Each MCE's InfraEnvs, as its day1 cluster files name them.
-
-    Every InfraEnv a nodepool draws from: ``infraEnvName`` and its
-    ``additionalInfraEnvNames`` (ADR-0064).
-    """
-    named: dict[str, set[str]] = {}
-    for found in files:
-        pools = found.values.nodepools if found.values is not None else ()
-        names = {name for pool in pools for name in pool.infra_envs}
-        named.setdefault(found.ref.mce, set()).update(names)
-    return {mce: sorted(names) for mce, names in named.items()}
 
 
 def _fields(event: Mapping[str, str]) -> str:

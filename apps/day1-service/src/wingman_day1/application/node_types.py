@@ -1,0 +1,198 @@
+"""An MCE's node types and zones, from its hub or the day1 repo (ADR-0072, 2026-12-02 amendment).
+
+With live status (``CLUSTER_STATUS_ENABLED``) the MCE's hub is read, as since
+3.69.0: its InfraEnvs are the truth, every zone ``confirmed``, nothing
+inferred is added. Without it, or when the hub cannot be read, the answer
+comes from the day1 repo (``domain/site_zones.py``): the node types of the
+InfraEnvs the MCE's cluster files name (``named_infra_envs``, Inventory's own
+fallback), each of the convention spread over the site's zones, none
+confirmed; and the answer says which kept the hub unread. Many deployments
+run without live status (the lab among them), and the create form's logical
+nodepool (a node type, a NodePool per zone) must work there too.
+
+The fleet's node types, the flavor editor's suggestions, are every Customer
+MCE's, each read the same way.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Final
+
+from wingman_core.domain.cluster_kinds import HostedClusterKind, MceKind, mce_kind
+from wingman_day1.application.clusters import ClusterService
+from wingman_day1.application.named_infra_envs import named_by_files
+from wingman_day1.application.sites import SiteCatalog
+from wingman_day1.application.status import StatusService
+from wingman_day1.application.tree import Day1Tree
+from wingman_day1.domain.errors import HubError, ResourceNotFoundError
+from wingman_day1.domain.node_types import NodeType
+from wingman_day1.domain.site_zones import SiteZone, in_zone_order, repo_node_types, site_zones
+
+STATUS_OFF: Final = (
+    "Live status is off (CLUSTER_STATUS_ENABLED=false): the MCE's InfraEnvs are not read, so "
+    "its node types and zones come from the day1 repo."
+)
+
+
+class Source(StrEnum):
+    """Where an answer comes from."""
+
+    HUB = "hub"
+    """The MCE's InfraEnvs, read live: every zone confirmed."""
+    DAY1 = "day1"
+    """The day1 repo: the cluster files' InfraEnvs and the site's zones, none confirmed."""
+
+
+class Unread(StrEnum):
+    """Why the MCE's hub was not read."""
+
+    STATUS_OFF = "status-off"
+    HUB_UNREADABLE = "hub-unreadable"
+
+
+@dataclass(frozen=True, slots=True)
+class MceZone:
+    """A zone of an MCE's site, whether its hub was seen to serve it, and what shows it."""
+
+    zone: str
+    confirmed: bool
+    seen_in: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MceNodeTypes:
+    """An MCE's node types and zones, and where they come from."""
+
+    mce: str
+    site: str | None
+    """``None`` only for an MCE its hub serves that the day1 repo has no folder of."""
+    source: Source
+    unread: Unread | None
+    detail: str | None
+    """Why the hub was not read, in words; ``None`` from the hub."""
+    zones: tuple[MceZone, ...]
+    node_types: tuple[NodeType, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FleetNodeType:
+    """A node type some Customer MCE has, and which ones."""
+
+    name: str
+    mces: tuple[str, ...]
+    confirmed: bool
+    """Seen on at least one MCE's hub; ``False`` when only the day1 repo names it."""
+
+
+HubRead = tuple[NodeType, ...] | Unread | str
+"""The hub's node types; else why not: off, or the read's failure in words."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Repo:
+    """What the day1 repo shows: its tree, and each MCE's InfraEnvs as its files name them."""
+
+    tree: Day1Tree
+    named: dict[str, list[str]]
+
+    def zones(self, site: str, defaults: Sequence[str]) -> tuple[SiteZone, ...]:
+        hubs = [m for s, m in self.tree.mces if s == site]
+        kv = [
+            ref.name
+            for ref in self.tree.clusters
+            if ref.site == site and ref.kind is HostedClusterKind.KV
+        ]
+        infra_envs = [name for mce in hubs for name in self.named.get(mce, [])]
+        return site_zones(site, hubs=hubs, kv_clusters=kv, infra_envs=infra_envs, defaults=defaults)
+
+
+class NodeTypeService:
+    """The create form's node types and zones, and the flavor editor's suggestions."""
+
+    def __init__(
+        self,
+        sites: SiteCatalog,
+        clusters: ClusterService,
+        status: StatusService | None,
+        *,
+        default_zones: Sequence[str],
+    ) -> None:
+        """``status`` reads the hubs (``None``: live status off); ``default_zones`` every site's."""
+        self._sites = sites
+        self._clusters = clusters
+        self._status = status
+        self._defaults = tuple(default_zones)
+
+    async def for_mce(self, mce: str) -> MceNodeTypes:
+        """``mce``'s node types and its zones; an MCE the repo and its hub lack is a 404."""
+        tree = await self._sites.tree()
+        site = next((s for s, m in tree.mces if m == mce), None)
+        found = await self._hub(mce)
+        if isinstance(found, tuple):
+            return _from_hub(mce, site, found)
+        if site is None:
+            raise ResourceNotFoundError(f"MCE {mce!r} does not exist in the day1 repo")
+        repo = await self._repo(tree)
+        zones = repo.zones(site, self._defaults)
+        unread = found if isinstance(found, Unread) else Unread.HUB_UNREADABLE
+        return MceNodeTypes(
+            mce,
+            site,
+            Source.DAY1,
+            unread,
+            STATUS_OFF if isinstance(found, Unread) else _unreadable(found),
+            tuple(MceZone(z.zone, False, z.seen_in) for z in zones),
+            self._repo_types(repo, mce, site),
+        )
+
+    async def fleet(self) -> tuple[FleetNodeType, ...]:
+        """Every Customer MCE's node types, each read as :meth:`for_mce` reads it."""
+        tree = await self._sites.tree()
+        pairs = [(s, m) for s, m in tree.mces if mce_kind(m) is MceKind.MCE]
+        read = await asyncio.gather(*(self._hub(m) for _, m in pairs))
+        repo = await self._repo(tree) if any(not isinstance(r, tuple) for r in read) else None
+        seen: dict[str, tuple[tuple[str, ...], bool]] = {}
+        for (site, mce), found in zip(pairs, read, strict=True):
+            hub = isinstance(found, tuple)
+            types = found if isinstance(found, tuple) else self._repo_types(repo, mce, site)
+            for node_type in types:
+                mces, confirmed = seen.get(node_type.name, ((), False))
+                seen[node_type.name] = ((*mces, mce), confirmed or hub)
+        return tuple(FleetNodeType(n, mces, c) for n, (mces, c) in sorted(seen.items()))
+
+    async def _hub(self, mce: str) -> HubRead:
+        if self._status is None:
+            return Unread.STATUS_OFF
+        try:
+            return await self._status.node_types(mce)
+        except HubError as exc:
+            return f"{type(exc).__name__.removesuffix('Error')}: {exc}"
+
+    async def _repo(self, tree: Day1Tree) -> _Repo:
+        return _Repo(tree, named_by_files(await self._clusters.clusters()))
+
+    def _repo_types(self, repo: _Repo | None, mce: str, site: str) -> tuple[NodeType, ...]:
+        """``mce``'s node types as the repo shows them, spread over its site's zones."""
+        if repo is None:
+            return ()
+        zones = tuple(z.zone for z in repo.zones(site, self._defaults))
+        return repo_node_types(repo.named.get(mce, []), zones)
+
+
+def _unreadable(failure: str) -> str:
+    return f"The MCE could not be read ({failure}): its node types and zones are the day1 repo's."
+
+
+def _from_hub(mce: str, site: str | None, types: tuple[NodeType, ...]) -> MceNodeTypes:
+    """The hub's answer: its node types, and the zones its InfraEnvs serve, all confirmed."""
+    seen: dict[str, list[str]] = {}
+    for node_type in types:
+        for zone in node_type.zones:
+            if zone.zone is not None:
+                seen.setdefault(zone.zone, []).append(f"InfraEnv {zone.infra_env}")
+    zones = tuple(MceZone(z, True, tuple(seen[z])) for z in in_zone_order(seen))
+    return MceNodeTypes(mce, site, Source.HUB, None, None, zones, types)

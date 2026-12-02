@@ -243,7 +243,9 @@ placement and Inventory Management are admins' reads (`403`). A viewer's answers
 | `GET` | `/api/day1/mces` | Every MCE-level folder (or one site's, `?site=`): its `kind` (`mce`, a Customer MCE, or `seed`, with its `zone`), default mastertag, hub version, naming and cluster count |
 | `GET` | `/api/day1/mces/{mce}/openshift-versions` | The releases a new cluster on the MCE may use (`upgrade/` in the day1 repo), newest first, with `problems` when its files are missing or broken |
 | `GET` | `/api/day1/mces/{mce}/infraenvs` | InfraEnv names on the MCE hub (501 when live status is off) |
-| `GET` | `/api/day1/mces/{mce}/node-types` | The MCE's node types, each with its zones' InfraEnvs (ADR-0072; 501 when live status is off) |
+| `GET` | `/api/day1/mces/{mce}/node-types` | The MCE's node types, each with its zones' InfraEnvs, `source` (`hub`, or `day1` when inferred from the cluster files and the site's zones) and each zone's `confirmed` (ADR-0072; 200 with live status off too, since 3.73.0) |
+| `GET` | `/api/day1/mces/{mce}/zones` | The zones a node type is spread over on the MCE: the hub's, else the site's (`DAY1_DEFAULT_ZONES` and those the day1 repo shows), with why the hub was not read (`unread`, `detail`) (ADR-0072's 2026-12-02 amendment) |
+| `GET` | `/api/day1/node-types` | Every Customer MCE's node types by name, with the MCEs that have them: the flavor editor's suggestions |
 | `GET` | `/api/day1/seeds/{seed}/kv-cluster-draft` | The next KV cluster on a seed, filled by Wingman (ADR-0069): its name (`ocp4-<lc>-kv-<site>-<zone>-<id>`, the lowest free id), zone, mastertag and the seed's offered versions, the zone's bare-metal InfraEnvs (`<flavor>-mtl-<zone>`, from the hub or the seed's files), workers (default 3, at most 40), the model KV cluster it copies (owner, configs, tuning), the rendered file and `problems`; `?zone=&infra_env=&mastertag=&workers=` choose, `?owner_merkaz=&owner_anaf=&owner_mador=` only when no KV cluster exists; a folder that is no seed is 404 |
 | `POST` | `/api/day1/seeds/{seed}/kv-clusters` | Start provision-cluster on the seed (`mce=<seed>`) with the draft's file: 202 with the run; 422 with the draft's problems, 409 when the next free name is no longer the `name` sent (ADR-0069) |
 | `GET` | `/api/day1/placement` | Where a new hosted cluster goes (`?site=&env=&version=&owner=&flavor=&need=<infra_env>:<replicas>`, repeated; `need=a,b:n` for a nodepool that draws from several InfraEnvs, ADR-0050, ADR-0064): every candidate MCE with its checks, clusters, this owner's clusters, spare servers and free pods, and Wingman's pick with why (with live status off, the checks that read the MCE are `not_checked`); a free Agent carrying the used-Agent label is no free server (`server_pools[].used`, since 3.55.0; `node_types` until 3.66) |
@@ -485,6 +487,7 @@ MCE_SSL_VERIFY=true                       # true, false, or a CA bundle path
 MCE_TIMEOUT_SECONDS=10
 MCE_INFRAENV_NAMESPACE=                   # empty = all namespaces (the chart does not set it yet)
 MCE_INFRAENV_CACHE_SECONDS=600            # how long a hub's InfraEnv list is kept; 0 = read every time
+DAY1_DEFAULT_ZONES=az1,az2,az3            # every site's zones where an MCE is not read (ADR-0072, 2026-12-02): a node type's NodePools spread over these plus any zone the day1 repo shows on the site; empty: the repo's alone
 DAY1_STATUS_POLL_SECONDS=30               # the live status stream (the chart does not set it yet)
 
 # The workflows orchestrator, required: every create starts provision-cluster there (ADR-0042), and node

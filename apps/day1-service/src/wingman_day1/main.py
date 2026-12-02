@@ -66,7 +66,7 @@ from wingman_day1.application.rollouts import RolloutService
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.sync import SyncService
-from wingman_day1.compose_hubs import node_service, status_service
+from wingman_day1.compose_hubs import node_service, node_type_service, status_service
 from wingman_day1.compose_inventory import add_server_workflow, inventory_service
 from wingman_day1.compose_platforms import platforms
 from wingman_day1.compose_quick_links import quick_links_service
@@ -366,7 +366,6 @@ def build_context(
     imports = ImportService(
         cluster_service, spec_catalog, drift, machine_configs, provisioner, adapters.day2_installs
     )
-    quick_links = quick_links_service(settings, site_catalog)
     dev_secret = settings.dev_auth_secret.get_secret_value() if settings.dev_auth_enabled else None
     return Day1Context(
         clusters=cluster_service,
@@ -395,7 +394,7 @@ def build_context(
         status_poll_seconds=settings.day1_status_poll_seconds,
         segments_manager_ui_url=segments_manager.segments_manager_ui(settings) or None,
         placement=placement,
-        quick_links=quick_links,
+        quick_links=quick_links_service(settings, site_catalog),
         upgrades=platform.upgrade_service(settings, adapters.upgrade, cluster_service, cache),
         scale=scale_service(settings, adapters.scale, cluster_service, spec_catalog),
         agent_labels=AgentLabelsService(cluster_service, day1, owned.excluded_agent_labels),
@@ -420,6 +419,7 @@ def build_context(
             owned=owned,
             hub_infra_envs=status.infra_envs if status is not None else None,
         ),
+        node_types=node_type_service(settings, site_catalog, cluster_service, status),
     )
 
 

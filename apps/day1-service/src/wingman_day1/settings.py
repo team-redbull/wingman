@@ -27,6 +27,8 @@ from wingman_day1.domain.quick_links import (
     DEFAULT_CONSOLE_TEMPLATE,
     template_problems,
 )
+from wingman_day1.domain.site_zones import DEFAULT_ZONES, parse_zones, zones_problems
+from wingman_day1.domain.site_zones import SETTING as ZONES_SETTING
 
 MIN_DEV_AUTH_SECRET_LENGTH: Final = 32
 _DNS_LABEL: Final = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
@@ -97,6 +99,14 @@ class Day1Settings(BaseSettings):
     mce_infraenv_cache_seconds: float = Field(default=600.0, ge=0, le=86400)
     """How long a hub's InfraEnv list is kept (ADR-0040); they rarely change. 0: not kept."""
     mce_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+
+    # ── A site's zones where the MCEs are not read (ADR-0072, 2026-12-02) ────
+    # Comma-separated zones of the naming convention (az<n>): every site's,
+    # the architecture's three AZs by default. Where live status is off (or an
+    # MCE cannot be read) a node type's NodePools are spread over them, plus
+    # any other zone the day1 repo shows on the site (its seeds, KV clusters,
+    # InfraEnv names). Empty: the repo's zones alone.
+    day1_default_zones: str = ",".join(DEFAULT_ZONES)
 
     # ── Live status stream ───────────────────────────────────────────────────
     day1_status_poll_seconds: float = Field(default=30.0, ge=5, le=600)
@@ -223,6 +233,18 @@ class Day1Settings(BaseSettings):
         if value and (parts.scheme not in ("http", "https") or not parts.netloc):
             raise ValueError(f"{value!r} must be empty or an http(s):// URL")
         return value
+
+    @field_validator("day1_default_zones")
+    @classmethod
+    def _convention_zones(cls, value: str) -> str:
+        if problems := zones_problems(parse_zones(value)):
+            raise ValueError(f"{ZONES_SETTING}: {'; '.join(problems)}")
+        return value
+
+    @property
+    def default_zones(self) -> tuple[str, ...]:
+        """``DAY1_DEFAULT_ZONES`` as zones."""
+        return parse_zones(self.day1_default_zones)
 
     @field_validator("day1_excluded_agent_labels")
     @classmethod

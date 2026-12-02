@@ -1,8 +1,10 @@
-"""The MCE hubs' part of the composition root: live status and the nodes view.
+"""The MCE hubs' part of the composition root: live status, the nodes view, node types.
 
-Both read the hubs and are built only with one (``CLUSTER_STATUS_ENABLED``,
-or the fake fleet's MCE; ADR-0038, ADR-0041). A KV cluster's create
-(ADR-0069) reads a seed's InfraEnvs through live status while it is on.
+Live status and the nodes view read the hubs and are built only with one
+(``CLUSTER_STATUS_ENABLED``, or the fake fleet's MCE; ADR-0038, ADR-0041). A
+KV cluster's create (ADR-0069) reads a seed's InfraEnvs through live status
+while it is on. Node types are always built: from the hubs through live
+status when it is on, else from the day1 repo (ADR-0072's 2026-12-02 amendment).
 """
 
 from __future__ import annotations
@@ -11,7 +13,9 @@ from typing import Final
 
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_day1.application.clusters import ClusterService
+from wingman_day1.application.node_types import NodeTypeService
 from wingman_day1.application.nodes import NodeService
+from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.status import StatusService
 from wingman_day1.domain.names import HostedClusterNaming
 from wingman_day1.infrastructure.hub.cached import CachedHubApi
@@ -71,3 +75,13 @@ def status_service(
         infraenv_namespace=settings.mce_infraenv_namespace or None,
         infra_envs=infra_envs,
     )
+
+
+def node_type_service(
+    settings: Day1Settings,
+    sites: SiteCatalog,
+    clusters: ClusterService,
+    status: StatusService | None,
+) -> NodeTypeService:
+    """Node types and zones: through ``status`` with a hub, else from the day1 repo."""
+    return NodeTypeService(sites, clusters, status, default_zones=settings.default_zones)
