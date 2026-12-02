@@ -123,6 +123,29 @@ export class ClusterNewPage {
     return this.page.getByRole("option", { name });
   }
 
+  /** Nodepool `index`'s node type picker (ADR-0072). */
+  nodeType(index: number): Locator {
+    return this.page.getByTestId(`infra-env-select-nodepools[${index}].infra_env`);
+  }
+
+  /**
+   * Pick nodepool `index`'s node type by searching for `name`: a listed one,
+   * or, where day1 did not read the MCE, `name` typed (ADR-0072's 2026-12-02 amendment).
+   */
+  async pickNodeType(index: number, name: string) {
+    await this.nodeType(index).click();
+    const search = this.page.getByRole("combobox", { name: /^Search.*node type/ });
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const option = this.option(new RegExp(`^${escaped}(\\s|$)`));
+    // The popup clears its search box as it opens: type again until the name is offered
+    await expect(async () => {
+      await search.fill(name);
+      await expect(option).toBeVisible({ timeout: 500 });
+    }).toPass();
+    await option.click();
+    await expect(search).toHaveCount(0);
+  }
+
   async selectSite(site: string) {
     await this.siteSelect.click();
     await this.option(site).click();

@@ -47,6 +47,14 @@ function optionMatches(option: ComboboxOption, query: string): boolean {
 
 const isSameOption = (a: ComboboxOption, b: ComboboxOption) => a.value === b.value
 
+/** The open list's panel. */
+const popupClassName =
+  "relative isolate z-50 flex max-h-[min(var(--available-height),24rem)] w-(--anchor-width) min-w-56 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+
+/** One choice in the open list. */
+const itemClassName =
+  "relative flex w-full cursor-default items-start rounded-md py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+
 interface ComboboxProps {
   options: readonly ComboboxOption[]
   /** The chosen option's value; `null` or `""` shows the placeholder. */
@@ -67,6 +75,12 @@ interface ComboboxProps {
   "aria-describedby"?: string
   "aria-invalid"?: boolean
   "data-testid"?: string
+  /**
+   * What the search box's text offers when no option has that value: an
+   * option of its own, listed first (a name the list lacks, typed); `null`
+   * offers none. Without it only the options can be chosen.
+   */
+  typed?: (query: string) => ComboboxOption | null
 }
 
 /**
@@ -75,7 +89,8 @@ interface ComboboxProps {
  *
  * Keyboard: Enter, Space or ArrowDown on the trigger opens it with focus in
  * the search box; typing filters and highlights the first match; arrows move;
- * Enter chooses; Escape closes. The trigger is the `combobox` and takes the
+ * Enter chooses; Escape closes. With `typed`, what is typed may be chosen
+ * too. The trigger is the `combobox` and takes the
  * accessible name and test id given here.
  */
 function Combobox({
@@ -88,9 +103,15 @@ function Combobox({
   disabled,
   size = "default",
   className,
+  typed,
   ...triggerProps
 }: ComboboxProps) {
-  const groups = React.useMemo(() => groupOptions(options), [options])
+  const [query, setQuery] = React.useState("")
+  const offered = React.useMemo(() => {
+    const own = typed?.(query.trim()) ?? null
+    return own && !options.some((option) => option.value === own.value) ? [own, ...options] : options
+  }, [typed, query, options])
+  const groups = React.useMemo(() => groupOptions(offered), [offered])
   const selected = React.useMemo(
     () => (value ? (options.find((option) => option.value === value) ?? { value, label: value }) : null),
     [options, value]
@@ -98,13 +119,14 @@ function Combobox({
 
   return (
     <ComboboxPrimitive.Root<ComboboxOption>
-      items={groups ?? options}
+      items={groups ?? offered}
       value={selected}
       onValueChange={(option) => onValueChange(option?.value ?? null)}
       itemToStringLabel={(option) => option.label}
       itemToStringValue={(option) => option.value}
       isItemEqualToValue={isSameOption}
       filter={optionMatches}
+      onInputValueChange={typed ? setQuery : undefined}
       autoHighlight
       disabled={disabled}
     >
@@ -125,7 +147,7 @@ function Combobox({
         <ComboboxPrimitive.Positioner side="bottom" align="start" sideOffset={4} className="isolate z-50">
           <ComboboxPrimitive.Popup
             data-slot="combobox-content"
-            className="relative isolate z-50 flex max-h-[min(var(--available-height),24rem)] w-(--anchor-width) min-w-56 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+            className={popupClassName}
           >
             <div className="flex shrink-0 items-center gap-2 border-b px-3">
               <SearchIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
@@ -168,7 +190,7 @@ function ComboboxItem({ option }: { option: ComboboxOption }) {
       value={option}
       disabled={option.disabled}
       data-slot="combobox-item"
-      className="relative flex w-full cursor-default items-start rounded-md py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+      className={itemClassName}
     >
       <span className="min-w-0 flex-1">
         <span className="block wrap-anywhere">{option.label}</span>

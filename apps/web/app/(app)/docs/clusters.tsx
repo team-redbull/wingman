@@ -72,9 +72,14 @@ export function ClustersSection() {
           flavor&apos;s preset, else 2), a zone may have 0 and keeps its NodePool, and the nodepool needs one replica
           at least. The NodePools are named <InlineCode>{"<node type>-<zone>[-<suffix>]"}</InlineCode>, and each
           labels its Nodes with its own zone (<InlineCode>topology.kubernetes.io/zone</InlineCode>, the naming
-          convention&apos;s; Wingman writes it, so leave it out of the node labels). Without the
-          MCE&apos;s list you type the node type and its zone as one name (<InlineCode>r760-mtl-az1</InlineCode>): one
-          NodePool, in that zone. Where your operator turns it on, a nodepool may also{" "}
+          convention&apos;s; Wingman writes it, so leave it out of the node labels). Where this deployment does not
+          read the MCE (live status off, or the MCE could not be read), the list is the node types its clusters already
+          use, and you may type another (<InlineCode>c200-mtl</InlineCode>): either way the nodepool gets a NodePool in
+          every zone of the site (<InlineCode>az1</InlineCode> to <InlineCode>az3</InlineCode> unless your operator says
+          otherwise), each on InfraEnv <InlineCode>{"<node type>-<zone>"}</InlineCode> and marked{" "}
+          <strong>not checked on the MCE</strong>; the review lists those InfraEnvs, since a NodePool on one the MCE does
+          not have waits for servers forever (set a zone it lacks to 0). A name off the naming convention
+          (<InlineCode>dell-r660-…</InlineCode>, or a node type with its zone) is one NodePool on that InfraEnv. Where your operator turns it on, a nodepool may also{" "}
           <strong>draw from</strong> other node types or zones: its own still names its NodePool, and a new node takes the first free server of any of them; Wingman
           counts its free servers over all of them, and never one server twice. Where the specs project&apos;s
           template writes it, each nodepool has a <strong>Scale-down policy</strong>: which nodes leave first when it

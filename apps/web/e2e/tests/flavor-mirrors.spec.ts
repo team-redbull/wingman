@@ -294,7 +294,7 @@ async function openCreate(page: Page, flavorName: string): Promise<{ form: Clust
   await form.templateInput("1234").fill("1234");
   await form.templateInput("56").fill("56");
   await form.templateInput("7").fill("7");
-  await page.getByPlaceholder("e.g. dell-r660-site1-128c-1024gb-5tb").fill("dell-r660-site1-128c-1024gb-5tb");
+  await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
   return { form, previews };
 }
 

@@ -2,14 +2,14 @@
  * Creating a cluster from a flavor (docs/notes/2026-11-12-create-from-flavor-api.md,
  * ADR-0040): the name day1 suggests and the person's override, the
  * one-letter sequence, a flavor's nodepool ratio sized by one number, and
- * the InfraEnv field with live status off. Every API is mocked.
+ * the node type picker with live status off. Every API is mocked.
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { injectAdminAuth, mockDashboardApis } from "../fixtures/api-handlers";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterPreview, CreateClusterRequest, Mce, NameSuggestion, SpecEntry, TemplateField } from "../../types";
-import { INFRA_ENVS } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS } from "../fixtures/node-types";
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
@@ -99,16 +99,8 @@ async function setup(page: Page): Promise<Calls> {
   await page.route("**/api/day1/specs/template/schema", (r) => json(r, SCHEMA));
   await page.route("**/api/day1/sites", (r) => json(r, ["site1"]));
   await page.route(/\/api\/day1\/mces(\?.*)?$/, (r) => json(r, MCES));
-  await page.route(INFRA_ENVS, (r) =>
-    json(
-      r,
-      {
-        type: "/problems/feature-disabled", title: "Feature Disabled", status: 501, code: "FEATURE_DISABLED",
-        detail: "Live cluster status is disabled", instance: "/api/day1/mces/x/infraenvs", request_id: "req_1", details: {},
-      },
-      501
-    )
-  );
+  // Live status off: day1 answers the node types from its repo (ADR-0072's 2026-12-02 amendment)
+  await page.route(INFRA_ENVS, (r) => fulfillStatusOff(r));
   await page.route("**/api/day2/addons", (r) => json(r, []));
   await page.route("**/api/day1/clusters/name-suggestion**", (r) => {
     const params = new URL(r.request().url()).searchParams;
@@ -131,7 +123,6 @@ async function setup(page: Page): Promise<Calls> {
   return calls;
 }
 
-const infraEnvs = (page: Page) => page.getByPlaceholder("e.g. dell-r660-site1-128c-1024gb-5tb");
 
 async function fillOwners(form: ClusterNewPage) {
   await form.templateInput("1234").fill("1234");
@@ -169,7 +160,7 @@ test.describe("Create from a flavor: the suggested name", () => {
     await expect(page.getByTestId("name-suggested")).toHaveCount(0);
     await expect(page.getByTestId("use-suggested-name")).toContainText("ocp4-prod-rcs-site1-b");
     await fillOwners(form);
-    await infraEnvs(page).fill("dell-r660-site1-128c-1024gb-5tb");
+    await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     expect(calls.previews[0].name).toBe("ocp4-prod-rcs-site1-d");
@@ -216,7 +207,7 @@ test.describe("Create from a flavor: the nodepool ratio", () => {
     await size.fill("3");
 
     await fillOwners(form);
-    for (const [i, zone] of ["zone-a", "zone-b", "zone-c"].entries()) await infraEnvs(page).nth(i).fill(zone);
+    for (const [i, zone] of ["zone-a", "zone-b", "zone-c"].entries()) await form.pickNodeType(i, zone);
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     const pools = calls.previews[0].variables.nodepools as { infra_env: string; replicas: unknown }[];
@@ -237,16 +228,16 @@ test.describe("Create from a flavor: the nodepool ratio", () => {
   });
 });
 
-test.describe("Create from a flavor: InfraEnvs", () => {
-  test("with live status off each InfraEnv is typed, and the form says why", async ({ page }) => {
+test.describe("Create from a flavor: node types", () => {
+  test("with live status off the node type is picked or typed, and the form says why", async ({ page }) => {
     await setup(page);
     const form = new ClusterNewPage(page);
     await form.goto();
     await form.chooseSpec("rcs");
-    await expect(page.getByTestId("infraenv-off")).toHaveCount(0);
+    await expect(page.getByTestId("node-types-source")).toHaveCount(0);
     await form.place({ site: "site1", env: "prod", version: "4.16.27" });
     await expect(form.placementPickName).toHaveText("ocp4-prod-mce-site1-a");
-    await expect(page.getByTestId("infraenv-off")).toContainText("live status is off");
-    await expect(infraEnvs(page)).toBeEditable();
+    await expect(page.getByTestId("node-types-source")).toContainText("live status is off");
+    await expect(form.nodeType(0)).toBeEnabled();
   });
 });

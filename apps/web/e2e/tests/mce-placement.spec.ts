@@ -15,7 +15,7 @@ import type {
   ClusterPreview, CreateClusterRequest, Mce, NameSuggestion, Placement, PlacementCandidate, PlacementCheck, PlacementNeed,
   PlacementServerPool, SpecEntry, TemplateField,
 } from "../../types";
-import { INFRA_ENVS } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS } from "../fixtures/node-types";
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
@@ -237,7 +237,7 @@ async function setup(
   await page.route(/\/api\/day1\/mces(\?.*)?$/, (r) => json(r, MCES));
   await page.route(INFRA_ENVS, (r) => {
     calls.infraEnvMces.push(decodeURIComponent(new URL(r.request().url()).pathname.split("/")[4]));
-    return fulfillProblem(r, 501, "FEATURE_DISABLED", "Live cluster status is disabled");
+    return fulfillStatusOff(r);
   });
   await page.route("**/api/day2/addons", (r) => json(r, []));
   await page.route("**/api/day1/placement**", (r) => {
@@ -261,8 +261,8 @@ async function setup(
   return calls;
 }
 
-/** Spec rcs, site1, prod, 4.18.22; then the owner numbers (mador 7) and the nodepool. */
-async function fillForm(form: ClusterNewPage) {
+/** Spec rcs, site1, prod, 4.18.22; then the owner numbers (mador 7) and, once an MCE is `placed`, the node type. */
+async function fillForm(form: ClusterNewPage, placed = true) {
   await form.goto();
   await form.chooseSpec("rcs");
   await form.selectSite("site1");
@@ -271,7 +271,7 @@ async function fillForm(form: ClusterNewPage) {
   await form.templateInput("1234").fill("1234");
   await form.templateInput("56").fill("56");
   await form.templateInput("7").fill("7");
-  await form.page.getByPlaceholder("e.g. dell-r660-site1-128c-1024gb-5tb").fill("dell-r660-site1-128c-1024gb-5tb");
+  if (placed) await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
 }
 
 const lastPlacement = (calls: Calls) => calls.placements.at(-1)!;
@@ -495,7 +495,7 @@ test.describe("MCE placement: Wingman's pick", () => {
     expect(lastPlacement(calls).getAll("need")).toEqual([""]);
     await expect(form.candidate(B).getByTestId("placement-server-pools")).toHaveCount(0);
 
-    await page.getByPlaceholder(`e.g. ${DELL}`).fill(DELL);
+    await form.pickNodeType(0, DELL);
     await expect.poll(() => lastPlacement(calls).getAll("need")).toEqual([`${DELL}:2`]);
     await expect(page.getByTestId("placement-needs")).toContainText(`2 × ${DELL}`);
 
@@ -509,10 +509,6 @@ test.describe("MCE placement: Wingman's pick", () => {
     expect(calls.placements.some((q) => q.getAll("need").includes(`${DELL}:0`))).toBe(false);
     expect(lastPlacement(calls).toString()).toContain(`need=${DELL}%3A3`);
     await expect(page.getByTestId("placement-needs")).toContainText(`3 × ${DELL}`);
-
-    // An InfraEnv that is not a Kubernetes name is not a need until it is one
-    await page.getByPlaceholder(`e.g. ${DELL}`).fill("Dell R660");
-    await expect(page.getByTestId("placement-no-needs")).toBeVisible();
   });
 
   test("no MCE that passes: the panel says why and Review is refused", async ({ page }) => {
@@ -529,7 +525,7 @@ test.describe("MCE placement: Wingman's pick", () => {
       },
     });
     const form = new ClusterNewPage(page);
-    await fillForm(form);
+    await fillForm(form, false);
 
     await expect(page.getByTestId("placement-none")).toContainText("No prod MCE on site1 can take this cluster");
     await expect(page.getByTestId("placement-none")).toContainText("No prod MCE at site1 passes every check.");
@@ -784,7 +780,7 @@ test.describe("MCE placement: always", () => {
       return json(r, placement(query));
     });
     const form = new ClusterNewPage(page);
-    await fillForm(form);
+    await fillForm(form, false);
 
     const error = page.getByTestId("placement-error");
     await expect(error.getByRole("alert")).toContainText("Wingman could not pick the MCE");

@@ -13,7 +13,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { injectAdminAuth, mockDashboardApis, mockMachineConfigsWithGeneric } from "../fixtures/api-handlers";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterPreview, CreateClusterRequest, Mce, Problem, SpecEntry, TemplateField } from "../../types";
-import { INFRA_ENVS } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS } from "../fixtures/node-types";
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
@@ -125,9 +125,8 @@ async function setup(page: Page, { preview }: { preview?: (route: Route) => Prom
   await page.route("**/api/day1/specs/template/schema", (r) => json(r, SCHEMA));
   await page.route("**/api/day1/sites", (r) => json(r, ["site1"]));
   await page.route(/\/api\/day1\/mces(\?.*)?$/, (r) => json(r, MCES));
-  await page.route(INFRA_ENVS, (r) =>
-    json(r, { ...problem("Live cluster status is disabled", []), status: 501, code: "FEATURE_DISABLED" }, 501)
-  );
+  // Live status off: day1 answers the node types from its repo (ADR-0072's 2026-12-02 amendment)
+  await page.route(INFRA_ENVS, (r) => fulfillStatusOff(r));
   await page.route("**/api/day2/addons", (r) => json(r, []));
   await page.route("**/api/day1/clusters/preview", (r) => {
     previews.push(r.request().postDataJSON());
@@ -140,7 +139,6 @@ const field = (page: Page, path: string) => page.locator(`[data-field-path="${pa
 const configs = (page: Page, nodepool: number) => page.getByTestId(`nodepool-${nodepool}-configs`);
 const hardware = (page: Page, nodepool: number, entry: number) =>
   page.getByRole("combobox", { name: `Nodepool ${nodepool + 1} configs: entry ${entry + 1} hardware type` });
-const infraEnvs = (page: Page) => page.getByPlaceholder("e.g. dell-r660-site1-128c-1024gb-5tb");
 
 /** The nodepool defaults (`nodepool-defaults.yaml` on the fixtures, `mockMachineConfigs`). */
 const DEFAULTS = ["nm-conf", "workers-chrony-configuration", "nic-ring-buffer"];
@@ -191,7 +189,7 @@ test.describe("Create form: a flavor's locks and presets", () => {
     await expect(locked.getByRole("button")).toHaveCount(0);
 
     await form.templateInput("7").fill("7");
-    await infraEnvs(page).first().fill("dell-r660-site1-128c-1024gb-5tb");
+    await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
 
@@ -217,7 +215,7 @@ test.describe("Create form: a flavor's locks and presets", () => {
     await form.templateInput("1234").fill("4321");
     await replicas.getByRole("textbox").fill("3");
     await form.templateInput("7").fill("7");
-    await infraEnvs(page).first().fill("dell-r660-site1-128c-1024gb-5tb");
+    await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
 
@@ -250,8 +248,8 @@ test.describe("Create form: a flavor's locks and presets", () => {
     await form.templateInput("1234").fill("1234");
     await form.templateInput("56").fill("56");
     await form.templateInput("7").fill("7");
-    await infraEnvs(page).nth(0).fill("dell-r660-site1-128c-1024gb-5tb");
-    await infraEnvs(page).nth(1).fill("cisco-c240-site1-64c-512gb-20tb");
+    await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
+    await form.pickNodeType(1, "cisco-c240-site1-64c-512gb-20tb");
     await form.review();
     await expect(form.formProblems).toContainText("Nodepool 2 › Configs › nm-conf: Choose the hardware type (cisco, dell, dell-data)");
     expect(previews).toHaveLength(0);
@@ -299,8 +297,8 @@ test.describe("Create form: a flavor's locks and presets", () => {
     await form.templateInput("1234").fill("1234");
     await form.templateInput("56").fill("56");
     await form.templateInput("7").fill("7");
-    await infraEnvs(page).nth(0).fill("dell-r660-site1-128c-1024gb-5tb");
-    await infraEnvs(page).nth(1).fill("dell-r760-site1-64c-512gb-20tb");
+    await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
+    await form.pickNodeType(1, "dell-r760-site1-64c-512gb-20tb");
     await pickHardware(page, 0, 0, "dell");
     await pickHardware(page, 1, 0, "dell-data");
     await form.review();
@@ -342,8 +340,8 @@ test.describe("Create form: the generic network config (ADR-0027, 2026-11-12)", 
     await form.templateInput("1234").fill("1234");
     await form.templateInput("56").fill("56");
     await form.templateInput("7").fill("7");
-    await infraEnvs(page).nth(0).fill("dell-r660-site1-128c-1024gb-5tb");
-    await infraEnvs(page).nth(1).fill("dell-r760-site1-64c-512gb-20tb");
+    await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
+    await form.pickNodeType(1, "dell-r760-site1-64c-512gb-20tb");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
 
@@ -409,8 +407,8 @@ test.describe("Create form: owners and day1's problems", () => {
     await form.templateInput("1234").fill("1234");
     await form.templateInput("56").fill("56");
     await form.templateInput("7").fill("7");
-    await infraEnvs(page).nth(0).fill("dell-r660-site1-128c-1024gb-5tb");
-    await infraEnvs(page).nth(1).fill("dell-r760-site1-64c-512gb-20tb");
+    await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
+    await form.pickNodeType(1, "dell-r760-site1-64c-512gb-20tb");
     await pickHardware(page, 0, 0, "dell");
     await pickHardware(page, 1, 0, "dell");
     await form.review();

@@ -10,7 +10,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { injectAdminAuth, mockDashboardApis } from "../fixtures/api-handlers";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterPreview, Mce, ProvisionRun, SpecEntry, TemplateField } from "../../types";
-import { INFRA_ENVS } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS } from "../fixtures/node-types";
 
 const NAME = "ocp4-prod-rcs-site1-a";
 const WORKFLOW_ID = `provision-cluster-${NAME}`;
@@ -86,9 +86,7 @@ async function setup(page: Page) {
   await page.route("**/api/day1/specs/template/schema", (r) => json(r, SCHEMA));
   await page.route("**/api/day1/sites", (r) => json(r, ["site1"]));
   await page.route(/\/api\/day1\/mces(\?.*)?$/, (r) => json(r, MCES));
-  await page.route(INFRA_ENVS, (r) =>
-    json(r, problem(501, "FEATURE_DISABLED", "Live cluster status is disabled"), 501)
-  );
+  await page.route(INFRA_ENVS, (r) => fulfillStatusOff(r));
   await page.route("**/api/day2/addons", (r) => json(r, []));
   await page.route("**/api/day1/clusters/name-suggestion**", (r) =>
     json(r, { name: NAME, env: "prod", short_name: "rcs", sequence: "a", problems: [] })
@@ -108,7 +106,7 @@ async function review(page: Page) {
   await form.templateInput("1234").fill("1234");
   await form.templateInput("56").fill("56");
   await form.templateInput("7").fill("7");
-  await page.getByPlaceholder("e.g. dell-r660-site1-128c-1024gb-5tb").fill("dell-r660-site1-128c-1024gb-5tb");
+  await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
   await form.review();
   await expect(form.reviewDialog).toBeVisible();
   return form.reviewDialog;

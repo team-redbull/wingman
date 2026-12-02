@@ -34,11 +34,16 @@ export interface OpenShiftVersions {
   problems: string[];
 }
 
+/** Where day1 read a node type: the MCE's InfraEnvs live, or inferred from the day1 repo (ADR-0072, 2026-12-02). */
+export type NodeTypeSource = "hub" | "day1";
+
 /** One zone of a node type on an MCE: the InfraEnv that serves it (ADR-0072). */
 export interface NodeTypeZone {
   /** The InfraEnv's `topology.kubernetes.io/zone` label, else its name's zone; `null`: unnamed. */
   zone: string | null;
   infra_env: string;
+  /** Seen on the MCE's hub; `false` when inferred from the day1 repo (`<node type>-<zone>`). */
+  confirmed: boolean;
 }
 
 /** `GET /api/day1/mces/{mce}/node-types`: a node type (`r760-mtl`), InfraEnvs that differ only by zone. */
@@ -46,4 +51,31 @@ export interface NodeType {
   name: string;
   /** In zone order. */
   zones: NodeTypeZone[];
+  source: NodeTypeSource;
+}
+
+/** A zone of an MCE's site: whether its hub serves it, and what shows it (`seed …`, `DAY1_DEFAULT_ZONES`, …). */
+export interface MceZone {
+  zone: string;
+  confirmed: boolean;
+  seen_in: string[];
+}
+
+/** `GET /api/day1/mces/{mce}/zones`: the zones a node type is spread over on the MCE, and why the hub was not read. */
+export interface MceZones {
+  mce: string;
+  site: string | null;
+  source: NodeTypeSource;
+  /** Why the MCE was not read: live status is off, or its hub failed; `null` when it was. */
+  unread: "status-off" | "hub-unreadable" | null;
+  detail: string | null;
+  zones: MceZone[];
+}
+
+/** `GET /api/day1/node-types`: a node type some Customer MCE has, and which (the flavor editor's suggestions). */
+export interface FleetNodeType {
+  name: string;
+  mces: string[];
+  /** Seen on an MCE's hub; `false` when only the day1 repo's cluster files name it. */
+  confirmed: boolean;
 }

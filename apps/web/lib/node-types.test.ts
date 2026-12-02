@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { NodeType } from "@/types";
 import {
-  describeNodeType, infraEnvsOf, nodeTypeFor, nodeTypeOf, parseInfraEnvName, placedLabel, sizeLabel, splitInfraEnv, zoneLabel, zoneOf,
+  describeNodeType, infraEnvName, infraEnvsOf, isNodeTypeName, nodeTypeFor, nodeTypeOf, parseInfraEnvName, placedLabel, sizeLabel, splitInfraEnv, zoneLabel, zoneOf,
 } from "./node-types";
 
 const LEGACY = "dell-r660-site1-128c-1024gb-5tb";
 const R760: NodeType = {
   name: "r760-mtl",
   zones: [
-    { zone: "az1", infra_env: "r760-mtl-az1" },
-    { zone: "az2", infra_env: "r760-mtl-az2" },
+    { zone: "az1", infra_env: "r760-mtl-az1", confirmed: true },
+    { zone: "az2", infra_env: "r760-mtl-az2", confirmed: true },
   ],
+  source: "hub",
 };
-const OLD: NodeType = { name: LEGACY, zones: [{ zone: "az3", infra_env: LEGACY }] };
+const OLD: NodeType = { name: LEGACY, zones: [{ zone: "az3", infra_env: LEGACY, confirmed: true }], source: "hub" };
 
 describe("an InfraEnv's name", () => {
   it("is read as flavor, size and zone under the platform's convention", () => {
@@ -58,9 +59,9 @@ describe("a node type", () => {
     expect(sizeLabel("mtl")).toBe("bare metal");
     expect(sizeLabel("kv32")).toBe("VM · 32 vCPU");
     expect(describeNodeType(R760)).toBe("bare metal · az1 · az2");
-    expect(describeNodeType({ name: "c200-kv32", zones: [{ zone: "az1", infra_env: "c200-kv32-az1" }] })).toBe("VM · 32 vCPU · az1");
+    expect(describeNodeType({ name: "c200-kv32", zones: [{ zone: "az1", infra_env: "c200-kv32-az1", confirmed: true }], source: "hub" })).toBe("VM · 32 vCPU · az1");
     expect(describeNodeType(OLD)).toBe("az3");
-    expect(describeNodeType({ name: LEGACY, zones: [{ zone: null, infra_env: LEGACY }] })).toBeUndefined();
+    expect(describeNodeType({ name: LEGACY, zones: [{ zone: null, infra_env: LEGACY, confirmed: true }], source: "hub" })).toBeUndefined();
   });
 
   it("gives a zone from the hub when it lists the InfraEnv, else from the name", () => {
@@ -68,5 +69,13 @@ describe("a node type", () => {
     expect(zoneOf(LEGACY)).toBeNull();
     expect(zoneOf("r760-mtl-az4", [R760])).toBe("az4");
     expect(infraEnvsOf([OLD, R760])).toEqual([LEGACY, "r760-mtl-az1", "r760-mtl-az2"]);
+  });
+});
+
+describe("a node type's own name (ADR-0072's 2026-12-02 amendment)", () => {
+  it("follows the convention's grammar without the zone", () => {
+    for (const name of ["c200-mtl", "c200-kv2", "c200n-kv32"]) expect(isNodeTypeName(name)).toBe(true);
+    for (const name of ["c200-mtl-az1", LEGACY, "c200-kv0", "C200-mtl", "c200"]) expect(isNodeTypeName(name)).toBe(false);
+    expect(infraEnvName("c200-kv2", "az3")).toBe("c200-kv2-az3");
   });
 });

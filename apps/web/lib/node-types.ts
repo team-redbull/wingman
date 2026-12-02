@@ -27,6 +27,15 @@ export interface InfraEnvName {
 /** The convention's grammar exactly, as the platform's workflows parse it: a flavor starts with a letter and carries its variant letter, a VM's vCPUs are positive, a zone is `az<n>`. */
 const CONVENTION = /^([a-z][0-9a-z]*)-(mtl|kv[1-9][0-9]*)-(az[1-9][0-9]*)$/;
 
+/** A node type of the convention: an InfraEnv's name without its zone (`c200-kv2`, `c220-mtl`). */
+const NODE_TYPE = /^[a-z][0-9a-z]*-(mtl|kv[1-9][0-9]*)$/;
+
+/** Whether `name` is a node type of the convention, which a cluster spreads over its MCE's zones. */
+export const isNodeTypeName = (name: string): boolean => NODE_TYPE.test(name);
+
+/** The convention's InfraEnv of a node type in a zone: `c200-kv2` in `az1` is `c200-kv2-az1`. */
+export const infraEnvName = (nodeType: string, zone: string): string => `${nodeType}-${zone}`;
+
 /** `c200-kv32-az2` as its flavor, size and zone; `null` for a name off the convention (`dell-r660-site1-128c-1024gb-5tb`). */
 export function parseInfraEnvName(name: string): InfraEnvName | null {
   const match = CONVENTION.exec(name);

@@ -191,8 +191,9 @@ maxConcurrentControlPlanes: 1`}
   - infraEnvName: {{ np.infra_env }}   # picked from the dropdown`}
           </CodeBlock>
           <p>
-            It needs live status to be on and the MCE to have a hub token configured. Otherwise the field is plain
-            text, a node type and its zone as one name; if listing fails, the form says why and you type them.
+            With live status on (and a hub token for the MCE) the dropdown is the MCE&apos;s own list. Otherwise, or when the MCE cannot be read, it is the node types the MCE&apos;s cluster files use, and takes a typed one too: each is spread over the site&apos;s zones (those its seeds, KV clusters and InfraEnv names show, plus <InlineCode>DAY1_DEFAULT_ZONES</InlineCode>,{" "}
+            <InlineCode>az1,az2,az3</InlineCode> by default), each zone on InfraEnv <InlineCode>{"<node type>-<zone>"}</InlineCode>, marked not checked on the MCE, and the review
+            lists those InfraEnvs before Create. A name off the convention is one NodePool on that InfraEnv.
           </p>
           <Callout type="tip" title="Which namespace is listed">
             By default, InfraEnvs are listed across the whole hub. The day1 service&apos;s{" "}
