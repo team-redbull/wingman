@@ -1,0 +1,106 @@
+From c70e069aaf6cecb5cda6a58c2ad4c85c9a5b151a Mon Sep 17 00:00:00 2001
+From: Roi Blum <roiblum05@gmail.com>
+Date: Wed, 2 Dec 2026 12:00:00 +0200
+Subject: [PATCH 3/3] feat: take only Agents carrying a label into a NodePool
+ (matchAgentLabels)
+
+An entry's matchAgentLabels are Agent labels its NodePool's Agents must also
+carry: each <key>: <value> joins the agentLabelSelector's matchLabels after
+the InfraEnv's label, which stays the chart's. An empty or missing map adds
+nothing; with excludeAgentLabels both make one selector.
+
+Wingman writes topology.kubernetes.io/zone: <zone> on each zone's NodePool
+of an InfraEnv named per hardware type, so several zones' NodePools draw from
+one InfraEnv, each only its zone's Agents (its ADR-0073, behind
+DAY1_ZONE_LABEL_SPLIT). herzi accepts no matchLabels key but the InfraEnv's
+yet: such a selector blocks its ordering for that InfraEnv.
+
+On an InPlace NodePool (the default) the change touches no running node; on
+a Replace NodePool it replaces every node. Without the key the render is
+unchanged: the golden parity tests pass.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ README.md                         |  1 +
+ templates/nodepool.yaml           |  6 +++++-
+ tests/test_nodepool_entry_keys.py | 24 +++++++++++++++++++++++-
+ 3 files changed, 29 insertions(+), 2 deletions(-)
+
+diff --git a/README.md b/README.md
+index bcd9ce4..857236b 100644
+--- a/README.md
++++ b/README.md
+@@ -258,6 +258,7 @@ lists them):
+ | `services` | the GitLab branches (`serviceType`) | unset: LoadBalancer API, Routes, which is also HyperShift's KubeVirt default |
+ | `pausedUntil` | unset | the upgrade workflow's abort writes `"true"`: HostedCluster and every NodePool |
+ | `nodepool[].storageClass` | unset | the KubeVirt root volume's storage class |
++| `nodepool[].matchAgentLabels` | none | Agent labels the NodePool's Agents must also carry, beside its InfraEnv's: each `<key>: <value>` joins its `agentLabelSelector.matchLabels` after the InfraEnv's label, which stays the chart's (never repeat it here). Wingman writes `topology.kubernetes.io/zone: <zone>` for each zone's NodePool on an InfraEnv shared by several zones, so it takes only that zone's Agents |
+ | `nodepool[].excludeAgentLabels` | none | Agent label keys the NodePool never takes an Agent with: its `agentLabelSelector` keeps `matchLabels` and gains `matchExpressions`, one `{key: <label>, operator: DoesNotExist}` for each. herzi's collector of used Agents labels them, so a freed used Agent is not bound again before it is deleted |
+ | `nodepool[].annotations` | none | written onto the NodePool's `metadata.annotations` as given (`toYaml`), after the chart's own `argocd.argoproj.io/sync-wave`; values must be strings, and an entry does not set the sync-wave. The workflows' update-nodepool reads `redbull.io/scale-down-policy` (`fewest-pods`, `least-requested`, `least-utilized`) from it |
+ 
+diff --git a/templates/nodepool.yaml b/templates/nodepool.yaml
+index c9129b9..16468ea 100644
+--- a/templates/nodepool.yaml
++++ b/templates/nodepool.yaml
+@@ -7,7 +7,8 @@
+        MCE's own pod network, so no additionalNetworks / attachDefaultNetwork
+        unless a nodepool sets them. Also fixed: a tuningConfig rendered the key
+        twice. A nodepool's annotations reach its NodePool, as written, and a
+-       nodepool may keep out Agents carrying a label (excludeAgentLabels). */}}
++       nodepool may keep out Agents carrying a label (excludeAgentLabels), or
++       take only those carrying labels (matchAgentLabels), its InfraEnv's too. */}}
+ {{- if include "hc.enabled" . }}
+ {{- $clusterName := include "hc.clusterName" . }}
+ {{- $platform := .Values.platform | default "" }}
+@@ -122,6 +123,9 @@ spec:
+       agentLabelSelector:
+         matchLabels:
+           {{ $selector.nodeLabelKey | default "infraenvs.agent-install.openshift.io" }}: {{ $infraEnv }}
++          {{- range $key, $value := .matchAgentLabels }}
++          {{ $key }}: "{{ $value }}"
++          {{- end }}
+         {{- with .excludeAgentLabels }}
+         matchExpressions:
+           {{- range . }}
+diff --git a/tests/test_nodepool_entry_keys.py b/tests/test_nodepool_entry_keys.py
+index 6339fe9..1232c5c 100644
+--- a/tests/test_nodepool_entry_keys.py
++++ b/tests/test_nodepool_entry_keys.py
+@@ -2,7 +2,8 @@
+ 
+ An entry's annotations reach the NodePool as written, after the chart's own
+ sync-wave. An entry's excludeAgentLabels add one DoesNotExist requirement each
+-beside the InfraEnv's matchLabels. Without the keys every cluster file renders
++beside the InfraEnv's matchLabels, and its matchAgentLabels join those
++matchLabels after the InfraEnv's. Without the keys every cluster file renders
+ exactly as before: the golden parity tests hold that.
+ 
+ Requirements: helm CLI on PATH (module-level skip marker).
+@@ -70,3 +71,24 @@ def test_excluded_labels_add_one_does_not_exist_each_beside_the_infraenv(tmp_pat
+ 
+ def test_an_empty_list_excludes_nothing(tmp_path):
+     assert _selector(_nodepool(tmp_path, excludeAgentLabels=[])) == {"matchLabels": {LABEL: "dell-r660-128c-1024gb"}}
++
++
++def test_matched_labels_join_the_infraenvs_in_match_labels(tmp_path):
++    nodepool = _nodepool(tmp_path, matchAgentLabels={"topology.kubernetes.io/zone": "az1"})
++    assert _selector(nodepool) == {
++        "matchLabels": {LABEL: "dell-r660-128c-1024gb", "topology.kubernetes.io/zone": "az1"},
++    }
++
++
++def test_matched_and_excluded_labels_make_one_selector(tmp_path):
++    nodepool = _nodepool(
++        tmp_path, matchAgentLabels={"topology.kubernetes.io/zone": "az2"}, excludeAgentLabels=["example.com/used"]
++    )
++    assert _selector(nodepool) == {
++        "matchLabels": {LABEL: "dell-r660-128c-1024gb", "topology.kubernetes.io/zone": "az2"},
++        "matchExpressions": [{"key": "example.com/used", "operator": "DoesNotExist"}],
++    }
++
++
++def test_an_empty_map_matches_nothing_more(tmp_path):
++    assert _selector(_nodepool(tmp_path, matchAgentLabels={})) == {"matchLabels": {LABEL: "dell-r660-128c-1024gb"}}
+-- 
+2.54.0 (Apple Git-157)
+

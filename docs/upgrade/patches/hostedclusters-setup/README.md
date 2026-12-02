@@ -1,6 +1,6 @@
 # hostedclusters-setup chart patches
 
-Two keys of a nodepool entry that Wingman writes and the hostedclusters-setup
+Three keys of a nodepool entry that Wingman writes and the hostedclusters-setup
 chart's `main` does not render yet. The change the chart's owner approved, as
 `git format-patch` output on the public GitHub port of the chart
 (team-redbull/helm-charts-hostedclusters-setup, `main` at `1820ce0`), with
@@ -12,10 +12,27 @@ a separate package, not from these files.
 |---|---|---|---|
 | `0001-feat-a-nodepool-s-annotations-…` | `nodepool[].annotations` | The map onto the NodePool's `metadata.annotations`, as written (`toYaml`), after the chart's own `argocd.argoproj.io/sync-wave: "4"` | A NodePool's scale-down policy ([3.48-to-3.49.md](../../3.48-to-3.49.md) step 4, ADR-0062) |
 | `0002-feat-keep-Agents-carrying-a-label-…` | `nodepool[].excludeAgentLabels` | `matchLabels` with the InfraEnv as before, then `matchExpressions` with one `{key: <label>, operator: DoesNotExist}` per key | Excluded Agent labels, herzi's collector of used Agents ([3.48-to-3.49.md](../../3.48-to-3.49.md) step 9, ADR-0065) |
+| `0003-feat-take-only-Agents-carrying-a-label-…` | `nodepool[].matchAgentLabels` | Each `<key>: <value>` into `matchLabels` after the InfraEnv's label (`"<value>"` quoted, as `nodeLabels`); with 0002's key, both in one selector | A node type split by its Agents' zone labels: each zone's NodePool on a shared InfraEnv takes only `topology.kubernetes.io/zone: <zone>` Agents ([3.73-to-3.74.md](../../3.73-to-3.74.md), ADR-0073) |
 
 Without the keys, every cluster file renders byte for byte as before. On an
 `InPlace` NodePool (the default) a changed selector touches no running node;
 on a `Replace` NodePool it replaces every node.
+
+0003 was made on 0001 and 0002 the same way and is `git am` input like them;
+its tests extend `tests/test_nodepool_entry_keys.py`, and the chart's 170
+tests (the golden parity ones included) pass with all three. Wingman's
+`tests/repo/test_hostedclusters_setup_patches.py` applies the three to the
+port's `main` and checks that every fixture cluster file renders byte for
+byte as on `main` and that a zone's NodePool selects its InfraEnv and its
+zone: `WINGMAN_TEST_CHART_DIR=<a checkout at 1820ce0> uv run pytest
+tests/repo/test_hostedclusters_setup_patches.py` (skipped without it).
+
+**herzi and 0003.** herzi (`main` and `feat/retire-used-servers`) accepts a
+NodePool only when its `matchLabels` are the InfraEnv's label alone: a
+`matchAgentLabels` key makes it report `<namespace>/<NodePool>: selector must
+be only the InfraEnv label` and block its ordering for that whole InfraEnv.
+The chart change is safe to merge (no file carries the key); Wingman writes
+the key only with `DAY1_ZONE_LABEL_SPLIT` on, which waits for herzi.
 
 **2026-11-23: no `additionalInfraEnvNames`.** Until then this folder held
 three patches, the second for a nodepool that draws Agents from several
@@ -68,7 +85,7 @@ second patch renders nothing, and the old third selects the same Agents
    ```bash
    cd <chart repo>
    git checkout -b feat/nodepool-selectors main
-   git am -3 <patches>/0001-*.patch <patches>/0002-*.patch
+   git am -3 <patches>/0001-*.patch <patches>/0002-*.patch <patches>/0003-*.patch
    ```
 
    On a copy that is not the public port, `git am` may stop on a hunk that
@@ -90,8 +107,9 @@ second patch renders nothing, and the old third selects the same Agents
    chart's own tests too: `pytest -q` and `helm lint .`.
 4. **The new shapes.** Copy one cluster file outside the day1 repo (never
    commit it: a file on `main` creates a cluster), give its first nodepool
-   `annotations: {redbull.io/scale-down-policy: fewest-pods}` and its second
-   `excludeAgentLabels: [example.com/used]`, and render it as in step 1 with
+   `annotations: {redbull.io/scale-down-policy: fewest-pods}`, its second
+   `excludeAgentLabels: [example.com/used]` and `matchAgentLabels:
+   {topology.kubernetes.io/zone: az1}`, and render it as in step 1 with
    `--show-only templates/nodepool.yaml`. Expect:
 
    ```yaml
@@ -99,10 +117,11 @@ second patch renders nothing, and the old third selects the same Agents
      annotations:
        argocd.argoproj.io/sync-wave: "4"
        redbull.io/scale-down-policy: fewest-pods
-   # the second: its InfraEnv label as before, then the label kept out
+   # the second: its InfraEnv label as before, its zone, then the label kept out
          agentLabelSelector:
            matchLabels:
              infraenvs.agent-install.openshift.io: <its InfraEnv>
+             topology.kubernetes.io/zone: "az1"
            matchExpressions:
              - key: example.com/used
                operator: DoesNotExist
