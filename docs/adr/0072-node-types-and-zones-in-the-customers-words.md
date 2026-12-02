@@ -430,7 +430,10 @@ and KV clusters named `ocp4-<lc>-kv-<site>-<zone>-<id>`.
    one not in use yet is typed, and the save's check is as before (a DNS label,
    never an InfraEnv of the convention). Under it: "At create, one NodePool per
    zone of the chosen MCE." (off the convention: one NodePool on that InfraEnv).
-   A collapsed nodepool card's line starts with its node type.
+   A collapsed nodepool card's line starts with its node type. *(The text
+   field is superseded by the 2026-12-03 amendment's item 7: a picker of the
+   fleet's node types, the MCEs' and server-scan's; only a node type of the
+   convention may be typed.)*
 
 Rejected: the default zones only when the repo shows none (the first plan):
 the lab's site1 would get one zone; changing `/node-types` to an object: every
@@ -552,6 +555,22 @@ soon as it gives one, per site meanwhile, without another change.
 6. **Placement is unchanged**: the MCE is chosen by site, prod or prep and
    version, as before; the supply is information beside the pick, never its
    rule.
+7. **The flavor editor's node type is a picker of the fleet's list**
+   (supersedes item 5 of the 2026-12-02 amendment's text field with
+   suggestions): `GET /node-types` (the MCEs' InfraEnvs, a hub's or the day1
+   repo's) merged with `GET /node-types/servers` (server-scan's servers by
+   node type and site, every site), one option per node type
+   (`lib/fleet-node-types.ts`), each saying its size in the convention's
+   words, each site's servers and how many herzi could install (and how many
+   need a fix), and the MCEs that have it, "on no MCE yet" for one only
+   server-scan has; when server-scan is not read, one line under the field
+   says why and no option says "0 servers". A node type the fleet lacks may
+   be typed when it follows the convention's node-type grammar
+   (`<flavor>-<mtl|kv<cpu>>`); an off-convention name can only be picked
+   from the list (an older InfraEnv the fleet read lists, `hp-gen11-site1-64c`,
+   still works), and typed it is refused with the reason, as an InfraEnv's
+   name is. A saved value the list lacks is kept and noted, never changed.
+   The flavor holds no replicas (ADR-0040's 2026-12-03 amendment).
 
 Rejected: **the node type chosen first and Wingman picking the MCE by its
 supply** (the user: not the main way; placement stays site, env and
@@ -582,4 +601,8 @@ the dots and their reasons, the footer, the disclosure, every zone at 0),
 `zone-label-split.spec.ts` (the split's rows, spares and dots, its herzi
 line, its NodePools and Agents behind the disclosure) and
 `node-types-from-day1.spec.ts` (spares unknown and the zones not checked
-without live status).
+without live status, the flavor editor's picker); the flavor editor's by
+`lib/fleet-node-types.test.ts` (the merge, the words with and without
+server-scan, what may be typed) and the mocked Playwright
+`flavor-editor.spec.ts` (the picker's options, sites and counts, a typed
+convention node type, a refused off-convention name, an old listed one).

@@ -117,6 +117,15 @@ Decision 1 is superseded:
 4. **No day1 warning** names them: the flavor editor says so and drops them
    on its next save; a file saved outside Wingman keeps them, read as above.
 
+5. **The web.** The flavor editor loads such a flavor without them and says
+   what it had ("This flavor still sets replicas from before 3.75.0: …
+   Saving drops them."); its next save sends no preset replicas, no replicas
+   lock and no `nodepool_ratio`, and the review's diff shows them going. It
+   offers no replicas field, lock or ratio. The flavor page badges an old
+   preset "A starting number from before 3.75.0". The create form asks for
+   no size: each zone's nodes start at the old preset, else the template's 2
+   (ADR-0072's 2026-12-03 amendment).
+
 The "Left for later" items (an existing cluster's size against its ratio,
 drift for replicas off the ratio, ratios on import) are dropped: a cluster's
 size is its own.
@@ -127,3 +136,8 @@ and a ratio never enforced at create), `tests/api/test_create_from_flavor_api.py
 create with other replicas), `tests/api/test_logical_nodepools_api.py` (each
 zone as the person set it under an older locked flavor) and
 `tests/api/test_placement_api.py` (`preset_needs` without a ratio).
+In the web by `components/specs/flavor-editor/model.test.ts` (an old
+flavor's replicas loaded apart and dropped on save) and the mocked
+Playwright `flavor-editor.spec.ts` (no replicas field, lock or ratio; the
+note and the saved body) and `create-from-flavor.spec.ts` (no size, an old
+preset only a starting number).
