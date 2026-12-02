@@ -23,27 +23,26 @@ const R760: NodeType = {
 const G12: NodeType = { name: "g12-mtl", zones: [{ zone: "az1", infra_env: "g12-mtl-az1", confirmed: true }], source: "hub" };
 const TYPES = [G12, R760];
 const CONFIGS = [{ name: "worker-kubeletconfig-reserved" }];
-const free = { fixed: () => false, locked: () => false };
 
 describe("a logical nodepool on the create form", () => {
   it("is picked by node type: its zones start at the nodepool's replicas", () => {
     const pool = chooseNodeType({ infra_env: "old", replicas: 2, zone_replicas: { x: 1 } }, "r760-mtl", TYPES);
     expect(pool).toEqual({ infra_env: "", replicas: 2, node_type: "r760-mtl" });
-    expect(zoneValue(pool, "r760-mtl-az2", false)).toBe(2);
+    expect(zoneValue(pool, "r760-mtl-az2")).toBe(2);
     const set = setZoneReplicas(pool, "r760-mtl-az2", 0);
-    expect(zoneValue(set, "r760-mtl-az2", false)).toBe(0);
-    expect(zoneValue(set, "r760-mtl-az2", true)).toBe(2);
+    expect(zoneValue(set, "r760-mtl-az2")).toBe(0);
+    expect(zoneValue(set, "r760-mtl-az1")).toBe(2); // a zone not set starts at the nodepool's
   });
 
   it("in one zone is that zone's InfraEnv, one NodePool as before", () => {
     expect(chooseNodeType({ replicas: 2 }, "g12-mtl", TYPES)).toEqual({ replicas: 2, node_type: "g12-mtl", infra_env: "g12-mtl-az1" });
-    const sent = zonedRequest({ nodepools: [{ node_type: "g12-mtl", infra_env: "", replicas: 3 }] }, TYPES, free);
+    const sent = zonedRequest({ nodepools: [{ node_type: "g12-mtl", infra_env: "", replicas: 3 }] }, TYPES);
     expect(sent.nodepools).toEqual([{ infra_env: "g12-mtl-az1", replicas: 3 }]);
   });
 
   it("is sent as its config, its node type and every zone's replicas, a zone at 0 included", () => {
     const pool = setZoneReplicas({ node_type: "r760-mtl", infra_env: "", replicas: 2, configs: CONFIGS, name_suffix: "gpu" }, "r760-mtl-az2", 0);
-    const sent = zonedRequest({ owner_anaf: "56", nodepools: [pool, { infra_env: "dell-a", replicas: 1 }] }, TYPES, free);
+    const sent = zonedRequest({ owner_anaf: "56", nodepools: [pool, { infra_env: "dell-a", replicas: 1 }] }, TYPES);
     expect(sent.nodepools).toEqual([
       {
         configs: CONFIGS,
@@ -60,16 +59,16 @@ describe("a logical nodepool on the create form", () => {
     expect(placementNeeds(sent.nodepools)).toEqual(["r760-mtl-az1:2", "r760-mtl-az3:2", "dell-a:1"]);
   });
 
-  it("under a ratio or a lock has the nodepool's replicas in every zone, and a lock sends them", () => {
+  it("takes a flavor's old replicas only as where each zone starts: every zone is set apart", () => {
     const pool = setZoneReplicas({ node_type: "r760-mtl", replicas: 4 }, "r760-mtl-az1", 9);
-    const sent = zonedRequest({ nodepools: [pool] }, TYPES, { fixed: () => true, locked: () => true });
+    const sent = zonedRequest({ nodepools: [pool] }, TYPES);
     expect(sent.nodepools).toEqual([
-      { replicas: 4, node_type: "r760-mtl", zones: R760.zones.map((z) => ({ infra_env: z.infra_env, replicas: 4 })) },
+      { node_type: "r760-mtl", zones: [9, 4, 4].map((replicas, i) => ({ infra_env: R760.zones[i].infra_env, replicas })) },
     ]);
   });
 
   it("is one NodePool without the MCE's list, or on a flavor's older InfraEnv until it is spread", () => {
-    const typed = zonedRequest({ nodepools: [{ node_type: "r760-mtl", infra_env: "r760-mtl-az1", replicas: 2 }] }, null, free);
+    const typed = zonedRequest({ nodepools: [{ node_type: "r760-mtl", infra_env: "r760-mtl-az1", replicas: 2 }] }, null);
     expect(typed.nodepools).toEqual([{ infra_env: "r760-mtl-az1", replicas: 2 }]);
     expect(spreadOverZones({ infra_env: "r760-mtl-az2", replicas: 2 }, TYPES)).toEqual({ infra_env: "", replicas: 2, node_type: "r760-mtl" });
   });
@@ -93,12 +92,12 @@ describe("a logical nodepool on the create form", () => {
         { node_type: "r760-mtl", replicas: 1 },
       ],
     };
-    expect(zoneProblems(form, TYPES, () => false)).toEqual({
+    expect(zoneProblems(form, TYPES)).toEqual({
       0: "This MCE has no node type c200-mtl: pick one it has",
       1: "az3: replicas are a whole number of at least 0",
       2: "Every zone has 0 replicas: give one at least a replica",
     });
-    expect(zoneProblems(form, null, () => false)).toEqual({});
+    expect(zoneProblems(form, null)).toEqual({});
   });
 
   it("stops the review for a zone label the person gives that is not each zone's own", () => {
@@ -110,7 +109,7 @@ describe("a logical nodepool on the create form", () => {
         { infra_env: "dell-a", replicas: 1, node_labels: { [zone]: "east" } },
       ],
     };
-    expect(zoneProblems(form, TYPES, () => false)).toEqual({
+    expect(zoneProblems(form, TYPES)).toEqual({
       0: `Leave ${zone} out of its node labels: Wingman sets each zone's own (az1, az2, az3)`,
     });
   });

@@ -21,13 +21,16 @@ const STATUS_OFF =
 const pathOf = (route: Route) => new URL(route.request().url()).pathname;
 const mceOf = (route: Route) => decodeURIComponent(pathOf(route).split("/")[4] ?? "");
 
-/** The node types `names` make, as day1 groups the hub's: by the name less its zone, the zone from the name. */
-function nodeTypesOf(names: readonly string[]): NodeType[] {
+/**
+ * The node types `names` make, as day1 groups the hub's: by the name less its
+ * zone, the zone from the name; `spares` gives an InfraEnv's free Agents (since 3.75.0).
+ */
+function nodeTypesOf(names: readonly string[], spares: Readonly<Record<string, number>> = {}): NodeType[] {
   const types = new Map<string, NodeType>();
   for (const name of names) {
     const { nodeType, zone } = splitInfraEnv(name);
     const type = types.get(nodeType) ?? { name: nodeType, zones: [], source: "hub" };
-    type.zones.push({ zone, infra_env: name, confirmed: true });
+    type.zones.push({ zone, infra_env: name, confirmed: true, ...(name in spares ? { spares: spares[name] } : {}) });
     types.set(nodeType, type);
   }
   return [...types.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -43,10 +46,10 @@ function hubZones(route: Route, names: readonly string[]): MceZones {
   };
 }
 
-/** What the route answers for `names` with live status: the names themselves, the node types they make, or their zones. */
-export function infraEnvsBody(route: Route, names: readonly string[]): unknown {
+/** What the route answers for `names` with live status: the names themselves, the node types they make (each zone's `spares` when given), or their zones. */
+export function infraEnvsBody(route: Route, names: readonly string[], spares?: Readonly<Record<string, number>>): unknown {
   const path = pathOf(route);
-  if (path.endsWith("/node-types")) return nodeTypesOf(names);
+  if (path.endsWith("/node-types")) return nodeTypesOf(names, spares);
   if (path.endsWith("/zones")) return hubZones(route, names);
   return names;
 }
@@ -97,7 +100,7 @@ export async function mockFleetNodeTypes(page: Page, types: readonly FleetNodeTy
 }
 
 /** `GET /node-types/servers` when server-scan is not configured: every count unknown. */
-export const SERVER_SCAN_OFF: ServerSupply = {
+const SERVER_SCAN_OFF: ServerSupply = {
   site: null,
   read: false,
   detail: "server-scan is not configured (SERVER_SCAN_URL is empty).",

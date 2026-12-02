@@ -92,7 +92,9 @@ What there was:
     ratio (ADR-0040) sizes every zone of a sized nodepool: each zone gets
     `ratio[i] × size`, and the zones grow together. Without a ratio, each zone
     starts at the flavor's preset replicas (else the template's 2) and the
-    customer sets each.
+    customer sets each. *(Superseded 2026-12-03: a flavor sets no replicas,
+    so neither a lock nor a ratio holds any zone; an older flavor's replicas
+    are only where each zone starts. ADR-0040's amendment.)*
 11. **A flavor presets a node type, never zones.** `nodepools[i].node_type` is
     a preset (a DNS label that is not an InfraEnv of the convention, and not
     beside an `infra_env`); `zones` are the MCE's and refused at save
@@ -519,13 +521,50 @@ soon as it gives one, per site meanwhile, without another change.
    be listed, `null`, and the node types still answer (the zone-label split,
    which needs the list, fails the read as before).
 
+4. **The create form's zone rows** (both splits, `components/clusters/zone-rows.tsx`):
+   a compact table, one row per zone: the zone, its **nodes** (a stepper: −
+   and +, the arrow keys, or typed; never below 0; one node at least in the
+   nodepool, else the review stops), its **spares** ("—" when not read) and a
+   **dot**; under them a footer, `4 nodes in 3 zones · server-scan: 7 c200-mtl
+   servers at site1, any zone, for herzi to install` ("; 2 more need a fix"
+   when some do; the zones' counts in place of "any zone" once server-scan
+   records zones; why when it is unknown). The NodePools themselves (names,
+   InfraEnvs, the split's selector and its Agents, what was not checked on
+   the MCE) are behind a disclosure, **The NodePools Wingman writes**
+   (`components/ui/collapsible.tsx`). A zone-label split (ADR-0073) adds one
+   short line, herzi's caveat; its footer says it is filled from its free
+   Agents only. Each zone starts at 2, the template's (an older flavor's
+   replicas, when it still has some, only as where they start: ADR-0040's
+   2026-12-03 amendment). A node type in one zone stays one NodePool on the
+   plain replicas input, as before.
+5. **Each zone's dot** (`lib/zone-supply.ts`), over the cluster's nodes of
+   the node type, every nodepool's, zone by zone: **green** when
+   server-scan's available servers cover the zone, its own zone's first and
+   those in no zone for every zone's shortfall together (so while server-scan
+   records no zone, the site's count against the cluster's nodes, every zone
+   alike); **amber** when only the zone's spares would cover it; **red** when
+   not even they would; **grey** when server-scan is unknown (not
+   configured, failing, or a node type off the convention, which no server
+   name carries) and the spares do not settle it. A split InfraEnv's free
+   Agents are all it gets (herzi orders it none): amber when they cover the
+   zone, else red. The reason is one line, in a tooltip on hover and focus
+   and in the dot's accessible name.
+6. **Placement is unchanged**: the MCE is chosen by site, prod or prep and
+   version, as before; the supply is information beside the pick, never its
+   rule.
+
 Rejected: **the node type chosen first and Wingman picking the MCE by its
 supply** (the user: not the main way; placement stays site, env and
 version); **counting the MCE's free Agents toward a new cluster** (they are
 the repair buffer, the user's rule); **a zone read from anywhere but
 server-scan's row** (a server's zone is where it is cabled, and only
 server-scan will know it); **a new server-scan client or read** (the fleet
-rows already carry the names).
+rows already carry the names); **a dot per zone against the zone's own
+nodes while server-scan has no zones** (every server is any zone's, so a
+zone-by-zone split of the site's count would be a guess: the cluster's
+nodes against the site's count say the same thing honestly); **the details
+in every row** (InfraEnv, NodePool name, Agents): the customer's question is
+how many nodes in which zone, the rest is Wingman's to write.
 
 Verified by `test_server_supply.py` (the server-name grammar, the node type
 and site, available, ready and needing a fix, a server's zone or any zone,
@@ -533,4 +572,14 @@ a site), `test_agent_zones.py` (each zone's spares),
 `test_server_scan_rows.py` (a row's zone), and
 `test_node_type_servers_api.py` (every site's and one site's, the zones once
 server-scan records them, server-scan off or failing, a viewer's 403, each
-zone's spares, Agents that cannot be listed).
+zone's spares, Agents that cannot be listed); in the web by
+`lib/zone-supply.test.ts` (the dot's rules with and without server-scan's
+zones, the spares, a split InfraEnv, the cluster's needs over nodepools,
+the footer's words, the stepper's floor and the one-node rule),
+`lib/zone-form.test.ts` (an old flavor's replicas only where each zone
+starts) and the mocked Playwright `logical-nodepools.spec.ts` (the steppers,
+the dots and their reasons, the footer, the disclosure, every zone at 0),
+`zone-label-split.spec.ts` (the split's rows, spares and dots, its herzi
+line, its NodePools and Agents behind the disclosure) and
+`node-types-from-day1.spec.ts` (spares unknown and the zones not checked
+without live status).

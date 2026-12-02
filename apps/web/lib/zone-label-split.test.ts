@@ -35,7 +35,6 @@ const R760: NodeType = {
   source: "hub",
 };
 const TYPES = [HP, ONE_ZONE, R760];
-const free = { fixed: () => false, locked: () => false };
 
 describe("a node type split by its Agents' zone labels", () => {
   it("keys and names each zone <InfraEnv>-<zone>, and is spread even in one zone", () => {
@@ -48,8 +47,8 @@ describe("a node type split by its Agents' zone labels", () => {
 
   it("sends each zone's InfraEnv, zone and replicas; placement needs the InfraEnv per zone", () => {
     const pool = setZoneReplicas({ node_type: HP.name, infra_env: "", replicas: 2, name_suffix: "gpu" }, "hp-gen11-site1-64c-az2", 0);
-    expect(zoneValue(pool, "hp-gen11-site1-64c-az2", false)).toBe(0);
-    const sent = zonedRequest({ nodepools: [pool] }, TYPES, free);
+    expect(zoneValue(pool, "hp-gen11-site1-64c-az2")).toBe(0);
+    const sent = zonedRequest({ nodepools: [pool] }, TYPES);
     expect(sent.nodepools).toEqual([
       {
         name_suffix: "gpu",
@@ -70,7 +69,7 @@ describe("a node type split by its Agents' zone labels", () => {
       1: "Nodepool 1 is named hp-gen11-site1-64c-az1 already: give one of them another suffix",
     });
     const labelled = { node_type: HP.name, replicas: 1, node_labels: { "topology.kubernetes.io/zone": "az1" } };
-    expect(zoneProblems({ nodepools: [labelled] }, TYPES, () => false)[0]).toMatch(/Wingman sets each zone's own \(az1, az2, az3\)/);
+    expect(zoneProblems({ nodepools: [labelled] }, TYPES)[0]).toMatch(/Wingman sets each zone's own \(az1, az2, az3\)/);
   });
 
   it("is said as such, and its InfraEnv is in no one zone", () => {

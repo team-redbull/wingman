@@ -220,3 +220,31 @@ always up": the split is built with live status only.
   short of free Agents, the request's zones and the review's selectors; off:
   one NodePool as before; on without the hub or with no Agent labelled: one
   NodePool and why).
+
+## Amendment (2026-12-03): the split's zone rows, spares and dots
+
+ADR-0072's 2026-12-03 amendment redesigns the create form's zone rows for
+both splits. For a node type split by its Agents' zone labels:
+
+1. **Decision 9's rows are the shared ones**: each zone's nodes (a
+   stepper), its spares (the free Agents carrying the zone, its `agents.free`,
+   now also `spares` on `GET /mces/{mce}/node-types`) and a dot. The
+   NodePool's name, its InfraEnv, its selector and the zone's Agent counts
+   (free, bound) move behind **The NodePools Wingman writes**, with the
+   Agents that carry no zone; decision 9's warning on a zone short of free
+   Agents is the dot.
+2. **The dot is the free Agents alone.** herzi orders no server for an
+   InfraEnv a NodePool selects by zone (decision 10), and server-scan's
+   server names carry no node type off the naming convention, so a split
+   zone's free Agents are all it gets: amber when they cover the zone's
+   nodes (they are the repair buffer the user keeps), red when they do not
+   (its NodePool waits for Agents), green only for a zone with no node asked.
+   The footer says the zones are filled from the InfraEnv's free Agents only.
+3. **herzi's caveat is one short line**, shown only for this split: herzi
+   orders no server for the InfraEnv while a NodePool selects one of its
+   zones.
+
+Verified by `lib/zone-supply.test.ts` (a split InfraEnv's dots) and the
+mocked Playwright `zone-label-split.spec.ts` (the rows, spares, dots and
+their reasons, the herzi line, the NodePools and Agents behind the
+disclosure, the request and the file unchanged).

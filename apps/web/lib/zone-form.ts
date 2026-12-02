@@ -5,8 +5,8 @@
  * nodepool's config. The form keeps the pick in the nodepool as `node_type`
  * (a flavor may preset it) and each zone's replicas in `zone_replicas`, by
  * InfraEnv; a zone not set there starts at the nodepool's `replicas` (the
- * flavor's preset, else the template's). Under a ratio or a locked replicas
- * every zone has the nodepool's replicas, read-only.
+ * template's, or a flavor's from before 3.75.0: a flavor sets no replicas
+ * since, and an old one's are only where each zone starts, never a lock).
  *
  * A nodepool is logical while the MCE's node types are listed and its
  * `node_type` is one of them with several zones; a node type in one zone is
@@ -87,10 +87,10 @@ function count(value: unknown): number | null {
   return typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value) : null;
 }
 
-/** What a zone's replicas input holds, by its {@link zoneBase}: the nodepool's own under a ratio or a lock (`fixed`), else the zone's. */
-export function zoneValue(pool: Pool, key: string, fixed: boolean): unknown {
+/** What a zone's replicas hold, by its {@link zoneBase}: the zone's own, else the nodepool's starting number. */
+export function zoneValue(pool: Pool, key: string): unknown {
   const zones = isMap(pool[ZONE_REPLICAS]) ? pool[ZONE_REPLICAS] : {};
-  return fixed || zones[key] === undefined ? pool.replicas : zones[key];
+  return zones[key] === undefined ? pool.replicas : zones[key];
 }
 
 /** The nodepool after a node type is picked: its zones start over; in one zone of its own InfraEnv, that InfraEnv is its own. */
@@ -124,34 +124,28 @@ export function zoneInfraEnvs(pool: Pool, nodeTypes: NodeTypes): string[] | null
 }
 
 /** Every zone's replicas as the request sends them; `null` for a zone not a whole number of at least 0. */
-export function zoneCounts(pool: Pool, type: NodeType, fixed: boolean): (number | null)[] {
-  return type.zones.map((z) => count(zoneValue(pool, zoneBase(type, z), fixed)));
+export function zoneCounts(pool: Pool, type: NodeType): (number | null)[] {
+  return type.zones.map((z) => count(zoneValue(pool, zoneBase(type, z))));
 }
 
 /**
  * The request's nodepools from `vars` (`requestVariables`' output): a logical
- * one as its config with `node_type` and every zone's `{infra_env, replicas}`,
- * its `replicas` kept only under a lock (`locked(i)`); a ratio or a lock fixes
- * every zone's replicas (`fixed(i)`). A node type in one zone is that zone's
- * InfraEnv; any other nodepool loses only the form's own keys.
+ * one as its config with `node_type` and every zone's `{infra_env, replicas}`.
+ * A node type in one zone is that zone's InfraEnv; any other nodepool loses
+ * only the form's own keys.
  */
-export function zonedRequest(
-  vars: Record<string, unknown>,
-  nodeTypes: NodeTypes,
-  { fixed, locked }: { fixed: (index: number) => boolean; locked: (index: number) => boolean }
-): Record<string, unknown> {
+export function zonedRequest(vars: Record<string, unknown>, nodeTypes: NodeTypes): Record<string, unknown> {
   if (!Array.isArray(vars.nodepools)) return vars;
-  const nodepools = vars.nodepools.map((raw, i) => {
+  const nodepools = vars.nodepools.map((raw) => {
     if (!isMap(raw)) return raw;
     const pool = without(raw, [NODE_TYPE, ZONE_REPLICAS]);
     const listed = listedType(raw, nodeTypes);
     if (listed && !isSpread(listed) && listed.zones.length === 1) return { ...pool, infra_env: listed.zones[0].infra_env };
     const type = spreadType(raw, nodeTypes);
     if (!type) return pool;
-    const counts = zoneCounts(raw, type, fixed(i));
+    const counts = zoneCounts(raw, type);
     const zones = type.zones.map((z, j) => ({ infra_env: z.infra_env, ...(type.zone_label ? { zone: z.zone } : {}), replicas: counts[j] }));
-    const config = without(pool, ["infra_env", "replicas"]);
-    return { ...config, ...(locked(i) ? { replicas: pool.replicas } : {}), [NODE_TYPE]: type.name, zones };
+    return { ...without(pool, ["infra_env", "replicas"]), [NODE_TYPE]: type.name, zones };
   });
   return { ...vars, nodepools };
 }
@@ -174,7 +168,7 @@ export function withZoneInfraEnvs(form: Record<string, unknown>, nodeTypes: Node
  * node labels that is not each zone's own, a zone's replicas not a whole
  * number, no replica in any zone.
  */
-export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes, fixed: (index: number) => boolean): Record<number, string> {
+export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes): Record<number, string> {
   const found: Record<number, string> = {};
   if (!nodeTypes) return found;
   formPools(form).forEach((pool, i) => {
@@ -195,7 +189,7 @@ export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes
     }
     const type = spreadType(pool, nodeTypes);
     if (!type) return;
-    const counts = zoneCounts(pool, type, fixed(i));
+    const counts = zoneCounts(pool, type);
     const bad = type.zones.find((_, j) => counts[j] === null);
     if (bad) found[i] = `${zoneLabel(bad.zone)}: replicas are a whole number of at least 0`;
     else if (counts.every((c) => c === 0)) found[i] = "Every zone has 0 replicas: give one at least a replica";

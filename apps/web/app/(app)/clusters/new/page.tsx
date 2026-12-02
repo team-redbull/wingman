@@ -47,16 +47,15 @@ import { offeredRelease } from "@/lib/release-tags";
 import { nodepoolCreateInput } from "@/components/clusters/nodepool-create-input";
 import {
   CONFIGS, NODEPOOLS, fieldPaths, flavorLocks, flavorProblems, formEntries, isConfigsPath, lookup, newNodepool,
-  ownerProblems, OWNER_INPUTS, placeProblems, presetPaths, requestVariables, ruleLockLabels, seedCreateForm,
-  sizedIndex, sizingRatio, startingSize, withSize, type PlacedProblems,
+  ownerProblems, OWNER_INPUTS, placeProblems, presetPaths, requestVariables, ruleLockLabels, seedCreateForm, type PlacedProblems,
 } from "./flavor-form";
 import { envFromName, nameProblems, siteFromName } from "./naming";
-import { SizedReplicas } from "./sized-replicas";
-import { useNodeTypes, zoneRules } from "./use-node-types";
+import { useNodeTypes, useServerSupply } from "./use-node-types";
 import { NodeTypesSource, zoneCreateInput, type ZoneContext } from "@/components/clusters/node-type-input";
 import { UncheckedInfraEnvs } from "@/components/clusters/unchecked-infra-envs";
 import { infraEnvsOf } from "@/lib/node-types";
 import { withPool, withZoneInfraEnvs, zonedRequest, zoneInfraEnvs, zoneProblems } from "@/lib/zone-form";
+import { clusterNeeds } from "@/lib/zone-supply";
 import {
   chartClusterName, defaultOverrides, formatVariableName, labelForPath, missingRequired, pruneEmpty, setValueAtPath, summarizeValue,
 } from "./form-values";
@@ -462,8 +461,6 @@ export default function NewClusterPage() {
   const [clusterName, setClusterName] = useState("");
   // Until the person types a name, the form shows day1's suggestion (ADR-0040)
   const [nameEdited, setNameEdited] = useState(false);
-  // `null` = untouched: the flavor's preset size, else 1
-  const [sizeInput, setSizeInput] = useState<string | null>(null);
   // `null` = not chosen: the value is detected from the cluster name.
   const [siteChoice, setSiteChoice] = useState<string | null>(null);
   // `null` = not chosen: the env a typed name carries (ADR-0050)
@@ -567,12 +564,8 @@ export default function NewClusterPage() {
     () => (selectedSpec ? seedCreateForm(selectedSpec, schema, locks, catalog) : { values: {}, fixedNodepools: 0 }),
     [selectedSpec, schema, locks, catalog]
   );
-  // A flavor's nodepool ratio: one size sets the sized nodepools' replicas (ADR-0040)
-  const ratio = useMemo(() => sizingRatio(selectedSpec), [selectedSpec]);
-  const unsized = dynamicValues ?? seed.values;
-  const sizeText = sizeInput ?? String(ratio.length > 0 ? startingSize(seed.values, ratio) : 1);
-  const size = /^\d+$/.test(sizeText.trim()) && Number(sizeText) >= 1 ? Number(sizeText) : null;
-  const formValues = ratio.length > 0 && size !== null ? withSize(unsized, ratio, size) : unsized;
+  // A flavor sets no replicas: each cluster sets them per zone, an old flavor's only where they start (ADR-0040, 2026-12-03)
+  const formValues = dynamicValues ?? seed.values;
   const presets = useMemo(
     () => (selectedSpec ? presetPaths(selectedSpec, schema, locks) : new Set<string>()),
     [selectedSpec, schema, locks]
@@ -585,19 +578,19 @@ export default function NewClusterPage() {
     [nodepoolsField, seed.fixedNodepools, schema, locks, catalog]
   );
 
-  // The node types of the MCE placement picked last (ADR-0072), and how each nodepool's zones are sized
+  // The node types of the MCE placement picked last (ADR-0072), and server-scan's servers at its site
   const [typesMce, setTypesMce] = useState("");
   const { data: nodeTypes, zones: mceZones, isLoading: nodeTypesLoading, error: nodeTypesError } = useNodeTypes(typesMce, step === "vars", formValues);
-  const rules = useMemo(() => zoneRules(ratio, size, locks), [ratio, size, locks]);
+  const supply = useServerSupply(site, step === "vars");
 
   // The owner placement ranks by: the mador, or the flavor's when it locks one (ADR-0028)
   const mador = placementOwner(locks.values.has(OWNER_MADOR) ? locks.values.get(OWNER_MADOR) : formValues[OWNER_MADOR]);
   const rankOwner = useDebounced(mador, OWNER_DEBOUNCE_MS);
-  // The servers the cluster needs: each nodepool's InfraEnv and the replicas the form shows (a ratio's
-  // included, a lock's applied), as `need`s; debounced as one string, so a new array is not a new read
+  // The servers the cluster needs: each nodepool's InfraEnv and the replicas the form shows, as `need`s;
+  // debounced as one string, so a new array is not a new read
   const needsKey = useMemo(
-    () => placementNeeds(zonedRequest(requestVariables(formValues, locks), nodeTypes, rules)[NODEPOOLS]).join(" "),
-    [formValues, locks, nodeTypes, rules]
+    () => placementNeeds(zonedRequest(requestVariables(formValues, locks), nodeTypes)[NODEPOOLS]).join(" "),
+    [formValues, locks, nodeTypes]
   );
   const rankNeedsKey = useDebounced(needsKey, OWNER_DEBOUNCE_MS);
   const rankNeeds = useMemo(() => (rankNeedsKey ? rankNeedsKey.split(" ") : []), [rankNeedsKey]);
@@ -648,17 +641,14 @@ export default function NewClusterPage() {
   const fieldProblems: Record<string, string[]> = {};
   for (const [path, lines] of Object.entries(placed?.byField ?? {})) if (unchanged(path)) fieldProblems[path] = lines;
   for (const [path, problem] of Object.entries(liveOwners)) (fieldProblems[path] ??= []).push(problem);
-  const zoneIssues = zoneProblems(formValues, nodeTypes, rules.fixed);
   const zones: ZoneContext = {
-    nodeTypes, mceZones, loading: nodeTypesLoading && Boolean(mce), fixed: rules.why, problems: zoneIssues,
-    setPool: (index, pool) => setDynamicValues(withPool(formValues, index, pool)),
+    nodeTypes, mceZones, supply, needs: clusterNeeds(formValues, nodeTypes), loading: nodeTypesLoading && Boolean(mce),
+    problems: zoneProblems(formValues, nodeTypes), setPool: (index, pool) => setDynamicValues(withPool(formValues, index, pool)),
   };
 
   const renderInput = ({ field, path, value, onChange, locked }: FieldInputContext) => {
     const zoned = zoneCreateInput({ field, path, value, onChange, locked }, formValues, zones);
     if (zoned !== undefined) return zoned;
-    const sized = sizedIndex(path, ratio);
-    if (sized !== null) return <SizedReplicas index={sized} value={value} part={ratio[sized]} size={size} />;
     if (OWNER_INPUTS.includes(path) && !locked) {
       return <OwnerInput field={field} value={value} onChange={onChange} invalid={path in liveOwners} />;
     }
@@ -769,7 +759,6 @@ export default function NewClusterPage() {
     setSelectedSpec(spec);
     setOcpChoice(null);
     setDynamicValues(null);
-    setSizeInput(null);
     setFormError(null);
     setMceOverride(null);
     setOverrideReason("");
@@ -820,7 +809,6 @@ export default function NewClusterPage() {
     if (!site) problems.push("Choose a site");
     if (!env) problems.push("Choose the environment: prod or prep");
     if (!trimmedName) problems.push("Enter a cluster name");
-    if (ratio.length > 0 && size === null) problems.push("Enter the nodepools' size: a whole number of at least 1");
     if (!version) problems.push("Choose an OpenShift version");
     // The MCE Wingman picked, or an admin's other choice with its reason (ADR-0050, decision 15)
     if (site && env && version) {
@@ -836,7 +824,7 @@ export default function NewClusterPage() {
     if (schemaError) problems.push("The cluster template's inputs could not be loaded: reload the page to try again");
     else if (!templateSchema) problems.push("The cluster template's inputs are still loading");
     problems.push(...missingRequired(schema, withZoneInfraEnvs(formValues, nodeTypes), locks.values).map((path) => `${labelForPath(path)} is required`));
-    problems.push(...Object.entries(zoneIssues).map(([i, problem]) => `Nodepool ${Number(i) + 1} › Node type: ${problem}`));
+    problems.push(...Object.entries(zones.problems).map(([i, problem]) => `Nodepool ${Number(i) + 1} › Node type: ${problem}`));
     if (hasConfigs && catalogLoading) problems.push("The machine configs are still loading");
     problems.push(...flavorProblems(formValues, schema, locks, catalog, labelForPath, (pool) => zoneInfraEnvs(pool, nodeTypes)));
     const { overrides, problems: overrideProblems } = collectOverrides();
@@ -853,7 +841,7 @@ export default function NewClusterPage() {
       spec_name: selectedSpec!.metadata.name,
       spec_version: selectedSpec!.metadata.version,
       // Locked values exactly as the flavor has them; config entries and owners as day1 reads them
-      variables: { ...zonedRequest(requestVariables(formValues, locks), nodeTypes, rules), openshift_release_version: version },
+      variables: { ...zonedRequest(requestVariables(formValues, locks), nodeTypes), openshift_release_version: version },
       ...(Object.keys(overrides).length > 0 ? { addon_overrides: overrides } : {}),
       // Day1 runs the placement again: the pick shown, so a changed pick is a 409, not a silent move
       placement: { pick, reason: overridden ? reason : null },
@@ -1395,42 +1383,6 @@ export default function NewClusterPage() {
                 </div>
               )}
               {mce && <NodeTypesSource zones={mceZones} />}
-              {ratio.length > 0 && (
-                <div data-testid="nodepool-size" className="rounded-lg border bg-muted/30 px-3.5 py-3 space-y-2">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <label htmlFor="nodepool-size-input" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                      Size
-                    </label>
-                    <input
-                      id="nodepool-size-input"
-                      data-testid="nodepool-size-input"
-                      type="number"
-                      min={1}
-                      step={1}
-                      inputMode="numeric"
-                      className={cn(inputCls, "w-24 font-mono")}
-                      value={sizeText}
-                      onChange={(e) => setSizeInput(e.target.value)}
-                      aria-invalid={size === null}
-                      aria-describedby="nodepool-size-hint"
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      {selectedSpec.metadata.name} sizes its first {ratio.length} nodepools{" "}
-                      <span className="font-mono text-foreground">{ratio.join(":")}</span>
-                    </span>
-                  </div>
-                  <p id="nodepool-size-hint" data-testid="nodepool-size-replicas" className="text-xs">
-                    {size === null ? (
-                      <span className="text-status-warning-fg">Enter a whole number of at least 1</span>
-                    ) : (
-                      <>
-                        Replicas <span className="font-mono">{ratio.map((r) => r * size).join(" · ")}</span>
-                        <span className="text-muted-foreground"> = {ratio.reduce((sum, r) => sum + r * size, 0)} nodes</span>
-                      </>
-                    )}
-                  </p>
-                </div>
-              )}
               {nodeTypesError && (
                 <div data-testid="infraenv-hint">
                   <ProblemList error={nodeTypesError} title={`The node types could not be listed from ${mce}; type each nodepool's with its zone, like c200-mtl-az1`} />

@@ -15,7 +15,6 @@ const HUB = zonesOf("hub", ["az1", "az2"]);
 const HUB_TYPES: NodeType[] = [
   { name: "r760-mtl", source: "hub", zones: ["az1", "az2"].map((z) => ({ zone: z, infra_env: `r760-mtl-${z}`, confirmed: true })) },
 ];
-const free = { fixed: () => false, locked: () => false };
 
 describe("a node type the list lacks, where the MCE is not read", () => {
   it("of the convention, spreads over every zone of the site, each <node type>-<zone>, none confirmed", () => {
@@ -34,7 +33,7 @@ describe("a node type the list lacks, where the MCE is not read", () => {
   it("with no zone known, has none: the form asks for the zone", () => {
     expect(typedNodeType("c200-mtl", null).zones).toEqual([]);
     const types = withTyped([], null, ["c200-mtl"]);
-    expect(zoneProblems({ nodepools: [{ node_type: "c200-mtl" }] }, types, () => false)).toEqual({
+    expect(zoneProblems({ nodepools: [{ node_type: "c200-mtl" }] }, types)).toEqual({
       0: "No zone is known on this MCE for node type c200-mtl: type it with its zone, like c200-mtl-az1",
     });
   });
@@ -57,7 +56,7 @@ describe("the node types the form works with", () => {
   it("with the hub's list, is that list alone: a name it lacks is a node type the MCE does not have", () => {
     expect(takesTyped(HUB)).toBe(false);
     expect(withTyped(HUB_TYPES, HUB, ["c200-kv2"])).toEqual(HUB_TYPES);
-    expect(zoneProblems({ nodepools: [{ node_type: "c200-kv2" }] }, HUB_TYPES, () => false)[0]).toBe(
+    expect(zoneProblems({ nodepools: [{ node_type: "c200-kv2" }] }, HUB_TYPES)[0]).toBe(
       "This MCE has no node type c200-kv2: pick one it has"
     );
   });
@@ -65,7 +64,7 @@ describe("the node types the form works with", () => {
   it("sends a typed node type of the convention as every zone, and a legacy one as its InfraEnv", () => {
     const vars = { nodepools: [{ node_type: "c200-kv2", replicas: 1 }, { node_type: LEGACY, replicas: 2 }] };
     const types = withTyped([], OFF, nodepoolTypes(vars));
-    expect(zonedRequest(vars, types, free).nodepools).toEqual([
+    expect(zonedRequest(vars, types).nodepools).toEqual([
       { node_type: "c200-kv2", zones: ["az1", "az2", "az3"].map((z) => ({ infra_env: `c200-kv2-${z}`, replicas: 1 })) },
       { infra_env: LEGACY, replicas: 2 },
     ]);

@@ -2,9 +2,11 @@
  * Logical nodepools (ADR-0072, mocked): the customer picks a node type and
  * sets each zone's replicas; the request carries `node_type` and `zones`, and
  * day1 writes a NodePool per zone with one configuration.
- * - the create form: the Node type picker, a row per zone (0 allowed), the
- *   NodePools' names, the request and placement's needs; a flavor's preset
- *   node type and locked replicas; a flavor's older InfraEnv spread over every
+ * - the create form: the Node type picker, a row per zone with its stepper
+ *   (0 allowed, one node at least in all), its spares and its dot, the footer's
+ *   server-scan count, the NodePools' names behind the disclosure, the request
+ *   and placement's needs; a flavor's preset node type and its old replicas
+ *   only as each zone's start; a flavor's older InfraEnv spread over every
  *   zone; a preset node type spread over the site's zones without live status;
  * - the cluster page: the Node pools tab and Edit cluster group the NodePools
  *   of one node type and suffix; the drift tab says which NodePools' Nodes
@@ -15,9 +17,9 @@
 
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, placementAnswer } from "../fixtures/api-handlers";
-import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody, mockServerSupply, siteServers } from "../fixtures/node-types";
 import { ClusterNewPage } from "../pages/cluster-new.page";
-import type { ClusterDetail, ClusterPreview, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
+import type { ClusterDetail, ClusterPreview, CreateClusterRequest, Mce, NodeTypeServers, SpecEntry, TemplateField } from "../../types";
 
 const AZ = ["r760-mtl-az1", "r760-mtl-az2", "r760-mtl-az3"];
 const SITE = "site1";
@@ -65,20 +67,27 @@ const PREVIEW: ClusterPreview = { yaml: "mastertag: 4.16.27-x86_64\n", path: `si
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: status >= 400 ? "application/problem+json" : "application/json", body: JSON.stringify(body) });
 
-async function base(page: Page, typesOff = false) {
+/** What the create form reads beside the flavor: each InfraEnv's free Agents, server-scan's servers by node type. */
+interface Fleet {
+  spares?: Record<string, number>;
+  servers?: NodeTypeServers[];
+}
+
+async function base(page: Page, typesOff = false, fleet: Fleet = {}) {
   await injectAdminAuth(page);
   await mockDashboardApis(page);
+  if (fleet.servers) await mockServerSupply(page, fleet.servers);
   await page.route("**/api/day1/specs/template/schema**", (r) => json(r, SCHEMA));
-  await page.route(INFRA_ENVS, (r) => (typesOff ? fulfillStatusOff(r) : json(r, infraEnvsBody(r, [...AZ, "g12-mtl-az1"]))));
+  await page.route(INFRA_ENVS, (r) => (typesOff ? fulfillStatusOff(r) : json(r, infraEnvsBody(r, [...AZ, "g12-mtl-az1"], fleet.spares))));
   await page.route("**/api/day1/machine-configs", (r) => json(r, mockMachineConfigs));
   await page.route(/\/api\/day1\/mces(\?.*)?$/, (r) => json(r, MCES));
   await page.route("**/api/day2/addons", (r) => json(r, []));
 }
 
-async function openCreate(page: Page, spec: SpecEntry, typesOff = false) {
+async function openCreate(page: Page, spec: SpecEntry, typesOff = false, fleet: Fleet = {}) {
   const previews: CreateClusterRequest[] = [];
   const needs: string[][] = [];
-  await base(page, typesOff);
+  await base(page, typesOff, fleet);
   await page.route("**/api/day1/specs", (r) => json(r, [spec]));
   await page.route("**/api/day1/sites", (r) => json(r, [SITE]));
   await page.route("**/api/day1/placement**", (r) => {
@@ -105,21 +114,28 @@ const zone = (page: Page, infraEnv: string) => page.getByTestId(`nodepool-0-zone
 const sent = (previews: CreateClusterRequest[]) => (previews.at(-1)?.variables.nodepools as Record<string, unknown>[])[0];
 
 test.describe("A logical nodepool on the create form", () => {
-  test("is a node type and a NodePool per zone, each with its replicas, a zone at 0 included", async ({ page }) => {
+  test("is a node type and a NodePool per zone, each zone's nodes set by its stepper, a zone at 0 included", async ({ page }) => {
     const { form, previews, needs } = await openCreate(page, flavor({}));
     await page.getByTestId("infra-env-select-nodepools[0].infra_env").click();
     await expect(form.option("r760-mtl")).toContainText("bare metal · az1 · az2 · az3");
     await expect(form.option("g12-mtl")).toContainText("bare metal · az1");
     await form.option("r760-mtl").click();
-    await expect(page.getByTestId("nodepool-0-zones-note")).toContainText("In 3 zones on this MCE (az1, az2, az3): one NodePool in each");
-    await expect(page.getByTestId("nodepool-0-zones-note")).toContainText("its own zone on its Nodes (topology.kubernetes.io/zone)");
+    await expect(page.getByTestId("nodepool-0-zones-note")).toHaveCount(0);
     for (const infraEnv of AZ) await expect(zone(page, infraEnv).getByRole("spinbutton")).toHaveValue("2");
-    await zone(page, AZ[1]).getByRole("spinbutton").fill("0");
+    const fewer = page.getByRole("button", { name: "One replica fewer for nodepool 1 in az2" });
+    await fewer.click();
+    await fewer.click();
+    await expect(fewer).toBeDisabled();
+    await expect(zone(page, AZ[1]).getByRole("spinbutton")).toHaveValue("0");
     await page.getByLabel("Nodepool 1 name suffix").fill("gpu");
     await expect(page.getByTestId("nodepool-0-name-preview")).toContainText(`NodePools ${AZ.map((z) => `${z}-gpu`).join(", ")}`);
-    await expect(zone(page, AZ[2])).toContainText(`${AZ[2]}-gpu`);
-    await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("4 nodes in 3 NodePools");
+    await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("4 nodes in 3 zones");
     await expect.poll(() => needs.at(-1)).toEqual([`${AZ[0]}:2`, `${AZ[2]}:2`]);
+
+    // The NodePools themselves are behind the disclosure
+    await expect(page.getByTestId("nodepool-0-nodepools")).toBeHidden();
+    await page.getByTestId("nodepool-0-nodepools-toggle").click();
+    await expect(page.getByTestId(`nodepool-0-nodepool-${AZ[2]}`)).toContainText(`${AZ[2]}-gpu on InfraEnv ${AZ[2]}; its Nodes labelled zone az3`);
 
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
@@ -133,6 +149,41 @@ test.describe("A logical nodepool on the create form", () => {
         { infra_env: AZ[2], replicas: 2 },
       ],
     });
+  });
+
+  test("every zone at 0 stops the review: a nodepool needs a node", async ({ page }) => {
+    const { form, previews } = await openCreate(page, flavor({ node_type: "r760-mtl", replicas: 0 }));
+    await expect(page.getByTestId("nodepool-0-zones-problem")).toHaveText("Every zone has 0 replicas: give one at least a replica");
+    await page.getByRole("spinbutton", { name: "Replicas of nodepool 1 in az3" }).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(zone(page, AZ[2]).getByRole("spinbutton")).toHaveValue("1");
+    await expect(page.getByTestId("nodepool-0-zones-problem")).toHaveCount(0);
+    await form.review();
+    await expect(form.reviewDialog).toBeVisible();
+    expect(sent(previews)).toMatchObject({ zones: [{ replicas: 0 }, { replicas: 0 }, { replicas: 1 }] });
+  });
+
+  test("each zone's dot: green while server-scan covers the cluster, amber on its spares alone, red when not even they would", async ({ page }) => {
+    const servers = [siteServers("r760-mtl", SITE, 5, 2, 12)];
+    await openCreate(page, flavor({ node_type: "r760-mtl", replicas: 1 }), false, { servers, spares: { [AZ[0]]: 3, [AZ[1]]: 0, [AZ[2]]: 1 } });
+    await expect(page.getByTestId("nodepool-0-supply")).toHaveText(
+      "server-scan: 5 r760-mtl servers at site1, any zone, for herzi to install; 2 more need a fix"
+    );
+    const fill = (infraEnv: string) => page.getByTestId(`nodepool-0-zone-${infraEnv}-fill`);
+    for (const infraEnv of AZ) await expect(fill(infraEnv)).toHaveAttribute("data-fill", "covered");
+    await expect(page.getByTestId(`nodepool-0-zone-${AZ[0]}-spares`)).toHaveText("3 spares");
+
+    const more = page.getByRole("button", { name: "One replica more for nodepool 1 in az3" });
+    for (let i = 0; i < 3; i++) await more.click();
+    await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("6 nodes in 3 zones");
+    await expect(fill(AZ[0])).toHaveAttribute("data-fill", "spares");
+    await expect(fill(AZ[1])).toHaveAttribute("data-fill", "short");
+    await expect(fill(AZ[2])).toHaveAttribute("data-fill", "short");
+    await expect(fill(AZ[1])).toHaveAccessibleName(
+      "az2: short of servers. server-scan has 5 r760-mtl servers at site1, any zone, short of the cluster's 6; az2 has 0 spares (free Agents kept for repairs) for its 1."
+    );
+    await fill(AZ[0]).hover();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText("az1's 3 spares (free Agents kept for repairs) for its 1 would cover it.");
   });
 
   test("a node type in one zone is one NodePool, sent as that InfraEnv", async ({ page }) => {
@@ -149,16 +200,16 @@ test.describe("A logical nodepool on the create form", () => {
     expect(sent(previews)).not.toHaveProperty("zones");
   });
 
-  test("a flavor's node type is preset, and its locked replicas hold in every zone", async ({ page }) => {
+  test("a flavor's node type is preset, and its old locked replicas only start every zone", async ({ page }) => {
     const { form, previews } = await openCreate(page, flavor({ node_type: "r760-mtl", replicas: 3 }, ["nodepools[0].replicas"]));
     for (const infraEnv of AZ) {
       await expect(zone(page, infraEnv).getByRole("spinbutton")).toHaveValue("3");
-      await expect(zone(page, infraEnv).getByRole("spinbutton")).toHaveAttribute("readonly", "");
+      await expect(zone(page, infraEnv).getByRole("spinbutton")).toBeEditable();
     }
-    await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("every zone the same: locked by the flavor");
+    await page.getByRole("button", { name: "One replica fewer for nodepool 1 in az3" }).click();
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
-    expect(sent(previews)).toMatchObject({ replicas: 3, node_type: "r760-mtl", zones: AZ.map((z) => ({ infra_env: z, replicas: 3 })) });
+    expect(sent(previews)).toEqual({ name_suffix: "", configs: STATIC, node_type: "r760-mtl", zones: [3, 3, 2].map((replicas, i) => ({ infra_env: AZ[i], replicas })) });
   });
 
   test("a zone label in the node labels stops the review: each zone's NodePool gets its own", async ({ page }) => {
@@ -180,11 +231,16 @@ test.describe("A logical nodepool on the create form", () => {
     await expect(zone(page, AZ[0])).toBeVisible();
   });
 
-  test("without live status a flavor's node type is a NodePool in every zone of the site, none checked", async ({ page }) => {
+  test("without live status a flavor's node type is a NodePool in every zone of the site, none checked, spares unknown", async ({ page }) => {
     const { form, previews } = await openCreate(page, flavor({ node_type: "r760-mtl" }), true);
     await expect(page.getByTestId("node-types-source")).toContainText("live status is off");
     await expect(form.nodeType(0)).toContainText("r760-mtl");
-    for (const infraEnv of AZ) await expect(zone(page, infraEnv)).toContainText("not checked on the MCE: live status is off");
+    for (const infraEnv of AZ) await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-spares`)).toHaveText("— spares");
+    await expect(page.getByTestId("nodepool-0-supply")).toHaveText("server-scan: server-scan is not configured (SERVER_SCAN_URL is empty).");
+    await page.getByTestId("nodepool-0-nodepools-toggle").click();
+    for (const infraEnv of AZ) {
+      await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-unchecked`)).toHaveText("Not checked on the MCE: live status is off.");
+    }
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     expect(sent(previews)).toEqual({ name_suffix: "", configs: STATIC, node_type: "r760-mtl", zones: AZ.map((z) => ({ infra_env: z, replicas: 2 })) });

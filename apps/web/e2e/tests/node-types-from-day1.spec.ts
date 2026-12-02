@@ -100,10 +100,12 @@ test.describe("The create form without live status", () => {
     await expect(form.option(new RegExp(`^${LEGACY}`))).toBeVisible();
     await form.option(/^c200-kv2/).click();
 
-    await expect(page.getByTestId("nodepool-0-zones-note")).toContainText("In 3 zones (az1, az2, az3): one NodePool in each");
+    await expect(page.getByTestId("nodepool-0-zones-note")).toHaveCount(0);
+    await page.getByTestId("nodepool-0-nodepools-toggle").click();
     for (const infraEnv of KV2) {
-      await expect(zone(page, infraEnv)).toContainText(infraEnv);
-      await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-unchecked`)).toHaveText("not checked on the MCE: live status is off");
+      await expect(zone(page, infraEnv)).toBeVisible();
+      await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-spares`)).toHaveText("— spares");
+      await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-unchecked`)).toHaveText("Not checked on the MCE: live status is off.");
     }
     await zone(page, KV2[2]).getByRole("spinbutton").fill("0");
     if (SCREENSHOTS) {
@@ -125,9 +127,10 @@ test.describe("The create form without live status", () => {
   test("a typed node type of the convention spreads like a listed one; a name off it stays one NodePool", async ({ page }) => {
     const { form, previews } = await openCreate(page, { off: true, named: [] });
     await form.pickNodeType(0, "c220-mtl");
-    for (const z of ["az1", "az2", "az3"]) await expect(zone(page, `c220-mtl-${z}`)).toContainText("not checked on the MCE");
+    await page.getByTestId("nodepool-0-nodepools-toggle").click();
+    for (const z of ["az1", "az2", "az3"]) await expect(page.getByTestId(`nodepool-0-zone-c220-mtl-${z}-unchecked`)).toContainText("Not checked on the MCE");
     await page.getByLabel("Nodepool 1 name suffix").fill("gpu");
-    await expect(zone(page, "c220-mtl-az2")).toContainText("c220-mtl-az2 → NodePool c220-mtl-az2-gpu");
+    await expect(page.getByTestId("nodepool-0-nodepool-c220-mtl-az2")).toContainText("c220-mtl-az2-gpu on InfraEnv c220-mtl-az2");
 
     await form.pickNodeType(0, LEGACY);
     await expect(page.getByTestId("nodepool-0-zones")).toHaveCount(0);
@@ -149,7 +152,6 @@ test.describe("The create form with live status", () => {
     await expect(page.getByText("No node type matches.", { exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Search node types…" }).fill("r760");
     await form.option(/^r760-mtl/).click();
-    await expect(page.getByTestId("nodepool-0-zones-note")).toContainText("In 3 zones on this MCE (az1, az2, az3)");
     await expect(zone(page, "r760-mtl-az1")).toBeVisible();
     await expect(page.getByText("not checked on the MCE")).toHaveCount(0);
     await form.review();

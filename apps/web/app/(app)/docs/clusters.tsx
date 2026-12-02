@@ -68,11 +68,21 @@ export function ClustersSection() {
           server (<InlineCode>r760-mtl</InlineCode>), picked from the MCE&apos;s list when this deployment reads the
           MCE. A nodepool of a node type the MCE has in several zones is one <strong>NodePool per zone</strong>, every one
           with the nodepool&apos;s configuration (configs, node labels, tuning profiles, scale-down policy, name
-          suffix), and you set <strong>each zone&apos;s replicas</strong>: they start at the nodepool&apos;s (the
-          flavor&apos;s preset, else 2), a zone may have 0 and keeps its NodePool, and the nodepool needs one replica
-          at least. The NodePools are named <InlineCode>{"<node type>-<zone>[-<suffix>]"}</InlineCode>, and each
-          labels its Nodes with its own zone (<InlineCode>topology.kubernetes.io/zone</InlineCode>, the naming
-          convention&apos;s; Wingman writes it, so leave it out of the node labels). Where this deployment does not
+          suffix), and you set <strong>each zone&apos;s nodes</strong> with its − and + (or type the number, or the
+          arrow keys): they start at 2 (an older flavor&apos;s replicas, when it still has some), a zone may have 0 and
+          keeps its NodePool, and the nodepool needs one node at least. A flavor never sets them: how big a cluster is
+          is yours. Beside each zone are its <strong>spares</strong>, the MCE&apos;s free servers in that zone, kept for
+          repairs (a dash when the MCE is not read), and a dot: <strong>green</strong> when server-scan has enough
+          servers of the node type for herzi to install (while server-scan records no zone, enough at the site for the
+          cluster&apos;s nodes of that node type, every zone alike; once it does, the zone&apos;s own and any
+          zone&apos;s), <strong>amber</strong> when only the zone&apos;s spares would cover it, <strong>red</strong>{" "}
+          when not even they would, <strong>grey</strong> when server-scan could not be read; hover or focus a dot for
+          why. The line under the zones counts the nodepool&apos;s nodes and server-scan&apos;s servers of the node type
+          at the site (&ldquo;any zone&rdquo; until server-scan records zones). <strong>The NodePools Wingman
+          writes</strong> opens the details: the NodePools are named{" "}
+          <InlineCode>{"<node type>-<zone>[-<suffix>]"}</InlineCode>, and each labels its Nodes with its own zone
+          (<InlineCode>topology.kubernetes.io/zone</InlineCode>, the naming convention&apos;s; Wingman writes it, so
+          leave it out of the node labels). Where this deployment does not
           read the MCE (live status off, or the MCE could not be read), the list is the node types its clusters already
           use, and you may type another (<InlineCode>c200-mtl</InlineCode>): either way the nodepool gets a NodePool in
           every zone of the site (<InlineCode>az1</InlineCode> to <InlineCode>az3</InlineCode> unless your operator says
@@ -82,17 +92,16 @@ export function ClustersSection() {
           (<InlineCode>dell-r660-…</InlineCode>, or a node type with its zone) is one NodePool on that InfraEnv, unless
           your operator splits such node types by zone and the MCE is read: then its zones are the ones its servers
           (Agents) are labelled with, one NodePool per zone on that same InfraEnv taking only that zone&apos;s servers,
-          named <InlineCode>{"<InfraEnv>-<zone>[-<suffix>]"}</InlineCode>, and each zone&apos;s row says how many
-          servers carry the zone, free and in use (a zone with fewer free servers than its replicas is flagged: its
-          NodePool waits for them). Where your operator turns it on, a nodepool may also{" "}
+          named <InlineCode>{"<InfraEnv>-<zone>[-<suffix>]"}</InlineCode>; its details say how many servers carry
+          each zone, free and in use, and since herzi orders no server for such an InfraEnv its free servers are all a
+          zone gets (a zone with fewer than its nodes is red: its NodePool waits for them). Where your operator turns it on, a nodepool may also{" "}
           <strong>draw from</strong> other node types or zones: its own still names its NodePool, and a new node takes the first free server of any of them; Wingman
           counts its free servers over all of them, and never one server twice. Where the specs project&apos;s
           template writes it, each nodepool has a <strong>Scale-down policy</strong>: which nodes leave first when it
           scales down (<InlineCode>fewest-pods</InlineCode>, <InlineCode>least-requested</InlineCode>,{" "}
           <InlineCode>least-utilized</InlineCode>, which needs the hosted cluster&apos;s metrics API), written as its{" "}
           <InlineCode>redbull.io/scale-down-policy</InlineCode> annotation; the <strong>platform default</strong> writes
-          nothing, and CAPI picks at random. A flavor that sizes its nodepools by a ratio (<InlineCode>1:2:1</InlineCode>) asks for one size
-          instead, and each sized nodepool gets its part times that size, in every zone. A flavor that locks a nodepool&apos;s replicas locks every zone&apos;s. A field the flavor <strong>presets</strong> is filled in and can be changed;
+          nothing, and CAPI picks at random. A field the flavor <strong>presets</strong> is filled in and can be changed;
           a field it <strong>locks</strong> is shown read-only with the flavor&apos;s value. Machine configs come
           from a picker of the day1 repo&apos;s <InlineCode>mc-files/</InlineCode>: a static config by name, or{" "}
           <InlineCode>nm-conf</InlineCode> with a hardware type, the cluster&apos;s own network config, written as{" "}
