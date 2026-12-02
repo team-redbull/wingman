@@ -21,7 +21,7 @@ export const NodepoolDisclosureContext = createContext<NodepoolDisclosure | null
 
 /**
  * A nodepool's card: a header that collapses it, summing it up in one line
- * (its InfraEnv or hardware, replicas and machine configs) with its problem
+ * (its node type, InfraEnv or hardware, and machine configs) with its problem
  * count while collapsed, and its Remove; the fields are `children`.
  */
 export function NodepoolFrame({

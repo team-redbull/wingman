@@ -30,7 +30,9 @@ import {
   PLATFORM,
   buildDocument,
   configsMode,
+  draftFromSpec,
   draftIssues,
+  legacyReplicas,
   lockNotEnforced,
   nodepoolCount,
   nodepoolPath,
@@ -110,7 +112,12 @@ export function FlavorEditor({
 
   const document = useMemo(() => buildDocument(draft, spec ?? null), [draft, spec]);
   const yaml = useMemo(() => dump(document), [document]);
-  const savedYaml = useMemo(() => (spec ? dump(buildDocument(initial, spec)) : ""), [initial, spec]);
+  // The saved side as stored, so the diff shows the replicas a save drops (ADR-0040's 2026-12-03 amendment)
+  const savedYaml = useMemo(
+    () => (spec ? dump(buildDocument(draftFromSpec(spec, { asStored: true }), spec, { asStored: true })) : ""),
+    [spec]
+  );
+  const legacy = useMemo(() => legacyReplicas(spec), [spec]);
   const diff = useMemo(() => (spec ? computeLineDiff(savedYaml, yaml) : asNewFile(yaml)), [spec, savedYaml, yaml]);
   const lines = useMemo(() => valueLines(draft), [draft]);
   const otherTop = useMemo(() => otherTopInputs(schema ?? [], draft.values), [schema, draft.values]);
@@ -134,7 +141,7 @@ export function FlavorEditor({
     if (isNew) list.push("metadata.name");
     list.push(...(configsMode(draft) === "rule" ? [CONFIGS_RULE] : []), ...tuningFields(draft));
     for (let i = 0; i < nodepoolCount(draft); i++) {
-      list.push(nodepoolPath(i, "replicas"), nodepoolPath(i, "configs"), nodepoolPath(i, "node_labels"), nodepoolPath(i, "scale_down_policy"));
+      list.push(nodepoolPath(i, "configs"), nodepoolPath(i, "node_labels"), nodepoolPath(i, "scale_down_policy"));
       for (const input of otherPoolInputs(schema ?? [], nodepoolValues(draft, i))) list.push(nodepoolPath(i, input.name));
     }
     return list;
@@ -372,6 +379,7 @@ export function FlavorEditor({
               problems={problemsAt}
               configProblems={configProblemsAt}
               notEnforced={notEnforced}
+              legacy={legacy}
             />
           </NodepoolDisclosureContext>
         )}

@@ -3,8 +3,10 @@
  * flavors v2 contract (docs/notes/2026-11-08-flavors-v2-api-changes.md):
  * presets and locks saved as `spec.day1.values` and `locked_paths`, the
  * configs rule, the nodepool defaults, numeric owners, day1's 422 problems at
- * their fields, a stored flavor's warnings, and the cluster-file preview of a
- * saved flavor. Every API is mocked here, on the fixtures' names.
+ * their fields, a stored flavor's warnings, the cluster-file preview of a
+ * saved flavor, and no replicas
+ * (ADR-0072's and ADR-0040's 2026-12-03 amendments). Every API is mocked here,
+ * on the fixtures' names.
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
@@ -34,7 +36,7 @@ const SCHEMA: TemplateField[] = [
   },
 ];
 
-/** `agent-dell` as day1 returns it: nodepool 0's configs locked, its replicas a preset. */
+/** `agent-dell` as day1 returns it: nodepool 0's configs locked, its replicas a preset from before 3.75.0. */
 const AGENT_DELL: SpecDetail = {
   apiVersion: "wingman.io/v1",
   kind: "ClusterSpec",
@@ -261,8 +263,6 @@ test.describe("Flavor editor: a new flavor", () => {
     await lock(page, "Platform");
 
     const pool = page.getByTestId("nodepool-0");
-    await pool.getByLabel("Replicas", { exact: true }).fill("3");
-    await lock(page, "Replicas");
     await choose(page, pool.getByRole("combobox", { name: /entry 1 hardware type$/ }), "dell");
     await lock(page, "Machine configs");
     await pool.getByRole("button", { name: "Add label" }).click();
@@ -272,7 +272,7 @@ test.describe("Flavor editor: a new flavor", () => {
     // The review lists what every cluster gets
     const locked = page.getByTestId("review-locked");
     await expect(locked).toContainText("Owner · Anaf");
-    await expect(locked).toContainText("Nodepool 1 · Replicas");
+    await expect(locked).toContainText("Nodepool 1 · Machine configs");
     await expect(page.getByTestId("review-presets")).toContainText("Owner · Merkaz");
     await expect(page.getByTestId("review-presets")).toContainText("zone=a");
 
@@ -280,14 +280,13 @@ test.describe("Flavor editor: a new flavor", () => {
     await expect(page.getByText("Flavor MR !21 opened")).toBeVisible();
     const day1 = writes[0].body.spec.day1 as ClusterSpec["spec"]["day1"] & { immutable_paths?: unknown };
     expect(day1).not.toHaveProperty("immutable_paths");
-    expect(day1.locked_paths).toEqual(["owner_anaf", "platform", "nodepools[0].replicas", "nodepools[0].configs"]);
+    expect(day1.locked_paths).toEqual(["owner_anaf", "platform", "nodepools[0].configs"]);
     expect(day1.values).toEqual({
       owner_merkaz: "1234",
       owner_anaf: "0056",
       platform: "kubevirt",
       nodepools: [
         {
-          replicas: 3,
           configs: [{ name: "nm-conf", hardware: "dell" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }],
           node_labels: { zone: "a" },
         },
@@ -464,19 +463,21 @@ test.describe("Flavor editor: editing a flavor", () => {
     await expect(page.getByText("Update MR !22 opened")).toBeVisible();
     expect(writes[0].url.searchParams.get("last_commit_id")).toBe(AGENT_DELL.last_commit_id);
     expect(writes[0].body.spec.day1.locked_paths).toEqual(["nodepools[0].configs", "owner_mador"]);
-    expect(writes[0].body.spec.day1.values).toEqual({ ...AGENT_DELL.spec.day1.values, owner_mador: "7" });
+    // The preset replicas from before 3.75.0 are dropped by the save (ADR-0040's 2026-12-03 amendment)
+    expect(writes[0].body.spec.day1.values).toEqual({ nodepools: [{ configs: (AGENT_DELL.spec.day1.values!.nodepools as { configs: unknown }[])[0].configs }], owner_mador: "7" });
     for (const extra of ["warnings", "enforced_locks", "last_commit_id", "load_error", "load_problems"]) {
       expect(writes[0].body).not.toHaveProperty(extra);
     }
   });
 
-  test("old files' immutable_paths arrive as locked_paths and are saved under the new name", async ({ page }) => {
+  test("a flavor that still sets replicas says so, shows none, and the save drops them", async ({ page }) => {
     const writes: Write[] = [];
+    // From before 3.75.0: a preset, a lock on it and a ratio
     const legacy: SpecDetail = {
       ...AGENT_DELL,
       spec: {
         ...AGENT_DELL.spec,
-        day1: { ...AGENT_DELL.spec.day1, locked_paths: ["nodepools[0].replicas"] },
+        day1: { ...AGENT_DELL.spec.day1, locked_paths: ["nodepools[0].replicas", "nodepools[0].configs"], nodepool_ratio: [1] },
       },
     };
     await open(page, "/specs/agent-dell/edit", async (p) => {
@@ -486,15 +487,29 @@ test.describe("Flavor editor: editing a flavor", () => {
         return json(r, mockMR({ repo: "specs", iid: 23 }));
       });
     });
-    await expect(lockControl(page, "Replicas").getByRole("radio", { name: "Locked" })).toHaveAttribute("aria-checked", "true");
-    await expect(lockControl(page, "Machine configs").getByRole("radio", { name: "Preset" })).toHaveAttribute("aria-checked", "true");
-    await lockControl(page, "Replicas").getByRole("radio", { name: "Preset" }).click();
+    await expect(page.getByTestId("legacy-replicas")).toHaveText(
+      "This flavor still sets replicas from before 3.75.0: nodepool 1 at 2, locked; ratio 1. A flavor no longer does: each cluster sets its replicas per zone at create, starting from these. Saving drops them."
+    );
+    await expect(page.getByTestId("nodepool-0").getByLabel("Replicas", { exact: true })).toHaveCount(0);
+    await expect(lockControl(page, "Replicas")).toHaveCount(0);
+    await expect(page.getByTestId("nodepool-0-line")).not.toContainText("replica");
+    await expect(page.getByTestId("review-locked")).not.toContainText("Replicas");
+    // The flavor file a save proposes has none, and the review's diff shows them go
+    const review = page.locator("section#review");
+    await review.getByRole("tab", { name: "Flavor file" }).click();
+    await expect(review.getByTestId("flavor-yaml")).not.toContainText("replicas");
+    await expect(review.getByTestId("flavor-yaml")).not.toContainText("nodepool_ratio");
+
     await page.getByTestId("spec-version-input").fill("1.1.0");
-    await reviewAndConfirm(page, /review & update/i);
+    await page.getByRole("button", { name: /review & update/i }).click();
+    await expect(page.getByRole("dialog")).toContainText("nodepool_ratio");
+    await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
     await expect(page.getByText("Update MR !23 opened")).toBeVisible();
     const day1 = writes[0].body.spec.day1 as ClusterSpec["spec"]["day1"] & { immutable_paths?: unknown };
-    expect(day1.locked_paths).toEqual([]);
+    expect(day1.locked_paths).toEqual(["nodepools[0].configs"]);
+    expect(day1).not.toHaveProperty("nodepool_ratio");
     expect(day1).not.toHaveProperty("immutable_paths");
+    expect(day1.values).toEqual({ nodepools: [{ configs: (AGENT_DELL.spec.day1.values!.nodepools as { configs: unknown }[])[0].configs }] });
   });
 
   test("an edit that keeps the saved version is refused here, at the version, and nothing is sent", async ({ page }) => {
@@ -548,10 +563,10 @@ test.describe("Flavor editor: editing a flavor", () => {
       await p.route("**/api/day1/clusters/preview", (r) => {
         const body = r.request().postDataJSON() as CreateClusterRequest;
         previews.push(body);
-        const pool = (body.variables.nodepools as { replicas?: number }[])[0];
+        const pool = (body.variables.nodepools as { infra_env?: string }[])[0];
         return json(r, {
           path: `sites/${body.site}/mces/${body.mce}/hostedClusters/${body.name}.yaml`,
-          yaml: `# specName: agent-dell\nowner:\n  merkaz: "${body.variables.owner_merkaz}"\nmastertag: ${body.variables.openshift_release_version}\nnodepool:\n  - replicas: ${pool.replicas}\n`,
+          yaml: `# specName: agent-dell\nowner:\n  merkaz: "${body.variables.owner_merkaz}"\nmastertag: ${body.variables.openshift_release_version}\nnodepool:\n  - infraEnvName: ${pool.infra_env}\n`,
         });
       });
     });
@@ -570,14 +585,14 @@ test.describe("Flavor editor: editing a flavor", () => {
     });
     // What each cluster sets is filled with the template's examples
     expect(first.variables).toMatchObject({ owner_merkaz: "1234", owner_anaf: "56", owner_mador: "7", openshift_release_version: "4.16.27" });
-    expect((first.variables.nodepools as Record<string, unknown>[])[0]).toMatchObject({ infra_env: "dell-r660-site1-128c-1024gb-5tb", replicas: 2 });
+    expect((first.variables.nodepools as Record<string, unknown>[])[0]).toMatchObject({ infra_env: "dell-r660-site1-128c-1024gb-5tb" });
+    // A flavor's replicas from before 3.75.0 are no longer the editor's: day1 merges the saved preset under
+    expect((first.variables.nodepools as Record<string, unknown>[])[0]).not.toHaveProperty("replicas");
     await expect(review.getByTestId("preview-samples")).toContainText("Owner · Merkaz");
 
     // A preset changes the preview as it is typed
     await page.getByLabel("Merkaz", { exact: true }).fill("4321");
-    await page.getByTestId("nodepool-0").getByLabel("Replicas", { exact: true }).fill("5");
     await expect(yaml).toContainText('merkaz: "4321"');
-    await expect(yaml).toContainText("replicas: 5");
 
     // A saved lock changed here is sent as saved (day1 would refuse another value), and listed
     await page.getByTestId("nodepool-0-configs").getByRole("button", { name: "Remove nic-ring-buffer (entry 3)" }).click();
@@ -588,70 +603,26 @@ test.describe("Flavor editor: editing a flavor", () => {
   });
 });
 
-test.describe("Flavor editor: the nodepool ratio (ADR-0040)", () => {
-  test("nodepools sized by a ratio are saved as nodepool_ratio, one part per nodepool", async ({ page }) => {
+test.describe("Flavor editor: no replicas (ADR-0040's 2026-12-03 amendment)", () => {
+  test("a nodepool has no replicas, no lock on them and no ratio, however many there are, and a save sends none", async ({ page }) => {
     const writes = await openNew(page);
     await page.getByTestId("spec-name-input").fill("agent-zones");
-    // One nodepool has no ratio to choose
-    await expect(page.getByTestId("nodepool-ratio")).toHaveCount(0);
     for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Add nodepool" }).click();
     for (const [i, type] of ["dell", "dell", "cisco"].entries()) {
       await choose(page, page.getByTestId(`nodepool-${i}-configs`).getByRole("combobox", { name: /entry 1 hardware type$/ }), type);
     }
-
-    const ratio = page.getByTestId("nodepool-ratio");
-    await expect(ratio).toContainText("Off");
-    await ratio.getByRole("switch", { name: "Size the nodepools by a ratio" }).click();
-    await expect(page.getByTestId("nodepool-ratio-label")).toHaveText("1:1:1");
-    await page.getByTestId("nodepool-1-ratio").getByRole("textbox", { name: "Ratio" }).fill("2");
-    await expect(page.getByTestId("nodepool-ratio-label")).toHaveText("1:2:1");
-
-    // A part that is not a whole number from 1 to 100 is refused before anything is sent
-    await page.getByTestId("nodepool-2-ratio").getByRole("textbox", { name: "Ratio" }).fill("0");
-    await expect(page.getByTestId("nodepool-2-ratio").getByRole("alert")).toContainText("A whole number from 1 to 100");
-    await page.getByTestId("nodepool-2-ratio").getByRole("textbox", { name: "Ratio" }).fill("1");
+    await expect(page.getByLabel("Replicas", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: /ratio/i })).toHaveCount(0);
+    await expect(page.getByTestId("legacy-replicas")).toHaveCount(0);
+    await page.getByTestId("nodepool-1-toggle").click();
+    await expect(page.getByTestId("nodepool-1-line")).toHaveText("dell · 3 machine configs");
 
     await reviewAndConfirm(page);
     await expect(page.getByText("Flavor MR !21 opened")).toBeVisible();
     const day1 = writes[0].body.spec.day1;
-    expect(day1.nodepool_ratio).toEqual([1, 2, 1]);
+    expect(day1).not.toHaveProperty("nodepool_ratio");
+    expect(JSON.stringify(day1.values)).not.toContain("replicas");
     expect(day1.structure).toEqual({ nodepools: [{}, {}, {}] });
-  });
-
-  test("one nodepool's replicas move the others by the ratio", async ({ page }) => {
-    await openNew(page);
-    await page.getByTestId("spec-name-input").fill("agent-zones");
-    for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Add nodepool" }).click();
-    await page.getByTestId("nodepool-ratio").getByRole("switch", { name: "Size the nodepools by a ratio" }).click();
-    await page.getByTestId("nodepool-1-ratio").getByRole("textbox", { name: "Ratio" }).fill("2");
-    const replicas = (i: number) => page.getByTestId(`nodepool-${i}`).getByRole("textbox", { name: "Replicas" });
-    const all = async () => Promise.all([0, 1, 2].map((i) => replicas(i).inputValue()));
-
-    await replicas(0).fill("3");
-    await expect.poll(all).toEqual(["3", "6", "3"]);
-    await expect(page.getByTestId("nodepool-ratio-replicas")).toHaveText("3 · 6 · 3");
-
-    await replicas(1).fill("4");
-    await expect.poll(all).toEqual(["2", "4", "2"]);
-
-    // Not a multiple of its part: kept as typed, and flagged
-    await replicas(1).fill("5");
-    await expect.poll(all).toEqual(["2", "5", "2"]);
-    await expect(page.getByTestId("nodepool-1")).toContainText("A multiple of 2");
-
-    // A part that changes keeps the size: 2 · 4 · 2 at 1:2:3 is 2 · 4 · 6
-    await replicas(1).fill("4");
-    await page.getByTestId("nodepool-2-ratio").getByRole("textbox", { name: "Ratio" }).fill("3");
-    await expect.poll(all).toEqual(["2", "4", "6"]);
-  });
-
-  test("a flavor saved without a ratio sends none", async ({ page }) => {
-    const writes = await openNew(page);
-    await page.getByTestId("spec-name-input").fill("agent-plain");
-    await choose(page, page.getByTestId("nodepool-0-configs").getByRole("combobox", { name: /entry 1 hardware type$/ }), "dell");
-    await reviewAndConfirm(page);
-    await expect(page.getByText("Flavor MR !21 opened")).toBeVisible();
-    expect(writes[0].body.spec.day1).not.toHaveProperty("nodepool_ratio");
   });
 });
 

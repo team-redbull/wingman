@@ -2,7 +2,8 @@
  * The flavor editor's cluster-file preview (`POST /clusters/preview`): the
  * request that renders a saved flavor with the draft's values. Day1 renders
  * only a flavor in the specs repo, at its saved version, and enforces its
- * saved locks (ADR-0026, ADR-0029, ADR-0061) and ratio (ADR-0040).
+ * saved locks (ADR-0026, ADR-0029, ADR-0061); never a replicas lock or a
+ * ratio, which a flavor no longer sets (ADR-0040's 2026-12-03 amendment).
  */
 
 import { asEntries } from "@/lib/machine-configs";
@@ -50,7 +51,6 @@ export interface PreviewPlan {
  * saved locks: a changed locked value is sent as saved (and listed), since
  * sending another would be refused. Inputs each cluster sets get examples.
  */
-// eslint-disable-next-line complexity -- size baseline (ADR-0056)
 export function previewPlan(args: {
   draft: FlavorDraft;
   saved: ClusterSpec;
@@ -129,18 +129,6 @@ export function previewPlan(args: {
         variables.nodepools = pools.map((p, i) => (i === Number(pool[1]) ? { ...p, [pool[2]]: want } : p));
         asSaved.push(path);
       }
-    }
-  }
-
-  // Day1 enforces the saved ratio: replicas off it are sent at size 1 (ADR-0040)
-  const savedRatio = saved.spec.day1.nodepool_ratio ?? [];
-  const sizedPools = poolList(variables);
-  if (savedRatio.length > 0 && sizedPools.length >= savedRatio.length) {
-    const replicas = savedRatio.map((_, i) => Number(sizedPools[i].replicas));
-    const size = replicas[0] / savedRatio[0];
-    if (!(Number.isInteger(size) && size >= 1 && replicas.every((r, i) => r === savedRatio[i] * size))) {
-      variables.nodepools = sizedPools.map((p, i) => (i < savedRatio.length ? { ...p, replicas: savedRatio[i] } : p));
-      savedRatio.forEach((_, i) => samples.push(nodepoolPath(i, "replicas")));
     }
   }
 

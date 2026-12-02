@@ -256,12 +256,15 @@ test.describe("Flavor overview", () => {
     await open(page);
 
     const inputs = page.getByTestId("flavor-inputs");
-    await expect(inputs.getByTestId("flavor-input-counts")).toHaveText("2 presets · 2 locked · 1 not enforced");
+    await expect(inputs.getByTestId("flavor-input-counts")).toHaveText("1 preset · 2 locked · 1 not enforced · 1 from before 3.75.0");
     await expect(inputs.getByTestId("flavor-input-owner_merkaz")).toHaveAttribute("data-kind", "preset");
     await expect(inputs.getByTestId("flavor-input-owner_merkaz")).toContainText("Preset");
     await expect(inputs.getByTestId("flavor-input-owner_anaf")).toHaveAttribute("data-kind", "locked");
     await expect(inputs.getByTestId("flavor-input-owner_anaf")).toContainText("Locked");
-    await expect(inputs.getByTestId("flavor-input-nodepools[0].replicas")).toHaveAttribute("data-kind", "preset");
+    // A flavor no longer sets replicas (ADR-0040's 2026-12-03 amendment): a starting number, never a preset or a lock
+    await expect(inputs.getByTestId("flavor-input-nodepools[0].replicas")).toHaveAttribute("data-kind", "starting");
+    await expect(inputs.getByTestId("flavor-input-nodepools[0].replicas")).toContainText("A starting number from before 3.75.0");
+    await expect(inputs.getByTestId("flavor-starting-note")).toContainText("A create starts each zone at this number");
 
     // The rule locks every nodepool's configs; nm-conf is the cluster's own network config
     const configs = inputs.getByTestId("flavor-input-nodepools[0].configs");
@@ -316,7 +319,7 @@ test.describe("Flavor overview", () => {
     });
 
     const inputs = page.getByTestId("flavor-inputs");
-    await expect(inputs.getByTestId("flavor-input-counts")).toHaveText("2 presets · 3 locked");
+    await expect(inputs.getByTestId("flavor-input-counts")).toHaveText("1 preset · 3 locked · 1 from before 3.75.0");
     await expect(inputs.getByTestId("flavor-input-nodepools[0].infra_env")).toHaveAttribute("data-kind", "locked");
     await expect(inputs.getByTestId("flavor-unenforced-note")).toHaveCount(0);
   });

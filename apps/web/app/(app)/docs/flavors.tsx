@@ -55,7 +55,7 @@ export function FlavorsSection() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
         {[
           { title: "Preset", desc: "Prefilled in the create form; a cluster may change it. A preset never drifts." },
-          { title: "Locked", desc: "Fixed: every cluster gets exactly this value, the create form shows it read-only and day1 refuses another, and a later edit of the file shows as drift. Lockable: the owner numbers, the platform, the image mirrors and whether the MCE's default mirrors are kept, per nodepool its replicas, machine configs and node labels, and the tuning profiles of every nodepool." },
+          { title: "Locked", desc: "Fixed: every cluster gets exactly this value, the create form shows it read-only and day1 refuses another, and a later edit of the file shows as drift. Lockable: the owner numbers, the platform, the image mirrors and whether the MCE's default mirrors are kept, per nodepool its machine configs and node labels, and the tuning profiles of every nodepool." },
         ].map(({ title, desc }) => (
           <TermCard key={title} title={title} desc={desc} />
         ))}
@@ -67,7 +67,7 @@ export function FlavorsSection() {
         team&apos;s machine configs, and every cluster gets the redbull team&apos;s cluster-roles add-on. Go to{" "}
         <strong>Flavors</strong> → <strong>New Flavor</strong>; the editor has four parts, listed in the bar at
         the top, which also counts the problems in each. Basics, Nodepools and Add-ons collapse: click a
-        part&apos;s header and it shrinks to one line (the name and version, the nodepools and their replicas, the
+        part&apos;s header and it shrinks to one line (the name and version, the nodepools and their node types, the
         add-ons) with its problem count; <strong>Collapse all</strong> in the bar gives the whole flavor at a
         glance. Clicking a part in the bar, or a problem, opens what holds it. On an existing flavor, the parts
         you collapsed stay collapsed the next time you edit it in this browser.
@@ -94,19 +94,23 @@ export function FlavorsSection() {
           the generic template (<InlineCode>nm-conf-template.bu</InlineCode>, for any hardware, written as plain{" "}
           <InlineCode>nm-conf</InlineCode>). Each nodepool presets its <strong>Node type</strong>{" "}
           (<InlineCode>r760-mtl</InlineCode>, never a zone): a cluster gets one NodePool of it in every zone its MCE has,
-          each with the nodepool&apos;s configuration and its own zone label, and sets each zone&apos;s replicas. The
+          each with the nodepool&apos;s configuration and its own zone label. The
           field suggests the node types the fleet&apos;s MCEs have, and takes one not in use yet; a name off the naming
           convention is one NodePool on that InfraEnv. A collapsed nodepool&apos;s line starts with its node type. Its
           node labels never set <InlineCode>topology.kubernetes.io/zone</InlineCode>: that one is each zone&apos;s. A nodepool saved with an
           InfraEnv instead is one NodePool in that zone; <strong>Preset node type</strong> turns it into its node type.
-          Replicas and node labels are preset or locked per nodepool, a lock holding in every zone.
+          Node labels are preset or locked per nodepool, a lock holding in every zone. A flavor never sets replicas:
+          what a cluster is belongs to the flavor, how big it is to each cluster, which sets its replicas per zone at
+          create and changes them over its life. A flavor saved before 3.75.0 may still set them (a preset, a lock, a
+          ratio): the editor says so, a create takes them only as each zone&apos;s starting number (never a lock, never
+          drift), and the next save drops them.
           <strong> Tuning profiles</strong> come from <InlineCode>tuning/</InlineCode> in the day1 repo (see Tuning
           profiles below); locking them locks the same profiles on every nodepool. Where your operator turns it
           on, <strong>Other inputs</strong> has <strong>Also draws from</strong>: node types and zones a nodepool
           may take nodes from beside its own, as a preset each cluster may change. Where the specs project&apos;s template
           writes it, a nodepool&apos;s <strong>Scale-down policy</strong> (which nodes leave first when it scales
           down) is a preset or locked; a lock fixes a policy, never the platform default. Each nodepool&apos;s card
-          collapses to its InfraEnv or hardware, replicas and number of machine configs; a new one opens.
+          collapses to its node type, InfraEnv or hardware and its number of machine configs; a new one opens.
         </Step>
         <Step n={3} title="Add-ons">
           Move charts from <strong>Available</strong> (the catalog, by team) to <strong>Selected</strong>, the arrow

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addNodepool, newDraft, setNodepoolValue, setRatioOn, setTopValue, type FlavorDraft } from "./model";
+import { addNodepool, newDraft, setNodepoolValue, setTopValue, type FlavorDraft } from "./model";
 import {
   addonsSummary,
   basicsSummary,
@@ -14,11 +14,11 @@ import {
 
 const DEFAULTS = [{ name: "nm-conf", hardware: "dell" }, { name: "workers-chrony-configuration" }];
 
-/** A new flavor of `replicas.length` nodepools, each at its replicas. */
-function draftOf(...replicas: unknown[]): FlavorDraft {
+/** A new flavor of `types.length` nodepools, each preset to its node type (none for `undefined`). */
+function draftOf(...types: (string | undefined)[]): FlavorDraft {
   let draft = newDraft(DEFAULTS);
-  for (let i = 1; i < replicas.length; i++) draft = addNodepool(draft, DEFAULTS);
-  return replicas.reduce<FlavorDraft>((d, r, i) => setNodepoolValue(d, i, "replicas", r), draft);
+  for (let i = 1; i < types.length; i++) draft = addNodepool(draft, DEFAULTS);
+  return types.reduce<FlavorDraft>((d, t, i) => setNodepoolValue(d, i, "node_type", t), draft);
 }
 
 /** A Storage in memory; `broken` throws on every call, as a blocked one does. */
@@ -41,7 +41,7 @@ function memoryStorage(broken = false): Storage {
 
 describe("where a field is", () => {
   it("is Nodepools for a nodepool's field or the rule's, else Basics", () => {
-    expect(sectionOf("nodepools[1].replicas")).toBe("nodepools");
+    expect(sectionOf("nodepools[1].node_type")).toBe("nodepools");
     expect(sectionOf("nodepools[*].configs")).toBe("nodepools");
     expect(sectionOf("metadata.name")).toBe("basics");
     expect(sectionOf("owner_merkaz")).toBe("basics");
@@ -54,7 +54,7 @@ describe("where a field is", () => {
   });
 
   it("counts problems by part and by nodepool", () => {
-    expect(problemCounts(["metadata.name", "nodepools[0].replicas", "nodepools[0].configs", "nodepools[2].configs", "nodepools[*].configs"])).toEqual({
+    expect(problemCounts(["metadata.name", "nodepools[0].node_type", "nodepools[0].configs", "nodepools[2].configs", "nodepools[*].configs"])).toEqual({
       sections: { basics: 1, nodepools: 4, addons: 0, review: 0 },
       pools: { 0: 2, 2: 1 },
     });
@@ -69,25 +69,19 @@ describe("a collapsed part's line", () => {
     expect(basicsSummary({ ...draft, name: " ", version: "" })).toBe("No name yet · no version");
   });
 
-  it("adds up the nodepools' replicas, and says how many are not set", () => {
-    expect(nodepoolsSummary(draftOf(3, 6, "3"))).toBe("3 nodepools · 12 replicas");
-    expect(nodepoolsSummary(draftOf(1))).toBe("1 nodepool · 1 replica");
-    expect(nodepoolsSummary(draftOf(2, undefined, "x"))).toBe("3 nodepools · 2 replicas · 2 not set");
-    expect(nodepoolsSummary(draftOf(undefined))).toBe("1 nodepool · replicas not set");
-  });
-
-  it("gives the ratio the nodepools grow by, and says when there are none", () => {
-    expect(nodepoolsSummary(setRatioOn(draftOf(2, 2), true))).toMatch(/ · ratio 1:1$/);
+  it("counts the nodepools and names their node types once each, never replicas (each cluster's)", () => {
+    expect(nodepoolsSummary(draftOf("c200-mtl", "r760-mtl", "c200-mtl"))).toBe("3 nodepools · c200-mtl · r760-mtl");
+    expect(nodepoolsSummary(draftOf(undefined))).toBe("1 nodepool");
     expect(nodepoolsSummary({ ...newDraft([]), structure: {}, keys: [] })).toBe("No nodepools: each cluster adds its own");
   });
 
-  it("gives a nodepool's InfraEnv, else its network hardware, its replicas and its machine configs", () => {
-    const draft = draftOf(3);
-    expect(nodepoolSummary(draft, 0)).toBe("dell · 3 replicas · 2 machine configs");
-    expect(nodepoolSummary(setNodepoolValue(draft, 0, "infra_env", "dell-r660-site1"), 0)).toBe("dell-r660-site1 · 3 replicas · 2 machine configs");
+  it("gives a nodepool's node type, else its InfraEnv or network hardware, and its machine configs", () => {
+    const draft = draftOf(undefined);
+    expect(nodepoolSummary(draft, 0)).toBe("dell · 2 machine configs");
+    expect(nodepoolSummary(setNodepoolValue(draft, 0, "infra_env", "dell-r660-site1"), 0)).toBe("dell-r660-site1 · 2 machine configs");
     // A node type is what a customer picks (ADR-0072): it names the nodepool first
-    expect(nodepoolSummary(setNodepoolValue(draft, 0, "node_type", "c200-mtl"), 0)).toBe("c200-mtl · 3 replicas · 2 machine configs");
-    expect(nodepoolSummary(newDraft([]), 0)).toBe("replicas not set · no machine configs");
+    expect(nodepoolSummary(setNodepoolValue(draft, 0, "node_type", "c200-mtl"), 0)).toBe("c200-mtl · 2 machine configs");
+    expect(nodepoolSummary(newDraft([]), 0)).toBe("no machine configs");
   });
 
   it("lists the add-ons in install order", () => {
