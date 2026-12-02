@@ -8,10 +8,7 @@
 # Recorded 2026-11-07, after in-range lockfile updates (no package.json
 # change) cleared 83 of the 147 advisories reported before. The 21 dompurify
 # advisories left on 2026-11-08 with @monaco-editor/react, which nothing used.
-
-# Through the shadcn CLI (apps/web/package.json `dependencies`, though only its
-# tailwind.css is used at build time); zod also through eslint-config-next's
-# react-hooks plugin. npm's suggested fix (shadcn@1.0.0) is a downgrade; the real
-# fix is a shadcn release that moves them, or zod > 4.3.x.
-GHSA-g3hv-75wg-m249  minimatch                  moderate  fix: shadcn@1.0.0 (semver major)  # minimatch has potential denial of service via globparts amplification
-GHSA-mrhx-c7xc-m3w5  zod                        high      fix: shadcn@1.0.0 (semver major)  # Zod can exhaust memory while validating oversized constrained collections
+# 2026-12-02: in-range lockfile updates (shadcn 4.23, which moves ts-morph and
+# minimatch; zod 4.6; typescript-eslint 8.74; cross-spawn 7.1) cleared the last
+# two entries and the two advisories published since (cross-spawn
+# GHSA-ghv9-86vm-4v8m, minimatch GHSA-c859-jr93-m5j4): none is accepted now.
