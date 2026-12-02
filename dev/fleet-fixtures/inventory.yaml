@@ -16,6 +16,8 @@
 #   on ocp4-prod-mce-site1-a (r760-mtl-az2 there names the same seven): the
 #   create form's count of server-scan's r760-mtl servers at site1 (ADR-0072's
 #   2026-12-03 amendment). server-scan records no zone yet: every one is any zone's.
+# - ocp-c200-mtl-site1-: three servers of a node type no MCE has an InfraEnv of
+#   yet: the flavor editor's picker lists c200-mtl from server-scan alone.
 # - ocp-r650-mtl-site1-: one a named install may pick (ready), one locked by
 #   another add-server run, one in maintenance (a donor), one CRITICAL and
 #   unreachable (needs a fix: installed only with the health checks waived).
@@ -211,6 +213,72 @@ items:
     serial: DLFAKE0807
     bmc_host: 192.0.2.87
     macs: ["02:00:00:00:08:27", "02:00:00:00:08:37"]
+  - id: srv_00000000000000000000000000000821
+    name: ocp-c200-mtl-site1-fch000821
+    vendor: cisco
+    model: UCS C220 M7
+    site_id: site1
+    source_provider: INTERSIGHT
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: AVAILABLE
+    cluster_name: null
+    mce_name: null
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: C220-Standard
+    last_seen_at: "2026-11-13T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: FCH000821
+    bmc_host: 192.0.2.201
+    macs: ["02:00:00:00:08:41", "02:00:00:00:08:51"]
+  - id: srv_00000000000000000000000000000822
+    name: ocp-c200-mtl-site1-fch000822
+    vendor: cisco
+    model: UCS C220 M7
+    site_id: site1
+    source_provider: INTERSIGHT
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: AVAILABLE
+    cluster_name: null
+    mce_name: null
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: C220-Standard
+    last_seen_at: "2026-11-13T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: FCH000822
+    bmc_host: 192.0.2.202
+    macs: ["02:00:00:00:08:42", "02:00:00:00:08:52"]
+  - id: srv_00000000000000000000000000000823
+    name: ocp-c200-mtl-site1-fch000823
+    vendor: cisco
+    model: UCS C220 M7
+    site_id: site1
+    source_provider: INTERSIGHT
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: AVAILABLE
+    cluster_name: null
+    mce_name: null
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: C220-Standard
+    last_seen_at: "2026-11-13T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: FCH000823
+    bmc_host: 192.0.2.203
+    macs: ["02:00:00:00:08:43", "02:00:00:00:08:53"]
   - id: srv_00000000000000000000000000000811
     name: ocp-r650-mtl-site1-dlfake0811
     vendor: dell
