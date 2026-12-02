@@ -85,6 +85,8 @@ describe("a collapsed part's line", () => {
     const draft = draftOf(3);
     expect(nodepoolSummary(draft, 0)).toBe("dell · 3 replicas · 2 machine configs");
     expect(nodepoolSummary(setNodepoolValue(draft, 0, "infra_env", "dell-r660-site1"), 0)).toBe("dell-r660-site1 · 3 replicas · 2 machine configs");
+    // A node type is what a customer picks (ADR-0072): it names the nodepool first
+    expect(nodepoolSummary(setNodepoolValue(draft, 0, "node_type", "c200-mtl"), 0)).toBe("c200-mtl · 3 replicas · 2 machine configs");
     expect(nodepoolSummary(newDraft([]), 0)).toBe("replicas not set · no machine configs");
   });
 

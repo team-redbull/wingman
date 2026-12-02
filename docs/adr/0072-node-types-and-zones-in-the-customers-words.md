@@ -422,6 +422,13 @@ and KV clusters named `ocp4-<lc>-kv-<site>-<zone>-<id>`.
    is `c200-mtl`, no longer the template's legacy `dell-r660-…`. Replicas per
    zone (0 allowed, one at least in all), the ratio, locks and the names are
    decisions 7 to 10 unchanged. The `Combobox` gains `typed` for this.
+5. **The flavor editor's node type suggests the fleet's** (`GET /node-types`:
+   bare metal or a VM's vCPUs, the MCEs, "from the day1 repo" when no hub
+   listed it) in a text field with suggestions (`components/ui/autocomplete.tsx`):
+   one not in use yet is typed, and the save's check is as before (a DNS label,
+   never an InfraEnv of the convention). Under it: "At create, one NodePool per
+   zone of the chosen MCE." (off the convention: one NodePool on that InfraEnv).
+   A collapsed nodepool card's line starts with its node type.
 
 Rejected: the default zones only when the repo shows none (the first plan):
 the lab's site1 would get one zone; changing `/node-types` to an object: every
@@ -441,8 +448,10 @@ chart's `test_chart_env_contract.py` (`day1.defaultZones`); in the web by
 `lib/node-type-choices.test.ts` (a typed node type spread over the zones, a
 legacy or zoned name one NodePool, none with the hub's list, no zone known,
 the request, the review's InfraEnvs), `lib/node-types.test.ts` (the node-type
-grammar) and the mocked Playwright `node-types-from-day1.spec.ts` (a listed
-and a typed node type in az1 to az3 with the unchecked note and the review's
-warning, a legacy name one NodePool, the hub's list as before); the specs that mocked the 501 now mock day1's answer
+grammar, the fleet's descriptions), `parts.test.ts` (the collapsed line) and
+the mocked Playwright `node-types-from-day1.spec.ts` (a listed and a
+typed node type in az1 to az3 with the unchecked note and the review's
+warning, a legacy name one NodePool, the hub's list as before, the flavor
+editor's suggestions); the specs that mocked the 501 now mock day1's answer
 without live status and pick or type the node type (`create-from-flavor`,
 `flavor-create`, `logical-nodepools` and the others).

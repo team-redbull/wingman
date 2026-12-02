@@ -90,7 +90,7 @@ export function fulfillStatusOff(route: Route, named: readonly string[] = [], zo
 }
 
 /** The fleet's node types (`GET /node-types`, the flavor editor's suggestions); none unless a spec gives them. */
-async function mockFleetNodeTypes(page: Page, types: readonly FleetNodeType[] = []) {
+export async function mockFleetNodeTypes(page: Page, types: readonly FleetNodeType[] = []) {
   await page.route(/\/api\/day1\/node-types(\?.*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(types) })
   );

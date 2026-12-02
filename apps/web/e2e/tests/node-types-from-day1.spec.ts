@@ -5,13 +5,15 @@
  *   a node type of the convention is a NodePool in every zone of the site
  *   (az1 to az3), each on `<node type>-<zone>` and marked not checked on the
  *   MCE, and the review warns about those InfraEnvs; a name off the convention
- *   is one NodePool; with the hub, the picker is the MCE's list as before.
+ *   is one NodePool; with the hub, the picker is the MCE's list as before;
+ * - the flavor editor: the node type suggests the fleet's node types, takes
+ *   one not in use, and says what a create does with it.
  * Invented names only.
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { injectAdminAuth, mockDashboardApis, mockMachineConfigs, placementAnswer } from "../fixtures/api-handlers";
-import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
+import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, placementAnswer } from "../fixtures/api-handlers";
+import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody, mockFleetNodeTypes } from "../fixtures/node-types";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterPreview, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
 
@@ -153,5 +155,42 @@ test.describe("The create form with live status", () => {
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     await expect(form.reviewDialog.getByTestId("unchecked-infra-envs")).toHaveCount(0);
+  });
+});
+
+test.describe("The flavor editor's node type", () => {
+  test("suggests the fleet's node types, takes one not in use, and says what a create does", async ({ page }) => {
+    await injectAdminAuth(page);
+    await mockDashboardApis(page);
+    await mockFleetNodeTypes(page, [
+      { name: "c200-mtl", mces: [MCE, "ocp4-prod-mce-site2-a"], confirmed: false },
+      { name: LEGACY, mces: [MCE], confirmed: false },
+    ]);
+    await page.route("**/api/day2/addons", (r) => json(r, []));
+    await page.route("**/api/day1/specs/template", (r) => json(r, "# cluster-template.j2"));
+    await page.route("**/api/day1/specs/template/schema**", (r) => json(r, []));
+    await page.route("**/api/day1/machine-configs", (r) => json(r, mockMachineConfigs));
+    await go(page, "/specs/new");
+
+    const input = page.getByTestId("nodepool-0-node-type");
+    await expect(input).toHaveAttribute("placeholder", "e.g. c200-mtl");
+    await input.click();
+    await expect(page.getByRole("option", { name: /^c200-mtl/ })).toContainText("bare metal · 2 MCEs · from the day1 repo");
+    await expect(page.getByRole("option", { name: new RegExp(`^${LEGACY}`) })).toContainText("one InfraEnv, off the naming convention");
+    await page.getByRole("option", { name: /^c200-mtl/ }).click();
+    await expect(input).toHaveValue("c200-mtl");
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE.");
+
+    await input.fill("c220-kv4");
+    await expect(input).toHaveValue("c220-kv4");
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE.");
+    await input.fill(LEGACY);
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toContainText(`at create, one NodePool on InfraEnv ${LEGACY}`);
+    await input.fill("c220-kv4-az1");
+    await expect(page.getByText("c220-kv4-az1 is an InfraEnv, node type c220-kv4 in one zone: preset c220-kv4")).toBeVisible();
+
+    await input.fill("c220-kv4");
+    await page.getByTestId("nodepool-0-toggle").click();
+    await expect(page.getByTestId("nodepool-0-line")).toContainText("c220-kv4");
   });
 });

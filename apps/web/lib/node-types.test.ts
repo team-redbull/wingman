@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NodeType } from "@/types";
 import {
-  describeNodeType, infraEnvName, infraEnvsOf, isNodeTypeName, nodeTypeFor, nodeTypeOf, parseInfraEnvName, placedLabel, sizeLabel, splitInfraEnv, zoneLabel, zoneOf,
+  describeFleetNodeType, describeNodeType, infraEnvName, infraEnvsOf, isNodeTypeName, nodeTypeFor, nodeTypeOf, parseInfraEnvName, placedLabel, sizeLabel, splitInfraEnv, zoneLabel, zoneOf,
 } from "./node-types";
 
 const LEGACY = "dell-r660-site1-128c-1024gb-5tb";
@@ -77,5 +77,11 @@ describe("a node type's own name (ADR-0072's 2026-12-02 amendment)", () => {
     for (const name of ["c200-mtl", "c200-kv2", "c200n-kv32"]) expect(isNodeTypeName(name)).toBe(true);
     for (const name of ["c200-mtl-az1", LEGACY, "c200-kv0", "C200-mtl", "c200"]) expect(isNodeTypeName(name)).toBe(false);
     expect(infraEnvName("c200-kv2", "az3")).toBe("c200-kv2-az3");
+  });
+
+  it("is said for the flavor editor: what it is, where, and whether an MCE was read", () => {
+    expect(describeFleetNodeType({ name: "c200-kv2", mces: ["ocp4-prod-mce-site1-a"], confirmed: true })).toBe("VM · 2 vCPU · ocp4-prod-mce-site1-a");
+    expect(describeFleetNodeType({ name: "c200-mtl", mces: ["a", "b"], confirmed: false })).toBe("bare metal · 2 MCEs · from the day1 repo");
+    expect(describeFleetNodeType({ name: LEGACY, mces: ["a"], confirmed: false })).toBe("one InfraEnv, off the naming convention · a · from the day1 repo");
   });
 });

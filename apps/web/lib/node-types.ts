@@ -13,7 +13,7 @@
  * filters read it too.
  */
 
-import type { NodeType } from "@/types";
+import type { FleetNodeType, NodeType } from "@/types";
 
 /** An InfraEnv's name under the platform's convention, `<flavor>-<size>-<zone>`. */
 export interface InfraEnvName {
@@ -74,6 +74,17 @@ export function describeNodeType(type: NodeType): string | undefined {
   const zones = type.zones.some((z) => z.zone) ? type.zones.map((z) => zoneLabel(z.zone)) : [];
   const parts = [...(parsed ? [sizeLabel(parsed.size)] : []), ...zones];
   return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+/**
+ * A fleet's node type in a customer's words, for the flavor editor's
+ * suggestions: bare metal or a VM's vCPUs (off the convention: one InfraEnv),
+ * where it is, and "from the day1 repo" when no MCE was read to list it.
+ */
+export function describeFleetNodeType(type: FleetNodeType): string {
+  const size = NODE_TYPE.exec(type.name)?.[1];
+  const where = type.mces.length === 1 ? type.mces[0] : `${type.mces.length} MCEs`;
+  return [size ? sizeLabel(size) : "one InfraEnv, off the naming convention", where, ...(type.confirmed ? [] : ["from the day1 repo"])].join(" · ");
 }
 
 /** `az1`, or "one zone" for an unnamed zone. */
