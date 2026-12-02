@@ -138,7 +138,7 @@ function candidate(name: string, overrides: Partial<ImportCandidate>): ImportCan
 }
 
 const POSITIONAL_WARNING =
-  "nodepools[0].replicas locks one nodepool by position: on a cluster the flavor did not create it compares the file's nodepool[0], whichever that is";
+  "nodepools[0].node_labels locks one nodepool by position: on a cluster the flavor did not create it compares the file's nodepool[0], whichever that is";
 
 const PREVIEW: ImportPreview = {
   spec_name: FLAVOR,

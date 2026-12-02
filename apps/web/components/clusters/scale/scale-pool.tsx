@@ -1,14 +1,12 @@
 "use client";
 
-import { Lock } from "lucide-react";
 import { placedLabel } from "@/lib/node-types";
-import { needsRestore, nodepoolBlock } from "@/lib/scale-model";
+import { nodepoolBlock } from "@/lib/scale-model";
 import { cn } from "@/lib/utils";
 import type { ScaleNodePool } from "@/types";
 import { ReplicasStepper, stepperInputId } from "./replicas-stepper";
-import { RestoreReplicas } from "./restore-replicas";
 import { PendingChange } from "./scale-pending";
-import { BUSY_ID, useScaleTab, type ScaleTabValue } from "./scale-tab";
+import { useScaleTab, type ScaleTabValue } from "./scale-tab";
 
 const whyIdOf = (pool: ScaleNodePool) => `scale-pool-${pool.index}-why`;
 
@@ -22,33 +20,18 @@ function Count({ replicas, className }: { replicas: number | null; className?: s
   );
 }
 
-/** Why a NodePool's replicas are held, read with its stepper; and, for an admin, a restore to its flavor's value. */
-function Held({ tab, pool }: { tab: ScaleTabValue; pool: ScaleNodePool }) {
+/** Why a NodePool's replicas cannot be scaled by name, read with its size (no flavor holds one since 3.75.0). */
+function Held({ pool }: { pool: ScaleNodePool }) {
   const block = nodepoolBlock(pool);
   if (!block) return null;
-  const restore = tab.isAdmin && needsRestore(pool) && pool.name !== null && pool.locked_replicas !== null;
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-      <span id={whyIdOf(pool)} className="inline-flex items-start gap-1 break-words" data-testid={pool.locked_by ? "scale-pool-locked" : "scale-blocked"}>
-        {pool.locked_by && <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />}
-        {block}
-      </span>
-      {restore && (
-        <RestoreReplicas
-          name={tab.cluster.name}
-          where={tab.cluster.where}
-          nodepool={pool.name as string}
-          current={pool.replicas}
-          target={pool.locked_replicas as number}
-          runShows="under NodePool sizes"
-          busyId={tab.busy ? BUSY_ID : undefined}
-        />
-      )}
-    </div>
+    <p id={whyIdOf(pool)} className="text-xs text-muted-foreground break-words" data-testid="scale-blocked">
+      {block}
+    </p>
   );
 }
 
-/** Whether a NodePool's replicas can change now: an admin's, named, not locked, a number, and no run of the cluster going. */
+/** Whether a NodePool's replicas can change now: an admin's, named, a number, and no run of the cluster going. */
 const scalable = (tab: ScaleTabValue, pool: ScaleNodePool): pool is ScaleNodePool & { name: string } =>
   tab.isAdmin && tab.busy === null && nodepoolBlock(pool) === null;
 
@@ -59,7 +42,7 @@ const scalable = (tab: ScaleTabValue, pool: ScaleNodePool): pool is ScaleNodePoo
  */
 function PoolSize({ tab, pool }: { tab: ScaleTabValue; pool: ScaleNodePool }) {
   if (!scalable(tab, pool)) {
-    return <Count replicas={pool.replicas} className={cn(needsRestore(pool) && "font-medium text-status-warning-fg")} />;
+    return <Count replicas={pool.replicas} />;
   }
   const { change } = tab.state;
   return (
@@ -117,7 +100,7 @@ export function CardScaleControl({ nodepool }: { nodepool: string }) {
   );
 }
 
-/** Under a NodePool card's header: why its replicas are held (with a restore), and its change waiting to be sent. */
+/** Under a NodePool card's header: why it cannot be scaled by name, and its change waiting to be sent. */
 export function CardScaleBelow({ nodepool }: { nodepool: string }) {
   const tab = useScaleTab();
   const pool = tab ? day1Of(tab, nodepool) : null;
@@ -127,7 +110,7 @@ export function CardScaleBelow({ nodepool }: { nodepool: string }) {
   if (!nodepoolBlock(pool) && !mine) return null;
   return (
     <div className="mx-4 mb-3 space-y-2" data-testid="scale-card-below">
-      <Held tab={tab} pool={pool} />
+      <Held pool={pool} />
       {mine && <PendingChange tab={tab} nodepool={nodepool} />}
     </div>
   );
@@ -145,7 +128,7 @@ export function SizeRow({ tab, pool }: { tab: ScaleTabValue; pool: ScaleNodePool
         <div className="min-w-0 flex-1 basis-56 space-y-0.5">
           <p className="font-mono text-sm font-medium break-all">{pool.name ?? `nodepool[${pool.index}]`}</p>
           {pool.infra_env && <p className="font-mono text-xs text-muted-foreground break-all" title={pool.infra_env}>{placedLabel(pool.infra_env)}</p>}
-          <Held tab={tab} pool={pool} />
+          <Held pool={pool} />
         </div>
         <PoolSize tab={tab} pool={pool} />
       </div>

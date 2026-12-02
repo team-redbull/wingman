@@ -6,7 +6,6 @@ import {
   directionOf,
   failureHint,
   liveCardsOf,
-  needsRestore,
   nodepoolBlock,
   phaseWords,
   replicasOf,
@@ -84,20 +83,17 @@ describe("busyReason", () => {
 });
 
 describe("what can be scaled", () => {
-  it("refuses an unnamed or a locked NodePool by name", () => {
+  it("refuses an unnamed NodePool by name, and one whose replicas are not a number", () => {
     expect(nodepoolBlock(pool())).toBeNull();
     expect(nodepoolBlock(pool({ name: null, unnamed: "nodepool[2] has neither name nor infraEnvName" }))).toBe(
       "nodepool[2] has neither name nor infraEnvName"
     );
-    expect(nodepoolBlock(pool({ locked_by: "agent-standard", locked_replicas: 5 }))).toBe("Locked by flavor agent-standard at 5.");
     expect(nodepoolBlock(pool({ replicas: null }))).toBe("Its replicas in the day1 file are not a number.");
   });
 
-  it("offers a restore only for a named, locked NodePool whose replicas differ", () => {
-    expect(needsRestore(pool({ locked_by: "f", locked_replicas: 5 }))).toBe(true);
-    expect(needsRestore(pool({ locked_by: "f", locked_replicas: 3 }))).toBe(false);
-    expect(needsRestore(pool({ locked_by: "f", locked_replicas: 5, name: null }))).toBe(false);
-    expect(needsRestore(pool())).toBe(false);
+  it("never holds a NodePool for its flavor: a flavor sets no replicas (3.75.0)", () => {
+    // An older day1's answer may still carry a lock: nothing is held by it
+    expect(nodepoolBlock(pool({ locked_by: "agent-standard", locked_replicas: 5 }))).toBeNull();
   });
 });
 

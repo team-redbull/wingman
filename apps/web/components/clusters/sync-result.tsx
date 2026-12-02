@@ -11,7 +11,6 @@ import { approvalHref } from "@/lib/approvals";
 import { hasDay2News, leftToInstall, mayHaveOpened, syncInstalls } from "@/lib/addon-installs";
 import { writeErrorTitle } from "@/lib/write-errors";
 import { SyncSection as Section } from "./sync-rolling";
-import { SyncHeldReplicas } from "./scale/restore-replicas";
 import type { AddonDrift, SyncPreview, SyncResult } from "@/types";
 
 /**
@@ -23,14 +22,12 @@ import type { AddonDrift, SyncPreview, SyncResult } from "@/types";
  */
 export function SyncResultDialog({
   name,
-  where,
   result,
   preview,
   onClose,
   onInstallAddons,
 }: {
   name: string;
-  where: string;
   result: SyncResult;
   preview: SyncPreview;
   onClose: () => void;
@@ -114,7 +111,6 @@ export function SyncResultDialog({
               </Day2Installs>
             </Section>
           )}
-          <SyncHeldReplicas name={name} where={where} held={result.held_replicas ?? preview.held_replicas} />
           {Boolean(installError) && (
             <ProblemList error={installError} title={writeErrorTitle(installError, "An install failed")} />
           )}

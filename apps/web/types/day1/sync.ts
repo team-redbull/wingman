@@ -67,7 +67,7 @@ export interface SyncPreview {
   version_differences: VersionDifference[];
   /** Set when day2 did not answer: missing add-ons are unknown. */
   addons_error: string | null;
-  /** With DAY1_SCALE_NODEPOOLS: drifted locked replicas the MR leaves out, restored with update-nodepool (ADR-0062). */
+  /** @deprecated Always empty since 3.75.0: a flavor sets no replicas (ADR-0062's 2026-12-03 amendment). */
   held_replicas?: HeldReplicas[];
 }
 
@@ -80,9 +80,9 @@ export interface SyncRequest {
   confirm_removals: { nodepool: number; name: string }[];
 }
 
-/** `POST /clusters/{name}/sync` (201): the sync MR, and what the sync left to others. */
+/** `POST /clusters/{name}/sync` (201): the sync MR, and day2's answer for the missing add-ons. */
 export interface SyncResult extends MRDetail {
-  /** As the preview's: each restored through update-nodepool, not by this MR (ADR-0062). */
+  /** @deprecated Always empty since 3.75.0, as the preview's. */
   held_replicas?: HeldReplicas[];
   /** Day2's answer for the missing add-ons, asked once the MR was open (absent from an older day1). */
   addons?: AddonInstalls;

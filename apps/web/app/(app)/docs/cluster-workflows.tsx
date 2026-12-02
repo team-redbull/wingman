@@ -145,10 +145,9 @@ function ScaleDocs() {
       </p>
       <Callout type="info" title="With Scale on, replicas change only through it">
         An edit that changes an existing NodePool&apos;s <InlineCode>replicas</InlineCode> is refused and points to
-        Scale; a new cluster and a new NodePool still set their first replicas. A NodePool whose replicas its flavor
-        locks is not scaled, and a flavor sync leaves replicas out and offers <strong>Restore</strong> instead.
-        Off (no orchestrator, or turned off), replicas change by editing the cluster or syncing it to its flavor, as
-        everything else.
+        Scale; a new cluster and a new NodePool still set their first replicas. A flavor sets no replicas, so every
+        NodePool can be scaled and a flavor sync never changes replicas. Off (no orchestrator, or turned off),
+        replicas change by editing the cluster, as everything else.
       </Callout>
     </>
   );

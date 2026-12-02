@@ -15,9 +15,10 @@ export interface ScaleNodePool {
   infra_env: string | null;
   /** The file's (1 when absent: the chart's default); `null` when it is not a number. */
   replicas: number | null;
-  /** The flavor that locks this NodePool's replicas; it cannot be scaled to anything else. */
-  locked_by: string | null;
-  locked_replicas: number | null;
+  /** @deprecated Always `null` since 3.75.0: a flavor sets no replicas, so none holds a NodePool (ADR-0062's 2026-12-03 amendment). */
+  locked_by?: string | null;
+  /** @deprecated Always `null` since 3.75.0, as `locked_by`. */
+  locked_replicas?: number | null;
   /** Why it cannot be named (and so not scaled by name); `null` when it can. */
   unnamed: string | null;
   /**
@@ -127,8 +128,9 @@ export interface ScaleRun {
 }
 
 /**
- * A drifted locked replicas a flavor sync no longer writes (ADR-0062): it is
- * restored through update-nodepool, one run per cluster at a time.
+ * A drifted locked replicas a flavor sync left to update-nodepool (ADR-0062).
+ * @deprecated Never sent since 3.75.0: a flavor sets no replicas, so every
+ * `held_replicas` is empty (ADR-0062's 2026-12-03 amendment).
  */
 export interface HeldReplicas {
   index: number;

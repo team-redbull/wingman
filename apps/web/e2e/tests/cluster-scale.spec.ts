@@ -8,15 +8,15 @@
  * scale-down with the nodes its NodePool's scale-down policy removes; the
  * run in place (the workflow's phases, its child's, the plan, the servers a
  * scale-down chose, what a run ignored, and a run recorded by kind before
- * then), refusals and failures in words, a NodePool whose replicas a flavor
- * locks, and a flavor sync's replicas restored by their own run. Scaling
- * off: no steppers. A viewer has no Nodes tab (ADR-0038's 2026-11-23
+ * then), refusals and failures in words; no NodePool held by its flavor, and
+ * no replicas restore after a sync (a flavor sets no replicas since 3.75.0,
+ * ADR-0062's 2026-12-03 amendment). Scaling off: no steppers. A viewer has no Nodes tab (ADR-0038's 2026-11-23
  * amendment), so no Scale at all. Every API is mocked.
  */
 import { test, expect, type Page } from "@playwright/test";
 import { fulfillProblem, json } from "../fixtures/api-handlers";
 import {
-  CARDS, DETAIL, FLAVOR, LARK, MCE, OPTIONS, R760, RUN_ID, SITE, UNHEALTHY, ZONE_A, ZONE_B,
+  CARDS, DETAIL, FLAVOR, LARK, MCE, OPTIONS, R760, SITE, UNHEALTHY, ZONE_A, ZONE_B,
   card, confirmation, fewer, field, more, notDrifted, openNodes, run, scaleOf, stepper, yes,
 } from "../fixtures/scale";
 import type { ClusterDrift, ScaleRun, SyncPreview, UpgradeRun } from "../../types";
@@ -267,13 +267,14 @@ test.describe("Scale a cluster's NodePools through update-nodepool", () => {
     expect(scale.starts).toEqual([]);
   });
 
-  test("a locked NodePool has no stepper: its size as text, why and a restore; an unnamed one has none either", async ({ page }) => {
-    await openNodes(page, scaleOf());
+  test("no NodePool is held by its flavor (3.75.0); an unnamed one has no stepper, its size as text and why", async ({ page }) => {
+    // An older day1 may still say a flavor locks one: nothing holds it any more
+    const older = { ...OPTIONS, nodepools: OPTIONS.nodepools.map((p) => (p.name === R760 ? { ...p, locked_by: FLAVOR, locked_replicas: 2 } : p)) };
+    await openNodes(page, scaleOf({ options: older }));
     const row = page.getByTestId("scale-pool-2");
-    await expect(row.getByTestId("scale-stepper")).toHaveCount(0);
-    await expect(row).toContainText("3 replicas");
-    await expect(row.getByTestId("scale-pool-locked")).toHaveText(`Locked by flavor ${FLAVOR} at 2.`);
-    await expect(row.getByRole("button", { name: `Restore ${R760} to 2 replicas with update-nodepool` })).toBeVisible();
+    await expect(row.getByTestId("scale-stepper")).toHaveCount(1);
+    await expect(row.getByText(/Locked by flavor/)).toHaveCount(0);
+    await expect(row.getByRole("button", { name: /Restore/ })).toHaveCount(0);
     const unnamed = page.getByTestId("scale-pool-3");
     await expect(unnamed.getByTestId("scale-stepper")).toHaveCount(0);
     await expect(unnamed).toContainText("its NodePool cannot be named");
@@ -304,16 +305,16 @@ test.describe("Scale a cluster's NodePools through update-nodepool", () => {
     expect(scale.starts).toEqual([{ nodepool: ZONE_B, replicas: 4 }]);
   });
 
-  test("on the cards: a locked NodePool says why and restores there; one the file does not name has no stepper", async ({ page }) => {
+  test("on the cards: every NodePool the file names scales; one the file does not name has no stepper", async ({ page }) => {
     const scale = scaleOf();
     await openNodes(page, scale, { nodes: CARDS });
     const r760 = card(page, R760);
-    await expect(r760.getByTestId("scale-stepper")).toHaveCount(0);
-    await expect(r760.getByTestId("scale-card-control")).toHaveText("3 replicas");
-    await expect(r760.getByTestId("scale-pool-locked")).toHaveText(`Locked by flavor ${FLAVOR} at 2.`);
-    await r760.getByRole("button", { name: `Restore ${R760} to 2 replicas with update-nodepool` }).click();
-    await r760.getByTestId("restore-start").click();
-    await expect(r760.getByTestId("restore-started")).toContainText(`update-nodepool started (${RUN_ID}): its run shows under NodePool sizes.`);
+    await expect(r760.getByTestId("scale-stepper")).toHaveCount(1);
+    await expect(r760.getByTestId("scale-card-below")).toHaveCount(0);
+    await r760.getByRole("button", { name: `One replica fewer for ${R760}` }).click();
+    await r760.getByTestId("scale-start").click();
+    await yes(page).click();
+    await expect(page.getByTestId("scale-run-phase")).toHaveText("Pending");
     expect(scale.starts).toEqual([{ nodepool: R760, replicas: 2 }]);
 
     const extra = card(page, "prod-lark-site1-extra");
@@ -433,50 +434,36 @@ test.describe("Scale a cluster's NodePools through update-nodepool", () => {
     await expect(card(page, ZONE_A).getByTestId("scale-card-control")).toHaveText("3 replicas");
   });
 
-  test("a locked NodePool that drifted is restored to its flavor's value by its own run", async ({ page }) => {
-    const scale = scaleOf();
-    await openNodes(page, scale);
-    const row = page.getByTestId("scale-pool-2");
-    await expect(row).toContainText(`Locked by flavor ${FLAVOR} at 2`);
-    await row.getByRole("button", { name: `Restore ${R760} to 2 replicas with update-nodepool` }).click();
-    const confirm = row.getByTestId("restore-confirm");
-    await expect(confirm).toContainText(`Set NodePool ${R760} from 3 → 2 replicas, the value its flavor locks?`);
-    await expect(confirm.getByTestId("scale-truths")).toContainText("scale-down-policy");
-    await confirm.getByTestId("restore-start").click();
-    await expect(row.getByTestId("restore-started")).toContainText(`update-nodepool started (${RUN_ID}): its run shows under NodePool sizes.`);
-    expect(scale.starts).toEqual([{ nodepool: R760, replicas: 2 }]);
-  });
 });
 
-test.describe("A flavor sync leaves locked replicas to update-nodepool", () => {
+test.describe("A flavor sync sets no replicas (3.75.0)", () => {
   const drifted: ClusterDrift = {
     ...notDrifted, state: "drifted", is_drifted: true,
     value_drift: [{
-      path: "nodepools[2].replicas", file_key: "nodepool[2].replicas", nodepool: { index: 2, name: R760 }, flavor_value: 2,
-      cluster_value: 3, in_file: true, added: [], removed: [], needs_decision: null, needs_hardware: false, reboots: false,
+      path: "owner_anaf", file_key: "owner.anaf", nodepool: null, flavor_value: "99",
+      cluster_value: "56", in_file: true, added: [], removed: [], needs_decision: null, needs_hardware: false, reboots: false,
     }],
   };
-  const held: SyncPreview = {
+  // As an older day1 answered when its flavor locked replicas: no section, no restore, nothing started
+  const older: SyncPreview = {
     cluster: LARK, site: SITE, mce: MCE, path: DETAIL.path ?? "", last_commit_id: DETAIL.last_commit_id, spec_name: FLAVOR,
     spec_version: "1.0.0", file_spec_version: "1.0.0", changes: [], diff: "", removals: [], rebooting: [], problems: [],
     warnings: [], can_sync: false, addons_to_install: [], version_differences: [], addons_error: null,
     held_replicas: [{ index: 2, name: R760, replicas: 3, flavor_replicas: 2 }],
   };
 
-  test("the preview lists the replicas the MR leaves out, each with a restore that sends the flavor's value", async ({ page }) => {
+  test("the preview offers no restore of replicas: no flavor holds them", async ({ page }) => {
     const scale = scaleOf();
     await openNodes(page, scale, { drift: drifted, tab: "drift" });
-    await page.route(`**/api/day1/clusters/${LARK}/sync/preview?**`, (r) => json(r, held));
+    await page.route(`**/api/day1/clusters/${LARK}/sync/preview?**`, (r) => json(r, older));
     await page.getByRole("button", { name: "Sync to flavor" }).click();
 
-    const section = page.getByTestId("sync-held-replicas");
-    await expect(section).toContainText("Not in this merge request: NodePool replicas");
-    await expect(section.getByTestId("sync-held-2")).toContainText(`${R760} 3 → 2`);
-    await expect(page.getByTestId("sync-blocked")).toHaveText("Nothing else to sync: the replicas above change through update-nodepool.");
-    await section.getByRole("button", { name: `Restore ${R760} to 2 replicas with update-nodepool` }).click();
-    await section.getByTestId("restore-start").click();
-    await expect(section.getByTestId("restore-started")).toContainText(`update-nodepool started (${RUN_ID})`);
-    expect(scale.starts).toEqual([{ nodepool: R760, replicas: 2 }]);
+    await expect(page.getByTestId("sync-blocked")).toHaveText(
+      "Nothing to sync: the file holds every locked value and names the flavor's newest version."
+    );
+    await expect(page.getByTestId("sync-held-replicas")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Restore/ })).toHaveCount(0);
+    expect(scale.starts).toEqual([]);
   });
 });
 

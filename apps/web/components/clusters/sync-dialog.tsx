@@ -20,7 +20,6 @@ import { writeErrorTitle } from "@/lib/write-errors";
 import { cn } from "@/lib/utils";
 import { SyncRolling, SyncSection as Section, TuningRebootNote } from "./sync-rolling";
 import { SyncResultDialog } from "./sync-result";
-import { SyncHeldReplicas } from "./scale/restore-replicas";
 import type {
   AddonDrift, ConfigRemoval, HardwareChoice, NodepoolRef, SyncPreview, SyncPreviewRequest, SyncRequest, SyncResult,
 } from "@/types";
@@ -114,9 +113,8 @@ export function SyncDialog({
       toastMrOpened(mr, router.push, "Sync MR");
       queryClient.invalidateQueries({ queryKey: day1Keys.approvals.all });
       queryClient.invalidateQueries({ queryKey: day1Keys.clusters.drift(name) });
-      // Shown with the MR: day2's answer, and replicas only update-nodepool restores (ADR-0062)
-      const held = (mr.held_replicas ?? p.held_replicas ?? []).length > 0;
-      if (hasDay2News(syncInstalls(mr.addons, p)) || held) setOpened({ mr, preview: p });
+      // Shown with the MR: day2's answer for the missing add-ons
+      if (hasDay2News(syncInstalls(mr.addons, p))) setOpened({ mr, preview: p });
       else onClose();
     },
     onError: (e) => {
@@ -193,8 +191,6 @@ export function SyncDialog({
     ? null
     : data.problems.length > 0
     ? "Resolve the problems above to sync."
-    : !data.can_sync && (data.held_replicas?.length ?? 0) > 0
-    ? "Nothing else to sync: the replicas above change through update-nodepool."
     : !data.can_sync
     ? "Nothing to sync: the file holds every locked value and names the flavor's newest version."
     : !allConfirmed
@@ -209,7 +205,6 @@ export function SyncDialog({
     return (
       <SyncResultDialog
         name={name}
-        where={where}
         result={opened.mr}
         preview={opened.preview}
         onClose={onClose}
@@ -354,7 +349,6 @@ export function SyncDialog({
                 )}
 
                 <SyncRolling rebooting={data.rebooting} />
-                <SyncHeldReplicas name={name} where={where} held={data.held_replicas} />
 
                 {data.warnings.length > 0 && (
                   <Section title="Check before merging" icon={TriangleAlert} tone="warning" testId="sync-warnings">
