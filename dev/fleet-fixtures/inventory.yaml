@@ -12,8 +12,10 @@
 # servers its InfraEnv's agentLabels name (dev/fleet-fixtures/mce.yaml's
 # `hubs.<mce>.infra_envs`), whatever its zone.
 #
-# - ocp-r760-mtl-site1-: three servers for the fake herzi's pool, r760-mtl-az1
-#   on ocp4-prod-mce-site1-a (r760-mtl-az2 there names the same three).
+# - ocp-r760-mtl-site1-: seven servers for the fake herzi's pool, r760-mtl-az1
+#   on ocp4-prod-mce-site1-a (r760-mtl-az2 there names the same seven): the
+#   create form's count of server-scan's r760-mtl servers at site1 (ADR-0072's
+#   2026-12-03 amendment). server-scan records no zone yet: every one is any zone's.
 # - ocp-r650-mtl-site1-: one a named install may pick (ready), one locked by
 #   another add-server run, one in maintenance (a donor), one CRITICAL and
 #   unreachable (needs a fix: installed only with the health checks waived).
@@ -121,6 +123,94 @@ items:
     serial: DLFAKE0803
     bmc_host: 192.0.2.83
     macs: ["02:00:00:00:08:05", "02:00:00:00:08:06"]
+  - id: srv_00000000000000000000000000000804
+    name: ocp-r760-mtl-site1-dlfake0804
+    vendor: dell
+    model: PowerEdge R760
+    site_id: site1
+    source_provider: OPENMANAGE
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: AVAILABLE
+    cluster_name: null
+    mce_name: null
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: R760-Storage
+    last_seen_at: "2026-11-13T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: DLFAKE0804
+    bmc_host: 192.0.2.84
+    macs: ["02:00:00:00:08:24", "02:00:00:00:08:34"]
+  - id: srv_00000000000000000000000000000805
+    name: ocp-r760-mtl-site1-dlfake0805
+    vendor: dell
+    model: PowerEdge R760
+    site_id: site1
+    source_provider: OPENMANAGE
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: AVAILABLE
+    cluster_name: null
+    mce_name: null
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: R760-Storage
+    last_seen_at: "2026-11-13T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: DLFAKE0805
+    bmc_host: 192.0.2.85
+    macs: ["02:00:00:00:08:25", "02:00:00:00:08:35"]
+  - id: srv_00000000000000000000000000000806
+    name: ocp-r760-mtl-site1-dlfake0806
+    vendor: dell
+    model: PowerEdge R760
+    site_id: site1
+    source_provider: OPENMANAGE
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: AVAILABLE
+    cluster_name: null
+    mce_name: null
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: R760-Storage
+    last_seen_at: "2026-11-13T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: DLFAKE0806
+    bmc_host: 192.0.2.86
+    macs: ["02:00:00:00:08:26", "02:00:00:00:08:36"]
+  - id: srv_00000000000000000000000000000807
+    name: ocp-r760-mtl-site1-dlfake0807
+    vendor: dell
+    model: PowerEdge R760
+    site_id: site1
+    source_provider: OPENMANAGE
+    installation_type: HOSTED_CLUSTER
+    health: HEALTHY
+    maintenance: *no-maintenance
+    reservation: *free
+    openshift_state: AVAILABLE
+    cluster_name: null
+    mce_name: null
+    openshift_reported_name: null
+    contested_with: null
+    profile_template_name: R760-Storage
+    last_seen_at: "2026-11-13T08:00:03Z"
+    stale: false
+    reachable: true
+    serial: DLFAKE0807
+    bmc_host: 192.0.2.87
+    macs: ["02:00:00:00:08:27", "02:00:00:00:08:37"]
   - id: srv_00000000000000000000000000000811
     name: ocp-r650-mtl-site1-dlfake0811
     vendor: dell

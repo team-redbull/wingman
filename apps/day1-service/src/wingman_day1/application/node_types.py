@@ -18,6 +18,9 @@ the answer says the split is on (``zone_label_split``) for the form to say why.
 
 The fleet's node types, the flavor editor's suggestions, are every Customer
 MCE's, each read the same way (never split: its names are what it suggests).
+server-scan's servers say the rest (:meth:`NodeTypeService.servers`, ADR-0072's
+2026-12-03 amendment): which node types each site has servers of, and how
+many herzi could install, per zone once server-scan records zones.
 """
 
 from __future__ import annotations
@@ -34,9 +37,11 @@ from wingman_day1.application.named_infra_envs import named_by_files
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.status import StatusService
 from wingman_day1.application.tree import Day1Tree
-from wingman_day1.domain.errors import HubError, ResourceNotFoundError
+from wingman_day1.domain.errors import HubError, ResourceNotFoundError, ServerScanUnavailableError
 from wingman_day1.domain.node_types import NodeType
+from wingman_day1.domain.server_supply import NodeTypeServers, supply, zones_known
 from wingman_day1.domain.site_zones import SiteZone, in_zone_order, repo_node_types, site_zones
+from wingman_day1.integrations.server_scan.ports import ServerInventory
 
 STATUS_OFF: Final = (
     "Live status is off (CLUSTER_STATUS_ENABLED=false): the MCE's InfraEnvs are not read, so "
@@ -96,6 +101,23 @@ class FleetNodeType:
     """Seen on at least one MCE's hub; ``False`` when only the day1 repo names it."""
 
 
+SERVER_SCAN_OFF: Final = "server-scan is not configured (SERVER_SCAN_URL is empty)."
+
+
+@dataclass(frozen=True, slots=True)
+class ServerSupply:
+    """server-scan's servers by node type and site, or why they are unknown."""
+
+    site: str | None
+    """The site asked for; ``None``: every site."""
+    read: bool
+    detail: str | None
+    """Why server-scan was not read, in words; ``None`` when it was."""
+    zones_known: bool
+    """server-scan records a zone on some server; until then every count is a site's."""
+    node_types: tuple[NodeTypeServers, ...] = ()
+
+
 HubRead = tuple[NodeType, ...] | Unread | str
 """The hub's node types; else why not: off, or the read's failure in words."""
 
@@ -129,16 +151,29 @@ class NodeTypeService:
         *,
         default_zones: Sequence[str],
         zone_label_split: bool = False,
+        inventory: ServerInventory | None = None,
     ) -> None:
         """``status`` reads the hubs (``None``: live status off); ``default_zones`` every site's.
 
-        ``zone_label_split`` splits an InfraEnv off the convention by its Agents' zones.
+        ``zone_label_split`` splits an InfraEnv off the convention by its Agents' zones;
+        ``inventory`` is server-scan (``None``: not configured).
         """
         self._sites = sites
         self._clusters = clusters
         self._status = status
         self._defaults = tuple(default_zones)
         self._split = zone_label_split
+        self._inventory = inventory
+
+    async def servers(self, site: str | None = None) -> ServerSupply:
+        """server-scan's servers by node type and site (``site`` keeps one); never a failure."""
+        if self._inventory is None:
+            return ServerSupply(site, False, SERVER_SCAN_OFF, False)
+        try:
+            rows = await self._inventory.rows()
+        except ServerScanUnavailableError as exc:
+            return ServerSupply(site, False, f"server-scan could not be read: {exc}", False)
+        return ServerSupply(site, True, None, zones_known(rows), supply(rows, site=site))
 
     async def for_mce(self, mce: str) -> MceNodeTypes:
         """``mce``'s node types and its zones; an MCE the repo and its hub lack is a 404."""

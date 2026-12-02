@@ -74,6 +74,13 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
    {total, free, bound}`; `unzoned_agents` counts its Agents with no usable
    zone. None carries one: one zone, as before, `zone_label: false`. Every
    other node type has `zone_label: false`, `agents: null`.
+   **Since 3.75.0 (2026-12-03, ADR-0072's amendment)** each zone has
+   `spares`: its free Agents on the MCE (the Agent provider would take them),
+   kept for repairs: a convention zone's are its InfraEnv's, a split zone's
+   its `agents.free`, a one-zone InfraEnv's all of its free Agents. Read in
+   one list of the MCE's Agents of every InfraEnv; `null` without the hub
+   (`source: day1`) or when the Agents could not be listed (the node types
+   still answer, unless the zone-label split needs that list).
 9d. **New (2026-12-02, ADR-0072's amendment): `GET /mces/{mce}/zones`** →
    `{mce, site, source, unread, detail, zones: [{zone, confirmed, seen_in}]}`:
    the zones a node type is spread over on the MCE. From the hub, the zones
@@ -89,6 +96,22 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
    every Customer MCE's node types by name, each MCE read as `/node-types`
    reads it, `confirmed` when a hub listed it: the flavor editor's
    suggestions. Admins only.
+9f. **New (3.75.0, 2026-12-03, ADR-0072's amendment): `GET /node-types/servers[?site=]`**
+   → `{site, read, detail, zones_known, node_types: [{node_type, site,
+   total, ready, needs_fix, zones: [{zone, ready, needs_fix}], any_zone:
+   {ready, needs_fix}}]}`: server-scan's servers by the node type and site
+   their names give (`ocp-<flavor>-<mtl|kv<cpu>>-<site>-<serial>`; a name
+   off the convention serves none), sorted by node type and site; `site`
+   keeps one site's. `total` is every server of it there, whatever its
+   state; `ready` and `needs_fix` its available ones (`AVAILABLE`: in no
+   MCE; not locked, in maintenance or contested), split as Inventory
+   Management splits them. A server server-scan places in a zone counts in
+   `zones`, any other in `any_zone`: server-scan records no zone yet, so
+   today every count is `any_zone` and `zones_known` is `false`; a row's
+   `zone` is read as soon as it has one. Without server-scan, or when it
+   fails, `read: false` and `detail` says why: unknown, never zero. Admins
+   only. The flavor editor's node type picker and the create form's zone
+   rows read it.
 
 ## Clusters (`/clusters`)
 

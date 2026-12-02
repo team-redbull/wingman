@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { infraEnvName, parseInfraEnvName, splitInfraEnv } from "../../lib/node-types";
-import type { FleetNodeType, MceZones, NodeType } from "../../types";
+import type { FleetNodeType, MceZones, NodeType, NodeTypeServers, ServerSupply } from "../../types";
 
 /**
  * An MCE's InfraEnvs (`GET /mces/{mce}/infraenvs`, Edit cluster's list), its
@@ -96,13 +96,44 @@ export async function mockFleetNodeTypes(page: Page, types: readonly FleetNodeTy
   );
 }
 
+/** `GET /node-types/servers` when server-scan is not configured: every count unknown. */
+export const SERVER_SCAN_OFF: ServerSupply = {
+  site: null,
+  read: false,
+  detail: "server-scan is not configured (SERVER_SCAN_URL is empty).",
+  zones_known: false,
+  node_types: [],
+};
+
+/** server-scan's available servers of `nodeType` at `site`, every one in no zone (server-scan records none yet). */
+export function siteServers(nodeType: string, site: string, ready: number, needsFix = 0, total = ready + needsFix): NodeTypeServers {
+  return { node_type: nodeType, site, total, ready, needs_fix: needsFix, zones: [], any_zone: { ready, needs_fix: needsFix } };
+}
+
+/**
+ * server-scan's servers by node type (`GET /node-types/servers`, ADR-0072's
+ * 2026-12-03 amendment): `servers` read, or `SERVER_SCAN_OFF`; a `?site=`
+ * keeps that site's, as day1 does.
+ */
+export async function mockServerSupply(page: Page, servers: readonly NodeTypeServers[] | ServerSupply = SERVER_SCAN_OFF) {
+  await page.route(/\/api\/day1\/node-types\/servers(\?.*)?$/, (route) => {
+    const site = new URL(route.request().url()).searchParams.get("site");
+    const base: ServerSupply = Array.isArray(servers)
+      ? { site: null, read: true, detail: null, zones_known: false, node_types: [...servers] }
+      : (servers as ServerSupply);
+    const body = { ...base, site, node_types: base.node_types.filter((t) => !site || t.site === site) };
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+}
+
 /**
  * Every spec's default (`mockDashboardApis`): live status off, so the MCE
  * reads answer from day1's repo with no node type named and the default
- * zones, and the fleet has no node type. A spec that reads an MCE routes
- * `INFRA_ENVS` itself (routes match last first).
+ * zones, the fleet has no node type, and server-scan is not configured. A
+ * spec that reads an MCE routes `INFRA_ENVS` itself (routes match last first).
  */
 export async function mockNodeTypesOff(page: Page) {
   await page.route(INFRA_ENVS, (route) => fulfillStatusOff(route));
   await mockFleetNodeTypes(page);
+  await mockServerSupply(page);
 }

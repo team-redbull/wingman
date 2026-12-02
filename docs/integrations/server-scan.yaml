@@ -31,4 +31,4 @@ files:
       - backend/app/api/v1/schemas.py
       - backend/app/domain/enums/
       - backend/app/domain/models/openshift.py
-    note: ServerRowsResponse and ServerDetail's openshift.cluster_name
+    note: ServerRowsResponse and ServerDetail's openshift.cluster_name; a row's zone once server-scan records one (it has none at v6.6.0)

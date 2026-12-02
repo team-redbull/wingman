@@ -110,18 +110,21 @@ async def test_on_with_the_hub_its_zones_are_its_agents_each_counted(
                 "infra_env": HP,
                 "confirmed": True,
                 "agents": {"total": 2, "free": 1, "bound": 1},
+                "spares": 1,
             },
             {
                 "zone": "az2",
                 "infra_env": HP,
                 "confirmed": True,
                 "agents": {"total": 1, "free": 1, "bound": 0},
+                "spares": 1,
             },
             {
                 "zone": "az3",
                 "infra_env": HP,
                 "confirmed": True,
                 "agents": {"total": 1, "free": 1, "bound": 0},
+                "spares": 1,
             },
         ],
         "source": "hub",
@@ -141,7 +144,9 @@ async def test_off_or_without_the_hub_it_is_one_nodepool_as_before(
 ) -> None:
     async for client in serve(build(support, gitlab, identity, clock)):
         off, off_zones = await read(client, auth, support)
-    assert off[HP]["zones"] == [{"zone": None, "infra_env": HP, "confirmed": True, "agents": None}]
+    assert off[HP]["zones"] == [
+        {"zone": None, "infra_env": HP, "confirmed": True, "agents": None, "spares": 4}
+    ], "one NodePool on the whole InfraEnv: every free Agent of it is a spare, whatever its zone"
     assert (off[HP]["zone_label"], off[HP]["unzoned_agents"], off_zones["zone_label_split"]) == (
         False,
         None,

@@ -59,6 +59,9 @@ class ServerRow:
     """While held: when the reservation expires; ``None`` for no expiry."""
     macs: tuple[str, ...] = ()
     """Its NICs' MAC addresses, lowercase."""
+    zone: str | None = None
+    """The availability zone server-scan places it in; ``None`` while server-scan records none
+    (it has no zone yet: the counts are then a site's, ``server_supply``)."""
 
     @property
     def contested(self) -> bool:

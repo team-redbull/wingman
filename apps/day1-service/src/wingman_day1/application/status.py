@@ -91,18 +91,27 @@ class StatusService:
     async def node_types(self, mce: str, *, zone_label_split: bool = False) -> tuple[NodeType, ...]:
         """The node types an MCE's InfraEnvs make, with their zones (ADR-0072); errors propagate.
 
-        With ``zone_label_split`` (ADR-0073) each InfraEnv off the convention is
-        split by the zone labels its Agents carry, counted per zone.
+        Each zone says its spares, the free Agents kept for repairs, read in one
+        list of every InfraEnv's Agents through the live read's short cache
+        (counts change); a failed list leaves them unknown. With
+        ``zone_label_split`` (ADR-0073) each InfraEnv off the convention is
+        split by the zone labels its Agents carry, counted per zone: a failed
+        list then fails the read, as the split needs it.
         """
         found = node_types(
             await self._infra_env_hub.infra_envs(mce, namespace=self._infraenv_namespace)
         )
-        if not zone_label_split or not (names := agent_zones.to_split(found)):
+        split = zone_label_split and bool(agent_zones.to_split(found))
+        names = sorted({zone.infra_env for t in found for zone in t.zones})
+        try:
+            agents = await self._hub.infra_env_agents(
+                mce, infra_envs=names, namespace=self._infraenv_namespace
+            )
+        except HubError:
+            if split:
+                raise
             return found
-        agents = await self._hub.infra_env_agents(  # the live read's short cache: counts change
-            mce, infra_envs=names, namespace=self._infraenv_namespace
-        )
-        return agent_zones.split(found, agents)
+        return agent_zones.with_spares(agent_zones.split(found, agents) if split else found, agents)
 
     async def watch(
         self, name: str, mce: str, *, interval: float, sleep: Sleep = asyncio.sleep

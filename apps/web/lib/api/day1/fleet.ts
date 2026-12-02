@@ -9,7 +9,8 @@
 import { api } from "@/lib/api-client";
 import type { PlacementQuery } from "@/lib/placement";
 import type {
-  FleetNodeType, MachineConfigs, Mce, MceZones, NodeType, OpenShiftVersions, Placement, Platforms, QuickLinks, TuningProfiles,
+  FleetNodeType, MachineConfigs, Mce, MceZones, NodeType, OpenShiftVersions, Placement, Platforms, QuickLinks, ServerSupply,
+  TuningProfiles,
 } from "@/types";
 
 const mcePath = (mce: string) => `/api/day1/mces/${encodeURIComponent(mce)}`;
@@ -40,6 +41,9 @@ export const fleetApi = {
   zones: (mce: string) => api.get<MceZones>(`${mcePath(mce)}/zones`),
   /** Every Customer MCE's node types: the flavor editor's suggestions. */
   fleetNodeTypes: () => api.get<FleetNodeType[]>("/api/day1/node-types"),
+  /** server-scan's servers by node type and site (`site` keeps one), per zone once server-scan records zones. */
+  serverSupply: (site?: string) =>
+    api.get<ServerSupply>(`/api/day1/node-types/servers${site ? `?site=${encodeURIComponent(site)}` : ""}`),
   /** The versions from the day1 repo's upgrade ladder for the MCE. */
   openshiftVersions: (mce: string) => api.get<OpenShiftVersions>(`${mcePath(mce)}/openshift-versions`),
   placement: (query: PlacementQuery) => api.get<Placement>(placementPath(query)),

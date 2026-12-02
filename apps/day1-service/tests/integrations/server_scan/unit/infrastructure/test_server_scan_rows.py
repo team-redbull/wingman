@@ -95,6 +95,15 @@ def test_an_uncontested_row_with_nothing_optional_reads_as_blanks() -> None:
     assert (row.contested, row.maintenance, row.reserved_by) == (False, False, None)
 
 
+def test_a_zone_is_read_once_server_scan_records_one() -> None:
+    """server-scan has no zone yet: a row without one reads as none, with one as that zone."""
+    assert server_row(ROW).zone is None
+    assert server_row({**ROW, "zone": "az2"}).zone == "az2"
+    assert server_row({**ROW, "zone": None}).zone is None
+    with pytest.raises(TypeError):
+        server_row({**ROW, "zone": 2})
+
+
 def test_the_fleet_keeps_server_scans_order() -> None:
     second = {**ROW, "id": "srv_2", "name": "a-first-by-name"}
     rows = fleet_rows({"items": [ROW, second], "generated_at": "2026-11-11T08:00:00Z"})

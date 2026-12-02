@@ -29,7 +29,9 @@ NAME_PREFIX: Final = "ocp-"
 """What every server name starts with."""
 POOL_LABELS: Final = ("redbull.io/flavor", "redbull.io/size", "redbull.io/site")
 """The agentLabels whose values a pool's server names carry after ``ocp-``, in that order."""
-_POOL_WORD = re.compile(r"[a-z0-9]+")
+POOL_WORD: Final = r"[a-z0-9]+"
+"""A pool label's value: one lowercase word, as the workflow's pool draw accepts it."""
+_POOL_WORD = re.compile(POOL_WORD)
 
 
 @dataclass(frozen=True, slots=True)

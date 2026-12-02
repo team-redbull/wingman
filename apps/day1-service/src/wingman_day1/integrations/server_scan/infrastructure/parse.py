@@ -3,7 +3,8 @@
 The shapes are server-scan's ``ServerRowsResponse`` and ``ServerDetail``
 (``backend/app/api/v1/schemas.py`` in team-redbull/server-scan).
 A row is read for what Wingman's features use: its identity, state and
-health, where it is, its maintenance, reservation and claims, its MACs. Read
+health, where it is (its site, and its zone once server-scan records one), its
+maintenance, reservation and claims, its MACs. Read
 strictly:
 a missing required field or a value of the wrong type raises
 Type/Key/ValueError, which the adapter turns into "unavailable", never into a
@@ -17,9 +18,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime
+from typing import Final
 
 from wingman_day1.domain.servers import ServerDetail, ServerRow
 from wingman_day1.infrastructure.http import JSON, optional_text, required_text
+
+ZONE_KEY: Final = "zone"
+"""A row's availability zone, read when server-scan gives one: it records none yet (v6.9),
+and the counts per node type use it as soon as it does (``server_supply``)."""
 
 
 def fleet_rows(raw: JSON) -> tuple[ServerRow, ...]:
@@ -60,6 +66,7 @@ def server_row(raw: JSON) -> ServerRow:
         reserved_for_infra_env=optional_text(reservation, "infra_env") if held else None,
         reserved_until=timestamp(reservation, "expires_at") if held else None,
         macs=_macs(raw),
+        zone=optional_text(raw, ZONE_KEY),
     )
 
 

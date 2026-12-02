@@ -19,7 +19,12 @@ from fastapi import APIRouter, Path, Query
 
 from wingman_core.web.auth import AdminUser
 from wingman_day1.api.deps import Context, NodeTypes, Status
-from wingman_day1.api.v1.node_types_schemas import FleetNodeTypeOut, MceZonesOut, NodeTypeOut
+from wingman_day1.api.v1.node_types_schemas import (
+    FleetNodeTypeOut,
+    MceZonesOut,
+    NodeTypeOut,
+    ServerSupplyOut,
+)
 from wingman_day1.api.v1.sites_schemas import MceOut, OpenShiftVersionsOut
 
 sites_router = APIRouter(prefix="/api/day1/sites", tags=["sites"])
@@ -96,3 +101,19 @@ async def list_zones(mce: Name, user: AdminUser, node_types: NodeTypes) -> MceZo
 async def list_fleet_node_types(user: AdminUser, node_types: NodeTypes) -> list[FleetNodeTypeOut]:
     """Every Customer MCE's node types, by name: the flavor editor's suggestions."""
     return [FleetNodeTypeOut.of(t) for t in await node_types.fleet()]
+
+
+@node_types_router.get("/servers")
+async def list_node_type_servers(
+    user: AdminUser,
+    node_types: NodeTypes,
+    site: Annotated[str | None, Query(min_length=1, max_length=63)] = None,
+) -> ServerSupplyOut:
+    """server-scan's servers by node type and site (``site`` keeps one), per zone once it says.
+
+    A server named ``ocp-<flavor>-<size>-<site>-<serial>`` serves node type
+    ``<flavor>-<size>`` at ``<site>``; a name off the convention serves none.
+    Without server-scan, or when it fails, ``read`` is ``false`` and
+    ``detail`` says why: the counts are unknown, never zero.
+    """
+    return ServerSupplyOut.of(await node_types.servers(site))

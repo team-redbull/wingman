@@ -419,7 +419,7 @@ def build_context(
             owned=owned,
             hub_infra_envs=status.infra_envs if status is not None else None,
         ),
-        node_types=node_type_service(settings, site_catalog, cluster_service, status),
+        node_types=node_type_service(settings, site_catalog, cluster_service, status, inventory),
     )
 
 

@@ -16,6 +16,11 @@ forever.
   has without one (:attr:`NodeType.unzoned_agents`).
 - A convention InfraEnv is never split: its name names its zone. Without the
   hub nothing is split: no repo knows which Agent carries which zone.
+
+Every zone also says its **spares** (:func:`with_spares`, ADR-0072's
+2026-12-03 amendment): its free Agents on the MCE, kept for repairs. A
+convention zone's are its InfraEnv's; a split zone's, the free Agents that
+carry it.
 """
 
 from __future__ import annotations
@@ -107,3 +112,24 @@ def split(
             )
         )
     return tuple(out)
+
+
+def with_spares(
+    node_types: Sequence[NodeType], agents: Iterable[AgentObservation]
+) -> tuple[NodeType, ...]:
+    """``node_types`` with each zone's spares: the free Agents of its InfraEnv, or of its zone.
+
+    ``agents`` are those of every InfraEnv the node types name. A split zone's
+    are its count's free ones; an InfraEnv's with no Agent listed has none.
+    """
+    free: dict[str, int] = {}
+    for agent in agents:
+        if agent.infra_env is not None and why_not_free(agent) is None:
+            free[agent.infra_env] = free.get(agent.infra_env, 0) + 1
+
+    def spares(zone: Zone) -> int:
+        return zone.agents.free if zone.agents is not None else free.get(zone.infra_env, 0)
+
+    return tuple(
+        replace(t, zones=tuple(replace(z, spares=spares(z)) for z in t.zones)) for t in node_types
+    )

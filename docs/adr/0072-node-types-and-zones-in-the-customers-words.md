@@ -471,3 +471,66 @@ nothing is split: the earlier 2026-12-02 amendment (the day1 repo's node
 types) keeps such an InfraEnv one NodePool, unchanged. The two splits never
 meet on one node type: a convention name is split by InfraEnv, any other by
 label.
+
+## Amendment (2026-12-03): the fleet's node types from server-scan, spares and supply per zone
+
+The user (2026-12-03), on the create form's zones and the flavor editor's node
+type: a flavor names the node type, never the replicas ("amount of replicas
+I think it's weird to set up before": a flavor says what a cluster is, each
+cluster how big, see ADR-0040's amendment); node types are a fixed,
+fleet-wide, site-free list, `<flavor>-<mtl|kv<cpu>>`, the site being the
+InfraEnv's `redbull.io/site` label and never in the name, and "I think we can
+see it from the ServerScanner": every server is named
+`ocp-<flavor>-<size>-<site>-<serial>`. The MCE stays chosen by site,
+prod or prep and version ("it can be added but should not be the main").
+"The nodes that are inside the inventory are for repair and we take them
+into consideration. There always should be servers inside each infraenv":
+a new cluster's nodes are servers herzi installs from server-scan, so
+whether a cluster can be filled is server-scan's question, and the MCE's
+free Agents are shown as spares. server-scan is learning each server's zone
+(not built: it has no zone field yet), and Wingman must count per zone as
+soon as it gives one, per site meanwhile, without another change.
+
+1. **One parser of server names**, beside the InfraEnv's
+   (`node_types.parse_server`): `^ocp-<flavor>-<mtl|kv<cpu>>-<site>-<serial>$`,
+   the flavor and size the node-type grammar's, the site one word as the
+   pool draw's labels take it (`infra_env_pools.POOL_WORD`, ADR-0057's
+   3.54.0 amendment), the serial letters and digits. A name off the
+   convention (`ocp-dell-r660-site1-128c-1024gb-…`) serves no node type, and
+   neither can a site with a dash.
+2. **server-scan's servers by node type and site**
+   (`domain/server_supply.py`, `GET /node-types/servers[?site=]`, admins):
+   `total` (every server of it there, whatever its state) and its available
+   servers (`AVAILABLE`, not locked, in maintenance or contested) split
+   `ready` and `needs_fix` exactly as Inventory Management splits them
+   (`inventory.why_not`, `health_problems`), so the two pages never
+   disagree. **Per zone once server-scan says**: a row's `zone` is read when
+   present (`ServerRow.zone`, server-scan's `zone` key), a server with one
+   counts in that zone, any other in `any_zone`; `zones_known` says whether
+   any server has one. Today every count is `any_zone`: a site's. Without
+   server-scan, or when it fails, `read: false` and why: unknown, never
+   zero. Through the existing port, adapter and cache: no new client, no
+   new metric (the fleet rows' `list_server_rows`).
+3. **Each zone's spares** (`GET /mces/{mce}/node-types`, each zone's
+   `spares`): its free Agents on the MCE (`node_pools.why_not_free`), a
+   convention zone's those of its InfraEnv, a split zone's (ADR-0073) its
+   `agents.free`. Read in one list of the MCE's Agents of every InfraEnv
+   (the live read's short cache); without the hub, or when the Agents cannot
+   be listed, `null`, and the node types still answer (the zone-label split,
+   which needs the list, fails the read as before).
+
+Rejected: **the node type chosen first and Wingman picking the MCE by its
+supply** (the user: not the main way; placement stays site, env and
+version); **counting the MCE's free Agents toward a new cluster** (they are
+the repair buffer, the user's rule); **a zone read from anywhere but
+server-scan's row** (a server's zone is where it is cabled, and only
+server-scan will know it); **a new server-scan client or read** (the fleet
+rows already carry the names).
+
+Verified by `test_server_supply.py` (the server-name grammar, the node type
+and site, available, ready and needing a fix, a server's zone or any zone,
+a site), `test_agent_zones.py` (each zone's spares),
+`test_server_scan_rows.py` (a row's zone), and
+`test_node_type_servers_api.py` (every site's and one site's, the zones once
+server-scan records them, server-scan off or failing, a viewer's 403, each
+zone's spares, Agents that cannot be listed).

@@ -90,7 +90,15 @@ async def test_without_live_status_the_node_types_are_those_the_cluster_files_na
     assert response.json() == [
         {
             "name": name,
-            "zones": [{"zone": None, "infra_env": name, "confirmed": False, "agents": None}],
+            "zones": [
+                {
+                    "zone": None,
+                    "infra_env": name,
+                    "confirmed": False,
+                    "agents": None,
+                    "spares": None,
+                }
+            ],
             "source": "day1",
             "zone_label": False,
             "unzoned_agents": None,
@@ -118,6 +126,7 @@ async def test_a_convention_node_type_is_spread_over_every_zone_of_the_site(
                     "infra_env": f"c200-kv2-az{n}",
                     "confirmed": False,
                     "agents": None,
+                    "spares": None,
                 }
                 for n in (1, 2, 3)
             ],

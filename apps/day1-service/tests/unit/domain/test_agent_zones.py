@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from wingman_day1.domain.agent_zones import split, to_split
+from wingman_day1.domain.agent_zones import split, to_split, with_spares
 from wingman_day1.domain.infra_env_pools import InfraEnvObservation
 from wingman_day1.domain.machines import AGENT_MACHINE_REF_LABEL, INFRA_ENV_LABEL, AgentObservation
 from wingman_day1.domain.node_types import ZONE_LABEL, AgentCount, NodeType, Zone, node_types
@@ -77,3 +77,23 @@ def test_without_a_usable_zone_it_stays_one_nodepool_and_says_how_many_agents_la
     )
     (empty,) = split(types(HP), [])
     assert (empty.zone_label, empty.unzoned_agents) == (False, 0)
+
+
+def test_every_zones_spares_are_its_free_agents_on_the_mce() -> None:
+    """A convention zone's are its InfraEnv's; a split zone's, its count's free ones."""
+    agents = [
+        agent("a", "r760-mtl-az1"),
+        agent("b", "r760-mtl-az1"),
+        agent("c", "r760-mtl-az1", bound=True),
+        agent("d", HP, "az1"),
+        agent("e", HP, "az1", bound=True),
+        agent("f", HP, "az2"),
+    ]
+    split_types = split(types(HP, "r760-mtl-az1", "r760-mtl-az2", DELL), agents)
+    spread = with_spares(split_types, agents)
+    found = {t.name: [(z.zone, z.spares) for z in t.zones] for t in spread}
+    assert found == {
+        "r760-mtl": [("az1", 2), ("az2", 0)],
+        HP: [("az1", 1), ("az2", 1)],
+        DELL: [(None, 0)],
+    }

@@ -24,6 +24,11 @@ are inferred from the day1 repo (``site_zones``): each zone's InfraEnv is the
 convention's ``<node type>-<zone>`` (:func:`infra_env_name`), not
 ``confirmed`` on the MCE.
 
+A server is ``ocp-<flavor>-<size>-<site>-<serial>`` (:func:`parse_server`):
+server-scan's servers say which node types the fleet has, and how many of
+each a site has (``server_supply``). The site is one word of the pool draw's
+labels (``infra_env_pools``); the zone is in no server's name.
+
 This is the only parser of the convention in day1 (the web's is
 ``apps/web/lib/node-types.ts``): a KV cluster's bare-metal pool
 (``kv_create``) is a node type of size ``mtl``.
@@ -36,20 +41,26 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final
 
-from wingman_day1.domain.infra_env_pools import InfraEnvObservation
+from wingman_day1.domain.infra_env_pools import NAME_PREFIX, POOL_WORD, InfraEnvObservation
 
 ZONE_LABEL: Final = "topology.kubernetes.io/zone"
 """An InfraEnv's zone among its agentLabels; a KV cluster's NodePools stamp it on their nodes."""
 BARE_METAL: Final = "mtl"
 """The size of a bare-metal InfraEnv; a KubeVirt one's is ``kv<cpu>``."""
-_CONVENTION = re.compile(
-    r"^(?P<flavor>[a-z][0-9a-z]*)-(?P<size>mtl|kv[1-9][0-9]*)-(?P<zone>az[1-9][0-9]*)$"
-)
+_FLAVOR: Final = r"[a-z][0-9a-z]*"
+_SIZE: Final = r"mtl|kv[1-9][0-9]*"
+_CONVENTION = re.compile(rf"^(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})-(?P<zone>az[1-9][0-9]*)$")
 """The convention's grammar exactly, as the platform's workflows parse it: a flavor starts
 with a letter and carries its optional variant letter (``c200``, ``c200n``, ``c200d``), a
 VM's vCPUs are a positive number, a zone is ``az<n>``."""
-_NODE_TYPE = re.compile(r"^[a-z][0-9a-z]*-(?:mtl|kv[1-9][0-9]*)$")
+_NODE_TYPE = re.compile(rf"^{_FLAVOR}-(?:{_SIZE})$")
 """A node type under the convention: an InfraEnv's name without its zone (``c200-kv2``)."""
+_SERVER = re.compile(
+    rf"^{NAME_PREFIX}(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})"
+    rf"-(?P<site>{POOL_WORD})-(?P<serial>[0-9A-Za-z]+)$"
+)
+"""A server under the convention: the pool draw's ``ocp-<flavor>-<size>-<site>-`` and its serial
+(bare metal) or the VM's own eight letters and digits."""
 _ZONE = re.compile(r"^az[1-9][0-9]*$")
 
 
@@ -65,6 +76,29 @@ class InfraEnvName:
     def node_type(self) -> str:
         """``<flavor>-<size>``: the name without its zone."""
         return f"{self.flavor}-{self.size}"
+
+
+@dataclass(frozen=True, slots=True)
+class ServerName:
+    """A server's name under the convention: ``ocp-<flavor>-<size>-<site>-<serial>``."""
+
+    flavor: str
+    size: str
+    site: str
+    serial: str
+
+    @property
+    def node_type(self) -> str:
+        """``<flavor>-<size>``: the node type it serves, in whichever zone it is cabled."""
+        return f"{self.flavor}-{self.size}"
+
+
+def parse_server(name: str) -> ServerName | None:
+    """``ocp-c200-mtl-site1-fch2145v1ab`` as its parts; ``None`` for a name off the convention."""
+    found = _SERVER.match(name)
+    if found is None:
+        return None
+    return ServerName(found["flavor"], found["size"], found["site"], found["serial"])
 
 
 def is_node_type(name: str) -> bool:
@@ -135,6 +169,9 @@ class Zone:
     """Seen on the MCE's hub; ``False`` when inferred from the day1 repo."""
     agents: AgentCount | None = None
     """Of a zone-label split (:attr:`NodeType.zone_label`): its InfraEnv's Agents with the zone."""
+    spares: int | None = None
+    """Its free Agents on the MCE, kept for repairs (``agent_zones.with_spares``); ``None``: not
+    read (no hub, or its Agents could not be listed)."""
 
 
 @dataclass(frozen=True, slots=True)

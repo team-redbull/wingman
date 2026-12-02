@@ -3,8 +3,10 @@
 ``GET /mces/{mce}/node-types`` keeps its shape since 3.69.0, a list, and
 gains fields: each node type's ``source`` and each zone's ``confirmed``; since
 3.74.0 each node type's ``zone_label`` and ``unzoned_agents`` and each zone's
-``agents`` (ADR-0073). What is the MCE's as a whole (why its hub was not read,
-its site's zones, whether the zone-label split is on) is ``GET /mces/{mce}/zones``.
+``agents`` (ADR-0073); since 3.75.0 each zone's ``spares``. What is the MCE's
+as a whole (why its hub was not read, its site's zones, whether the zone-label
+split is on) is ``GET /mces/{mce}/zones``. ``GET /node-types/servers`` (3.75.0)
+is server-scan's servers by node type and site (ADR-0072's 2026-12-03 amendment).
 """
 
 from __future__ import annotations
@@ -14,10 +16,12 @@ from pydantic import BaseModel
 from wingman_day1.application.node_types import (
     FleetNodeType,
     MceNodeTypes,
+    ServerSupply,
     Source,
     Unread,
 )
 from wingman_day1.domain.node_types import AgentCount, NodeType, Zone
+from wingman_day1.domain.server_supply import NodeTypeServers, ServerCount
 
 
 class AgentCountOut(BaseModel):
@@ -43,6 +47,9 @@ class ZoneOut(BaseModel):
     """Seen on the MCE's hub; ``false``: inferred from the day1 repo (``<node type>-<zone>``)."""
     agents: AgentCountOut | None = None
     """Of a ``zone_label`` node type: the InfraEnv's Agents that carry this zone."""
+    spares: int | None = None
+    """The zone's free Agents on the MCE, kept for repairs; ``null``: not read (no hub, or its
+    Agents could not be listed)."""
 
     @classmethod
     def of(cls, zone: Zone) -> ZoneOut:
@@ -52,6 +59,7 @@ class ZoneOut(BaseModel):
             infra_env=zone.infra_env,
             confirmed=zone.confirmed,
             agents=AgentCountOut.of(zone.agents),
+            spares=zone.spares,
         )
 
 
@@ -137,3 +145,80 @@ class FleetNodeTypeOut(BaseModel):
     def of(cls, found: FleetNodeType) -> FleetNodeTypeOut:
         """From the use case's answer."""
         return cls(name=found.name, mces=list(found.mces), confirmed=found.confirmed)
+
+
+class ServerCountOut(BaseModel):
+    """Available servers (in no MCE, nothing the workflow refuses for safety): ready, or not yet."""
+
+    ready: int
+    """A pool draw could pick it now: ``HEALTHY`` and reachable."""
+    needs_fix: int
+    """Its health is not ``HEALTHY``, or its BMC is unreachable: a pool draw skips it."""
+
+    @classmethod
+    def of(cls, count: ServerCount) -> ServerCountOut:
+        """From the domain's count."""
+        return cls(ready=count.ready, needs_fix=count.needs_fix)
+
+
+class ZoneServersOut(ServerCountOut):
+    """The available servers server-scan places in one zone."""
+
+    zone: str
+
+
+class NodeTypeServersOut(ServerCountOut):
+    """One node type at one site, from server-scan's servers named ``ocp-<flavor>-<size>-<site>-``.
+
+    ``ready`` and ``needs_fix`` are every available one's; ``zones`` those
+    server-scan places in a zone, ``any_zone`` the rest (every one, until
+    server-scan records zones).
+    """
+
+    node_type: str
+    site: str
+    total: int
+    """Every server of it at the site, whatever its state."""
+    zones: list[ZoneServersOut]
+    any_zone: ServerCountOut
+
+    @classmethod
+    def of_servers(cls, found: NodeTypeServers) -> NodeTypeServersOut:
+        """From the domain's count."""
+        every = found.available
+        return cls(
+            node_type=found.node_type,
+            site=found.site,
+            total=found.total,
+            ready=every.ready,
+            needs_fix=every.needs_fix,
+            zones=[
+                ZoneServersOut(zone=z.zone, ready=z.count.ready, needs_fix=z.count.needs_fix)
+                for z in found.zones
+            ],
+            any_zone=ServerCountOut.of(found.any_zone),
+        )
+
+
+class ServerSupplyOut(BaseModel):
+    """``GET /node-types/servers``: server-scan's servers by node type and site, or why not."""
+
+    site: str | None
+    """The site asked for; ``null``: every site."""
+    read: bool
+    """server-scan answered; ``false``: every count is unknown, never zero (``detail`` says why)."""
+    detail: str | None
+    zones_known: bool
+    """server-scan records a zone on some server; ``false``: every count is any zone's."""
+    node_types: list[NodeTypeServersOut]
+
+    @classmethod
+    def of(cls, found: ServerSupply) -> ServerSupplyOut:
+        """From the use case's answer."""
+        return cls(
+            site=found.site,
+            read=found.read,
+            detail=found.detail,
+            zones_known=found.zones_known,
+            node_types=[NodeTypeServersOut.of_servers(t) for t in found.node_types],
+        )
