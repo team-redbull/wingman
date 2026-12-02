@@ -119,6 +119,13 @@ nodepool:
         Agents so, and deletes them once free (ADR-0065). #}
     excludeAgentLabels: {{ excluded_agent_labels | tojson }}
 {% endif %}
+{% if np.match_agent_labels | default({}) %}
+    {#- Only the InfraEnv's Agents carrying these labels: Wingman's zone
+        label, for a zone's NodePool on an InfraEnv named per hardware type
+        (ADR-0073, DAY1_ZONE_LABEL_SPLIT). The hostedclusters-setup chart
+        renders it into agentLabelSelector.matchLabels (patch 0003). #}
+    matchAgentLabels: {{ np.match_agent_labels | tojson }}
+{% endif %}
 {% if np.configs | default([]) %}
     configs:
 {% for config in np.configs | default([]) %}

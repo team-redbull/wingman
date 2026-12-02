@@ -175,16 +175,20 @@ async def test_node_types_group_an_mces_infra_envs_by_zone(
     assert listed.json() == [
         {
             "name": legacy,
-            "zones": [{"zone": None, "infra_env": legacy, "confirmed": True}],
+            "zones": [{"zone": None, "infra_env": legacy, "confirmed": True, "agents": None}],
             "source": "hub",
+            "zone_label": False,
+            "unzoned_agents": None,
         },
         {
             "name": "r760-mtl",
             "zones": [
-                {"zone": "az1", "infra_env": "r760-mtl-az1", "confirmed": True},
-                {"zone": "az2", "infra_env": "r760-mtl-az2", "confirmed": True},
+                {"zone": "az1", "infra_env": "r760-mtl-az1", "confirmed": True, "agents": None},
+                {"zone": "az2", "infra_env": "r760-mtl-az2", "confirmed": True, "agents": None},
             ],
             "source": "hub",
+            "zone_label": False,
+            "unzoned_agents": None,
         },
     ], "the hub's InfraEnvs alone, every zone seen there: nothing inferred is added"
     assert viewer.status_code == 403, "an MCE's node types are an admin's read (ADR-0067)"

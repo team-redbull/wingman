@@ -42,6 +42,7 @@ from wingman_day1.domain.sizing import ratio_problems
 from wingman_day1.domain.template import check_inputs
 from wingman_day1.domain.zone_inputs import flavor_problems as node_type_problems
 from wingman_day1.domain.zone_labels import flavor_problems as zone_label_problems
+from wingman_day1.domain.zone_selectors import flavor_problems as selector_problems
 
 _NAME = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 _VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
@@ -286,6 +287,7 @@ def rule_problems(spec: ClusterSpec) -> list[str]:
         *name_problems(values, preset=True),
         *node_type_problems(values),
         *zone_label_problems(values),
+        *selector_problems(values),
         *lock_problems(spec.spec.day1.locked_paths, values),
         *ratio_problems(
             spec.spec.day1.nodepool_ratio,

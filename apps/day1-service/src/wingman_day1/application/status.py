@@ -17,6 +17,7 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 
 from wingman_day1.application.clusters import ClusterService
+from wingman_day1.domain import agent_zones
 from wingman_day1.domain.errors import AmbiguousNameError, HubError, ResourceNotFoundError
 from wingman_day1.domain.names import HostedClusterNaming, HostedClusterRef
 from wingman_day1.domain.node_types import NodeType, node_types
@@ -87,10 +88,21 @@ class StatusService:
         found = await self._infra_env_hub.infra_envs(mce, namespace=self._infraenv_namespace)
         return [infra_env.name for infra_env in found]
 
-    async def node_types(self, mce: str) -> tuple[NodeType, ...]:
-        """The node types an MCE's InfraEnvs make, with their zones (ADR-0072); errors propagate."""
-        found = await self._infra_env_hub.infra_envs(mce, namespace=self._infraenv_namespace)
-        return node_types(found)
+    async def node_types(self, mce: str, *, zone_label_split: bool = False) -> tuple[NodeType, ...]:
+        """The node types an MCE's InfraEnvs make, with their zones (ADR-0072); errors propagate.
+
+        With ``zone_label_split`` (ADR-0073) each InfraEnv off the convention is
+        split by the zone labels its Agents carry, counted per zone.
+        """
+        found = node_types(
+            await self._infra_env_hub.infra_envs(mce, namespace=self._infraenv_namespace)
+        )
+        if not zone_label_split or not (names := agent_zones.to_split(found)):
+            return found
+        agents = await self._hub.infra_env_agents(  # the live read's short cache: counts change
+            mce, infra_envs=names, namespace=self._infraenv_namespace
+        )
+        return agent_zones.split(found, agents)
 
     async def watch(
         self, name: str, mce: str, *, interval: float, sleep: Sleep = asyncio.sleep

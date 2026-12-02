@@ -247,3 +247,28 @@ says, and the list links each cluster's page).
 Verification: as ADR-0050's and ADR-0057's amendments name
 (`apps/day1-service/tests/unit/domain/test_used_agents.py`,
 `tests/api/test_used_agents_api.py`, `apps/web/e2e/tests/inventory-used.spec.ts`).
+
+## Cross-reference (2026-12-02): `matchAgentLabels`, the pair of `excludeAgentLabels` (ADR-0073)
+
+ADR-0073 adds a second per-nodepool Agent selector key, `matchAgentLabels`
+(template input `match_agent_labels`, hostedclusters-setup patch 0003, made
+on this ADR's patch 0002): labels the NodePool's Agents must carry, beside the
+InfraEnv's, where `excludeAgentLabels` names labels they must not. Wingman
+writes it only for a zone's NodePool on a shared InfraEnv (its
+`topology.kubernetes.io/zone`), behind `DAY1_ZONE_LABEL_SPLIT`, off by
+default. Both render into the same `agentLabelSelector`:
+
+```yaml
+agentLabelSelector:
+  matchLabels:
+    infraenvs.agent-install.openshift.io: hp-gen11-site1-64c
+    topology.kubernetes.io/zone: az1
+  matchExpressions:
+    - key: redbull.io/ever-installed
+      operator: DoesNotExist
+```
+
+Rule 8 holds for it too, more strictly: herzi's `main` and
+`feat/retire-used-servers` accept no `matchLabels` key but the InfraEnv's,
+so a zone selector blocks herzi's ordering for the whole InfraEnv until herzi
+accepts it (`docs/upgrade/3.73-to-3.74.md`).

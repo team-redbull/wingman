@@ -50,6 +50,7 @@ from wingman_day1.domain.specs import (
 )
 from wingman_day1.domain.template import TemplateField, analyze_template
 from wingman_day1.domain.tuning_profiles import input_problems as tuning_problems
+from wingman_day1.domain.zone_selectors import form_schema as selector_schema
 from wingman_day1.ports import RepoReads, SpecChanges
 
 VERSION_HISTORY: Final = 100
@@ -111,6 +112,7 @@ class SpecCatalog:
         found = analyze_template(template, include_reserved=include_reserved) if template else []
         found = [f for f in found if f.name != AGENT_LABELS]  # the deployment's (ADR-0065)
         found = form_schema(found)  # a suffix, never a whole NodePool name (ADR-0071)
+        found = selector_schema(found)  # each zone's Agent selector is Wingman's (ADR-0073)
         return found if self._infra_envs else without_input(found)
 
     async def entries(self) -> list[SpecEntry]:

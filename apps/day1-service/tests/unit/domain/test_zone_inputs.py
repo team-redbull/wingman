@@ -76,7 +76,7 @@ def test_zones_of_another_node_type_twice_or_bad_are_refused_at_their_place() ->
         "nodepools[0].zones[1].infra_env: r650-mtl-az2 is node type r650-mtl, not r760-mtl; "
         "every zone of a nodepool is one node type",
         "nodepools[0].zones[1].replicas: must be a whole number of at least 0",
-        "nodepools[0].zones[2]: has extra; a zone gives only infra_env and replicas",
+        "nodepools[0].zones[2]: has extra; a zone gives only infra_env, replicas and its zone",
         "nodepools[0].zones: r760-mtl-az1 listed twice",
     ]
 

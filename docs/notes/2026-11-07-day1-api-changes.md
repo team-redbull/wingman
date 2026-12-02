@@ -65,6 +65,15 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
    `<node type>-<zone>`; one off the convention is its own node type in one
    unnamed zone. A caller that relied on the 501 to know live status is off
    reads `source` (or `/zones`'s `unread`) instead.
+   **Since 3.74.0 (2026-12-02, ADR-0073)** each node type also has
+   `zone_label` and `unzoned_agents`, and each zone `agents`. With
+   `DAY1_ZONE_LABEL_SPLIT` on and the hub read, an InfraEnv off the convention
+   (`hp-gen11-site1-64c`) has `zone_label: true`: its zones are the
+   `topology.kubernetes.io/zone` values its Agents carry (and its agentLabels'
+   zone), every one's `infra_env` that same InfraEnv, each with `agents:
+   {total, free, bound}`; `unzoned_agents` counts its Agents with no usable
+   zone. None carries one: one zone, as before, `zone_label: false`. Every
+   other node type has `zone_label: false`, `agents: null`.
 9d. **New (2026-12-02, ADR-0072's amendment): `GET /mces/{mce}/zones`** →
    `{mce, site, source, unread, detail, zones: [{zone, confirmed, seen_in}]}`:
    the zones a node type is spread over on the MCE. From the hub, the zones
@@ -73,7 +82,9 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
    zone the day1 repo shows (a seed's folder, a KV cluster's file, a
    convention InfraEnv a cluster file names), `unread` saying why the hub
    was not read (`status-off`, `hub-unreadable`) and `detail` in words;
-   `seen_in` names what shows each zone. Admins only.
+   `seen_in` names what shows each zone. Admins only. Since 3.74.0 it has
+   `zone_label_split` (`DAY1_ZONE_LABEL_SPLIT`, ADR-0073), and a zone a
+   split InfraEnv's Agents carry is `seen_in` `Agents of InfraEnv <name>`.
 9e. **New (2026-12-02): `GET /node-types`** → `[{name, mces, confirmed}]`:
    every Customer MCE's node types by name, each MCE read as `/node-types`
    reads it, `confirmed` when a hub listed it: the flavor editor's
@@ -88,6 +99,16 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
     instead of `infra_env`: day1 writes one NodePool per zone with the entry's
     other inputs. A flavor's `spec.day1.values.nodepools[]` may preset
     `node_type`, never `zones`.
+9f. **New (3.74.0, 2026-12-02, ADR-0073): a zone by Agent label.** With
+    `DAY1_ZONE_LABEL_SPLIT` on, a logical nodepool whose node type is an
+    InfraEnv off the convention gives each zone as `{infra_env: <that
+    InfraEnv>, zone: <zone>, replicas}`: one NodePool per zone on that
+    InfraEnv, `matchAgentLabels: {topology.kubernetes.io/zone: <zone>}`,
+    `nodeLabels` with the zone, named `<InfraEnv>-<zone>[-<suffix>]`. Off, a
+    `zone` is a 422 at `nodepools[i].zones`; so is a request or a flavor that
+    gives `match_agent_labels` itself, and a create whose specs template does
+    not write it (`docs/upgrade/3.73-to-3.74.md`). An edit may not change an
+    existing NodePool's `matchAgentLabels`.
 9c. **New (2026-11-28, ADR-0072's amendment): each zone's NodePool labels its
     Nodes with its zone.** A create writes `nodeLabels.topology.kubernetes.io/zone`
     on every NodePool of a convention InfraEnv; a request whose `node_labels`

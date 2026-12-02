@@ -19,6 +19,11 @@ the render: the template and the cluster file see physical nodepools only,
 and no new key is written. A zone may have 0 replicas, so the group always
 has its full shape; the nodepool needs at least one replica in all.
 
+A node type off the convention (an InfraEnv named per hardware type) may be
+split by its Agents' zone labels (``DAY1_ZONE_LABEL_SPLIT``, ADR-0073): its
+zones all name that one InfraEnv and each gives its ``zone``, and its physical
+nodepool selects the zone's Agents (``zone_selectors``).
+
 The positions a flavor's locks and its ratio name are the logical ones:
 :func:`lock_conflicts` holds every zone to a locked ``replicas``, and the
 ratio sizes every zone of a sized nodepool (``sizing``). A nodepool without
@@ -34,6 +39,8 @@ from typing import Final, cast
 from wingman_day1.domain.input_paths import InputPath
 from wingman_day1.domain.names import dns_label_problems
 from wingman_day1.domain.node_types import node_type_of
+from wingman_day1.domain.zone_selectors import INPUT as SELECTOR
+from wingman_day1.domain.zone_selectors import ZONE, selector
 
 NODE_TYPE_INPUT: Final = "node_type"
 """A nodepool's node type: a flavor's preset, or what the person picked. Never rendered."""
@@ -70,13 +77,25 @@ def is_logical(pool: Mapping[str, object]) -> bool:
 
 def zone_infra_envs(pool: Mapping[str, object]) -> list[str] | None:
     """A logical nodepool's zones' InfraEnvs, in order; ``None`` for a physical one."""
+    found = zone_entries(pool)
+    return None if found is None else [infra_env for infra_env, _ in found]
+
+
+def zone_entries(pool: Mapping[str, object]) -> list[tuple[str, str | None]] | None:
+    """A logical nodepool's zones as ``(InfraEnv, zone by Agent label)``; ``None`` when physical.
+
+    The zone is ``None`` for a zone that is its own InfraEnv (the convention's).
+    """
     zones = _zones(pool)
     if zones is None:
         return None
-    found = [
-        cast("Mapping[str, object]", z).get(INFRA_ENV) for z in zones if isinstance(z, Mapping)
-    ]
-    return [name for name in found if isinstance(name, str) and name]
+    found: list[tuple[str, str | None]] = []
+    for item in zones:
+        zone = cast("Mapping[str, object]", item) if isinstance(item, Mapping) else {}
+        name, label = zone.get(INFRA_ENV), zone.get(ZONE)
+        if isinstance(name, str) and name:
+            found.append((name, label if isinstance(label, str) and label else None))
+    return found
 
 
 def _whole(value: object) -> int | None:
@@ -109,10 +128,10 @@ def _zone_problems(where: str, index: int, zone: object, node_type: str | None) 
     if not isinstance(zone, Mapping):
         return [f"{at}: must be a mapping with infra_env and replicas"]
     entry = cast("Mapping[str, object]", zone)
-    extra = sorted(str(k) for k in entry if k not in {INFRA_ENV, REPLICAS})
-    problems = [f"{at}: has {', '.join(extra)}; a zone gives only infra_env and replicas"] * bool(
-        extra
-    )
+    extra = sorted(str(k) for k in entry if k not in {INFRA_ENV, REPLICAS, ZONE})
+    problems = [
+        f"{at}: has {', '.join(extra)}; a zone gives only infra_env, replicas and its zone"
+    ] * bool(extra)
     infra_env = entry.get(INFRA_ENV)
     if not isinstance(infra_env, str) or not infra_env:
         problems.append(f"{at}.{INFRA_ENV}: the zone's InfraEnv is required")
@@ -134,7 +153,8 @@ def _zone_problems(where: str, index: int, zone: object, node_type: str | None) 
 def _logical_problems(where: str, pool: Mapping[str, object], zones: list[object]) -> list[str]:
     given = pool.get(NODE_TYPE_INPUT)
     node_type = given if isinstance(given, str) and given else None
-    names = zone_infra_envs(pool) or []
+    entries = zone_entries(pool) or []
+    names = [name for name, _ in entries]
     if node_type is None and names:
         node_type = node_type_of(names[0])
     problems: list[str] = []
@@ -151,7 +171,7 @@ def _logical_problems(where: str, pool: Mapping[str, object], zones: list[object
         )
     for i, zone in enumerate(zones):
         problems += _zone_problems(where, i, zone, node_type)
-    twice = sorted({n for n in names if names.count(n) > 1})
+    twice = sorted({n for n, z in entries if z is None and names.count(n) > 1})
     if twice:
         problems.append(f"{where}.{ZONES_INPUT}: {', '.join(twice)} listed twice")
     counts = zone_replicas(pool) or []
@@ -237,8 +257,9 @@ def locked_replicas(paths: Sequence[tuple[InputPath, object]]) -> dict[int, obje
 def spread(inputs: Mapping[str, object]) -> dict[str, object]:
     """The render's inputs: each logical nodepool as one physical nodepool per zone, in order.
 
-    Each gets the nodepool's config as it is, its zone's ``infra_env`` and its
-    zone's replicas (the nodepool's where the zone gives none);
+    Each gets the nodepool's config as it is, its zone's ``infra_env``, its
+    zone's replicas (the nodepool's where the zone gives none) and, for a zone
+    by Agent label, the selector of its zone (``match_agent_labels``);
     ``node_type`` and ``zones`` are dropped, and a physical nodepool loses
     only ``node_type``.
     """
@@ -263,6 +284,11 @@ def spread(inputs: Mapping[str, object]) -> dict[str, object]:
                 else None
             )
             physical = {**config, INFRA_ENV: infra_env}
+            label = (
+                cast("Mapping[str, object]", zone).get(ZONE) if isinstance(zone, Mapping) else None
+            )
+            if isinstance(label, str) and label:
+                physical[SELECTOR] = selector(label)  # its zone's Agents (ADR-0073)
             if replicas is not None:
                 physical[REPLICAS] = replicas
             out.append(physical)

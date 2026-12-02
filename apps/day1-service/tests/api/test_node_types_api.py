@@ -90,8 +90,10 @@ async def test_without_live_status_the_node_types_are_those_the_cluster_files_na
     assert response.json() == [
         {
             "name": name,
-            "zones": [{"zone": None, "infra_env": name, "confirmed": False}],
+            "zones": [{"zone": None, "infra_env": name, "confirmed": False, "agents": None}],
             "source": "day1",
+            "zone_label": False,
+            "unzoned_agents": None,
         }
         for name in LEGACY
     ]
@@ -111,10 +113,17 @@ async def test_a_convention_node_type_is_spread_over_every_zone_of_the_site(
         {
             "name": "c200-kv2",
             "zones": [
-                {"zone": f"az{n}", "infra_env": f"c200-kv2-az{n}", "confirmed": False}
+                {
+                    "zone": f"az{n}",
+                    "infra_env": f"c200-kv2-az{n}",
+                    "confirmed": False,
+                    "agents": None,
+                }
                 for n in (1, 2, 3)
             ],
             "source": "day1",
+            "zone_label": False,
+            "unzoned_agents": None,
         }
     ]
     assert [z["seen_in"] for z in zones.json()["zones"]] == [
@@ -171,6 +180,7 @@ async def test_with_the_hub_its_infra_envs_are_the_truth_and_their_zones_are_con
             {"zone": "az1", "confirmed": True, "seen_in": ["InfraEnv c200-mtl-az1"]},
             {"zone": "az2", "confirmed": True, "seen_in": ["InfraEnv c200-mtl-az2"]},
         ],
+        "zone_label_split": False,
     }
     assert [(t["name"], t["source"]) for t in types.json()] == [("c200-mtl", "hub")]
 
