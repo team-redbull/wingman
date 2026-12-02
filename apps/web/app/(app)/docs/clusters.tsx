@@ -79,7 +79,12 @@ export function ClustersSection() {
           otherwise), each on InfraEnv <InlineCode>{"<node type>-<zone>"}</InlineCode> and marked{" "}
           <strong>not checked on the MCE</strong>; the review lists those InfraEnvs, since a NodePool on one the MCE does
           not have waits for servers forever (set a zone it lacks to 0). A name off the naming convention
-          (<InlineCode>dell-r660-…</InlineCode>, or a node type with its zone) is one NodePool on that InfraEnv. Where your operator turns it on, a nodepool may also{" "}
+          (<InlineCode>dell-r660-…</InlineCode>, or a node type with its zone) is one NodePool on that InfraEnv, unless
+          your operator splits such node types by zone and the MCE is read: then its zones are the ones its servers
+          (Agents) are labelled with, one NodePool per zone on that same InfraEnv taking only that zone&apos;s servers,
+          named <InlineCode>{"<InfraEnv>-<zone>[-<suffix>]"}</InlineCode>, and each zone&apos;s row says how many
+          servers carry the zone, free and in use (a zone with fewer free servers than its replicas is flagged: its
+          NodePool waits for them). Where your operator turns it on, a nodepool may also{" "}
           <strong>draw from</strong> other node types or zones: its own still names its NodePool, and a new node takes the first free server of any of them; Wingman
           counts its free servers over all of them, and never one server twice. Where the specs project&apos;s
           template writes it, each nodepool has a <strong>Scale-down policy</strong>: which nodes leave first when it

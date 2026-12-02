@@ -208,7 +208,15 @@ always up": the split is built with live status only.
   (with `WINGMAN_TEST_CHART_DIR`): every fixture cluster file renders byte
   for byte as before with patches 0001 to 0003, and a split file renders
   its selector.
-- In the web: `lib/zone-form.test.ts`, `lib/node-types.test.ts`,
-  `lib/logical-pools.test.ts` and the mocked Playwright
-  `zone-label-split.spec.ts` (the setting on: a split node type's az1 to az3
-  rows with their Agents and the request's zones; off: one NodePool).
+- `apps/day1-service/tests/unit/infrastructure/fakes/test_mce.py`: the dev
+  fleet's `hp-gen11-site1-64c` on `ocp4-prod-mce-site1-a` has Agents in az1
+  to az3 (some bound) and one without a zone, so the fake stack shows the
+  split end to end.
+- In the web: `lib/zone-label-split.test.ts` (the keys and names
+  `<InfraEnv>-<zone>`, the request's zones, placement's needs, a clash, the
+  zone label, the dropdown's words, the file read back as logical nodepools)
+  and the mocked Playwright `zone-label-split.spec.ts` (the setting on: a
+  split node type's az1 to az3 rows with their NodePools and Agents, a zone
+  short of free Agents, the request's zones and the review's selectors; off:
+  one NodePool as before; on without the hub or with no Agent labelled: one
+  NodePool and why).

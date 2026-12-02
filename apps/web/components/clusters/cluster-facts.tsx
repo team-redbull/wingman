@@ -9,7 +9,7 @@ import { PoolLiveState, PoolNodesInline, matchPool } from "@/components/clusters
 import { ClusterSegmentsLink } from "@/components/clusters/segments-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClusterNetwork } from "@/lib/network";
-import { groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
+import { entryZone, groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
 import { placedLabel } from "@/lib/node-types";
 import { renderedName } from "@/lib/nodepool-names";
 import { useClusterNodes } from "@/lib/nodes";
@@ -259,7 +259,7 @@ export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?
   const columns = 3 + (nodes ? 1 : 0) + (showTuning ? 1 : 0);
   const liveKnown = Boolean(read && !read.off);
   // A logical nodepool's NodePools, one per zone (ADR-0072): a heading row above its first
-  const groups = logicalPools(values.nodepools, (np) => ({ name: np.name, infraEnv: np.infra_env_name })).filter((g) => g.members.length > 1);
+  const groups = logicalPools(values.nodepools, (np) => ({ name: np.name, infraEnv: np.infra_env_name, zone: entryZone(null, np.node_labels) })).filter((g) => g.members.length > 1);
   const heads = new Map(groups.map((g) => [g.members[0].index, g]));
   const grouped = new Set(groups.flatMap((g) => g.members.map((m) => m.index)));
 

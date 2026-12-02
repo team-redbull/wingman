@@ -190,4 +190,4 @@ all have one name.
 
 Verified by `test_zone_selectors.py` (the names, the 63 limit, a clash, the
 edit, the grouping) and `test_zone_label_split_api.py` (a create's names); in
-the web by `lib/zone-form.test.ts` and `zone-label-split.spec.ts`.
+the web by `lib/zone-label-split.test.ts` and `zone-label-split.spec.ts`.
