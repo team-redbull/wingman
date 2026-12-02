@@ -100,7 +100,7 @@ export async function mockFleetNodeTypes(page: Page, types: readonly FleetNodeTy
 }
 
 /** `GET /node-types/servers` when server-scan is not configured: every count unknown. */
-const SERVER_SCAN_OFF: ServerSupply = {
+export const SERVER_SCAN_OFF: ServerSupply = {
   site: null,
   read: false,
   detail: "server-scan is not configured (SERVER_SCAN_URL is empty).",
