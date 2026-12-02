@@ -13,7 +13,7 @@ import { ClusterNewPage } from "../pages/cluster-new.page";
 import type {
   ClusterPreview, CreateClusterRequest, Mce, Problem, ProvisionRun, SpecEntry, TemplateField,
 } from "../../types";
-import { INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
@@ -169,9 +169,8 @@ async function setup(
     calls.mceSites.push(site);
     return json(r, site ? (MCES[site] ?? []) : Object.values(MCES).flat());
   });
-  await page.route(INFRA_ENVS, (r) =>
-    json(r, problem(501, "FEATURE_DISABLED", "Live cluster status is disabled in this deployment."), 501)
-  );
+  // Live status off: day1 answers the node types from its repo (ADR-0072's 2026-12-02 amendment)
+  await page.route(INFRA_ENVS, (r) => fulfillStatusOff(r));
   await page.route("**/api/day1/clusters", (r) => {
     if (r.request().method() !== "POST") return json(r, []);
     calls.creates.push(r.request().postDataJSON());
@@ -192,7 +191,7 @@ async function fillValidForm(form: ClusterNewPage) {
   await form.selectVersion("4.16.27");
   await expect(form.placementPickName).toHaveText("ocp4-prod-mce-site1-a");
   await form.templateInput("1234").fill("1234");
-  await form.templateInput("dell-r660-site1").fill("dell-r660-site1");
+  await form.pickNodeType(0, "dell-r660-site1");
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────

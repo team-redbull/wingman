@@ -25,8 +25,9 @@ STATUS_ROUTES: list[tuple[str, str, dict[str, Any] | None]] = [
     ("GET", f"/api/day1/clusters/{HERZI}/status/stream?mce={MCE}", None),
     ("POST", "/api/day1/clusters/bulk-status", {"clusters": [{"name": HERZI, "mce": MCE}]}),
     ("GET", f"/api/day1/mces/{MCE}/infraenvs", None),
-    ("GET", f"/api/day1/mces/{MCE}/node-types", None),
 ]
+"""Every route that needs live status. ``/node-types`` answers without it since 3.73.0, from
+the day1 repo (ADR-0072's 2026-12-02 amendment, ``test_node_types_api.py``)."""
 
 
 @pytest.fixture
@@ -170,19 +171,22 @@ async def test_node_types_group_an_mces_infra_envs_by_zone(
     async with httpx.AsyncClient(transport=transport, base_url="http://day1.test") as client:
         listed = await client.get(f"/api/day1/mces/{MCE}/node-types", headers=auth(support.ALICE))
         viewer = await client.get(f"/api/day1/mces/{MCE}/node-types", headers=auth(support.VIEWER))
+    legacy = "dell-r660-site1-128c-1024gb-5tb"
     assert listed.json() == [
         {
-            "name": "dell-r660-site1-128c-1024gb-5tb",
-            "zones": [{"zone": None, "infra_env": "dell-r660-site1-128c-1024gb-5tb"}],
+            "name": legacy,
+            "zones": [{"zone": None, "infra_env": legacy, "confirmed": True}],
+            "source": "hub",
         },
         {
             "name": "r760-mtl",
             "zones": [
-                {"zone": "az1", "infra_env": "r760-mtl-az1"},
-                {"zone": "az2", "infra_env": "r760-mtl-az2"},
+                {"zone": "az1", "infra_env": "r760-mtl-az1", "confirmed": True},
+                {"zone": "az2", "infra_env": "r760-mtl-az2", "confirmed": True},
             ],
+            "source": "hub",
         },
-    ]
+    ], "the hub's InfraEnvs alone, every zone seen there: nothing inferred is added"
     assert viewer.status_code == 403, "an MCE's node types are an admin's read (ADR-0067)"
 
 

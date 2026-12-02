@@ -1,5 +1,6 @@
 import { Page, Route } from "@playwright/test";
 import { mockAddons, mockSpecs } from "./addons";
+import { mockNodeTypesOff } from "./node-types";
 import { mockTuningProfiles } from "./tuning";
 import type {
   ApprovalRollout, ClusterNetworkRead, ClusterNodes, MRDetail, MachineConfigs, Mce, MergeRequestLink, NodePoolNodes, Placement,
@@ -618,6 +619,7 @@ export async function mockDashboardApis(page: Page) {
   );
   // Wingman picks the MCE (ADR-0050): ocp4-<env>-mce-<site>-a for every site and env, live reads off
   await mockPlacement(page);
+  await mockNodeTypesOff(page); // the MCEs are not read unless a test says so (ADR-0072, 2026-12-02)
   // segments-manager is off unless a test says otherwise (mockClusterNetwork): the card shows the file, EPG "—"
   await page.route("**/api/day1/clusters/*/network**", (route: Route) =>
     json(route, { vlan_id: null, segment: null, epg: null, ledger: null, problems: [], ledger_error: null })

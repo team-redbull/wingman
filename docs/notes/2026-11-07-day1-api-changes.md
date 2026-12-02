@@ -55,6 +55,29 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
    else the name's; `null` unnamed); admins only, 501 when live status is
    off. In `GET /placement`, each candidate's `node_types` is now
    `server_pools` (the same objects).
+   **Since 3.73.0 (2026-12-02, ADR-0072's amendment) it answers 200 without
+   live status too**, and gains fields (the shape stays a list): each node
+   type's `source` (`hub`: the MCE's InfraEnvs read live; `day1`: inferred
+   from the day1 repo) and each zone's `confirmed` (seen on the hub; `false`
+   for every inferred zone). From the repo, the node types are those of the
+   InfraEnvs the MCE's cluster files name; a convention one is spread over
+   the site's zones, each zone's `infra_env` the convention's
+   `<node type>-<zone>`; one off the convention is its own node type in one
+   unnamed zone. A caller that relied on the 501 to know live status is off
+   reads `source` (or `/zones`'s `unread`) instead.
+9d. **New (2026-12-02, ADR-0072's amendment): `GET /mces/{mce}/zones`** →
+   `{mce, site, source, unread, detail, zones: [{zone, confirmed, seen_in}]}`:
+   the zones a node type is spread over on the MCE. From the hub, the zones
+   its InfraEnvs serve (`source: hub`, `unread: null`); else the site's, the
+   deployment's `DAY1_DEFAULT_ZONES` (`az1,az2,az3` by default) and any other
+   zone the day1 repo shows (a seed's folder, a KV cluster's file, a
+   convention InfraEnv a cluster file names), `unread` saying why the hub
+   was not read (`status-off`, `hub-unreadable`) and `detail` in words;
+   `seen_in` names what shows each zone. Admins only.
+9e. **New (2026-12-02): `GET /node-types`** → `[{name, mces, confirmed}]`:
+   every Customer MCE's node types by name, each MCE read as `/node-types`
+   reads it, `confirmed` when a hub listed it: the flavor editor's
+   suggestions. Admins only.
 
 ## Clusters (`/clusters`)
 

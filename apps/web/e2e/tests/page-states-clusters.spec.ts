@@ -10,7 +10,8 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { fulfillProblem, go, injectAdminAuth, json, mockDashboardApis, placementAnswer } from "../fixtures/api-handlers";
 import type { ClusterDetail, ClusterDrift, ClusterLiveStatus, DestinationCharts, Mce, SpecEntry, TemplateField } from "../../types";
-import { INFRA_ENVS } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS } from "../fixtures/node-types";
+import { ClusterNewPage } from "../pages/cluster-new.page";
 
 const SITE = "site1";
 const MCE = "ocp4-prod-mce-site1-a";
@@ -226,9 +227,7 @@ async function mockCreateForm(page: Page) {
   await page.route("**/api/day2/addons", (r) => json(r, []));
   await page.route("**/api/day1/sites", (r) => json(r, [SITE]));
   await page.route(/\/api\/day1\/mces(\?.*)?$/, (r) => json(r, MCES));
-  await page.route(INFRA_ENVS, (r) =>
-    fulfillProblem(r, 501, "FEATURE_DISABLED", STATUS_OFF)
-  );
+  await page.route(INFRA_ENVS, (r) => fulfillStatusOff(r));
 }
 
 async function openForm(page: Page) {
@@ -354,7 +353,7 @@ test.describe("Cluster create form", () => {
     expect(previews).toBe(0);
   });
 
-  test("infra envs that could not be listed are a problem, and their names are typed", async ({ page }) => {
+  test("node types that could not be listed are a problem, and the picker takes a typed one", async ({ page }) => {
     await mockCreateForm(page);
     await page.route(INFRA_ENVS, (r) =>
       fulfillProblem(r, 503, "DEPENDENCY_UNAVAILABLE", "The MCE hub did not answer")
@@ -366,9 +365,10 @@ test.describe("Cluster create form", () => {
     await expect(page.getByTestId("placement-pick-name")).toHaveText(MCE);
 
     const hint = page.getByTestId("infraenv-hint");
-    await expect(hint.getByRole("alert")).toContainText(`The node types could not be listed from ${MCE}; type each nodepool's with its zone, like r760-mtl-az1`);
+    await expect(hint.getByRole("alert")).toContainText(`The node types could not be listed from ${MCE}; type each nodepool's with its zone, like c200-mtl-az1`);
     await expect(hint).toContainText("The MCE hub did not answer");
     await expect(hint).toContainText("request req_e2e0000000000001");
-    await expect(page.getByPlaceholder("e.g. dell-r660-site1")).toBeVisible();
+    await new ClusterNewPage(page).pickNodeType(0, "c200-mtl-az1");
+    await expect(page.getByTestId("nodepool-0-zones-note")).toContainText("One NodePool, on InfraEnv c200-mtl-az1");
   });
 });

@@ -408,3 +408,19 @@ def test_excluded_agent_labels_are_none_by_default_and_travel_with_the_workflow_
 def test_an_excluded_agent_label_that_is_not_a_label_key_is_refused(keys: str) -> None:
     with pytest.raises(ValidationError, match="DAY1_EXCLUDED_AGENT_LABELS"):
         dev(day1_excluded_agent_labels=keys)
+
+
+def test_every_site_has_three_zones_by_default_and_a_deployment_sets_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR-0072's 2026-12-02 amendment: the architecture's three AZs; empty, the repo's alone."""
+    assert dev().default_zones == ("az1", "az2", "az3")
+    monkeypatch.setenv("DAY1_DEFAULT_ZONES", " az1, az2 ")
+    assert dev().default_zones == ("az1", "az2")
+    assert dev(day1_default_zones="").default_zones == ()
+
+
+@pytest.mark.parametrize("zones", ["zone-a", "az0", "az1,az1", "AZ1"])
+def test_a_default_zone_off_the_convention_or_given_twice_is_refused(zones: str) -> None:
+    with pytest.raises(ValidationError, match="DAY1_DEFAULT_ZONES"):
+        dev(day1_default_zones=zones)

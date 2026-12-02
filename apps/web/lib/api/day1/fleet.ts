@@ -8,7 +8,9 @@
 
 import { api } from "@/lib/api-client";
 import type { PlacementQuery } from "@/lib/placement";
-import type { MachineConfigs, Mce, NodeType, OpenShiftVersions, Placement, Platforms, QuickLinks, TuningProfiles } from "@/types";
+import type {
+  FleetNodeType, MachineConfigs, Mce, MceZones, NodeType, OpenShiftVersions, Placement, Platforms, QuickLinks, TuningProfiles,
+} from "@/types";
 
 const mcePath = (mce: string) => `/api/day1/mces/${encodeURIComponent(mce)}`;
 
@@ -32,8 +34,12 @@ export const fleetApi = {
   mcesAt: (site: string) => api.get<Mce[]>(`/api/day1/mces?site=${encodeURIComponent(site)}`),
   /** The InfraEnvs on the MCE hub (501 FEATURE_DISABLED when live status is off). */
   infraEnvs: (mce: string) => api.get<string[]>(`${mcePath(mce)}/infraenvs`),
-  /** The MCE's node types, each with its zones' InfraEnvs (ADR-0072; 501 FEATURE_DISABLED when live status is off). */
+  /** The MCE's node types, each with its zones' InfraEnvs (ADR-0072): from its hub, else inferred from the day1 repo. */
   nodeTypes: (mce: string) => api.get<NodeType[]>(`${mcePath(mce)}/node-types`),
+  /** The zones a node type is spread over on the MCE, and why its hub was not read (ADR-0072, 2026-12-02). */
+  zones: (mce: string) => api.get<MceZones>(`${mcePath(mce)}/zones`),
+  /** Every Customer MCE's node types: the flavor editor's suggestions. */
+  fleetNodeTypes: () => api.get<FleetNodeType[]>("/api/day1/node-types"),
   /** The versions from the day1 repo's upgrade ladder for the MCE. */
   openshiftVersions: (mce: string) => api.get<OpenShiftVersions>(`${mcePath(mce)}/openshift-versions`),
   placement: (query: PlacementQuery) => api.get<Placement>(placementPath(query)),

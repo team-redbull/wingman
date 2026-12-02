@@ -17,9 +17,10 @@ import {
 
 const R760: NodeType = {
   name: "r760-mtl",
-  zones: ["az1", "az2", "az3"].map((zone) => ({ zone, infra_env: `r760-mtl-${zone}` })),
+  zones: ["az1", "az2", "az3"].map((zone) => ({ zone, infra_env: `r760-mtl-${zone}`, confirmed: true })),
+  source: "hub",
 };
-const G12: NodeType = { name: "g12-mtl", zones: [{ zone: "az1", infra_env: "g12-mtl-az1" }] };
+const G12: NodeType = { name: "g12-mtl", zones: [{ zone: "az1", infra_env: "g12-mtl-az1", confirmed: true }], source: "hub" };
 const TYPES = [G12, R760];
 const CONFIGS = [{ name: "worker-kubeletconfig-reserved" }];
 const free = { fixed: () => false, locked: () => false };

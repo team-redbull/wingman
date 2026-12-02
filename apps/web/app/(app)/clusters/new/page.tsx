@@ -53,7 +53,8 @@ import {
 import { envFromName, nameProblems, siteFromName } from "./naming";
 import { SizedReplicas } from "./sized-replicas";
 import { useNodeTypes, zoneRules } from "./use-node-types";
-import { zoneCreateInput, type ZoneContext } from "@/components/clusters/node-type-input";
+import { NodeTypesSource, zoneCreateInput, type ZoneContext } from "@/components/clusters/node-type-input";
+import { UncheckedInfraEnvs } from "@/components/clusters/unchecked-infra-envs";
 import { infraEnvsOf } from "@/lib/node-types";
 import { withPool, withZoneInfraEnvs, zonedRequest, zoneInfraEnvs, zoneProblems } from "@/lib/zone-form";
 import {
@@ -586,7 +587,7 @@ export default function NewClusterPage() {
 
   // The node types of the MCE placement picked last (ADR-0072), and how each nodepool's zones are sized
   const [typesMce, setTypesMce] = useState("");
-  const { data: nodeTypes, isLoading: nodeTypesLoading, error: nodeTypesError } = useNodeTypes(typesMce, step === "vars");
+  const { data: nodeTypes, zones: mceZones, isLoading: nodeTypesLoading, error: nodeTypesError } = useNodeTypes(typesMce, step === "vars", formValues);
   const rules = useMemo(() => zoneRules(ratio, size, locks), [ratio, size, locks]);
 
   // The owner placement ranks by: the mador, or the flavor's when it locks one (ADR-0028)
@@ -649,7 +650,7 @@ export default function NewClusterPage() {
   for (const [path, problem] of Object.entries(liveOwners)) (fieldProblems[path] ??= []).push(problem);
   const zoneIssues = zoneProblems(formValues, nodeTypes, rules.fixed);
   const zones: ZoneContext = {
-    nodeTypes, loading: nodeTypesLoading && Boolean(mce), fixed: rules.why, problems: zoneIssues,
+    nodeTypes, mceZones, loading: nodeTypesLoading && Boolean(mce), fixed: rules.why, problems: zoneIssues,
     setPool: (index, pool) => setDynamicValues(withPool(formValues, index, pool)),
   };
 
@@ -1393,12 +1394,7 @@ export default function NewClusterPage() {
                   </ul>
                 </div>
               )}
-              {mce && nodeTypes === null && (
-                <p data-testid="infraenv-off" className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                  <Info className="h-3.5 w-3.5 shrink-0 mt-px" aria-hidden />
-                  Type each nodepool&apos;s node type and zone as one name, like r760-mtl-az1: this deployment does not read the MCE (live status is off), so it has no list to pick from.
-                </p>
-              )}
+              {mce && <NodeTypesSource zones={mceZones} />}
               {ratio.length > 0 && (
                 <div data-testid="nodepool-size" className="rounded-lg border bg-muted/30 px-3.5 py-3 space-y-2">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -1437,7 +1433,7 @@ export default function NewClusterPage() {
               )}
               {nodeTypesError && (
                 <div data-testid="infraenv-hint">
-                  <ProblemList error={nodeTypesError} title={`The node types could not be listed from ${mce}; type each nodepool's with its zone, like r760-mtl-az1`} />
+                  <ProblemList error={nodeTypesError} title={`The node types could not be listed from ${mce}; type each nodepool's with its zone, like c200-mtl-az1`} />
                 </div>
               )}
               {hasConfigs && Boolean(catalogError) && (
@@ -1635,6 +1631,7 @@ export default function NewClusterPage() {
       >
         {reviewed && (
           <div className="rounded-lg border bg-muted/30 p-4 space-y-3 text-sm font-mono">
+            <UncheckedInfraEnvs nodepools={reviewed.request.variables.nodepools} nodeTypes={nodeTypes} zones={mceZones} mce={reviewed.request.mce} />
             <div className="space-y-1">
               <p className="text-xs font-sans font-semibold text-muted-foreground uppercase tracking-wide mb-2">Identity</p>
               {[

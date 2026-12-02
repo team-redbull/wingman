@@ -24,6 +24,7 @@ from wingman_day1.application.inventory import InventoryService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.network import NetworkService
+from wingman_day1.application.node_types import NodeTypeService
 from wingman_day1.application.nodes import NodeService
 from wingman_day1.application.placement import PlacementService
 from wingman_day1.application.quick_links import QuickLinksService
@@ -87,6 +88,8 @@ class Day1Context:
     """segments-manager's and server-scan's own UIs, the sidebar's links out (ADR-0067)."""
     kv_clusters: KvClusterService | None = None
     """A new KV cluster on a seed (ADR-0069); ``main`` always builds it."""
+    node_types: NodeTypeService | None = None
+    """Node types and zones, from a hub or the day1 repo (ADR-0072); ``main`` always builds it."""
 
 
 def day1_context(request: Request) -> Day1Context:
@@ -214,12 +217,20 @@ def kv_cluster_service(
     return context.kv_clusters
 
 
+def node_type_service(context: Annotated[Day1Context, Depends(day1_context)]) -> NodeTypeService:
+    """Node types and zones (``main`` always builds it; a bare context has none: 501)."""
+    if context.node_types is None:
+        raise FeatureDisabled("Node types are not set up in this deployment.")
+    return context.node_types
+
+
 AgentLabels = Annotated[AgentLabelsService, Depends(agent_labels_service)]
 Context = Annotated[Day1Context, Depends(day1_context)]
 DeleteWorkflow = Annotated[ClusterDeleteWorkflow, Depends(delete_workflow)]
 Inventory = Annotated[InventoryService, Depends(inventory_service)]
 KvClusters = Annotated[KvClusterService, Depends(kv_cluster_service)]
 Nodes = Annotated[NodeService, Depends(node_service)]
+NodeTypes = Annotated[NodeTypeService, Depends(node_type_service)]
 Placements = Annotated[PlacementService, Depends(placement_service)]
 QuickLinks = Annotated[QuickLinksService, Depends(quick_links_service)]
 Scale = Annotated[ScaleService, Depends(scale_service)]

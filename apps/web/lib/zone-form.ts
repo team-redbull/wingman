@@ -10,10 +10,13 @@
  *
  * A nodepool is logical while the MCE's node types are listed and its
  * `node_type` is one of them with several zones; a node type in one zone is
- * one NodePool, sent as that zone's InfraEnv as before. Without the list
- * (live status off, or the read failed) it is one NodePool on the InfraEnv
- * the person types, as before; so is one whose flavor presets an InfraEnv
- * (before node types), until the person spreads it over every zone. The
+ * one NodePool, sent as that zone's InfraEnv as before. Where day1 did not
+ * read the MCE (live status off, or its hub unreadable), the list is the day1
+ * repo's and a node type it lacks is added to it (`lib/node-type-choices.ts`,
+ * ADR-0072's 2026-12-02 amendment): one of the convention spread over the
+ * site's zones, any other name one NodePool on that name. A nodepool whose
+ * flavor presets an InfraEnv (before node types) is one NodePool in that zone,
+ * until the person spreads it over every zone. The
  * request sends a logical nodepool as `node_type` and
  * `zones: [{infra_env, replicas}]` for every zone, 0 included
  * (`wingman_day1.domain.zone_inputs`).
@@ -152,8 +155,13 @@ export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes
   if (!nodeTypes) return found;
   formPools(form).forEach((pool, i) => {
     const name = text(pool[NODE_TYPE]);
-    if (name && !listedType(pool, nodeTypes)) {
+    const listed = listedType(pool, nodeTypes);
+    if (name && !listed) {
       found[i] = `This MCE has no node type ${name}: pick one it has`;
+      return;
+    }
+    if (listed && listed.zones.length === 0) {
+      found[i] = `No zone is known on this MCE for node type ${name}: type it with its zone, like ${name}-az1`;
       return;
     }
     const label = zoneLabelProblem(pool, nodeTypes);

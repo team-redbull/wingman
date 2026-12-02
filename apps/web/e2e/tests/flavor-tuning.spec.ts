@@ -18,7 +18,7 @@ import type {
   ClusterDetail, ClusterDrift, ClusterPreview, ClusterSpec, CreateClusterRequest, Mce, SpecDetail, SpecEntry, SyncPreview, TemplateField,
   TuningProfiles, ValueDrift,
 } from "../../types";
-import { INFRA_ENVS } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS } from "../fixtures/node-types";
 
 const RULE = "nodepools[*].tuning_config";
 
@@ -369,7 +369,7 @@ async function openCreate(page: Page, spec: string) {
   await base(page);
   await page.route("**/api/day1/specs", (r) => json(r, [TUNED, RETIRED]));
   await page.route("**/api/day1/sites", (r) => json(r, ["site1"]));
-  await page.route(INFRA_ENVS, (r) => fulfillProblem(r, 501, "FEATURE_DISABLED", "Live cluster status is disabled"));
+  await page.route(INFRA_ENVS, (r) => fulfillStatusOff(r));
   await page.route("**/api/day1/clusters/preview", (r) => {
     const body: CreateClusterRequest = r.request().postDataJSON();
     previews.push(body);
@@ -384,7 +384,7 @@ async function openCreate(page: Page, spec: string) {
   await expect(form.placementPickName).toHaveText("ocp4-prod-mce-site1-a");
   await form.fillName(`ocp4-prod-${spec}-site1-a`);
   for (const [example, value] of [["1234", "1234"], ["56", "56"], ["7", "7"]]) await form.templateInput(example).fill(value);
-  await page.getByPlaceholder("e.g. dell-r660-site1-128c-1024gb-5tb").fill("dell-r660-site1-128c-1024gb-5tb");
+  await form.pickNodeType(0, "dell-r660-site1-128c-1024gb-5tb");
   return { form, previews };
 }
 

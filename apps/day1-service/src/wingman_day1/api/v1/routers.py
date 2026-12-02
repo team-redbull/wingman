@@ -34,6 +34,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     cluster_status_api.router,
     sites_api.sites_router,
     sites_api.mces_router,
+    sites_api.node_types_router,
     kv_clusters_api.router,
     specs_api.router,
     *NODEPOOL_CATALOG_ROUTERS,

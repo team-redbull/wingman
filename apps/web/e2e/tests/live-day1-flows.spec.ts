@@ -87,18 +87,23 @@ test("create a cluster from a spec starts provision-cluster and shows its run", 
   await alice.getByPlaceholder("e.g. 1234").fill("1234");
   await alice.getByPlaceholder("e.g. 56").fill("56");
   await alice.getByPlaceholder("e.g. 7").fill("7");
-  // With live MCE reads the InfraEnvs are the MCE's list (each nodepool takes the first, a server pool
-  // the MCE has servers of); without them, each is typed
+  // The Node type picker lists the MCE's node types (from its hub, or with live status off from the day1
+  // repo, ADR-0072's 2026-12-02 amendment): each nodepool takes the first; where it lists none, a name off
+  // the naming convention is typed (one NodePool on that InfraEnv)
   const infraEnvPickers = alice.getByRole("combobox", { name: "Node type", exact: true });
-  if ((await infraEnvPickers.count()) > 0) {
-    await expect(infraEnvPickers.first()).toBeEnabled();
-    for (let i = 0; i < (await infraEnvPickers.count()); i++) {
-      await infraEnvPickers.nth(i).click();
-      await alice.getByRole("option").first().click();
+  await expect(infraEnvPickers.first()).toBeEnabled();
+  for (let i = 0; i < (await infraEnvPickers.count()); i++) {
+    await infraEnvPickers.nth(i).click();
+    const search = alice.getByRole("combobox", { name: /^Search.*node type/ });
+    await expect(search).toBeVisible();
+    const offered = alice.getByRole("option");
+    if ((await offered.count()) === 0) {
+      await expect(async () => {
+        await search.fill(`dell-r660-site1-pool${i + 1}`);
+        await expect(offered.first()).toBeVisible({ timeout: 500 });
+      }).toPass();
     }
-  } else {
-    const infraEnvs = alice.getByPlaceholder("e.g. dell-r660-site1-128c-1024gb-5tb");
-    for (let i = 0; i < (await infraEnvs.count()); i++) await infraEnvs.nth(i).fill(`dell-r660-site1-pool${i + 1}`);
+    await offered.first().click();
   }
   // This flow's later steps read MCE: go with it, with a reason when it is not the pick
   const radio = alice.getByRole("radio", { name: MCE, exact: true });

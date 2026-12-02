@@ -199,8 +199,12 @@ class TestNpmAudit:
             npm_audit.allowed("next  critical\n")
 
     def test_the_committed_allowlist_parses(self) -> None:
+        # Empty is its goal: no advisory accepted. Only a malformed line fails here.
         text = (ROOT / "scripts/npm-audit-allowlist.txt").read_text(encoding="utf-8")
-        assert npm_audit.allowed(text)
+        assert all(entry.startswith("GHSA-") for entry in npm_audit.allowed(text))
+
+    def test_an_allowlist_of_comments_only_accepts_nothing(self) -> None:
+        assert npm_audit.allowed("# header\n\n# 2026-12-02: none accepted now.\n") == set()
 
 
 class TestFileSize:

@@ -335,6 +335,22 @@ def test_excluded_agent_labels_are_label_keys_joined_with_commas() -> None:
         assert "excludedAgentLabels" in refused.stderr, wrong
 
 
+def test_the_default_zones_are_three_azs_also_for_values_kept_from_before() -> None:
+    """ADR-0072's 2026-12-02 amendment: ``day1.defaultZones`` sets DAY1_DEFAULT_ZONES, the
+    architecture's three AZs by default and for values without the key; ``[]`` empties it."""
+    assert render()["wingman-config"]["data"]["DAY1_DEFAULT_ZONES"] == "az1,az2,az3"
+    kept = render("--set", "day1.defaultZones=null")["wingman-config"]["data"]
+    assert kept["DAY1_DEFAULT_ZONES"] == "az1,az2,az3"
+    two = render("--set-json", 'day1.defaultZones=["az1","az2"]')["wingman-config"]["data"]
+    assert two["DAY1_DEFAULT_ZONES"] == "az1,az2"
+    none = render("--set-json", "day1.defaultZones=[]")["wingman-config"]["data"]
+    assert none["DAY1_DEFAULT_ZONES"] == ""
+    for wrong in ('["zone-a"]', '["az0"]', '["az1","az1"]', '"az1"'):
+        refused = template("--set-json", f"day1.defaultZones={wrong}")
+        assert refused.returncode != 0, wrong
+        assert "defaultZones" in refused.stderr, wrong
+
+
 TLS_VERIFY = {
     "auth.sslVerify": "OPENSHIFT_SSL_VERIFY",
     "clusterStatus.sslVerify": "MCE_SSL_VERIFY",

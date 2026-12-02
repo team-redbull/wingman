@@ -73,11 +73,16 @@ export function nodepoolsSummary(draft: FlavorDraft): string {
   return parts.join(" · ");
 }
 
-/** One nodepool in one line: the InfraEnv (else the network hardware) it is preset to, its replicas, its machine configs. */
+const preset = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+/**
+ * One nodepool in one line: its node type (ADR-0072), else the InfraEnv or the
+ * network hardware it is preset to, its replicas, its machine configs.
+ */
 export function nodepoolSummary(draft: FlavorDraft, index: number): string {
   const pool = nodepoolValues(draft, index);
   const entries = poolConfigs(draft, index);
-  const source = typeof pool.infra_env === "string" && pool.infra_env.trim() ? pool.infra_env.trim() : hardwareOf(entries);
+  const source = preset(pool.node_type) || preset(pool.infra_env) || hardwareOf(entries);
   const replicas = replicasOf(draft, index);
   return [
     ...(source ? [source] : []),

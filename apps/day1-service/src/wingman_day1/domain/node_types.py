@@ -19,6 +19,11 @@ an MCE are its **zones** (``r760-mtl-az1``, ``r760-mtl-az2``, ...).
   (:func:`zone_of`); a name off the convention without the label has an
   unnamed zone (``None``).
 
+Without the hub (live status off, or the hub unreadable) a node type's zones
+are inferred from the day1 repo (``site_zones``): each zone's InfraEnv is the
+convention's ``<node type>-<zone>`` (:func:`infra_env_name`), not
+``confirmed`` on the MCE.
+
 This is the only parser of the convention in day1 (the web's is
 ``apps/web/lib/node-types.ts``): a KV cluster's bare-metal pool
 (``kv_create``) is a node type of size ``mtl``.
@@ -43,6 +48,9 @@ _CONVENTION = re.compile(
 """The convention's grammar exactly, as the platform's workflows parse it: a flavor starts
 with a letter and carries its optional variant letter (``c200``, ``c200n``, ``c200d``), a
 VM's vCPUs are a positive number, a zone is ``az<n>``."""
+_NODE_TYPE = re.compile(r"^[a-z][0-9a-z]*-(?:mtl|kv[1-9][0-9]*)$")
+"""A node type under the convention: an InfraEnv's name without its zone (``c200-kv2``)."""
+_ZONE = re.compile(r"^az[1-9][0-9]*$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +65,21 @@ class InfraEnvName:
     def node_type(self) -> str:
         """``<flavor>-<size>``: the name without its zone."""
         return f"{self.flavor}-{self.size}"
+
+
+def is_node_type(name: str) -> bool:
+    """Whether ``name`` is a node type of the convention (``c200-mtl``), spread over zones."""
+    return _NODE_TYPE.match(name) is not None
+
+
+def is_zone(name: str) -> bool:
+    """Whether ``name`` is a zone of the convention, ``az<n>``."""
+    return _ZONE.match(name) is not None
+
+
+def infra_env_name(node_type: str, zone: str) -> str:
+    """The convention's InfraEnv of a node type in a zone: ``c200-kv2`` in ``az1``."""
+    return f"{node_type}-{zone}"
 
 
 def parse(infra_env: str) -> InfraEnvName | None:
@@ -97,6 +120,8 @@ class Zone:
 
     zone: str | None
     infra_env: str
+    confirmed: bool = True
+    """Seen on the MCE's hub; ``False`` when inferred from the day1 repo."""
 
 
 @dataclass(frozen=True, slots=True)

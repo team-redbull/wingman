@@ -122,6 +122,9 @@ What there was:
     Without the MCE's list (live status off, or the read failed) the node type
     is typed with its zone, one NodePool, and the form says so; a flavor's
     older InfraEnv preset is one zone until **Use every zone** spreads it.
+    *(The typed fallback is superseded by the 2026-12-02 amendment: without
+    live status the list is the day1 repo's, spread over the site's zones, and
+    the picker takes a typed node type.)*
 14. **The cluster page.** The Node pools card shows a logical nodepool as one
     row (node type, suffix, each zone's replicas) with its NodePools under it;
     Edit cluster's **Nodepools by node type** lists them and says when a
@@ -344,3 +347,111 @@ new NodePool without or with a wrong zone label refused, an existing one
 unchecked) and `test_zone_labels_api.py` (an older file in sync with
 `missing_zone_labels`, a sync preview with nothing to change and no zone line,
 a drifted sync that writes the flavor's labels alone, an edit's refusal).
+
+## Amendment (2026-12-02): node types and zones without live status
+
+The user (2026-12-02), on the lab's create form: a nodepool's node type was a
+free-text box ("e.g. dell-r660-site1-128c-1024gb-5tb", the template schema's
+example) saying "Without the MCE's list this nodepool is one NodePool, in the
+zone you type", and no zone rows. The lab runs without live status
+(`CLUSTER_STATUS_ENABLED=false`: no MCE hub is readable there), so
+`GET /mces/{mce}/node-types` was a 501 and decision 13's fallback applied.
+Many deployments run without live status, and the user wants a node type to
+be one NodePool per zone always: `<node type>-az1`, `-az2`, `-az3`.
+
+What the day1 repo can tell without a hub: no repo keeps the production
+InfraEnvs (they live on each MCE), but the naming convention
+(kubevirt-workflows `docs/naming-convention.md`) names an InfraEnv
+`<flavor>-<mtl|kv<cpu>>-az<N>`, one per node type and zone, shared by its
+consumers (AD21); every site has three availability zones (the architecture,
+AD8, AD10, AD19), one seed per zone (AD17, `ocp4-<lc>-seed-<site>-<zone>-<id>`),
+and KV clusters named `ocp4-<lc>-kv-<site>-<zone>-<id>`.
+
+1. **The node-type read answers with or without the hub, and says from
+   where.** With live status the MCE's InfraEnvs are read as before: the
+   truth, every zone `confirmed`, nothing inferred added (`source: hub`).
+   Without it, or when the hub cannot be read (any `HubError`, an MCE Wingman
+   has no token for included), the answer comes from the day1 repo
+   (`source: day1`, `application/node_types.py`): the node types of the
+   InfraEnvs the MCE's cluster files name (`named_infra_envs.named_by_files`,
+   Inventory's own fallback since 3.19.0, now shared), each of the convention
+   spread over the site's zones, each zone's InfraEnv the convention's
+   `<node type>-<zone>` (`node_types.infra_env_name`), and an InfraEnv off the
+   convention its own node type in one unnamed zone, as on the hub. None is
+   `confirmed`: nothing was seen on the MCE.
+2. **A site's zones, without the hub, are the default zones plus those the
+   repo shows** (`domain/site_zones.py`): its seeds' folders, its KV
+   clusters' files and the convention InfraEnvs its cluster files name, each
+   a zone of the convention (`az<n>`: anything else names no InfraEnv). The
+   default zones are `DAY1_DEFAULT_ZONES` (chart `day1.defaultZones`,
+   `az1,az2,az3`, the architecture's three AZs), every site's; empty, the
+   repo's zones alone. The repo shows the zones a site has onboarded, not
+   every zone it has: the lab's site1 has one seed, in `az1`, and the user
+   wants three zones there, so the default is the floor, not a fallback.
+3. **The contract stays additive.** `GET /mces/{mce}/node-types` keeps its
+   list and gains each node type's `source` and each zone's `confirmed`; it no
+   longer answers 501 (the test that expected it now expects 200). What is the
+   MCE's as a whole, which a list cannot carry (and an empty list must still
+   say), is a new read, `GET /mces/{mce}/zones`:
+   `{mce, site, source, unread, detail, zones: [{zone, confirmed, seen_in}]}`,
+   `unread` saying why the hub was not read (`status-off`, `hub-unreadable`)
+   and `seen_in` what shows each zone. `GET /node-types` gives every Customer
+   MCE's node types by name (`{name, mces, confirmed}`), each MCE read as
+   above: the flavor editor's suggestions (a seed's KV node types are not a
+   tenant's). All three are an admin's, as before (ADR-0067); an MCE the repo
+   lacks and its hub does not serve is a 404. `/infraenvs` stays the hub's
+   alone (Edit cluster's list).
+4. **The create form's Node type is always the picker** (supersedes decision
+   13's typed fallback). It reads `/node-types` and `/zones`. From the hub, as
+   before: the MCE's node types only. From the repo, it also takes a typed
+   node type (`lib/node-type-choices.ts`), and a flavor's preset node type the
+   list lacks counts as typed: one that follows the convention's node-type
+   grammar (`c200-kv2`, `c220-mtl`) is spread over the site's zones like a
+   listed one, each zone's InfraEnv `<node type>-<zone>`; any other name (a
+   legacy `dell-r660-site1-128c-1024gb-5tb`, or a node type typed with its
+   zone) is one NodePool on that name, as before. With no zone known (a site
+   and a setting with none), a node type of the convention is refused at the
+   field, asking for its zone. A line above the nodepools says the node types
+   were not checked on the MCE and why, and the zones; each zone's row shows
+   its InfraEnv (and its NodePool when a suffix makes it another name) and,
+   quietly, "not checked on the MCE: live status is off" (or "the MCE could not
+   be read"). The review dialog lists every InfraEnv the request draws from
+   that no hub confirmed, as a warning above the file: a NodePool on an
+   InfraEnv the MCE lacks waits for Agents forever. It stops nothing: the MCE
+   is the admin's to check, and a zone it lacks can be set to 0. The example
+   is `c200-mtl`, no longer the template's legacy `dell-r660-…`. Replicas per
+   zone (0 allowed, one at least in all), the ratio, locks and the names are
+   decisions 7 to 10 unchanged. The `Combobox` gains `typed` for this.
+5. **The flavor editor's node type suggests the fleet's** (`GET /node-types`:
+   bare metal or a VM's vCPUs, the MCEs, "from the day1 repo" when no hub
+   listed it) in a text field with suggestions (`components/ui/autocomplete.tsx`):
+   one not in use yet is typed, and the save's check is as before (a DNS label,
+   never an InfraEnv of the convention). Under it: "At create, one NodePool per
+   zone of the chosen MCE." (off the convention: one NodePool on that InfraEnv).
+   A collapsed nodepool card's line starts with its node type.
+
+Rejected: the default zones only when the repo shows none (the first plan):
+the lab's site1 would get one zone; changing `/node-types` to an object: every
+caller and mocked test would change, where two fields and a new read add
+without breaking; inferring zones with the hub on: the hub's InfraEnvs are
+the truth there, and an inferred zone would be a NodePool on an InfraEnv the
+MCE was seen to lack.
+
+Verified by `test_site_zones.py` (zones from seeds, KV clusters and InfraEnv
+names, the floor and the empty setting, the spread, a legacy InfraEnv, the
+grammar), `test_settings.py` (the setting and its refusals),
+`test_node_types_api.py` (200 without live status with `source`, the zones and
+their `seen_in`, a convention node type spread, no default zones, an
+unreadable hub, the hub path unchanged, the fleet's read, a viewer's 403, an
+unknown MCE), `test_status_api.py` (the hub's node types `confirmed`) and the
+chart's `test_chart_env_contract.py` (`day1.defaultZones`); in the web by
+`lib/node-type-choices.test.ts` (a typed node type spread over the zones, a
+legacy or zoned name one NodePool, none with the hub's list, no zone known,
+the request, the review's InfraEnvs), `lib/node-types.test.ts` (the node-type
+grammar, the fleet's descriptions), `parts.test.ts` (the collapsed line) and
+the mocked Playwright `node-types-from-day1.spec.ts` (a listed and a
+typed node type in az1 to az3 with the unchecked note and the review's
+warning, a legacy name one NodePool, the hub's list as before, the flavor
+editor's suggestions); the specs that mocked the 501 now mock day1's answer
+without live status and pick or type the node type (`create-from-flavor`,
+`flavor-create`, `logical-nodepools` and the others).

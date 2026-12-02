@@ -5,7 +5,7 @@
  * - the create form: the Node type picker, a row per zone (0 allowed), the
  *   NodePools' names, the request and placement's needs; a flavor's preset
  *   node type and locked replicas; a flavor's older InfraEnv spread over every
- *   zone; the typed fallback without the MCE's list;
+ *   zone; a preset node type spread over the site's zones without live status;
  * - the cluster page: the Node pools tab and Edit cluster group the NodePools
  *   of one node type and suffix; the drift tab says which NodePools' Nodes
  *   carry no zone label, and Edit cluster writes a new NodePool's;
@@ -15,7 +15,7 @@
 
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, placementAnswer } from "../fixtures/api-handlers";
-import { INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterDetail, ClusterPreview, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
 
@@ -69,11 +69,7 @@ async function base(page: Page, typesOff = false) {
   await injectAdminAuth(page);
   await mockDashboardApis(page);
   await page.route("**/api/day1/specs/template/schema**", (r) => json(r, SCHEMA));
-  await page.route(INFRA_ENVS, (r) =>
-    typesOff
-      ? json(r, { type: "about:blank", title: "Not Implemented", status: 501, detail: "Live cluster status is disabled", code: "FEATURE_DISABLED", details: {} }, 501)
-      : json(r, infraEnvsBody(r, [...AZ, "g12-mtl-az1"]))
-  );
+  await page.route(INFRA_ENVS, (r) => (typesOff ? fulfillStatusOff(r) : json(r, infraEnvsBody(r, [...AZ, "g12-mtl-az1"]))));
   await page.route("**/api/day1/machine-configs", (r) => json(r, mockMachineConfigs));
   await page.route(/\/api\/day1\/mces(\?.*)?$/, (r) => json(r, MCES));
   await page.route("**/api/day2/addons", (r) => json(r, []));
@@ -184,15 +180,15 @@ test.describe("A logical nodepool on the create form", () => {
     await expect(zone(page, AZ[0])).toBeVisible();
   });
 
-  test("without the MCE's list the node type is typed with its zone, one NodePool", async ({ page }) => {
+  test("without live status a flavor's node type is a NodePool in every zone of the site, none checked", async ({ page }) => {
     const { form, previews } = await openCreate(page, flavor({ node_type: "r760-mtl" }), true);
-    await expect(page.getByTestId("infraenv-off")).toBeVisible();
-    await expect(page.getByTestId("nodepool-0-typed-node-type")).toContainText("The flavor's node type is r760-mtl: type one of its zones as one name.");
-    await page.getByLabel("Nodepool 1 node type and zone").fill(AZ[0]);
+    await expect(page.getByTestId("node-types-source")).toContainText("live status is off");
+    await expect(form.nodeType(0)).toContainText("r760-mtl");
+    for (const infraEnv of AZ) await expect(zone(page, infraEnv)).toContainText("not checked on the MCE: live status is off");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
-    expect(sent(previews)).toMatchObject({ infra_env: AZ[0], replicas: 2 });
-    expect(sent(previews)).not.toHaveProperty("node_type");
+    expect(sent(previews)).toEqual({ name_suffix: "", configs: STATIC, node_type: "r760-mtl", zones: AZ.map((z) => ({ infra_env: z, replicas: 2 })) });
+    await expect(form.reviewDialog.getByTestId("unchecked-infra-envs")).toContainText("3 InfraEnvs not checked");
   });
 });
 

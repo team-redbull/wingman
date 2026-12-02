@@ -13,7 +13,7 @@
  * filters read it too.
  */
 
-import type { NodeType } from "@/types";
+import type { FleetNodeType, NodeType } from "@/types";
 
 /** An InfraEnv's name under the platform's convention, `<flavor>-<size>-<zone>`. */
 export interface InfraEnvName {
@@ -26,6 +26,15 @@ export interface InfraEnvName {
 
 /** The convention's grammar exactly, as the platform's workflows parse it: a flavor starts with a letter and carries its variant letter, a VM's vCPUs are positive, a zone is `az<n>`. */
 const CONVENTION = /^([a-z][0-9a-z]*)-(mtl|kv[1-9][0-9]*)-(az[1-9][0-9]*)$/;
+
+/** A node type of the convention: an InfraEnv's name without its zone (`c200-kv2`, `c220-mtl`). */
+const NODE_TYPE = /^[a-z][0-9a-z]*-(mtl|kv[1-9][0-9]*)$/;
+
+/** Whether `name` is a node type of the convention, which a cluster spreads over its MCE's zones. */
+export const isNodeTypeName = (name: string): boolean => NODE_TYPE.test(name);
+
+/** The convention's InfraEnv of a node type in a zone: `c200-kv2` in `az1` is `c200-kv2-az1`. */
+export const infraEnvName = (nodeType: string, zone: string): string => `${nodeType}-${zone}`;
 
 /** `c200-kv32-az2` as its flavor, size and zone; `null` for a name off the convention (`dell-r660-site1-128c-1024gb-5tb`). */
 export function parseInfraEnvName(name: string): InfraEnvName | null {
@@ -65,6 +74,17 @@ export function describeNodeType(type: NodeType): string | undefined {
   const zones = type.zones.some((z) => z.zone) ? type.zones.map((z) => zoneLabel(z.zone)) : [];
   const parts = [...(parsed ? [sizeLabel(parsed.size)] : []), ...zones];
   return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+/**
+ * A fleet's node type in a customer's words, for the flavor editor's
+ * suggestions: bare metal or a VM's vCPUs (off the convention: one InfraEnv),
+ * where it is, and "from the day1 repo" when no MCE was read to list it.
+ */
+export function describeFleetNodeType(type: FleetNodeType): string {
+  const size = NODE_TYPE.exec(type.name)?.[1];
+  const where = type.mces.length === 1 ? type.mces[0] : `${type.mces.length} MCEs`;
+  return [size ? sizeLabel(size) : "one InfraEnv, off the naming convention", where, ...(type.confirmed ? [] : ["from the day1 repo"])].join(" · ");
 }
 
 /** `az1`, or "one zone" for an unnamed zone. */
