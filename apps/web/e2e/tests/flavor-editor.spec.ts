@@ -4,13 +4,14 @@
  * presets and locks saved as `spec.day1.values` and `locked_paths`, the
  * configs rule, the nodepool defaults, numeric owners, day1's 422 problems at
  * their fields, a stored flavor's warnings, the cluster-file preview of a
- * saved flavor, and no replicas
+ * saved flavor, the node type picked from the fleet's list, and no replicas
  * (ADR-0072's and ADR-0040's 2026-12-03 amendments). Every API is mocked here,
  * on the fixtures' names.
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMachineConfigsWithGeneric, mockMR } from "../fixtures/api-handlers";
+import { mockFleetNodeTypes, mockServerSupply, SERVER_SCAN_OFF, siteServers } from "../fixtures/node-types";
 import type { ClusterSpec, CreateClusterRequest, ErrorCode, MachineConfigs, Mce, SpecDetail, TemplateField } from "../../types";
 
 // ── Mock data ────────────────────────────────────────────────────────────────
@@ -623,6 +624,109 @@ test.describe("Flavor editor: no replicas (ADR-0040's 2026-12-03 amendment)", ()
     expect(day1).not.toHaveProperty("nodepool_ratio");
     expect(JSON.stringify(day1.values)).not.toContain("replicas");
     expect(day1.structure).toEqual({ nodepools: [{}, {}, {}] });
+  });
+});
+
+test.describe("Flavor editor: the node type from the fleet's list (ADR-0072's 2026-12-03 amendment)", () => {
+  const MCE = "ocp4-prod-mce-site1-a";
+  const OLD = "hp-gen11-site1-64c";
+
+  async function openWithFleet(page: Page, servers: Parameters<typeof mockServerSupply>[1] = [siteServers("r760-mtl", "site1", 7, 2), siteServers("c200-mtl", "site1", 5)]) {
+    return openNew(page).then(async (writes) => {
+      await mockFleetNodeTypes(page, [
+        { name: "r760-mtl", mces: [MCE], confirmed: true },
+        { name: OLD, mces: [MCE], confirmed: true },
+      ]);
+      await mockServerSupply(page, servers);
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "New Flavor" })).toBeVisible();
+      return writes;
+    });
+  }
+
+  /** Pick the option whose name starts with `name`, and wait for the list's exit (a reopen mid-exit keeps its last filter). */
+  async function pick(page: Page, name: string) {
+    await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
+    await expect(page.getByRole("option")).toHaveCount(0);
+  }
+
+  test("lists the MCEs' and server-scan's node types with where they are, and takes a typed one of the convention", async ({ page }) => {
+    const writes = await openWithFleet(page);
+    await page.getByTestId("spec-name-input").fill("agent-typed");
+    await choose(page, page.getByTestId("nodepool-0-configs").getByRole("combobox", { name: /entry 1 hardware type$/ }), "dell");
+    const picker = page.getByTestId("nodepool-0-node-type");
+    await expect(picker).toContainText("Choose a node type, e.g. c200-mtl");
+
+    await picker.click();
+    await expect(page.getByRole("option", { name: /^r760-mtl/ })).toContainText(`bare metal · site1: 9 servers, 7 to install, 2 need a fix · on ${MCE}`);
+    await expect(page.getByRole("option", { name: /^c200-mtl/ })).toContainText("bare metal · site1: 5 servers, 5 to install · on no MCE yet");
+    await expect(page.getByRole("option", { name: new RegExp(`^${OLD}`) })).toContainText(`one InfraEnv, off the naming convention · on ${MCE}`);
+    await pick(page, "c200-mtl");
+    await expect(picker).toContainText("c200-mtl");
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE.");
+
+    // One the fleet does not have yet: typed, of the convention's grammar
+    await picker.click();
+    const search = page.getByRole("combobox", { name: "Search or type a node type…" });
+    await search.fill("c220-kv4");
+    await expect(page.getByRole("option", { name: /^c220-kv4/ })).toContainText("Not in the fleet yet: VM · 4 vCPU, a NodePool per zone of the chosen MCE");
+    await pick(page, "c220-kv4");
+    await expect(picker).toContainText("c220-kv4");
+    await expect(page.getByTestId("nodepool-0-node-type-unlisted")).toHaveText("Not in the fleet yet: no MCE and no server in server-scan has it.");
+
+    // Off the convention, only from the list: typed, it is listed apart with why, and choosing it changes nothing
+    await picker.click();
+    await search.fill("dell-r999-site1");
+    await expect(page.getByRole("option", { name: /^dell-r999-site1/ })).toContainText("Cannot be preset.");
+    await expect(page.getByRole("option", { name: /^dell-r999-site1/ })).toContainText("Off the naming convention <flavor>-<mtl|kv<cpu>>, like c200-mtl");
+    await search.fill("c220-kv4-az1");
+    await expect(page.getByRole("option", { name: /^c220-kv4-az1/ })).toContainText("An InfraEnv, node type c220-kv4 in az1: preset c220-kv4");
+    await pick(page, "c220-kv4-az1");
+    await expect(picker).toContainText("c220-kv4");
+    await expect(picker).not.toContainText("c220-kv4-az1");
+    await picker.click();
+    await search.fill(OLD);
+    await pick(page, OLD);
+    await expect(picker).toContainText(OLD);
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toContainText(`at create, one NodePool on InfraEnv ${OLD}`);
+    await expect(page.getByTestId("nodepool-0-node-type-unlisted")).toHaveCount(0);
+
+    await reviewAndConfirm(page);
+    await expect(page.getByText("Flavor MR !21 opened")).toBeVisible();
+    expect((writes[0].body.spec.day1.values?.nodepools as { node_type: string }[])[0].node_type).toBe(OLD);
+  });
+
+  test("says once when server-scan's servers are not counted, never 0 servers, and a node type can be cleared", async ({ page }) => {
+    await openWithFleet(page, SERVER_SCAN_OFF);
+    await expect(page.getByTestId("nodepool-0-server-scan-unread")).toHaveText(
+      "server-scan's servers are not counted: server-scan is not configured (SERVER_SCAN_URL is empty)."
+    );
+    const picker = page.getByTestId("nodepool-0-node-type");
+    await picker.click();
+    await expect(page.getByRole("option", { name: /^r760-mtl/ })).toHaveText(/bare metal · on ocp4-prod-mce-site1-a$/);
+    await expect(page.getByRole("option").filter({ hasText: "servers" })).toHaveCount(0);
+    await pick(page, "r760-mtl");
+    await page.getByTestId("nodepool-0-node-type-clear").click();
+    await expect(picker).toContainText("Choose a node type, e.g. c200-mtl");
+  });
+
+  test("a saved node type the fleet does not list is kept as saved, and says so", async ({ page }) => {
+    const saved: SpecDetail = {
+      ...AGENT_DELL,
+      spec: {
+        ...AGENT_DELL.spec,
+        day1: { ...AGENT_DELL.spec.day1, values: { nodepools: [{ ...(AGENT_DELL.spec.day1.values!.nodepools as object[])[0], node_type: "dell-r660-site1-128c" }] } },
+      },
+    };
+    await open(page, "/specs/agent-dell/edit", async (p) => {
+      await p.route(/\/api\/day1\/specs\/agent-dell(\?.*)?$/, (r) => json(r, saved));
+      await mockFleetNodeTypes(p, [{ name: "r760-mtl", mces: [MCE], confirmed: true }]);
+    });
+    await expect(page.getByTestId("nodepool-0-node-type")).toContainText("dell-r660-site1-128c");
+    await expect(page.getByTestId("nodepool-0-node-type-unlisted")).toHaveText(
+      "Not in the fleet's list: kept as saved. Pick a node type of the convention to replace it."
+    );
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toContainText("at create, one NodePool on InfraEnv dell-r660-site1-128c");
   });
 });
 

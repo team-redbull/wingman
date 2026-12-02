@@ -94,9 +94,14 @@ export function FlavorsSection() {
           the generic template (<InlineCode>nm-conf-template.bu</InlineCode>, for any hardware, written as plain{" "}
           <InlineCode>nm-conf</InlineCode>). Each nodepool presets its <strong>Node type</strong>{" "}
           (<InlineCode>r760-mtl</InlineCode>, never a zone): a cluster gets one NodePool of it in every zone its MCE has,
-          each with the nodepool&apos;s configuration and its own zone label. The
-          field suggests the node types the fleet&apos;s MCEs have, and takes one not in use yet; a name off the naming
-          convention is one NodePool on that InfraEnv. A collapsed nodepool&apos;s line starts with its node type. Its
+          each with the nodepool&apos;s configuration and its own zone label. The picker lists the fleet&apos;s node
+          types, <InlineCode>&lt;flavor&gt;-&lt;mtl|kv&lt;cpu&gt;&gt;</InlineCode> and never a site: those the MCEs&apos;
+          InfraEnvs make and those server-scan has servers of (every server is named{" "}
+          <InlineCode>ocp-&lt;flavor&gt;-&lt;size&gt;-&lt;site&gt;-&lt;serial&gt;</InlineCode>), each saying bare metal or a
+          VM&apos;s vCPUs, the sites with how many servers and how many herzi could install, and the MCEs that have it.
+          One the fleet does not have yet may be typed when it follows the convention (<InlineCode>c220-kv4</InlineCode>);
+          an older name off it (<InlineCode>hp-gen11-site1-64c</InlineCode>) only from the list, and it is one NodePool on
+          that InfraEnv. A collapsed nodepool&apos;s line starts with its node type. Its
           node labels never set <InlineCode>topology.kubernetes.io/zone</InlineCode>: that one is each zone&apos;s. A nodepool saved with an
           InfraEnv instead is one NodePool in that zone; <strong>Preset node type</strong> turns it into its node type.
           Node labels are preset or locked per nodepool, a lock holding in every zone. A flavor never sets replicas:

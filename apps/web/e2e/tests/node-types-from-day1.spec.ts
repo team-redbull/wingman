@@ -6,14 +6,15 @@
  *   (az1 to az3), each on `<node type>-<zone>` and marked not checked on the
  *   MCE, and the review warns about those InfraEnvs; a name off the convention
  *   is one NodePool; with the hub, the picker is the MCE's list as before;
- * - the flavor editor: the node type suggests the fleet's node types, takes
- *   one not in use, and says what a create does with it.
+ * - the flavor editor: the node type is picked from the fleet's node types
+ *   (the day1 repo's here, and server-scan's), takes one of the convention not
+ *   in use, and says what a create does with it (ADR-0072's 2026-12-03 amendment).
  * Invented names only.
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, placementAnswer } from "../fixtures/api-handlers";
-import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody, mockFleetNodeTypes } from "../fixtures/node-types";
+import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody, mockFleetNodeTypes, mockServerSupply, siteServers } from "../fixtures/node-types";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterPreview, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
 
@@ -161,38 +162,54 @@ test.describe("The create form with live status", () => {
 });
 
 test.describe("The flavor editor's node type", () => {
-  test("suggests the fleet's node types, takes one not in use, and says what a create does", async ({ page }) => {
+  test("picks from the fleet's node types, takes one of the convention not in use, and says what a create does", async ({ page }) => {
     await injectAdminAuth(page);
     await mockDashboardApis(page);
     await mockFleetNodeTypes(page, [
       { name: "c200-mtl", mces: [MCE, "ocp4-prod-mce-site2-a"], confirmed: false },
       { name: LEGACY, mces: [MCE], confirmed: false },
     ]);
+    await mockServerSupply(page, [siteServers("c200-mtl", SITE, 3, 1)]);
     await page.route("**/api/day2/addons", (r) => json(r, []));
     await page.route("**/api/day1/specs/template", (r) => json(r, "# cluster-template.j2"));
     await page.route("**/api/day1/specs/template/schema**", (r) => json(r, []));
     await page.route("**/api/day1/machine-configs", (r) => json(r, mockMachineConfigs));
     await go(page, "/specs/new");
 
-    const input = page.getByTestId("nodepool-0-node-type");
-    await expect(input).toHaveAttribute("placeholder", "e.g. c200-mtl");
-    await input.click();
-    await expect(page.getByRole("option", { name: /^c200-mtl/ })).toContainText("bare metal · 2 MCEs · from the day1 repo");
+    const picker = page.getByTestId("nodepool-0-node-type");
+    await expect(picker).toContainText("Choose a node type, e.g. c200-mtl");
+    await picker.click();
+    await expect(page.getByRole("option", { name: /^c200-mtl/ })).toContainText(
+      `bare metal · ${SITE}: 4 servers, 3 to install, 1 needs a fix · on 2 MCEs · from the day1 repo`
+    );
     await expect(page.getByRole("option", { name: new RegExp(`^${LEGACY}`) })).toContainText("one InfraEnv, off the naming convention");
     await page.getByRole("option", { name: /^c200-mtl/ }).click();
-    await expect(input).toHaveValue("c200-mtl");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(picker).toContainText("c200-mtl");
     await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE.");
 
-    await input.fill("c220-kv4");
-    await expect(input).toHaveValue("c220-kv4");
+    const search = page.getByRole("combobox", { name: "Search or type a node type…" });
+    await picker.click();
+    await search.fill("c220-kv4");
+    await page.getByRole("option", { name: /^c220-kv4/ }).click();
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(picker).toContainText("c220-kv4");
     await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE.");
-    await input.fill(LEGACY);
+
+    await picker.click();
+    await search.fill(LEGACY);
+    await page.getByRole("option", { name: new RegExp(`^${LEGACY}`) }).click();
+    await expect(page.getByRole("option")).toHaveCount(0);
     await expect(page.getByTestId("nodepool-0-node-type-zones")).toContainText(`at create, one NodePool on InfraEnv ${LEGACY}`);
-    await input.fill("c220-kv4-az1");
-    await expect(page.getByText("c220-kv4-az1 is an InfraEnv, node type c220-kv4 in one zone: preset c220-kv4")).toBeVisible();
 
-    await input.fill("c220-kv4");
+    // An InfraEnv's name is not a node type: typed, it says which to preset and changes nothing
+    await picker.click();
+    await search.fill("c220-kv4-az1");
+    await expect(page.getByRole("option", { name: /^c220-kv4-az1/ })).toContainText("Cannot be preset. An InfraEnv, node type c220-kv4 in az1: preset c220-kv4");
+    await page.keyboard.press("Escape");
+    await expect(picker).toContainText(LEGACY);
+
     await page.getByTestId("nodepool-0-toggle").click();
-    await expect(page.getByTestId("nodepool-0-line")).toContainText("c220-kv4");
+    await expect(page.getByTestId("nodepool-0-line")).toContainText(LEGACY);
   });
 });
