@@ -118,6 +118,11 @@ and `http://server-scan.example` (nothing answers there locally):
   `ocp4-prod-seed-site1-az1-a` (ADR-0067) is a hub with room, never placement's pick, and
   its KV cluster `ocp4-prod-kv-site1-az1-a` runs on two hypervisors, so its Nodes tab,
   Scale and uninstall show locally (sign in as an admin: a viewer never sees it);
+  `ocp4-prod-mce-site1-a` also has `hp-gen11-site1-64c`, an InfraEnv named per hardware type
+  whose Agents carry `topology.kubernetes.io/zone` az1 to az3 (some bound) and one none: add
+  `DAY1_ZONE_LABEL_SPLIT=true` to day1's line, and on **New Cluster** (site1, prod) choose
+  `ocp4-prod-mce-site1-a` in the MCE table, then node type `hp-gen11-site1-64c`: three zone rows
+  with their Agents, and **Review** shows each NodePool's `matchAgentLabels` (ADR-0073);
 - `segments.yaml` is a made-up segments-manager ledger in its own `by-segment` shape: the
   segments the fixture clusters' files hold, with their EPGs, and two free ones. It agrees with
   the files except for `ocp4-prod-herzi-site1`, whose VLAN differs on purpose (1418 against the
