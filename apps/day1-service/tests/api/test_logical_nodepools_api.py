@@ -132,19 +132,18 @@ async def test_a_create_writes_one_nodepool_per_zone_with_one_config_and_each_zo
     assert preview.json()["can_sync"] is True
 
 
-async def test_every_zone_holds_a_locked_replicas_and_a_zone_set_cluster_needs_a_replica(
+async def test_a_flavors_replicas_never_hold_a_zone_and_a_zone_set_cluster_needs_a_replica(
     client: httpx.AsyncClient, auth: Auth, support: Any, gitlab: InMemoryGitLab
 ) -> None:
+    """An older flavor's locked replicas are only a starting number (ADR-0040, 2026-12-03)."""
     alice = auth(support.ALICE)
     stored = flavor({"node_type": "r760-mtl", "replicas": 3}, "nodepools[0].replicas")
     await push(client, support, gitlab, "specs/agent-zoned.yaml", yaml.safe_dump(stored))
-    uneven = zoned(support, 3, 2, 3)
-    assert problems(
-        await client.post("/api/day1/clusters/preview", json=uneven, headers=alice)
-    ) == [
-        "nodepools[0].zones[1].replicas: locked by flavor agent-zoned to 3 in every zone; the "
-        "request sends 2"
-    ]
+    uneven = zoned(support, 3, 2, 0)
+    preview = await client.post("/api/day1/clusters/preview", json=uneven, headers=alice)
+    assert preview.status_code == 200, preview.text
+    written = yaml.safe_load(preview.json()["yaml"])["nodepool"]
+    assert [p["replicas"] for p in written] == [3, 2, 0], "each zone as the person set it"
     none = zoned(support, 0, 0, 0, spec="agent-standard")
     assert "nodepools[0].zones: every zone has 0 replicas; a nodepool needs one at least" in (
         problems(await client.post("/api/day1/clusters/preview", json=none, headers=alice))

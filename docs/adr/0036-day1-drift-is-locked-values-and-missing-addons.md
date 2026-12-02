@@ -1,7 +1,7 @@
 # ADR-0036: Day1 drift is the flavor's locked values the file does not hold, and its missing add-ons
 
 Date: 2026-11-08
-Status: Accepted (supersedes in part ADR-0016 and ADR-0025); superseded in part by ADR-0044 (a cluster is compared with the flavor version it is on)
+Status: Accepted (supersedes in part ADR-0016 and ADR-0025); superseded in part by ADR-0044 (a cluster is compared with the flavor version it is on); amended 2026-12-03 (replicas are never drift: a flavor sets none)
 
 Since ADR-0044 (2026-11-12) drift compares a linked cluster with the flavor
 as it was at the version its header names, read from the specs repo's
@@ -35,7 +35,7 @@ compare in the file's form:
 |---|---|---|
 | `owner_*` | `owner.*` | as text; a whole number in the file equals its digits (`42` is `"42"`, not `"0042"`) |
 | `platform` | `platform` | `kubevirt`, or the Agent default; a file without the key is Agent |
-| `nodepools[i].replicas` | `nodepool[i].replicas` | as numbers; a missing key drifts |
+| `nodepools[i].replicas` | `nodepool[i].replicas` | *never, since the 2026-12-03 amendment* (was: as numbers; a missing key drifts) |
 | `nodepools[i].node_labels` | `nodepool[i].nodeLabels` | as a mapping; no key equals `{}` |
 | `nodepools[i].configs` | `nodepool[i].configs` | by name, each as often, in any order (ADR-0029); `{name: nm-conf, hardware: hw}` is `nm-conf-<clusterName>-<hw>` |
 | `nodepools[*].configs` | every `nodepool[i].configs` | the same, with each nodepool's own network config |
@@ -98,3 +98,21 @@ name yet (`DriftService.against`).
   day2 down with and without value drift, an unparsable linked file.
 - `apps/day1-service/tests/api/test_flavor_links_api.py`: the `value_drift`
   JSON.
+
+## Amendment (2026-12-03): replicas are never drift
+
+The user (2026-12-03): "amount of replicas I think it's weird to set up
+before". A flavor says what a cluster is (its node type, configs, node
+labels, tuning, scale-down policy, add-ons); how big it is, the replicas in
+each zone, is each cluster's, set at create and changed over its life.
+
+A flavor's replicas lock is never enforced (ADR-0026's 2026-12-03
+amendment), so it is not one of the locks drift compares, and
+`value_drift` skips a replicas lock handed to it anyway: a cluster whose
+replicas differ from what its flavor's file once locked is in sync. The
+table's replicas row is kept for the record.
+
+Verified by `tests/unit/domain/test_value_drift.py` (replicas never drift),
+`tests/unit/domain/test_zone_selectors.py` (a split zone's other replicas are
+no drift) and `tests/api/test_replicas_ownership_api.py` (an older locked
+flavor's cluster shows no drift).

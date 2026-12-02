@@ -29,7 +29,7 @@ template input                        cluster-file key
 ``platform``                          ``platform``
 ``image_content_sources``             ``imageContentSources``
 ``disable_idms_merge``                ``disableIdmsMerge``
-``nodepools[<i>].replicas``           ``nodepool[<i>].replicas``
+``nodepools[<i>].replicas``           ``nodepool[<i>].replicas`` (never enforced since 3.75.0)
 ``nodepools[<i>].configs``            ``nodepool[<i>].configs``
 ``nodepools[<i>].node_labels``        ``nodepool[<i>].nodeLabels``
 ``nodepools[<i>].scale_down_policy``  ``nodepool[<i>].annotations["redbull.io/scale-down-policy"]``
@@ -153,6 +153,8 @@ CONFIGS_RULE: Final = InputPath(("nodepools", EVERY, "configs"))
 """``nodepools[*].configs``: every nodepool has exactly these configs (ADR-0029)."""
 TUNING_RULE: Final = InputPath(("nodepools", EVERY, TUNING_INPUT))
 """``nodepools[*].tuning_config``: every nodepool has exactly these profiles (ADR-0061)."""
+REPLICAS_LOCK: Final = Lockable(("nodepools", None, "replicas"), ("nodepool", None, "replicas"))
+"""Loads and saves; never enforced, drift or synced: a flavor sets no replicas (ADR-0040)."""
 
 LOCKABLE: Final = (
     Lockable(("owner_merkaz",), ("owner", "merkaz")),
@@ -161,7 +163,7 @@ LOCKABLE: Final = (
     Lockable(("platform",), ("platform",)),
     Lockable((IMAGE_MIRRORS,), (MIRRORS_FILE_KEY,)),
     Lockable((DROP_MCE_MIRRORS,), (DROP_FILE_KEY,)),
-    Lockable(("nodepools", _ANY_INDEX, "replicas"), ("nodepool", _ANY_INDEX, "replicas")),
+    REPLICAS_LOCK,
     Lockable(("nodepools", _ANY_INDEX, "configs"), ("nodepool", _ANY_INDEX, "configs")),
     Lockable(("nodepools", _ANY_INDEX, "node_labels"), ("nodepool", _ANY_INDEX, "nodeLabels")),
     Lockable(("nodepools", _ANY_INDEX, policy.INPUT), ("nodepool", _ANY_INDEX, *policy.FILE_KEY)),
@@ -370,12 +372,12 @@ def enforced_locks(locked_paths: Sequence[str], values: Mapping[str, object]) ->
     A spec saved before locks were enforced may list paths that break the
     save rules (:func:`lock_problems` reports them); those are not enforced.
     When the configs rule is enforced, no position's configs lock is: the
-    rule already covers every nodepool.
+    rule already covers every nodepool. A :data:`REPLICAS_LOCK` never is.
     """
     locks: dict[InputPath, Lock] = {}
     for text in locked_paths:
         path = _parse(text)
-        if isinstance(path, str) or _shape_problem(path) is not None:
+        if isinstance(path, str) or _shape_problem(path) is not None or REPLICAS_LOCK.matches(path):
             continue
         if path.is_rule:
             rule = _rule_value(path, values)
@@ -464,11 +466,10 @@ def apply_locks(
     """``inputs`` with every locked value in place, and each lock whose place does not exist.
 
     A request may leave a locked path out, or replace the list it sits in
-    (lists are not merged), so the flavor's value is put back here. A lock
-    on ``nodepools[2].replicas`` needs a third nodepool to exist. The configs
-    rule fills every nodepool that sends no configs with the rule's entries;
-    their ``nm-conf`` has no hardware yet, so the config check asks for one. The tuning
-    rule fills every nodepool that sends no tuning_config with its names.
+    (lists are not merged), so the flavor's value is put back here; a lock on
+    ``nodepools[2]`` needs a third nodepool. The configs rule fills every
+    nodepool that sends no configs with its entries (``nm-conf`` without
+    hardware: the config check asks for it); the tuning rule, its names.
     """
     result = dict(inputs)
     problems: list[str] = []

@@ -396,7 +396,7 @@ def build_context(
         placement=placement,
         quick_links=quick_links_service(settings, site_catalog),
         upgrades=platform.upgrade_service(settings, adapters.upgrade, cluster_service, cache),
-        scale=scale_service(settings, adapters.scale, cluster_service, spec_catalog),
+        scale=scale_service(settings, adapters.scale, cluster_service),
         agent_labels=AgentLabelsService(cluster_service, day1, owned.excluded_agent_labels),
         inventory=inventory_service(
             settings,

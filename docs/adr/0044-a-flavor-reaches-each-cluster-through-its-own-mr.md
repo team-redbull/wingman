@@ -1,7 +1,7 @@
 # ADR-0044: A flavor's changes reach each cluster through its own MR, which the customer takes when ready; a cluster is measured against its own version
 
 Date: 2026-11-12
-Status: Accepted (supersedes in part ADR-0016, ADR-0036 and ADR-0037); amended by ADR-0062 (with `DAY1_SCALE_NODEPOOLS` on, a rollout's MR leaves drifted locked replicas out); amended 2026-11-25 (a sync and an import ask day2 as a rollout does, in the name of the person who asked)
+Status: Accepted (supersedes in part ADR-0016, ADR-0036 and ADR-0037); amended by ADR-0062 (with `DAY1_SCALE_NODEPOOLS` on, a rollout's MR leaves drifted locked replicas out); amended 2026-11-25 (a sync and an import ask day2 as a rollout does, in the name of the person who asked); amended 2026-12-03 (a rollout's MR never sets replicas; each item's `held_replicas` is always empty)
 
 ## Context
 
@@ -265,3 +265,19 @@ a time, none once day2 stops answering, and none after 30 s, so the
 request ends inside the proxy's 60 s.
 A rollout's MR text is unchanged but for day2 not answering, which now
 reads "Their install MRs were not opened (day2 did not answer: …)".
+
+## Amendment (2026-12-03): a rollout's MR never sets replicas
+
+The user (2026-12-03): "amount of replicas I think it's weird to set up
+before". A flavor says what a cluster is (its node type, configs, node
+labels, tuning, scale-down policy, add-ons); how big it is, the replicas in
+each zone, is each cluster's, set at create and changed over its life.
+
+A rollout's per-cluster MR is a sync's plan (ADR-0037's 2026-12-03
+amendment), so it never sets replicas, and each cluster's item in
+`GET|POST /specs/{name}/rollout` keeps `held_replicas`, always `[]`, for
+the contract. The flavor page's rollout panel no longer has a restore link
+for held replicas.
+
+Verified by `tests/api/test_replicas_ownership_api.py` (a rollout's MR with
+the cluster's own replicas, its item with none held).

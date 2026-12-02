@@ -1,7 +1,7 @@
 # ADR-0062: A hosted cluster's NodePools are scaled through the update-nodepool workflow, behind a setting, and while it is on their replicas change only that way
 
 Date: 2026-11-16
-Status: Accepted; amends ADR-0012 (who owns each NodePool's `replicas`), ADR-0037 and ADR-0044 (a sync's and a rollout's MR leave them out); amended 2026-11-16 (no Scale dialog: each NodePool scales on its card, a hardware type's total in a small dialog; then every scale confirmed first, with the scale-down policy); amended 2026-11-18 (one NodePool a run: the by-kind mode and the hardware type total removed, as the workflow did; then a scale-down may name the servers that leave; then it may choose its own policy instead, and a nodepool declares its own at create); amended 2026-11-19 (a 404 to the start is an orchestrator without update-nodepool, said so; Scale may be on before it is deployed); amended by ADR-0038 (2026-11-23: the Nodes tab, and so Scale's sizes and run, are an admin's; a viewer's run names no server); amended 2026-11-23 (on by default wherever the orchestrator is, since update-nodepool is in production; without one there is no Scale and nothing fails); amended by ADR-0042 (2026-11-23: the orchestrator is required, and Wingman opens no create MR, so a review edit is always held to the file on the target branch)
+Status: Accepted; amends ADR-0012 (who owns each NodePool's `replicas`), ADR-0037 and ADR-0044 (a sync's and a rollout's MR leave them out); amended 2026-11-16 (no Scale dialog: each NodePool scales on its card, a hardware type's total in a small dialog; then every scale confirmed first, with the scale-down policy); amended 2026-11-18 (one NodePool a run: the by-kind mode and the hardware type total removed, as the workflow did; then a scale-down may name the servers that leave; then it may choose its own policy instead, and a nodepool declares its own at create); amended 2026-11-19 (a 404 to the start is an orchestrator without update-nodepool, said so; Scale may be on before it is deployed); amended by ADR-0038 (2026-11-23: the Nodes tab, and so Scale's sizes and run, are an admin's; a viewer's run names no server); amended 2026-11-23 (on by default wherever the orchestrator is, since update-nodepool is in production; without one there is no Scale and nothing fails); amended by ADR-0042 (2026-11-23: the orchestrator is required, and Wingman opens no create MR, so a review edit is always held to the file on the target branch); amended 2026-12-03 (a flavor sets no replicas: decision 4, a flavor-locked NodePool never scaled and its Restore, is superseded, and decision 5's held replicas are always empty)
 
 ## Context
 
@@ -717,3 +717,38 @@ replicas is refused; turned off beside the orchestrator it is not);
 `tests/repo/test_chart_env_contract.py` (on with `workflows.url`, also for
 kept values; off without it, with no failure, whatever the value; off when
 `false`; a value that is not a boolean refused).
+
+## Amendment (2026-12-03): no NodePool is a flavor's; decision 4 is superseded
+
+The user (2026-12-03): "amount of replicas I think it's weird to set up
+before". A flavor says what a cluster is (its node type, configs, node
+labels, tuning, scale-down policy, add-ons); how big it is, the replicas in
+each zone, is each cluster's, set at create and changed over its life.
+
+- **Decision 4 is superseded**, said plainly: the user's 2026-11-16 rule
+  "a flavor's locked replicas are the flavor's" (a NodePool whose replicas
+  the cluster's flavor locks cannot be scaled, only restored to the locked
+  value with **Restore with update-nodepool**) no longer applies, because a
+  flavor sets no replicas (ADR-0026's 2026-12-03 amendment: a replicas lock
+  is never enforced). Every NodePool the file names can be scaled; day1 no
+  longer reads the cluster's flavor for Scale (`ScaleService` takes no
+  catalogue), refuses no scale for a lock, and `GET .../scale` keeps each
+  NodePool's `locked_by` and `locked_replicas`, always `null`, for the
+  contract. The Nodes tab, the scale dialog and the run no longer say
+  "locked by flavor" or offer a restore.
+- **Decision 5 keeps its rule and loses its held replicas.** While Scale is
+  on, an existing NodePool's replicas still change only through
+  update-nodepool: a person's YAML that changes them is refused
+  (`replicas_ownership`, unchanged). A sync and a rollout's MR never set
+  replicas any more (ADR-0037's and ADR-0044's 2026-12-03 amendments), so
+  `held_replicas` is always `[]` in the sync preview, the sync's answer and
+  each rollout item, and the sync dialog and the rollout panel no longer
+  offer **Restore with update-nodepool**.
+- The parked plan's "a flavor-locked NodePool is never scaled, only restored
+  by the workflow" (Scale's 2026-11-16 decisions) is superseded with it.
+
+Verified by `tests/api/test_scale_api.py` (an older locked flavor's NodePool
+scales, `locked_by`/`locked_replicas` null), `tests/unit/domain/test_scale.py`
+(the file's NodePools without locks) and
+`tests/api/test_replicas_ownership_api.py` (an edit of replicas still
+refused with Scale on; a sync and a rollout hold none back).

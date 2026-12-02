@@ -115,8 +115,9 @@ class RolloutClusterOut(BaseModel):
     """The open MR (``merge_request_open``) or the closed one (``declined``)."""
     reasons: list[str]
     """Why it needs a decision, failed or is unknown."""
-    held_replicas: list[HeldReplicasOut]
-    """Drifted locked replicas its MR leaves to update-nodepool (ADR-0062); off: empty."""
+    held_replicas: list[HeldReplicasOut] = Field(default_factory=list)
+    """Always empty since 3.75.0: a flavor sets no replicas (ADR-0062's 2026-12-03 amendment).
+    Kept for the contract."""
 
     @classmethod
     def of(cls, item: ClusterRollout) -> RolloutClusterOut:
@@ -132,9 +133,6 @@ class RolloutClusterOut(BaseModel):
             state=item.state.value,
             merge_request=MergeRequestLinkOut.of(mr) if mr is not None else None,
             reasons=list(item.reasons),
-            held_replicas=[HeldReplicasOut.of(h) for h in item.plan.held_replicas]
-            if item.plan is not None
-            else [],
         )
 
 

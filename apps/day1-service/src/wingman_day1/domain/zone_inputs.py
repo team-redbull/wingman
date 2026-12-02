@@ -24,9 +24,9 @@ split by its Agents' zone labels (``DAY1_ZONE_LABEL_SPLIT``, ADR-0073): its
 zones all name that one InfraEnv and each gives its ``zone``, and its physical
 nodepool selects the zone's Agents (``zone_selectors``).
 
-The positions a flavor's locks and its ratio name are the logical ones:
-:func:`lock_conflicts` holds every zone to a locked ``replicas``, and the
-ratio sizes every zone of a sized nodepool (``sizing``). A nodepool without
+The positions a flavor's locks name are the logical ones. A flavor sets no
+replicas (ADR-0040's 2026-12-03 amendment): each zone's are the person's, a
+flavor's older preset only the form's starting number. A nodepool without
 ``zones`` is physical, as before. A flavor may preset ``node_type``, never
 ``zones`` (it knows no MCE): :func:`flavor_problems`.
 """
@@ -36,7 +36,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Final, cast
 
-from wingman_day1.domain.input_paths import InputPath
 from wingman_day1.domain.names import dns_label_problems
 from wingman_day1.domain.node_types import node_type_of
 from wingman_day1.domain.zone_selectors import INPUT as SELECTOR
@@ -212,46 +211,6 @@ def input_problems(inputs: Mapping[str, object]) -> list[str]:
                 f"not {node_type}"
             )
     return problems
-
-
-def lock_conflicts(
-    variables: Mapping[str, object], locked: Mapping[int, object], *, flavor: str
-) -> list[str]:
-    """Each zone that sends other replicas than the flavor locks its nodepool to.
-
-    ``locked`` maps a nodepool's position to its locked ``replicas``. A lock on
-    a logical nodepool's replicas fixes every zone's.
-    """
-    problems: list[str] = []
-    for index, pool in _pools(variables):
-        want = _whole(locked.get(index))
-        zones = _zones(pool)
-        if want is None or zones is None:
-            continue
-        for i, zone in enumerate(zones):
-            sent = (
-                cast("Mapping[str, object]", zone).get(REPLICAS)
-                if isinstance(zone, Mapping)
-                else None
-            )
-            if sent is not None and _whole(sent) != want:
-                problems.append(
-                    f"nodepools[{index}].{ZONES_INPUT}[{i}].{REPLICAS}: locked by flavor {flavor} "
-                    f"to {want} in every zone; the request sends {sent!r}"
-                )
-    return problems
-
-
-def locked_replicas(paths: Sequence[tuple[InputPath, object]]) -> dict[int, object]:
-    """``nodepools[<i>].replicas`` locks by position, from ``(path, value)`` pairs."""
-    found: dict[int, object] = {}
-    for path, value in paths:
-        match path.segments:
-            case ("nodepools", int(index), "replicas"):
-                found[index] = value
-            case _:
-                pass
-    return found
 
 
 def spread(inputs: Mapping[str, object]) -> dict[str, object]:

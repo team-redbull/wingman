@@ -6,9 +6,13 @@ GitLab still loads, plus ``spec.day1.values``: values for the template's
 inputs. Each value is a preset, merged under what the user enters at create
 time, or locked: its path is in ``spec.day1.locked_paths`` and the create
 must use it (ADR-0026). ``locked_paths`` was ``immutable_paths``, a form
-hint, which is still read as the same list. ``structure`` (list shapes for
-the form) and ``day2.addons`` keep their meaning. ``day1.template`` is never
-stored: it is the shared ``cluster-template.j2``, filled in on read.
+hint, which is still read as the same list. A flavor sets no replicas
+(ADR-0040's 2026-12-03 amendment): a preset ``nodepools[i].replicas`` is only
+the create form's starting number, a lock on it is never enforced, and
+``nodepool_ratio`` is kept so older files load and save, never read.
+``structure`` (list shapes for the form) and ``day2.addons`` keep their
+meaning. ``day1.template`` is never stored: it is the shared
+``cluster-template.j2``, filled in on read.
 """
 
 from __future__ import annotations
@@ -38,7 +42,6 @@ from wingman_day1.domain.nodepool_names import input_problems as name_problems
 from wingman_day1.domain.owners import owner_problems
 from wingman_day1.domain.scale_down_policy import input_problems as policy_problems
 from wingman_day1.domain.scale_down_policy import template_problems as policy_template_problems
-from wingman_day1.domain.sizing import ratio_problems
 from wingman_day1.domain.template import check_inputs
 from wingman_day1.domain.zone_inputs import flavor_problems as node_type_problems
 from wingman_day1.domain.zone_labels import flavor_problems as zone_label_problems
@@ -115,7 +118,8 @@ class Day1Config(_Strict):
     values: dict[str, Any] = Field(default_factory=dict)
     """Inputs for the template: presets the user may change, and the locked values."""
     nodepool_ratio: list[StrictInt] = Field(default_factory=list)
-    """One whole number per nodepool: they grow together (ADR-0040); empty: no ratio."""
+    """ADR-0040's ratio: kept so older files load and save, never read since 3.75.0 (a flavor
+    sets no replicas, ADR-0040's 2026-12-03 amendment)."""
 
     @model_validator(mode="before")
     @classmethod
@@ -204,14 +208,6 @@ class ClusterSpec(_Strict):
         ]
         return max(lengths, default=0)
 
-    def sizing_ratio(self) -> tuple[int, ...]:
-        """The ratio a create enforces; empty when there is none or it breaks the save rules."""
-        day1 = self.spec.day1
-        problems = ratio_problems(
-            day1.nodepool_ratio, nodepools=self.nodepool_count(), locked_paths=day1.locked_paths
-        )
-        return () if problems else tuple(day1.nodepool_ratio)
-
     def requested_addons(
         self, overrides: Mapping[str, Mapping[str, object]]
     ) -> list[RequestedAddon]:
@@ -264,7 +260,7 @@ def rule_problems(spec: ClusterSpec) -> list[str]:
     """The flavor rules ``spec`` breaks that need no other file than the shared template.
 
     Safe values (ADR-0013), owner numbers (ADR-0028), locks (ADR-0026), the
-    nodepool ratio (ADR-0040), the scale-down policies update-nodepool knows
+    scale-down policies update-nodepool knows
     (ADR-0062), and the image mirrors (ADR-0063), a nodepool's other
     InfraEnvs (ADR-0064) and its scale-down policy the template in
     ``day1.template`` reads (not checked without a template), and a
@@ -289,11 +285,6 @@ def rule_problems(spec: ClusterSpec) -> list[str]:
         *zone_label_problems(values),
         *selector_problems(values),
         *lock_problems(spec.spec.day1.locked_paths, values),
-        *ratio_problems(
-            spec.spec.day1.nodepool_ratio,
-            nodepools=spec.nodepool_count(),
-            locked_paths=spec.spec.day1.locked_paths,
-        ),
     ]
 
 

@@ -221,7 +221,8 @@ before (`the cluster template reads an undefined input`).
 - **`enforced_locks`** (new, list items and detail): the `locked_paths` a
   create enforces, as day1 decides them; a stored lock that breaks the rules
   (listed in `warnings`) is not in it. Show a field as locked only when its
-  path is here.
+  path is here. Since 3.75.0 a `nodepools[<i>].replicas` lock never is: a
+  flavor sets no replicas (ADR-0040's 2026-12-03 amendment).
 - **`warnings`** (new, list items and detail): the flavor rules a stored
   spec breaks; it still loads, but saving it unchanged would be refused.
   They cover values that could break the file, owners, and locks. (Config
@@ -239,6 +240,10 @@ before (`the cluster template reads an undefined input`).
 | `nodepools[<i>].replicas` | `nodepool[<i>].replicas` |
 | `nodepools[<i>].configs` (the whole list) | `nodepool[<i>].configs` |
 | `nodepools[<i>].node_labels` (the whole map) | `nodepool[<i>].nodeLabels` |
+
+Since 3.75.0 a `nodepools[<i>].replicas` lock is still accepted at save (as
+above), but never enforced, never drift and never synced: a flavor sets no
+replicas (ADR-0040's 2026-12-03 amendment).
 
 Not lockable: `cluster_name`, `site`, `mce`, `openshift_release_version`
 (and `site_name`, `mce_name`), any other nodepool field

@@ -155,22 +155,23 @@ def file_needs(content: str) -> list[Need]:
     ]
 
 
-def preset_needs(nodepools: object, ratio: Sequence[int]) -> list[Need]:
-    """A flavor's needs: its preset nodepools that name an InfraEnv, with their replicas.
+def preset_needs(nodepools: object) -> list[Need]:
+    """A flavor's needs: its preset nodepools that name an InfraEnv, at their starting replicas.
 
-    A nodepool without preset replicas gets its ratio's part (at size 1), else
-    what the template writes.
+    A flavor sets no replicas (ADR-0040's 2026-12-03 amendment): an older
+    flavor's preset replicas are only where the create form starts, else the
+    template's.
     """
     if not isinstance(nodepools, list):
         return []
     needs: list[Need] = []
-    for index, pool in enumerate(nodepools):
+    for pool in nodepools:
         infra_env = pool.get("infra_env") if isinstance(pool, dict) else None
         if not isinstance(infra_env, str) or not infra_env.strip():
             continue
         replicas = pool.get("replicas")
         if isinstance(replicas, bool) or not isinstance(replicas, int) or replicas < 1:
-            replicas = ratio[index] if index < len(ratio) else TEMPLATE_REPLICAS
+            replicas = TEMPLATE_REPLICAS
         more = names_in(pool.get(INPUT)) or []
         needs.append((server_pool([infra_env.strip(), *(m.strip() for m in more)]), replicas))
     return needs
@@ -377,7 +378,7 @@ class PlacementService:
         if flavor is None or self._specs is None:
             return []
         spec = await self._specs.get(flavor)
-        needs = preset_needs(spec.presets().get("nodepools"), spec.sizing_ratio())
+        needs = preset_needs(spec.presets().get("nodepools"))
         return [n for n in needs if not need_problems([n])]
 
     async def _agents(

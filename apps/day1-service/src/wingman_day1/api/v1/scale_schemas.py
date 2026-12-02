@@ -15,7 +15,6 @@ from wingman_day1.application.scale import ScaleOptions, ScaleTarget
 from wingman_day1.domain.scale import (
     ChosenServer,
     FileNodePool,
-    HeldReplicas,
     LiveReplicas,
     NodePoolChange,
     ScaleChild,
@@ -98,9 +97,11 @@ class ScaleNodePoolOut(BaseModel):
     infra_env: str | None
     replicas: int | None
     """The file's (1 when absent, the chart's default); ``null`` when not a whole number."""
-    locked_by: str | None
-    """The flavor that locks its replicas; such a NodePool moves only back to its locked value."""
-    locked_replicas: int | None
+    locked_by: str | None = None
+    """Always ``null`` since 3.75.0: a flavor sets no replicas, so none holds a NodePool (kept for
+    the contract; ADR-0062's 2026-12-03 amendment)."""
+    locked_replicas: int | None = None
+    """Always ``null`` since 3.75.0, as ``locked_by``."""
     unnamed: str | None
     """Why it cannot be scaled by name."""
     scale_down_policy: str | None
@@ -114,8 +115,6 @@ class ScaleNodePoolOut(BaseModel):
             name=pool.name,
             infra_env=pool.infra_env,
             replicas=pool.replicas,
-            locked_by=pool.locked_by,
-            locked_replicas=pool.locked_replicas,
             unnamed=pool.unnamed,
             scale_down_policy=pool.scale_down_policy,
         )
@@ -265,28 +264,16 @@ class ScaleRunOut(BaseModel):
 
 
 class HeldReplicasOut(BaseModel):
-    """A NodePool whose drifted locked replicas a sync leaves to update-nodepool (ADR-0062)."""
+    """A NodePool whose drifted locked replicas a sync left to update-nodepool (ADR-0062).
+
+    Never sent since 3.75.0: a flavor sets no replicas, so every ``held_replicas`` list is
+    empty (ADR-0062's 2026-12-03 amendment). The shape stays for the contract.
+    """
 
     index: int
     name: str | None
-    """The NodePool to restore by name; ``null`` when the file cannot name it."""
     replicas: int | None
     flavor_replicas: int | None
-    """The flavor's locked value: a restore starts update-nodepool on ``name`` with it."""
-
-    @classmethod
-    def of(cls, held: HeldReplicas) -> HeldReplicasOut:
-        """From a held NodePool."""
-        return cls(
-            index=held.index,
-            name=held.name,
-            replicas=_whole(held.replicas),
-            flavor_replicas=_whole(held.flavor_replicas),
-        )
-
-
-def _whole(value: object) -> int | None:
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def _change(c: NodePoolChange) -> NodePoolChangeOut:

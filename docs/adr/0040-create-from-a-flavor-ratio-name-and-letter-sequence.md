@@ -1,7 +1,7 @@
 # ADR-0040: Creating from a flavor: a nodepool ratio, a suggested name, a one-letter sequence
 
 Date: 2026-11-12
-Status: Accepted
+Status: Accepted; decision 1 (the nodepool ratio) superseded by the 2026-12-03 amendment (a flavor sets no replicas: the ratio is kept in the file, never read)
 
 ## Context
 
@@ -88,3 +88,42 @@ free-text fallback); it read the hub on every form load.
 - Drift for replicas that left the ratio.
 - Ratios on import: a cluster joining a flavor is not checked against its
   ratio.
+
+## Amendment (2026-12-03): a flavor sets no replicas; the ratio is no longer read
+
+The user (2026-12-03): "amount of replicas I think it's weird to set up
+before". A flavor says what a cluster is (its node type, configs, node
+labels, tuning, scale-down policy, add-ons); how big it is, the replicas in
+each zone, is each cluster's, set at create and changed over its life.
+
+Decision 1 is superseded:
+
+1. **`spec.day1.nodepool_ratio` is never read.** It stays in the document
+   model so a flavor file that has one loads, and a save that sends one is
+   not refused (the API contract holds: no new 422), but a save checks
+   nothing of it (`ratio_problems` is gone, and with it the three save
+   problems), a create is not held to it (`sizing_problems` is gone), and
+   placement's flavor needs no longer read it (`preset_needs` takes the
+   nodepools only). `domain/sizing.py` is removed.
+2. **A preset `nodepools[i].replicas` is only a starting number.** The
+   create form starts each zone of that nodepool at it; day1 never compares
+   it, never syncs it, and placement's flavor needs use it as before (else
+   the template's 2).
+3. **A lock on `nodepools[<i>].replicas` is parsed and saved, never
+   enforced** (ADR-0026's 2026-12-03 amendment): `ClusterSpec.locks()` and
+   `GET /specs`' `enforced_locks` leave it out, so a create may send any
+   replicas, and drift, sync, import and a rollout never compare or set them
+   (ADR-0036, ADR-0037, ADR-0044, ADR-0062: their 2026-12-03 amendments).
+4. **No day1 warning** names them: the flavor editor says so and drops them
+   on its next save; a file saved outside Wingman keeps them, read as above.
+
+The "Left for later" items (an existing cluster's size against its ratio,
+drift for replicas off the ratio, ratios on import) are dropped: a cluster's
+size is its own.
+
+Verified by `tests/unit/application/test_flavor_rules.py` (a replicas lock
+and a ratio never enforced at create), `tests/api/test_create_from_flavor_api.py`
+(a ratio of any length and a replicas lock saved, `enforced_locks` empty, a
+create with other replicas), `tests/api/test_logical_nodepools_api.py` (each
+zone as the person set it under an older locked flavor) and
+`tests/api/test_placement_api.py` (`preset_needs` without a ratio).

@@ -15,7 +15,6 @@ from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.scale import ScaleService
-from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.domain.cluster_file import load_values
 from wingman_day1.domain.scale import file_nodepools
 from wingman_day1.infrastructure.workflows.scale import HttpScaleWorkflow
@@ -49,7 +48,6 @@ def scale_service(
     settings: Day1Settings,
     workflow: ScaleWorkflow | None,
     clusters: ClusterService,
-    specs: SpecCatalog,
 ) -> ScaleService | None:
     """The scale use case while Scale is on; else ``None`` (the routes' 501).
 
@@ -73,4 +71,4 @@ def scale_service(
                 ]
 
             workflow.read_pools_with(pools)
-    return ScaleService(workflow, clusters, specs)
+    return ScaleService(workflow, clusters)

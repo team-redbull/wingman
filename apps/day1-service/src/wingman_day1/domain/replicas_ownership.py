@@ -11,13 +11,13 @@ other write of the file keeps them as they are on ``main``:
   :func:`replicas_problems`, the check every write of an existing cluster
   file passes;
 - a change Wingman generates (a flavor's sync, a rollout's merge request)
-  leaves them out of its merge request and lists the NodePools a person
-  restores through update-nodepool instead (``SyncService.plan``).
+  never sets replicas: a flavor sets none (ADR-0062's 2026-12-03 amendment),
+  and the same check would refuse one that did.
 
 Left alone: a new cluster (no file on ``main``), a ``nodepool[]`` entry that
 is not on ``main`` yet (its first replicas), and removing an entry.
-:func:`replicas_changes` is the one rule both use. With the setting off,
-nothing here is applied.
+:func:`replicas_changes` is the rule. With the setting off, nothing here is
+applied.
 """
 
 from __future__ import annotations

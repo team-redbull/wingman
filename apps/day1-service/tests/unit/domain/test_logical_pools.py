@@ -79,8 +79,8 @@ def lock(path: str, value: object) -> Lock:
 
 
 def test_a_zone_spread_cluster_holding_its_flavor_has_no_drift() -> None:
-    locks = [lock("nodepools[0].configs", KUBELET), lock("nodepools[1].replicas", 3)]
-    pools = [*spread(configs=KUBELET), entry("g12-mtl-az1", "g12-mtl-az1", replicas=3)]
+    locks = [lock("nodepools[0].configs", KUBELET), lock("nodepools[1].configs", [])]
+    pools = [*spread(configs=KUBELET), entry("g12-mtl-az1", "g12-mtl-az1", configs=[])]
     assert drift(locks, pools, 2) == ()
 
 
@@ -97,10 +97,10 @@ def test_a_lock_holds_on_every_zone_and_a_sync_sets_the_one_that_differs() -> No
 
 
 def test_a_cluster_made_before_logical_nodepools_keeps_one_entry_per_position() -> None:
-    locks = [lock(f"nodepools[{i}].replicas", 2 + i) for i in range(3)]
-    pools = [entry(z, z, replicas=2 + i) for i, z in enumerate(AZ)]
+    locks = [lock(f"nodepools[{i}].node_labels", {"i": str(i)}) for i in range(3)]
+    pools = [entry(z, z, nodeLabels={"i": str(i)}) for i, z in enumerate(AZ)]
     assert drift(locks, pools, 3) == ()
-    missing = drift([lock("nodepools[3].replicas", 1)], pools, 4)
+    missing = drift([lock("nodepools[3].node_labels", {"i": "3"})], pools, 4)
     assert [d.needs_decision for d in missing] == [
         "the cluster has no nodepool[3]; sync does not add nodepools"
     ]
