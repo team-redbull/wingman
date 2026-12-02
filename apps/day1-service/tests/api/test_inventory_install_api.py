@@ -132,7 +132,7 @@ async def test_without_live_status_the_pools_are_the_ones_the_day1_files_name(
     r760 = next(p for p in site1_a["pools"] if p["infra_env"] == DAY1_POOLS[1])
     assert (r760["ready"], r760["server_prefix"]) == (None, None), "no labels: names unknown"
     assert r760["label_problems"] == [], "unread, not lacking"
-    assert site1_a["available"] == 6, "the counts stay server-scan's"
+    assert site1_a["available"] == 11, "the counts stay server-scan's"
 
 
 async def test_a_hub_that_cannot_be_read_falls_back_to_the_day1_files_and_says_why(

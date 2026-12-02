@@ -122,7 +122,19 @@ class _Builder:
             self._infra_envs[mce].add(str(name))
             self._labels[mce][str(name)] = {str(k): str(v) for k, v in labels.items()}
         for free in raw.get("free_agents") or []:
-            self._add_agent(mce, str(free["server"]), str(free["infra_env"]), scenario="free")
+            infra_env, scenario = str(free["infra_env"]), str(free.get("as", "free"))
+            if scenario not in {"free", "bound"}:
+                raise ValueError(
+                    f"hub Agent {free['server']}: {scenario!r} is neither free nor bound"
+                )
+            self._add_agent(
+                mce,
+                str(free["server"]),
+                infra_env,
+                scenario=scenario,
+                taken_by=f"{infra_env}-gone" if scenario == "bound" else None,
+                zone=str(free["zone"]) if free.get("zone") else None,
+            )
 
     def hub(self) -> FakeHubApi:
         """Every hub built so far."""
@@ -271,6 +283,7 @@ class _Builder:
         scenario: str,
         taken_by: str | None = None,
         hostname: str | None = None,
+        zone: str | None = None,
     ) -> None:
         """``server``'s Agent in ``infra_env``'s pool, which the hub then has."""
         row = self._servers.get(server.lower())
@@ -278,6 +291,6 @@ class _Builder:
             raise ValueError(f"an Agent names {server!r}, which servers.yaml does not have")
         self._infra_envs[mce].add(infra_env)
         agent = agent_object(
-            row, infra_env, scenario=scenario, taken_by=taken_by, hostname=hostname
+            row, infra_env, scenario=scenario, taken_by=taken_by, hostname=hostname, zone=zone
         )
         self._agents[(mce, self._agent_ns)].append(agent_from(agent))

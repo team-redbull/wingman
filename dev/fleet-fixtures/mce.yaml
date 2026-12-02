@@ -32,8 +32,11 @@ agent_namespace: inventory
 #
 # `free_agents`: Agents in an InfraEnv (the node type) that no cluster took,
 # approved and validated; each is a server in servers.yaml, whose health
-# decides whether it counts. An MCE listed nowhere in this file cannot be
-# read, so it is never picked.
+# decides whether it counts. `as: bound` is one a cluster that is gone still
+# holds; `zone` its topology.kubernetes.io/zone label (ADR-0073: -a's
+# hp-gen11-site1-64c, an InfraEnv named per hardware type, has Agents in az1
+# to az3, which DAY1_ZONE_LABEL_SPLIT splits it by). An MCE listed nowhere in
+# this file cannot be read, so it is never picked.
 #
 # site1 prod has three candidates: -a (the six fixture clusters, 150 free
 # pods, two healthy Dell R650 and one HP Gen12 free), -b (no cluster, 400
@@ -67,6 +70,15 @@ hubs:
       - {server: ocp-dell-r650-site1-96c-768gb-DLFAKE0701, infra_env: dell-r650-site1-96c-768gb}
       - {server: ocp-dell-r650-site1-96c-768gb-DLFAKE0702, infra_env: dell-r650-site1-96c-768gb}
       - {server: ocp-hp-gen12-site1-64c-512gb-HPFAKE0703, infra_env: hp-gen12-site1-64c-512gb}
+      # An InfraEnv per hardware type, no zone in its name: its Agents carry
+      # topology.kubernetes.io/zone (ADR-0073, DAY1_ZONE_LABEL_SPLIT)
+      - {server: ocp-hp-gen11-site1-64c-HPFAKE0801, infra_env: hp-gen11-site1-64c, zone: az1}
+      - {server: ocp-hp-gen11-site1-64c-HPFAKE0802, infra_env: hp-gen11-site1-64c, zone: az1}
+      - {server: ocp-hp-gen11-site1-64c-HPFAKE0803, infra_env: hp-gen11-site1-64c, zone: az1, as: bound}
+      - {server: ocp-hp-gen11-site1-64c-HPFAKE0804, infra_env: hp-gen11-site1-64c, zone: az2}
+      - {server: ocp-hp-gen11-site1-64c-HPFAKE0805, infra_env: hp-gen11-site1-64c, zone: az2, as: bound}
+      - {server: ocp-hp-gen11-site1-64c-HPFAKE0806, infra_env: hp-gen11-site1-64c, zone: az3}
+      - {server: ocp-hp-gen11-site1-64c-HPFAKE0807, infra_env: hp-gen11-site1-64c}
     infra_envs:
       r760-mtl-az1:
         {redbull.io/flavor: r760, redbull.io/size: mtl, redbull.io/site: site1, topology.kubernetes.io/zone: az1}
