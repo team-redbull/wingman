@@ -119,7 +119,10 @@ works without live status.
   workflow matches day1 with the MCE by; `null` with `unnamed` saying why.
 - `replicas` is the file's (1 when absent, the chart's default; `null` when
   not a whole number). `locked_by`/`locked_replicas`: the cluster's flavor
-  locks `nodepools[<index>].replicas`.
+  locks `nodepools[<index>].replicas`. **Always `null` since 3.75.0**: a
+  flavor sets no replicas, so no NodePool is a flavor's to hold and a scale
+  is never refused for one (ADR-0062's 2026-12-03 amendment). Kept in the
+  answer for the contract.
 - `scale_down_policy` (2026-11-16, 3.42.0): the entry's
   `annotations["redbull.io/scale-down-policy"]` as written, which the
   hostedclusters-setup chart renders onto the NodePool; `null` without one.
@@ -206,3 +209,7 @@ a run recorded by kind before 2026-11-18, `nodepool` on every other. Failed, `er
   `{"nodepool": name, "replicas": flavor_replicas}`.
 - `GET|POST /specs/{name}/rollout`: each cluster's item has
   `held_replicas`, the same shape, for its pending MR.
+- **Since 3.75.0 every `held_replicas` is `[]`**: a flavor sets no replicas,
+  so a sync or a rollout has no replicas drift to hold back, and there is
+  nothing to restore (ADR-0062's 2026-12-03 amendment). The field stays, with
+  its item shape, for the contract.

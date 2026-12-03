@@ -82,12 +82,17 @@ def node_type_service(
     sites: SiteCatalog,
     clusters: ClusterService,
     status: StatusService | None,
+    inventory: ServerInventory | None = None,
 ) -> NodeTypeService:
-    """Node types and zones: through ``status`` with a hub, else from the day1 repo."""
+    """Node types and zones (through ``status`` with a hub), and server-scan's servers of each.
+
+    Without a hub, from the day1 repo; ``inventory`` is the shared cache's server-scan.
+    """
     return NodeTypeService(
         sites,
         clusters,
         status,
         default_zones=settings.default_zones,
         zone_label_split=settings.day1_zone_label_split,
+        inventory=inventory,
     )

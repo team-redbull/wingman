@@ -322,8 +322,8 @@ async def test_a_lock_on_a_nodepool_the_request_lacks_is_refused(
             "metadata": {"name": "agent-two", "version": "1.0.0"},
             "spec": {
                 "day1": {
-                    "locked_paths": ["nodepools[1].replicas", "owner_anaf"],
-                    "values": {"owner_anaf": "56", "nodepools": [{}, {"replicas": 3}]},
+                    "locked_paths": ["nodepools[1].node_labels", "owner_anaf"],
+                    "values": {"owner_anaf": "56", "nodepools": [{}, {"node_labels": {"t": "x"}}]},
                 }
             },
         },
@@ -333,15 +333,43 @@ async def test_a_lock_on_a_nodepool_the_request_lacks_is_refused(
         await context.clusters.preview(request)
     assert caught.value.problems == (
         'owner_anaf: locked by flavor agent-two to "56"; the request sends "99"',
-        "nodepools[1].replicas: the flavor locks it to 3, but the cluster has no nodepools[1]",
+        'nodepools[1].node_labels: the flavor locks it to {"t": "x"}, but the cluster has no '
+        "nodepools[1]",
     )
-    replicas_as_text = create(
+    two = create(
         support,
         spec="agent-two",
-        nodepools=[pool(), {**pool(infra_env="hp-gen11-site1-64c"), "replicas": "3"}],
+        nodepools=[pool(), {**pool(infra_env="hp-gen11-site1-64c"), "node_labels": {"t": "x"}}],
     )
-    rendered = await context.clusters.preview(replicas_as_text)
+    rendered = await context.clusters.preview(two)
     assert yaml.safe_load(rendered.content)["owner"]["anaf"] == "56"
+
+
+async def test_a_flavors_replicas_lock_is_never_enforced(
+    context: Day1Context, support: Any, gitlab: InMemoryGitLab
+) -> None:
+    """A flavor sets no replicas (ADR-0040's 2026-12-03 amendment): its old lock holds nothing."""
+    await push_flavor(
+        gitlab,
+        support,
+        {
+            "metadata": {"name": "agent-sized", "version": "1.0.0"},
+            "spec": {
+                "day1": {
+                    "locked_paths": ["nodepools[0].replicas", "nodepools[1].replicas"],
+                    "values": {"nodepools": [{"replicas": 3}, {"replicas": 3}]},
+                    "nodepool_ratio": [1, 1],
+                }
+            },
+        },
+    )
+    entry = await context.specs.entry("agent-sized")
+    assert entry.spec is not None
+    assert entry.spec.locks() == ()
+    # Other replicas than the lock's, and no second nodepool for the second lock
+    request = create(support, spec="agent-sized", nodepools=[{**pool(), "replicas": 5}])
+    rendered = await context.clusters.preview(request)
+    assert [p["replicas"] for p in yaml.safe_load(rendered.content)["nodepool"]] == [5]
 
 
 async def test_a_stored_legacy_lock_that_fixes_nothing_is_not_enforced(

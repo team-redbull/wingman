@@ -109,9 +109,9 @@ class SyncPreviewOut(BaseModel):
     version_differences: list[VersionDifferenceOut]
     addons_error: str | None
     """Set when day2 did not answer: missing add-ons are unknown."""
-    held_replicas: list[HeldReplicasOut]
-    """Drifted locked replicas the MR leaves to update-nodepool (``DAY1_SCALE_NODEPOOLS``):
-    restore each with ``POST /clusters/{name}/scale`` (ADR-0062). Off: always empty."""
+    held_replicas: list[HeldReplicasOut] = Field(default_factory=list)
+    """Always empty since 3.75.0: a flavor sets no replicas, so a sync holds none back for
+    update-nodepool (ADR-0062's 2026-12-03 amendment). Kept for the contract."""
 
     @classmethod
     def of(cls, plan: SyncPlan) -> SyncPreviewOut:
@@ -154,7 +154,6 @@ class SyncPreviewOut(BaseModel):
             addons_to_install=[AddonDriftOut.of(a) for a in plan.addons_to_install],
             version_differences=[VersionDifferenceOut.of(d) for d in plan.version_differences],
             addons_error=plan.addons_error,
-            held_replicas=[HeldReplicasOut.of(h) for h in plan.held_replicas],
         )
 
 
@@ -166,7 +165,7 @@ class SyncOut(MRDetailOut):
     """
 
     held_replicas: list[HeldReplicasOut] = Field(default_factory=list)
-    """As the preview's: each is restored through update-nodepool, not by this MR."""
+    """Always empty since 3.75.0, as the preview's."""
     addons: AddonInstallsOut
 
     @classmethod
@@ -175,6 +174,5 @@ class SyncOut(MRDetailOut):
         opened = change_out(RepoKey.DAY1, result.provision.merge_request)
         return cls(
             **opened.model_dump(),
-            held_replicas=[HeldReplicasOut.of(h) for h in result.plan.held_replicas],
             addons=AddonInstallsOut.of(result.addons),
         )

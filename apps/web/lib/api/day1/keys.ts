@@ -89,6 +89,8 @@ const fleet = {
   nodeTypes: (mce: string) => ["mce-node-types", mce] as const,
   zones: (mce: string) => ["mce-zones", mce] as const,
   fleetNodeTypes: ["fleet-node-types"] as const,
+  /** server-scan's servers by node type; `"all"` for every site. */
+  serverSupply: (site: string | undefined) => ["node-type-servers", site ?? "all"] as const,
   openshiftVersions: (mce: string | undefined) => ["mce-openshift-versions", mce] as const,
   machineConfigs: ["machine-configs"] as const,
   tuningProfiles: ["tuning-profiles"] as const,

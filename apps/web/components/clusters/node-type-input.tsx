@@ -1,34 +1,25 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Info, Layers } from "lucide-react";
+import { Info } from "lucide-react";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
-import { fieldInputClassName, type FieldInputContext, type FormValues } from "@/components/clusters/dynamic-variable-form";
+import type { FieldInputContext, FormValues } from "@/components/clusters/dynamic-variable-form";
 import { takesTyped, typeable, typedNodeType, uncheckedWhy } from "@/lib/node-type-choices";
 import { describeNodeType, isNodeTypeName, nodeTypeFor, parseInfraEnvName, placedLabel, zoneLabel } from "@/lib/node-types";
-import { composeName, SUFFIX_INPUT } from "@/lib/nodepool-names";
-import { cn, plural } from "@/lib/utils";
 import { ZONE_LABEL } from "@/lib/zone-labels";
-import {
-  NODE_TYPE, chooseNodeType, formPools, listedType, setZoneReplicas, spreadOverZones, spreadType, zoneBase, zoneCounts, zoneValue,
-} from "@/lib/zone-form";
-import { OneNodePoolWhy, ZoneAgents, ZoneSplitNote } from "@/components/clusters/zone-split-note";
+import { NODE_TYPE, chooseNodeType, formPools, listedType, spreadOverZones, spreadType } from "@/lib/zone-form";
+import { OneNodePoolWhy } from "@/components/clusters/zone-split-note";
+import { ZoneRows, type ZoneRowsContext } from "@/components/clusters/zone-rows";
 import type { MceZones, NodeType } from "@/types";
 
-/** What the create form knows of the MCE's node types and of each nodepool's sizing. */
-export interface ZoneContext {
+/** What the create form knows of the MCE's node types, server-scan's servers and the cluster's needs. */
+export interface ZoneContext extends ZoneRowsContext {
   /**
    * The MCE's node types, with each nodepool's own the list lacks (`withTyped`);
    * `undefined` before an MCE is read.
    */
   nodeTypes: NodeType[] | undefined;
-  /** The MCE's zones and where day1 read them (ADR-0072's 2026-12-02 amendment); `null` when day1 did not say. */
-  mceZones: MceZones | null | undefined;
   loading: boolean;
-  /** Why a nodepool's replicas are the same in every zone (its ratio, its lock); `null` when each zone is set apart. */
-  fixed: (index: number) => string | null;
-  /** Replace nodepool `index` of the form. */
-  setPool: (index: number, pool: Record<string, unknown>) => void;
   /** `zoneProblems`: a node type the MCE lacks, a zone's replicas, no replica at all. */
   problems: Readonly<Record<number, string>>;
 }
@@ -37,11 +28,11 @@ const POOL_PATH = /^nodepools\[(\d+)\]\.(infra_env|replicas)$/;
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 /**
- * The create form's node type and replicas per zone (ADR-0072): at a
- * nodepool's `infra_env`, the **Node type** picker (disabled until Wingman picks
- * the MCE), and at its `replicas`, one input per zone of that node type.
- * `undefined` for any other field, and for a nodepool's replicas while it is
- * one NodePool.
+ * The create form's node type and nodes per zone (ADR-0072): at a nodepool's
+ * `infra_env`, the **Node type** picker (disabled until Wingman picks the
+ * MCE), and at its `replicas`, a row per zone of that node type (its nodes,
+ * spares and whether it can be filled, `ZoneRows`). `undefined` for any other
+ * field, and for a nodepool's replicas while it is one NodePool.
  */
 export function zoneCreateInput(context: FieldInputContext, form: FormValues, zones: ZoneContext): ReactNode | undefined {
   const match = POOL_PATH.exec(context.path);
@@ -50,7 +41,8 @@ export function zoneCreateInput(context: FieldInputContext, form: FormValues, zo
   const pool = formPools(form)[index] ?? {};
   if (match[2] === "replicas") {
     const type = spreadType(pool, zones.nodeTypes);
-    return type ? <ZoneReplicas index={index} pool={pool} type={type} zones={zones} locked={context.locked} /> : undefined;
+    const problem = zones.problems[index];
+    return type ? <ZoneRows index={index} pool={pool} type={type} context={zones} problem={problem && !/node type/.test(problem) ? problem : undefined} /> : undefined;
   }
   return <NodeTypeInput index={index} pool={pool} zones={zones} />;
 }
@@ -80,11 +72,14 @@ function typedOption(query: string, mceZones: MceZones | null | undefined): Comb
   return { value: query, label: query, description: `Not listed: ${where}, not checked on the MCE` };
 }
 
-/** What the picked node type gives, or an older flavor's one InfraEnv with the way to spread it. */
+/**
+ * What a node type in one zone gives, or an older flavor's one InfraEnv with
+ * the way to spread it. A node type spread over zones says it in its rows.
+ */
 function ZonesNote({ index, pool, zones }: { index: number; pool: Record<string, unknown>; zones: ZoneContext }) {
   const type = listedType(pool, zones.nodeTypes);
   const own = text(pool.infra_env);
-  if (type?.zone_label && type.zones.length > 0) return <ZoneSplitNote index={index} type={type} />;
+  if (type && spreadType(pool, zones.nodeTypes)) return null;
   if (type && type.zones.length > 0) {
     const where = type.zones.map((z) => zoneLabel(z.zone)).join(", ");
     const checked = type.zones.every((z) => z.confirmed);
@@ -93,12 +88,7 @@ function ZonesNote({ index, pool, zones }: { index: number; pool: Record<string,
     return (
       <>
       <p className="text-xs text-muted-foreground" data-testid={`nodepool-${index}-zones-note`}>
-        {type.zones.length > 1 ? (
-          <>
-            In {plural(type.zones.length, "zone")}{checked ? " on this MCE" : ""} ({where}): one NodePool in each, every one with this
-            nodepool&apos;s configuration and its own zone on its Nodes ({ZONE_LABEL}). Set each zone&apos;s replicas below.
-          </>
-        ) : checked ? (
+        {checked ? (
           <>In one zone on this MCE ({where}): one NodePool{labelled}.</>
         ) : (
           <>One NodePool, on InfraEnv <span className="font-mono">{first.infra_env}</span>{labelled}. Not checked on the MCE: {uncheckedWhy(zones.mceZones)}.</>
@@ -185,63 +175,5 @@ export function NodeTypesSource({ zones }: { zones: MceZones | null | undefined 
           : "No zone is known for this site: type a node type with its zone, like c200-mtl-az1."}
       </span>
     </p>
-  );
-}
-
-/**
- * One replicas input per zone, each with its InfraEnv and NodePool; read-only
- * under a ratio or a lock. A zone by Agent label (ADR-0073) is keyed and named
- * `<InfraEnv>-<zone>` and says how many Agents carry it.
- */
-function ZoneReplicas({ index, pool, type, zones, locked }: {
-  index: number; pool: Record<string, unknown>; type: NodeType; zones: ZoneContext; locked: boolean;
-}) {
-  const why = zones.fixed(index) ?? (locked ? "locked by the flavor" : null);
-  const counts = zoneCounts(pool, type, why !== null);
-  const suffix = text(pool[SUFFIX_INPUT]);
-  const total = counts.reduce<number>((sum, c) => sum + (c ?? 0), 0);
-  const problem = zones.problems[index];
-  return (
-    <div className="space-y-2" role="group" aria-label={`Nodepool ${index + 1} replicas per zone`} data-testid={`nodepool-${index}-zones`}>
-      <ul className="divide-y rounded-lg border">
-        {type.zones.map((zone, j) => {
-          const key = zoneBase(type, zone);
-          const value = zoneValue(pool, key, why !== null);
-          const name = composeName(key, suffix);
-          return (
-            <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" data-testid={`nodepool-${index}-zone-${key}`}>
-              <span className="w-16 shrink-0 font-mono text-sm font-medium">{zoneLabel(zone.zone)}</span>
-              <input
-                type="number"
-                min={0}
-                step={1}
-                inputMode="numeric"
-                readOnly={why !== null}
-                className={cn(fieldInputClassName, "w-24 font-mono tabular-nums", why !== null && "bg-muted/30 text-muted-foreground")}
-                value={value === undefined || value === null ? "" : String(value)}
-                aria-label={`Nodepool ${index + 1} replicas in ${zoneLabel(zone.zone)}`}
-                onChange={(e) => zones.setPool(index, setZoneReplicas(pool, key, e.target.value === "" ? "" : Number(e.target.value)))}
-              />
-              <span className="min-w-0 break-all font-mono text-[11px] text-muted-foreground" title={name === zone.infra_env ? "This zone's InfraEnv, and its NodePool's name" : "This zone's InfraEnv"}>
-                {zone.infra_env}
-                {name !== zone.infra_env && <span title="This zone's NodePool"> → NodePool {name}</span>}
-              </span>
-              {zone.agents && <ZoneAgents testId={`nodepool-${index}-zone-${key}-agents`} zone={zone.zone} agents={zone.agents} replicas={counts[j]} />}
-              {!zone.confirmed && (
-                <span className="text-[11px] text-muted-foreground/80 italic" data-testid={`nodepool-${index}-zone-${key}-unchecked`}>
-                  not checked on the MCE: {uncheckedWhy(zones.mceZones)}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="text-xs text-muted-foreground" data-testid={`nodepool-${index}-zones-total`}>
-        <Layers className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />
-        {plural(total, "node")} in {plural(type.zones.length, "NodePool")}
-        {why ? `; every zone the same: ${why}` : "; a zone may have 0, and keeps its NodePool"}.
-      </p>
-      <ProblemLine problem={problem && !/node type/.test(problem) ? problem : undefined} testId={`nodepool-${index}-zones-problem`} />
-    </div>
   );
 }

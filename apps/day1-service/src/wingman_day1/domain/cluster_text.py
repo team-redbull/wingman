@@ -11,8 +11,9 @@ the comments and rewrite the CI's block. Wingman edits lines the same way:
   ADR-0012) in the leading comment block and changes no other line;
 - :func:`edit_values` sets the values a flavor locks: ``owner.<x>``,
   ``platform``, the image mirrors (``imageContentSources``,
-  ``disableIdmsMerge``), a nodepool's ``replicas``, ``nodeLabels``, ``configs``
-  and the scale-down policy in its ``annotations`` (ADR-0062).
+  ``disableIdmsMerge``), a nodepool's ``nodeLabels``, ``configs`` and the
+  scale-down policy in its ``annotations`` (ADR-0062); it can set a nodepool's
+  ``replicas`` too, which no flavor does since 3.75.0.
   A replaced value keeps its line's comment; a config entry that stays keeps
   its line; a removed entry takes only its own lines; new lines copy the
   indentation the file already uses.

@@ -1,4 +1,4 @@
-import { AlertTriangle, Lock, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, History, Lock, SlidersHorizontal } from "lucide-react";
 import { ConfigEntryList } from "@/components/specs/config-entries";
 import { MirrorEntryList } from "@/components/image-mirrors/mirror-entries";
 import { DROP_MCE_MIRRORS, IMAGE_MIRRORS, asMirrorEntries, dropsMceMirrors, mirrorValueText } from "@/lib/image-mirrors";
@@ -127,13 +127,20 @@ function InputValue({ field, value }: { field: string; value: unknown }) {
  * What a value is at create: a preset; locked by a lock day1 enforces; or
  * locked in the file by a lock that breaks a rule, which day1 does not
  * enforce (the flavor's warnings say why), so a create treats it as a preset.
+ * A nodepool's replicas, from before 3.75.0, are only each zone's starting
+ * number, locked or not: a flavor no longer sets them (ADR-0040's 2026-12-03
+ * amendment).
  */
 type ValueKind =
   | { kind: "preset" }
+  | { kind: "starting" }
   | { kind: "locked"; lock: string }
   | { kind: "unenforced"; lock: string };
 
+const REPLICAS = /^nodepools\[\d+\]\.replicas$/;
+
 function kindOf(path: string, locks: readonly string[], enforced: readonly string[]): ValueKind {
+  if (REPLICAS.test(path)) return { kind: "starting" };
   const lock = lockOf(path, enforced);
   if (lock) return { kind: "locked", lock };
   const inFile = lockOf(path, locks);
@@ -146,6 +153,16 @@ function ValueKindBadge({ value }: { value: ValueKind }) {
     return (
       <span className={cn(chip, "border text-muted-foreground")}>
         <SlidersHorizontal className="h-3 w-3" aria-hidden />Preset
+      </span>
+    );
+  }
+  if (value.kind === "starting") {
+    return (
+      <span
+        title="A flavor no longer sets replicas: a create starts each zone at this number, and the editor drops it on the next save"
+        className={cn(chip, "border border-dashed text-muted-foreground")}
+      >
+        <History className="h-3 w-3" aria-hidden />A starting number from before 3.75.0
       </span>
     );
   }
@@ -215,8 +232,9 @@ export function FlavorInputsCard({ spec }: { spec: SpecEntry }) {
   const presetCount = count("preset");
   const lockedCount = count("locked");
   const unenforcedCount = count("unenforced");
-  // A lock with no value fixes nothing (the flavor's warnings say so too)
-  const withoutValue = locks.filter((lock) => !rows.some((r) => lockPattern(lock).test(r.path)));
+  const startingCount = count("starting");
+  // A lock with no value fixes nothing (the flavor's warnings say so too); one on replicas is no lock at all
+  const withoutValue = locks.filter((lock) => !REPLICAS.test(lock) && !rows.some((r) => lockPattern(lock).test(r.path)));
   const shape = structureSummary(structure);
 
   return (
@@ -226,6 +244,7 @@ export function FlavorInputsCard({ spec }: { spec: SpecEntry }) {
         <p className="text-xs text-muted-foreground" data-testid="flavor-input-counts">
           {presetCount} preset{presetCount !== 1 ? "s" : ""} · {lockedCount} locked
           {unenforcedCount > 0 && <> · {unenforcedCount} not enforced</>}
+          {startingCount > 0 && <> · {startingCount} from before 3.75.0</>}
         </p>
       </div>
 
@@ -238,6 +257,15 @@ export function FlavorInputsCard({ spec }: { spec: SpecEntry }) {
           <dt className="w-20 shrink-0 font-medium text-primary">Locked</dt>
           <dd>Fixed by the flavor: a create can&apos;t change it, and a later edit of the cluster file shows as drift.</dd>
         </div>
+        {startingCount > 0 && (
+          <div className="flex gap-2" data-testid="flavor-starting-note">
+            <dt className="w-20 shrink-0 font-medium text-foreground">Replicas</dt>
+            <dd>
+              From before 3.75.0: a flavor no longer sets them. A create starts each zone at this number, never locked and
+              never drift; the editor drops it on the next save.
+            </dd>
+          </div>
+        )}
         {unenforcedCount > 0 && (
           <div className="flex gap-2" data-testid="flavor-unenforced-note">
             <dt className="w-20 shrink-0 font-medium text-status-warning-fg">Not enforced</dt>

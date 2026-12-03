@@ -79,14 +79,13 @@ def test_a_nodepool_is_named_as_the_chart_names_it() -> None:
     assert config_names("a") == []
 
 
-# ── Owners, platform, replicas, labels ───────────────────────────────────────
+# ── Owners, platform, labels; never replicas ─────────────────────────────────
 
 
 def test_a_file_that_holds_every_locked_value_has_no_drift() -> None:
     locks = [
         lock("owner_merkaz", "1234"),
         lock("platform", "agent"),
-        lock("nodepools[0].replicas", "3"),
         lock("nodepools[0].node_labels", {"zone": "a"}),
     ]
     values = {
@@ -128,28 +127,26 @@ def test_platform_is_kubevirt_or_the_agent_default(
         assert found[0].cluster_value == file.get("platform", MISSING)
 
 
-def test_replicas_and_labels_drift_per_nodepool_with_its_name() -> None:
-    locks = [lock("nodepools[1].replicas", 3), lock("nodepools[1].node_labels", {"zone": "b"})]
+def test_labels_drift_per_nodepool_with_its_name() -> None:
+    locks = [lock("nodepools[1].node_labels", {"zone": "b"})]
     values = {"nodepool": [pool(), pool(name="zone-b", replicas=2, nodeLabels={"zone": "c"})]}
-    replicas, labels = drift(locks, values)
-    assert (replicas.file_key, replicas.flavor_value, replicas.cluster_value) == (
-        InputPath.parse("nodepool[1].replicas"),
-        3,
-        2,
-    )
-    assert replicas.nodepool == NodepoolRef(1, "zone-b")
-    assert not replicas.is_configs
+    (labels,) = drift(locks, values)
     assert (str(labels.file_key), labels.cluster_value) == ("nodepool[1].nodeLabels", {"zone": "c"})
+    assert labels.nodepool == NodepoolRef(1, "zone-b")
+    assert not labels.is_configs
 
 
-def test_missing_replicas_drift_and_missing_empty_labels_do_not() -> None:
+def test_missing_labels_drift_and_missing_empty_labels_do_not() -> None:
     values = {"nodepool": [{"infraEnvName": "dell-a"}]}
-    (found,) = drift(
-        [lock("nodepools[0].replicas", 2), lock("nodepools[0].node_labels", {})], values
-    )
-    assert found.cluster_value is MISSING
-    assert str(found.file_key) == "nodepool[0].replicas"
+    assert drift([lock("nodepools[0].node_labels", {})], values) == ()
     assert drift([lock("nodepools[0].node_labels", {"a": "b"})], values)[0].cluster_value is MISSING
+
+
+def test_replicas_are_never_drift() -> None:
+    """A flavor sets no replicas (ADR-0040's 2026-12-03 amendment), even a lock handed in."""
+    values = {"nodepool": [pool(replicas=2), {"infraEnvName": "dell-a"}]}
+    locks = [lock("nodepools[0].replicas", 3), lock("nodepools[1].replicas", 2)]
+    assert drift([*locks, lock("nodepools[4].replicas", 1)], values) == ()
 
 
 @pytest.mark.parametrize(
@@ -164,8 +161,8 @@ def test_missing_replicas_drift_and_missing_empty_labels_do_not() -> None:
 def test_a_position_the_file_does_not_have_needs_a_person(
     values: dict[str, Any], decision: str
 ) -> None:
-    for path in ("nodepools[1].replicas", "nodepools[1].configs"):
-        (found,) = drift([lock(path, 2)], values)
+    for path, value in (("nodepools[1].node_labels", {"a": "b"}), ("nodepools[1].configs", [])):
+        (found,) = drift([lock(path, value)], values)
         assert found.needs_decision == decision
         assert not found.needs_hardware  # no hardware choice can fix it
         assert found.cluster_value is MISSING

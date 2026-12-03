@@ -92,7 +92,9 @@ What there was:
     ratio (ADR-0040) sizes every zone of a sized nodepool: each zone gets
     `ratio[i] × size`, and the zones grow together. Without a ratio, each zone
     starts at the flavor's preset replicas (else the template's 2) and the
-    customer sets each.
+    customer sets each. *(Superseded 2026-12-03: a flavor sets no replicas,
+    so neither a lock nor a ratio holds any zone; an older flavor's replicas
+    are only where each zone starts. ADR-0040's amendment.)*
 11. **A flavor presets a node type, never zones.** `nodepools[i].node_type` is
     a preset (a DNS label that is not an InfraEnv of the convention, and not
     beside an `infra_env`); `zones` are the MCE's and refused at save
@@ -428,7 +430,10 @@ and KV clusters named `ocp4-<lc>-kv-<site>-<zone>-<id>`.
    one not in use yet is typed, and the save's check is as before (a DNS label,
    never an InfraEnv of the convention). Under it: "At create, one NodePool per
    zone of the chosen MCE." (off the convention: one NodePool on that InfraEnv).
-   A collapsed nodepool card's line starts with its node type.
+   A collapsed nodepool card's line starts with its node type. *(The text
+   field is superseded by the 2026-12-03 amendment's item 7: a picker of the
+   fleet's node types, the MCEs' and server-scan's; only a node type of the
+   convention may be typed.)*
 
 Rejected: the default zones only when the repo shows none (the first plan):
 the lab's site1 would get one zone; changing `/node-types` to an object: every
@@ -471,3 +476,133 @@ nothing is split: the earlier 2026-12-02 amendment (the day1 repo's node
 types) keeps such an InfraEnv one NodePool, unchanged. The two splits never
 meet on one node type: a convention name is split by InfraEnv, any other by
 label.
+
+## Amendment (2026-12-03): the fleet's node types from server-scan, spares and supply per zone
+
+The user (2026-12-03), on the create form's zones and the flavor editor's node
+type: a flavor names the node type, never the replicas ("amount of replicas
+I think it's weird to set up before": a flavor says what a cluster is, each
+cluster how big, see ADR-0040's amendment); node types are a fixed,
+fleet-wide, site-free list, `<flavor>-<mtl|kv<cpu>>`, the site being the
+InfraEnv's `redbull.io/site` label and never in the name, and "I think we can
+see it from the ServerScanner": every server is named
+`ocp-<flavor>-<size>-<site>-<serial>`. The MCE stays chosen by site,
+prod or prep and version ("it can be added but should not be the main").
+"The nodes that are inside the inventory are for repair and we take them
+into consideration. There always should be servers inside each infraenv":
+a new cluster's nodes are servers herzi installs from server-scan, so
+whether a cluster can be filled is server-scan's question, and the MCE's
+free Agents are shown as spares. server-scan is learning each server's zone
+(not built: it has no zone field yet), and Wingman must count per zone as
+soon as it gives one, per site meanwhile, without another change.
+
+1. **One parser of server names**, beside the InfraEnv's
+   (`node_types.parse_server`): `^ocp-<flavor>-<mtl|kv<cpu>>-<site>-<serial>$`,
+   the flavor and size the node-type grammar's, the site one word as the
+   pool draw's labels take it (`infra_env_pools.POOL_WORD`, ADR-0057's
+   3.54.0 amendment), the serial letters and digits. A name off the
+   convention (`ocp-dell-r660-site1-128c-1024gb-…`) serves no node type, and
+   neither can a site with a dash.
+2. **server-scan's servers by node type and site**
+   (`domain/server_supply.py`, `GET /node-types/servers[?site=]`, admins):
+   `total` (every server of it there, whatever its state) and its available
+   servers (`AVAILABLE`, not locked, in maintenance or contested) split
+   `ready` and `needs_fix` exactly as Inventory Management splits them
+   (`inventory.why_not`, `health_problems`), so the two pages never
+   disagree. **Per zone once server-scan says**: a row's `zone` is read when
+   present (`ServerRow.zone`, server-scan's `zone` key), a server with one
+   counts in that zone, any other in `any_zone`; `zones_known` says whether
+   any server has one. Today every count is `any_zone`: a site's. Without
+   server-scan, or when it fails, `read: false` and why: unknown, never
+   zero. Through the existing port, adapter and cache: no new client, no
+   new metric (the fleet rows' `list_server_rows`).
+3. **Each zone's spares** (`GET /mces/{mce}/node-types`, each zone's
+   `spares`): its free Agents on the MCE (`node_pools.why_not_free`), a
+   convention zone's those of its InfraEnv, a split zone's (ADR-0073) its
+   `agents.free`. Read in one list of the MCE's Agents of every InfraEnv
+   (the live read's short cache); without the hub, or when the Agents cannot
+   be listed, `null`, and the node types still answer (the zone-label split,
+   which needs the list, fails the read as before).
+
+4. **The create form's zone rows** (both splits, `components/clusters/zone-rows.tsx`):
+   a compact table, one row per zone: the zone, its **nodes** (a stepper: −
+   and +, the arrow keys, or typed; never below 0; one node at least in the
+   nodepool, else the review stops), its **spares** ("—" when not read) and a
+   **dot**; under them a footer, `4 nodes in 3 zones · server-scan: 7 c200-mtl
+   servers at site1, any zone, for herzi to install` ("; 2 more need a fix"
+   when some do; the zones' counts in place of "any zone" once server-scan
+   records zones; why when it is unknown). The NodePools themselves (names,
+   InfraEnvs, the split's selector and its Agents, what was not checked on
+   the MCE) are behind a disclosure, **The NodePools Wingman writes**
+   (`components/ui/collapsible.tsx`). A zone-label split (ADR-0073) adds one
+   short line, herzi's caveat; its footer says it is filled from its free
+   Agents only. Each zone starts at 2, the template's (an older flavor's
+   replicas, when it still has some, only as where they start: ADR-0040's
+   2026-12-03 amendment). A node type in one zone stays one NodePool on the
+   plain replicas input, as before.
+5. **Each zone's dot** (`lib/zone-supply.ts`), over the cluster's nodes of
+   the node type, every nodepool's, zone by zone: **green** when
+   server-scan's available servers cover the zone, its own zone's first and
+   those in no zone for every zone's shortfall together (so while server-scan
+   records no zone, the site's count against the cluster's nodes, every zone
+   alike); **amber** when only the zone's spares would cover it; **red** when
+   not even they would; **grey** when server-scan is unknown (not
+   configured, failing, or a node type off the convention, which no server
+   name carries) and the spares do not settle it. A split InfraEnv's free
+   Agents are all it gets (herzi orders it none): amber when they cover the
+   zone, else red. The reason is one line, in a tooltip on hover and focus
+   and in the dot's accessible name.
+6. **Placement is unchanged**: the MCE is chosen by site, prod or prep and
+   version, as before; the supply is information beside the pick, never its
+   rule.
+7. **The flavor editor's node type is a picker of the fleet's list**
+   (supersedes item 5 of the 2026-12-02 amendment's text field with
+   suggestions): `GET /node-types` (the MCEs' InfraEnvs, a hub's or the day1
+   repo's) merged with `GET /node-types/servers` (server-scan's servers by
+   node type and site, every site), one option per node type
+   (`lib/fleet-node-types.ts`), each saying its size in the convention's
+   words, each site's servers and how many herzi could install (and how many
+   need a fix), and the MCEs that have it, "on no MCE yet" for one only
+   server-scan has; when server-scan is not read, one line under the field
+   says why and no option says "0 servers". A node type the fleet lacks may
+   be typed when it follows the convention's node-type grammar
+   (`<flavor>-<mtl|kv<cpu>>`); an off-convention name can only be picked
+   from the list (an older InfraEnv the fleet read lists, `hp-gen11-site1-64c`,
+   still works), and typed it is refused with the reason, as an InfraEnv's
+   name is. A saved value the list lacks is kept and noted, never changed.
+   The flavor holds no replicas (ADR-0040's 2026-12-03 amendment).
+
+Rejected: **the node type chosen first and Wingman picking the MCE by its
+supply** (the user: not the main way; placement stays site, env and
+version); **counting the MCE's free Agents toward a new cluster** (they are
+the repair buffer, the user's rule); **a zone read from anywhere but
+server-scan's row** (a server's zone is where it is cabled, and only
+server-scan will know it); **a new server-scan client or read** (the fleet
+rows already carry the names); **a dot per zone against the zone's own
+nodes while server-scan has no zones** (every server is any zone's, so a
+zone-by-zone split of the site's count would be a guess: the cluster's
+nodes against the site's count say the same thing honestly); **the details
+in every row** (InfraEnv, NodePool name, Agents): the customer's question is
+how many nodes in which zone, the rest is Wingman's to write.
+
+Verified by `test_server_supply.py` (the server-name grammar, the node type
+and site, available, ready and needing a fix, a server's zone or any zone,
+a site), `test_agent_zones.py` (each zone's spares),
+`test_server_scan_rows.py` (a row's zone), and
+`test_node_type_servers_api.py` (every site's and one site's, the zones once
+server-scan records them, server-scan off or failing, a viewer's 403, each
+zone's spares, Agents that cannot be listed); in the web by
+`lib/zone-supply.test.ts` (the dot's rules with and without server-scan's
+zones, the spares, a split InfraEnv, the cluster's needs over nodepools,
+the footer's words, the stepper's floor and the one-node rule),
+`lib/zone-form.test.ts` (an old flavor's replicas only where each zone
+starts) and the mocked Playwright `logical-nodepools.spec.ts` (the steppers,
+the dots and their reasons, the footer, the disclosure, every zone at 0),
+`zone-label-split.spec.ts` (the split's rows, spares and dots, its herzi
+line, its NodePools and Agents behind the disclosure) and
+`node-types-from-day1.spec.ts` (spares unknown and the zones not checked
+without live status, the flavor editor's picker); the flavor editor's by
+`lib/fleet-node-types.test.ts` (the merge, the words with and without
+server-scan, what may be typed) and the mocked Playwright
+`flavor-editor.spec.ts` (the picker's options, sites and counts, a typed
+convention node type, a refused off-convention name, an old listed one).

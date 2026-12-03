@@ -14,7 +14,9 @@ A run sets one NodePool, named (the workflow refuses anything else since
 cluster file gives by the chart's rule (``name``, else
 ``<clusterName>-<InfraEnv>``), the rule the workflow matches day1 with the MCE
 by: day1 refuses a start it cannot map to one NodePool of the file. A run
-recorded by InfraEnv kind before then is still read and shown as it is.
+recorded by InfraEnv kind before then is still read and shown as it is. No
+NodePool is a flavor's to hold (ADR-0062's 2026-12-03 amendment): a flavor
+sets no replicas, so every NodePool the file names can be scaled.
 """
 
 from __future__ import annotations
@@ -24,11 +26,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Final, cast
 
-from wingman_day1.domain.locks import MISSING, Lock, cluster_file_key
 from wingman_day1.domain.nodepool_names import infra_env_of, rendered_name
-from wingman_day1.domain.replicas_ownership import replicas_changes
 from wingman_day1.domain.scale_down_policy import policy_of
-from wingman_day1.domain.value_drift import ValueDrift, show_value
 
 SCALE_WORKFLOW_PREFIX: Final = "update-nodepool-"
 """A cluster's run is ``update-nodepool-<file stem>``, one at a time (the orchestrator's id)."""
@@ -185,10 +184,6 @@ class FileNodePool:
     infra_env: str | None
     replicas: int | None
     """As the chart renders it: the entry's, else 1; ``None`` when it is not a whole number."""
-    locked_replicas: int | None = None
-    """The replicas a flavor locks this NodePool to; ``None`` when none does."""
-    locked_by: str | None = None
-    """That flavor."""
     scale_down_policy: str | None = None
     """The entry's ``redbull.io/scale-down-policy`` annotation as written; ``None`` without one."""
 
@@ -218,44 +213,21 @@ def scale_name(entry: Mapping[str, object], *, cluster_name: str) -> str | None:
     return rendered_name(entry, cluster_name=cluster_name)
 
 
-def replicas_locks(locks: Sequence[Lock]) -> dict[int, int]:
-    """The flavor's locked replicas by NodePool position (``nodepools[<i>].replicas``)."""
-    found: dict[int, int] = {}
-    for lock in locks:
-        key = cluster_file_key(lock.path)
-        if key is None or len(key.segments) != 3 or key.segments[2] != "replicas":
-            continue
-        index, value = key.segments[1], lock.value
-        if isinstance(index, int) and isinstance(value, int) and not isinstance(value, bool):
-            found[index] = value
-    return found
-
-
-def file_nodepools(
-    values: Mapping[str, object],
-    *,
-    cluster_name: str,
-    locked: Mapping[int, int] | None = None,
-    flavor: str | None = None,
-) -> tuple[FileNodePool, ...]:
-    """The file's NodePools with their names, InfraEnvs, replicas and the flavor's locks."""
+def file_nodepools(values: Mapping[str, object], *, cluster_name: str) -> tuple[FileNodePool, ...]:
+    """The file's NodePools with their names, InfraEnvs and replicas."""
     raw = values.get("nodepool")
     entries = cast("Sequence[object]", raw) if isinstance(raw, list) else []
-    locked = locked or {}
     pools: list[FileNodePool] = []
     for index, item in enumerate(entries):
         if not isinstance(item, Mapping):
             continue
         entry = cast("Mapping[str, object]", item)
-        lock = locked.get(index)
         pools.append(
             FileNodePool(
                 index=index,
                 name=scale_name(entry, cluster_name=cluster_name),
                 infra_env=infra_env_of(entry),
                 replicas=_replicas(entry),
-                locked_replicas=lock,
-                locked_by=flavor if lock is not None else None,
                 scale_down_policy=policy_of(entry),
             )
         )
@@ -265,63 +237,3 @@ def file_nodepools(
 def _replicas(entry: Mapping[str, object]) -> int | None:
     value = entry.get("replicas", DEFAULT_REPLICAS)
     return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
-# ── A flavor's sync that leaves replicas to update-nodepool ──────────────────
-
-
-@dataclass(frozen=True, slots=True)
-class HeldReplicas:
-    """A NodePool whose drifted locked replicas a sync leaves out, for update-nodepool."""
-
-    index: int
-    name: str | None
-    """The NodePool to restore by name; ``None`` when the file cannot name it."""
-    replicas: object
-    """Its replicas on ``main``."""
-    flavor_replicas: object
-    """The flavor's locked value: what a restore sets."""
-
-
-def held_back(
-    main: Mapping[str, object],
-    written: Mapping[str, object],
-    drift: Sequence[ValueDrift],
-    *,
-    cluster_name: str,
-) -> tuple[tuple[ValueDrift, ...], tuple[HeldReplicas, ...]]:
-    """The drift a flavor's sync writes, and the replicas it leaves to update-nodepool.
-
-    ``written`` is the file the whole ``drift`` would make of ``main``. Each
-    NodePool on ``main`` whose replicas it changes (``replicas_changes``, the
-    rule every write of the file follows) keeps them: its replicas drift is
-    held back, for a person to restore through update-nodepool.
-    """
-    moved = {c.index for c in replicas_changes(main, written)}
-    held = [
-        d
-        for d in drift
-        if d.nodepool is not None
-        and d.nodepool.index in moved
-        and d.file_key.segments[-1] == "replicas"
-    ]
-    names = {p.index: p.name for p in file_nodepools(main, cluster_name=cluster_name)}
-    return tuple(d for d in drift if all(d is not h for h in held)), tuple(
-        HeldReplicas(
-            index=d.nodepool.index,
-            name=names.get(d.nodepool.index),
-            replicas=DEFAULT_REPLICAS if d.cluster_value is MISSING else d.cluster_value,
-            flavor_replicas=d.flavor_value,
-        )
-        for d in held
-        if d.nodepool is not None
-    )
-
-
-def restore_lines(held: Sequence[HeldReplicas]) -> list[str]:
-    """One line per NodePool whose replicas a person restores through update-nodepool."""
-    return [
-        f"nodepool `{h.name or f'nodepool[{h.index}]'}` replicas {show_value(h.replicas)} → "
-        f"{show_value(h.flavor_replicas)}: restore it with update-nodepool (Scale, Nodes tab)"
-        for h in held
-    ]

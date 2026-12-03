@@ -1,4 +1,4 @@
-"""Creating from a flavor over HTTP: suggested name, letter sequence, ratio (ADR-0040)."""
+"""Creating from a flavor over HTTP: suggested name, letter sequence; no ratio (ADR-0040)."""
 
 from __future__ import annotations
 
@@ -104,45 +104,50 @@ async def test_a_numeric_sequence_is_refused_for_a_new_cluster(
     ]
 
 
-async def test_a_flavor_ratio_must_fit_its_nodepools_and_sizes_the_create(
+async def test_a_flavors_ratio_and_replicas_lock_are_kept_but_never_enforced(
     client: httpx.AsyncClient, auth: Auth, support: Any, gitlab: InMemoryGitLab
 ) -> None:
+    """A flavor sets no replicas (ADR-0040's 2026-12-03 amendment): saved as given, never held."""
     alice = auth(support.ALICE)
     three = {"nodepools": [{}, {}, {}]}
+    sized = {"nodepools": [{"replicas": 3}, {}, {}]}
+    old = flavor(
+        "zones",
+        structure=three,
+        nodepool_ratio=[1, 2, 1],
+        values=sized,
+        locked_paths=["nodepools[0].replicas"],
+    )
     # On main before the API first reads the specs repo (it reads once per commit)
-    await merged(support, gitlab, flavor("zones", structure=three, nodepool_ratio=[1, 2, 1]))
+    await merged(support, gitlab, old)
 
+    # Saves that were valid before stay valid: a ratio of any length, a replicas lock with a value
     short = flavor("zones-short", structure=three, nodepool_ratio=[1, 2])
-    refused = await client.post("/api/day1/specs", json=short, headers=alice)
-    assert refused.status_code == 422
-    assert refused.json()["details"]["problems"] == [
-        "nodepool_ratio: 2 entries for 3 nodepools; give one per nodepool"
-    ]
-    fits = flavor("zones-new", structure=three, nodepool_ratio=[1, 2, 1])
-    saved = await client.post("/api/day1/specs", json=fits, headers=alice)
+    saved = await client.post("/api/day1/specs", json=short, headers=alice)
+    assert saved.status_code == 201, saved.text
+    locked = flavor(
+        "zones-locked", structure=three, values=sized, locked_paths=["nodepools[0].replicas"]
+    )
+    saved = await client.post("/api/day1/specs", json=locked, headers=alice)
     assert saved.status_code == 201, saved.text
 
     response = await client.get("/api/day1/specs/zones", headers=alice)
     assert response.status_code == 200, response.text
     read = response.json()
     assert read["spec"]["day1"]["nodepool_ratio"] == [1, 2, 1]
+    assert read["spec"]["day1"]["locked_paths"] == ["nodepools[0].replicas"]
+    assert read["enforced_locks"] == []
+    assert read["warnings"] == []
 
     body = support.create_body("ocp4-prod-zones-site1-a", spec_name="zones")
     pools = support.nodepools("zone-a", "zone-b", "zone-c")
     for pool, replicas in zip(pools, (2, 3, 2), strict=True):
         pool["replicas"] = replicas
     body["variables"]["nodepools"] = pools
-    off = await client.post("/api/day1/clusters/preview", json=body, headers=alice)
-    assert off.status_code == 422
-    assert off.json()["details"]["problems"] == [
-        "nodepools[1].replicas: the flavor zones sizes its nodepools 1:2:1, so the replicas "
-        "must be 1, 2 and 1 times one size (e.g. 2, 4, 2); got 2, 3, 2"
-    ]
-    pools[1]["replicas"] = 4
-    on = await client.post("/api/day1/clusters/preview", json=body, headers=alice)
-    assert on.status_code == 200, on.text
-    assert [line.strip() for line in on.json()["yaml"].splitlines() if "replicas" in line] == [
+    preview = await client.post("/api/day1/clusters/preview", json=body, headers=alice)
+    assert preview.status_code == 200, preview.text
+    assert [line.strip() for line in preview.json()["yaml"].splitlines() if "replicas" in line] == [
         "replicas: 2",
-        "replicas: 4",
+        "replicas: 3",
         "replicas: 2",
     ]

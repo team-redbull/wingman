@@ -29,7 +29,7 @@ export function stateWord(run: ScaleRun): string {
   return isRunning(run) ? phaseWords(run) : humanize(run.status);
 }
 
-/** Why Scale (and every restore) waits: a run of this cluster is open, scale or upgrade. One at a time. */
+/** Why Scale waits: a run of this cluster is open, scale or upgrade. One at a time. */
 export function busyReason(scaleRunning: boolean, upgradeOpen: boolean): string | null {
   if (scaleRunning) return "An update-nodepool run of this cluster is running: one at a time. Scale again once it ends.";
   if (upgradeOpen) {
@@ -41,7 +41,6 @@ export function busyReason(scaleRunning: boolean, upgradeOpen: boolean): string 
 /** Why a NodePool cannot be scaled by name; `null` when it can. */
 export function nodepoolBlock(pool: ScaleNodePool): string | null {
   if (pool.name === null) return pool.unnamed ?? "Its NodePool cannot be named from the day1 file.";
-  if (pool.locked_by !== null) return `Locked by flavor ${pool.locked_by} at ${pool.locked_replicas ?? "its value"}.`;
   if (pool.replicas === null) return "Its replicas in the day1 file are not a number.";
   return null;
 }
@@ -51,11 +50,6 @@ export interface ScaleChange {
   nodepool: string;
   /** As typed: `NaN` while the field is empty. */
   replicas: number;
-}
-
-/** A locked NodePool whose replicas differ from the flavor's: restored with update-nodepool. */
-export function needsRestore(pool: ScaleNodePool): boolean {
-  return pool.locked_by !== null && pool.locked_replicas !== null && pool.name !== null && pool.replicas !== pool.locked_replicas;
 }
 
 /** What a replicas field holds: its digits as a number, `NaN` when it has none. */

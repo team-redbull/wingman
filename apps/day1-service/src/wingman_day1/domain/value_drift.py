@@ -9,9 +9,9 @@ own form:
   the same as its digits;
 - ``platform`` is ``kubevirt`` or the Agent default; a file without the key
   is on the Agent platform, as the template writes it;
-- replicas compare as numbers, node labels as a mapping (no key is ``{}``),
-  without the zone key, which is each NodePool's own and never a flavor's
-  (ADR-0072), a scale-down policy as the entry's annotation's text (ADR-0062);
+- node labels compare as a mapping (no key is ``{}``), without the zone key,
+  which is each NodePool's own and never a flavor's (ADR-0072), a scale-down
+  policy as the entry's annotation's text (ADR-0062);
 - configs compare by name, each as often, in any order (ADR-0029); a lock's
   ``{name: nm-conf, hardware: <hw>}`` is the file's
   ``nm-conf-<clusterName>-<hw>``. Where the hardware is the nodepool's own
@@ -29,6 +29,9 @@ NodePools, one per zone, so a cluster spread over zones has no false drift
 and a sync sets every zone alike. A cluster made before logical nodepools
 keeps one entry per position.
 
+Replicas are never compared: a flavor sets none (ADR-0040's 2026-12-03
+amendment), so its replicas lock is not one of :meth:`ClusterSpec.locks`, and
+one given here anyway is skipped.
 Presets are never compared: overriding them is allowed. Each difference is
 a :class:`ValueDrift` with the flavor's value and the file's, and for
 configs the names a sync would add and remove.
@@ -45,6 +48,7 @@ from wingman_day1.domain.image_mirrors import MIRROR_FILE_KEYS, mirrors_held, sh
 from wingman_day1.domain.locks import (
     MISSING,
     NETWORK_ENTRY,
+    REPLICAS_LOCK,
     TUNING_RULE,
     InputPath,
     Lock,
@@ -309,8 +313,6 @@ def _nodepool_drift(
     have = lookup(found, InputPath(file_key.segments[2:]))  # a key, or an annotation's
     ref = NodepoolRef(index, nodepool_name(found, index, cluster_name=context.cluster_name))
     want = lock.value
-    if key == "replicas" and isinstance(want, str) and want.isdigit():
-        want = int(want)
     if key == "nodeLabels":
         return _labels_drift(lock, file_key, have, ref)
     if have is not MISSING and same_value(want, have):
@@ -419,7 +421,7 @@ def value_drift(
                     found.append(drift)
             continue
         shape = lockable(lock.path)
-        if shape is None:
+        if shape is None or shape is REPLICAS_LOCK:  # never a flavor's (3.75.0)
             continue
         file_key = shape.file_path(lock.path)
         if file_key.segments[0] == "nodepool":

@@ -32,10 +32,11 @@ any version of the flavor: the rollout and the approve page use it.
 A sync never adds, changes or drops a NodePool's zone label (ADR-0072's third
 2026-11-28 amendment): one that lacks it stays so, and a new NodePool gets it.
 
-With ``DAY1_SCALE_NODEPOOLS`` the update-nodepool workflow owns each
-existing NodePool's replicas (ADR-0062): a sync leaves drifted locked replicas
-out of its MR (``held_replicas``, by ``replicas_ownership.replicas_changes``)
-and each is restored through update-nodepool; its MR carries the rest.
+A sync never sets replicas: a flavor sets none (ADR-0040's 2026-12-03
+amendment), so there is no replicas drift to write, and with
+``DAY1_SCALE_NODEPOOLS`` the update-nodepool workflow owns each existing
+NodePool's replicas (ADR-0062) as before: ``edit_problems`` refuses a write
+that changes them.
 """
 
 from __future__ import annotations
@@ -71,7 +72,6 @@ from wingman_day1.domain.errors import (
 )
 from wingman_day1.domain.machine_configs import MachineConfigCatalog, network_choice_problems
 from wingman_day1.domain.paths import ClusterRef
-from wingman_day1.domain.scale import HeldReplicas, held_back, restore_lines
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.sync_effects import (
     Rebooting,
@@ -111,8 +111,6 @@ class SyncPlan:
     version_differences: tuple[VersionDifference, ...]
     addons_error: str | None
     """Set when day2 did not answer, so missing add-ons are unknown."""
-    held_replicas: tuple[HeldReplicas, ...] = ()
-    """Drifted locked replicas the MR leaves to update-nodepool (``DAY1_SCALE_NODEPOOLS``)."""
 
     @property
     def changes_file(self) -> bool:
@@ -180,7 +178,7 @@ class SyncService:
 
         ``day1`` gives the open sync MRs; ``rollouts`` closes one a new sync
         supersedes. ``owned``: the keys a workflow owns (the NodePools'
-        replicas with ``DAY1_SCALE_NODEPOOLS``), which the MR leaves alone.
+        replicas with ``DAY1_SCALE_NODEPOOLS``), which a write may not change.
         ``day2`` opens the missing add-ons' MRs once the sync's is open.
         """
         self._clusters = clusters
@@ -247,13 +245,8 @@ class SyncService:
         )
         problems = [f"{d.file_key}: {d.needs_decision}" for d in changes if d.needs_decision]
         provenance = Provenance(name, spec.metadata.version, cluster.provenance.requested_addons)
-        held: tuple[HeldReplicas, ...] = ()
         try:
             content = with_header(edit_values(cluster.content, sync_edits(changes)), provenance)
-            if self._owned.replicas:  # the NodePools' replicas are update-nodepool's (ADR-0062)
-                written = values_or_refuse(content)
-                changes, held = held_back(values, written, changes, cluster_name=cluster_name)
-                content = with_header(edit_values(cluster.content, sync_edits(changes)), provenance)
         except UneditableFileError as exc:
             problems += [f"{exc}: {problem}" for problem in exc.problems]
             content = cluster.content
@@ -280,7 +273,6 @@ class SyncService:
             addons_to_install=found.addon_drift if found else (),
             version_differences=found.version_differences if found else (),
             addons_error=found.error if found else None,
-            held_replicas=held,
         )
 
     async def sync(
@@ -316,12 +308,8 @@ class SyncService:
         if not plan.changes_file:
             raise InvalidInputError(
                 f"cluster {ref.name!r} already holds every value flavor "
-                f"{spec.metadata.name} v{spec_version} locks"
-                + (", but for replicas update-nodepool restores" if plan.held_replicas else ""),
-                [
-                    "nothing to change in the cluster file; install missing add-ons through day2",
-                    *restore_lines(plan.held_replicas),
-                ],
+                f"{spec.metadata.name} v{spec_version} locks",
+                ["nothing to change in the cluster file; install missing add-ons through day2"],
             )
         unconfirmed = confirmation_problems(plan.removals, confirm_removals)
         if unconfirmed:
@@ -438,13 +426,6 @@ def sync_summary(
             "configs to exactly its list.",
         ]
     lines += _rolling_lines(plan.rebooting)
-    if plan.held_replicas:
-        lines += [
-            "",
-            "**Not in this MR: NodePool replicas.** They change only through the platform's "
-            "update-nodepool workflow; restore each from the cluster's Nodes tab:",
-            *(f"- {line}" for line in restore_lines(plan.held_replicas)),
-        ]
     if plan.warnings:
         lines += ["", *(f"**Check:** {w}" for w in plan.warnings)]
     if addon_lines is not None:

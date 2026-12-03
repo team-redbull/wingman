@@ -1,7 +1,7 @@
 # ADR-0026: A flavor lock is a fixed value the flavor enforces
 
 Date: 2026-11-08
-Status: Accepted; superseded in part by ADR-0029 (a configs rule for every nodepool, beside the positional locks); amended by ADR-0063 (the image mirrors are lockable) and ADR-0062 (a nodepool's scale-down policy is lockable)
+Status: Accepted; superseded in part by ADR-0029 (a configs rule for every nodepool, beside the positional locks); amended by ADR-0063 (the image mirrors are lockable) and ADR-0062 (a nodepool's scale-down policy is lockable); amended 2026-12-03 (a lock on `nodepools[<i>].replicas` is parsed and saved, never enforced)
 
 ## Context
 
@@ -118,3 +118,22 @@ whose nodepools come in any number and order, is stage 2's decision.
   `apps/day1-service/tests/api/test_flavor_rules_api.py`: locked values put
   back, conflicts and missing nodepools refused, presets overridable, legacy
   locks not enforced, and the API's 422s and `warnings`.
+
+## Amendment (2026-12-03): a lock on a nodepool's replicas is parsed, never enforced
+
+The user (2026-12-03): "amount of replicas I think it's weird to set up
+before". A flavor says what a cluster is (its node type, configs, node
+labels, tuning, scale-down policy, add-ons); how big it is, the replicas in
+each zone, is each cluster's, set at create and changed over its life.
+
+- `nodepools[<i>].replicas` keeps its row in `LOCKABLE`, so a flavor file
+  that locks it still loads and a save that sends it is not refused (the
+  save rules are unchanged: a lock needs a value), but it is **never
+  enforced**: `enforced_locks` leaves it out (`locks.is_replicas_lock`), so
+  `ClusterSpec.locks()` and `GET /specs`' `enforced_locks` never list it, a
+  create may send any replicas and nothing puts the flavor's back, and value
+  drift skips one handed to it anyway.
+- Every other lock is as before.
+
+Verified by `tests/unit/domain/test_locks.py` (saved as before, never
+enforced, never put back) and `tests/unit/application/test_flavor_rules.py`.

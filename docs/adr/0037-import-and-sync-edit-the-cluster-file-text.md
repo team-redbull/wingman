@@ -1,7 +1,7 @@
 # ADR-0037: Existing clusters join a flavor by one MR that writes only the link, and sync to it by one MR each; Wingman edits a cluster file's text, never a YAML round trip
 
 Date: 2026-11-08
-Status: Accepted; superseded in part by ADR-0044 (an import opens one MR per cluster; a new flavor version opens each cluster's sync MR automatically); amended by ADR-0062 (with `DAY1_SCALE_NODEPOOLS` on, a sync leaves drifted locked replicas out of its MR, for update-nodepool); amended 2026-11-25 (a sync and an import open the missing add-ons' day2 MRs in the same action)
+Status: Accepted; superseded in part by ADR-0044 (an import opens one MR per cluster; a new flavor version opens each cluster's sync MR automatically); amended by ADR-0062 (with `DAY1_SCALE_NODEPOOLS` on, a sync leaves drifted locked replicas out of its MR, for update-nodepool); amended 2026-11-25 (a sync and an import open the missing add-ons' day2 MRs in the same action); amended 2026-12-03 (a sync and an import never compare or set replicas; `held_replicas` is always empty)
 
 Since ADR-0044 (2026-11-12, the architect's decision, confirmed by the
 user) an import opens one day1 MR per picked cluster, each the link-only
@@ -261,3 +261,26 @@ Verified in:
 - `apps/web/e2e/tests/flavor-sync.spec.ts` and `flavor-import.spec.ts`:
   both MRs in the dialog and in the sheet's last step, a day2 refusal and
   a day2 that did not answer.
+
+## Amendment (2026-12-03): a sync and an import never compare or set replicas
+
+The user (2026-12-03): "amount of replicas I think it's weird to set up
+before". A flavor says what a cluster is (its node type, configs, node
+labels, tuning, scale-down policy, add-ons); how big it is, the replicas in
+each zone, is each cluster's, set at create and changed over its life.
+
+- **A sync never sets replicas**: with no replicas lock enforced (ADR-0026's
+  2026-12-03 amendment) there is no replicas drift to write. ADR-0062's
+  2026-11-16 amendment above (a sync leaves drifted locked replicas out and
+  lists them in `held_replicas`) has nothing left to hold: the machinery is
+  removed (`HeldReplicas`, `held_back`, `restore_lines`, the MR description's
+  "Not in this MR: NodePool replicas"), and the preview's and the answer's
+  `held_replicas` stay in the API, always `[]`, for the contract.
+- **An import** neither counts nor lists replicas among the locked values a
+  cluster differs by (its MR description's "Once linked" line), and a
+  flavor's replicas lock is not one of its positional warnings.
+
+Verified by `tests/unit/application/test_sync.py` (the scalar locks set,
+never the replicas), `tests/unit/application/test_imports.py` (an import MR
+without replicas) and `tests/api/test_replicas_ownership_api.py` (no drift,
+no change and an empty `held_replicas` with Scale off and on).

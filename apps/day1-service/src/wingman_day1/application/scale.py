@@ -3,14 +3,13 @@
 The workflow sets one NodePool's replicas, commits them to day1 ``main``,
 syncs the cluster's Argo CD Application and checks the NodePool; a
 scale-down's leaving servers are its NodePool's policy's. Wingman shows what
-can be scaled (the cluster file's NodePools on ``main`` and the flavor's
-locks), starts a run and shows it. Day1 checks only what is its own: the
-cluster is in the day1 repo, the NodePool is one entry of its file on
-``main`` (a start Wingman cannot map to one is refused here, never sent),
-a NodePool whose replicas the cluster's flavor locks is not scaled except
-to its locked value (the restore after a sync, ADR-0062), and which servers
-leave is said only on a scale-down: as many servers named as leave, or a
-policy for the run, never both. Everything else (drift
+can be scaled (the cluster file's NodePools on ``main``), starts a run and
+shows it. Day1 checks only what is its own: the cluster is in the day1 repo,
+the NodePool is one entry of its file on ``main`` (a start Wingman cannot
+map to one is refused here, never sent), and which servers leave is said
+only on a scale-down: as many servers named as leave, or a policy for the
+run, never both. No NodePool is a flavor's to hold: a flavor sets no
+replicas (ADR-0062's 2026-12-03 amendment). Everything else (drift
 between day1 and the MCE, which Machine a named server is, a run or an
 upgrade already going) is the workflow's to judge, and its refusal is shown
 in its words. Who asked is
@@ -25,7 +24,6 @@ from dataclasses import dataclass
 
 from wingman_core.domain.users import User
 from wingman_day1.application.clusters import ClusterService
-from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.domain.cluster_file import load_values
 from wingman_day1.domain.errors import (
     AmbiguousStartError,
@@ -39,7 +37,6 @@ from wingman_day1.domain.scale import (
     ScaleRequest,
     ScaleRun,
     file_nodepools,
-    replicas_locks,
     scale_workflow_id,
 )
 from wingman_day1.ports import ScaleWorkflow
@@ -71,16 +68,13 @@ class ScaleTarget:
 class ScaleService:
     """The options, the start and the run of one cluster's NodePool scale."""
 
-    def __init__(
-        self, workflow: ScaleWorkflow, clusters: ClusterService, specs: SpecCatalog
-    ) -> None:
-        """Start and read runs through ``workflow``; the file and its flavor through the rest."""
+    def __init__(self, workflow: ScaleWorkflow, clusters: ClusterService) -> None:
+        """Start and read runs through ``workflow``; the cluster file through ``clusters``."""
         self._workflow = workflow
         self._clusters = clusters
-        self._specs = specs
 
     async def options(self, ref: ClusterRef) -> ScaleOptions:
-        """The file's NodePools, named by the chart's rule, with the flavor's locks."""
+        """The file's NodePools, named by the chart's rule."""
         cluster = await self._clusters.get(ref)
         try:
             values = load_values(cluster.content)
@@ -88,15 +82,8 @@ class ScaleService:
             raise InvalidInputError(
                 f"cluster {ref.name!r} cannot be scaled: its file does not parse", exc.problems
             ) from exc
-        flavor = cluster.provenance.spec_name
-        locked = await self._locked(flavor)
-        pools = file_nodepools(
-            values,
-            cluster_name=cluster.hosted_cluster.cluster_name,
-            locked=locked,
-            flavor=flavor,
-        )
-        return ScaleOptions(ref, flavor, pools)
+        pools = file_nodepools(values, cluster_name=cluster.hosted_cluster.cluster_name)
+        return ScaleOptions(ref, cluster.provenance.spec_name, pools)
 
     async def start(self, ref: ClusterRef, target: ScaleTarget, *, user: User) -> ScaleRun:
         """Start one run for one NodePool of the file: the workflow commits. Never retried."""
@@ -104,7 +91,6 @@ class ScaleService:
             raise InvalidInputError("replicas cannot be negative", ["replicas must be 0 or more"])
         options = await self.options(ref)
         pool = _one_nodepool(options, target.nodepool)
-        _refuse_locked(pool, target)
         _refuse_named(pool, target)
         _refuse_policy(pool, target)
         request = ScaleRequest(
@@ -141,16 +127,6 @@ class ScaleService:
             raise ResourceNotFoundError(f"cluster {ref.name!r} has no scale run")
         return run
 
-    async def _locked(self, flavor: str | None) -> dict[int, int]:
-        """The flavor's locked replicas by position; none for no flavor or a deleted one."""
-        if not flavor:
-            return {}
-        try:
-            spec = await self._specs.get(flavor)
-        except ResourceNotFoundError:
-            return {}
-        return replicas_locks(spec.locks())
-
 
 def _one_nodepool(options: ScaleOptions, nodepool: str) -> FileNodePool:
     """The one ``nodepool[]`` entry of the file on ``main`` that renders ``nodepool``.
@@ -173,20 +149,6 @@ def _one_nodepool(options: ScaleOptions, nodepool: str) -> FileNodePool:
         [
             f"nodepool: no entry of the day1 file on main renders NodePool {nodepool}; "
             f"its NodePools are {names}"
-        ],
-    )
-
-
-def _refuse_locked(pool: FileNodePool, target: ScaleTarget) -> None:
-    """A flavor's locked replicas move only back to their locked value (the user, 2026-11-16)."""
-    if pool.locked_replicas in (None, target.replicas):
-        return
-    raise InvalidInputError(
-        f"NodePool {pool.label} cannot be scaled",
-        [
-            f"{pool.label}: its replicas are locked by flavor {pool.locked_by} at "
-            f"{pool.locked_replicas}; change the flavor, or restore it to "
-            f"{pool.locked_replicas}"
         ],
     )
 

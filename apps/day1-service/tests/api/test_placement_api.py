@@ -784,9 +784,10 @@ def test_needs_from_the_query_the_flavor_and_the_file() -> None:
         {"infra_env": " ", "replicas": 1},
         "not a nodepool",
     ]
-    assert preset_needs(presets, ratio=()) == [(DELL, 3), (HP, 2)], "2: the template's default"
-    assert preset_needs(presets, ratio=(1, 4)) == [(DELL, 3), (HP, 4)], "the ratio's part"
-    assert preset_needs(None, ratio=()) == []
+    # A flavor's older preset replicas are where the form starts, else the template's 2;
+    # its nodepool_ratio is never read (ADR-0040's 2026-12-03 amendment)
+    assert preset_needs(presets) == [(DELL, 3), (HP, 2)]
+    assert preset_needs(None) == []
     content = (
         f"nodepool:\n  - infraEnvName: {DELL}\n    replicas: 3\n"
         f"  - infraEnvName: {HP}\n    replicas: 2\n  - infraEnvName: {HP}\n"

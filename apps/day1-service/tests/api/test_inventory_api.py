@@ -155,9 +155,9 @@ async def test_every_mce_is_counted_by_pool_as_server_scan_reports_it(
             "no_hardware_since": None,
         },
     }
-    assert pools["r760-mtl-az1"]["ready"] == 3, "herzi's pool can grow"
-    assert pools["r760-mtl-az2"]["ready"] == 3, "the other zone names the same servers"
-    assert (site1_a["ready"], site1_a["needs_fix"]) == (4, 2), "each free server counted once"
+    assert pools["r760-mtl-az1"]["ready"] == 7, "herzi's pool can grow"
+    assert pools["r760-mtl-az2"]["ready"] == 7, "the other zone names the same servers"
+    assert (site1_a["ready"], site1_a["needs_fix"]) == (8, 2), "each free server counted once"
     legacy = pools[LEGACY]
     assert (legacy["server_prefix"], legacy["ready"], legacy["needs_fix"]) == (None, None, None)
     assert legacy["label_problems"] == [

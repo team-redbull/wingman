@@ -25,7 +25,7 @@ const CATALOG = [
   chart("observability", "prometheus"),
 ];
 
-/** `agent-dell`, one nodepool of 2 replicas and one add-on. */
+/** `agent-dell`, one nodepool on Dell hardware and one add-on. */
 const AGENT_DELL: SpecDetail = {
   apiVersion: "wingman.io/v1",
   kind: "ClusterSpec",
@@ -36,7 +36,7 @@ const AGENT_DELL: SpecDetail = {
       structure: { nodepools: [{}] },
       locked_paths: [],
       template: "owner: {}\n",
-      values: { nodepools: [{ replicas: 2, configs: [{ name: "nm-conf", hardware: "dell" }, { name: "nic-ring-buffer" }] }] },
+      values: { nodepools: [{ configs: [{ name: "nm-conf", hardware: "dell" }, { name: "nic-ring-buffer" }] }] },
     },
     day2: { addons: [{ team: "platform", name: "cert-manager", version: "HEAD", overrideable: [] }] },
   },
@@ -81,7 +81,6 @@ test.describe("Flavor editor: collapsible parts", () => {
     await expect(part(page, "Review").getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
 
     await page.getByTestId("spec-name-input").fill("agent-baseline");
-    await page.getByTestId("nodepool-0").getByRole("textbox", { name: "Replicas" }).fill("3");
 
     await toggle(page, "Basics").click();
     await expect(toggle(page, "Basics")).toHaveAttribute("aria-expanded", "false");
@@ -89,7 +88,7 @@ test.describe("Flavor editor: collapsible parts", () => {
     await expect(page.getByTestId("spec-name-input")).toBeHidden();
 
     await toggle(page, "Nodepools").click();
-    await expect(line(page, "nodepools")).toHaveText("1 nodepool · 3 replicas");
+    await expect(line(page, "nodepools")).toHaveText("1 nodepool");
     await toggle(page, "Add-ons").click();
     await expect(line(page, "addons")).toHaveText("No add-ons");
 
@@ -119,7 +118,7 @@ test.describe("Flavor editor: collapsible parts", () => {
   test("a problem in a collapsed part or nodepool opens it, at its field", async ({ page }) => {
     await open(page, "/specs/new");
     await page.getByTestId("nodepool-0-toggle").click();
-    await expect(page.getByTestId("nodepool-0").getByRole("textbox", { name: "Replicas" })).toBeHidden();
+    await expect(page.getByTestId("nodepool-0-configs")).toBeHidden();
     await toggle(page, "Basics").click();
     await toggle(page, "Nodepools").click();
 
@@ -142,17 +141,16 @@ test.describe("Flavor editor: collapsible parts", () => {
   test("a nodepool collapses to its summary and problem count; a new one opens", async ({ page }) => {
     await open(page, "/specs/new");
     const pool = page.getByTestId("nodepool-0");
-    await pool.getByRole("textbox", { name: "Replicas" }).fill("3");
     await page.getByTestId("nodepool-0-toggle").click();
     await expect(page.getByTestId("nodepool-0-toggle")).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("nodepool-0-line")).toHaveText("3 replicas · 3 machine configs");
+    await expect(page.getByTestId("nodepool-0-line")).toHaveText("3 machine configs");
     // nm-conf has no hardware yet
     await expect(page.getByTestId("nodepool-0-toggle").getByLabel("1 to fix")).toBeVisible();
     await expect(pool.getByRole("button", { name: "Remove nodepool 1" })).toBeVisible();
 
     await page.getByRole("button", { name: "Add nodepool" }).click();
     await expect(page.getByTestId("nodepool-1-toggle")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("nodepool-1").getByRole("textbox", { name: "Replicas" })).toBeVisible();
+    await expect(page.getByTestId("nodepool-1-configs")).toBeVisible();
     await expect(page.getByTestId("nodepool-0-toggle")).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -164,7 +162,7 @@ test.describe("Flavor editor: collapsible parts", () => {
     await page.reload();
     await expect(toggle(page, "Add-ons")).toHaveAttribute("aria-expanded", "false");
     await expect(toggle(page, "Basics")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("nodepool-0-line")).toHaveText("dell · 2 replicas · 2 machine configs");
+    await expect(page.getByTestId("nodepool-0-line")).toHaveText("dell · 2 machine configs");
 
     await go(page, "/specs/new");
     await expect(toggle(page, "Add-ons")).toHaveAttribute("aria-expanded", "true");

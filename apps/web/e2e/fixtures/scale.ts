@@ -18,7 +18,7 @@ export const FLAVOR = "agent-dell";
 export const ZONE_A = "prod-lark-site1-dell-r660-site1-zone-a";
 export const ZONE_B = "prod-lark-site1-dell-r660-site1-zone-b";
 export const R760 = "prod-lark-site1-dell-r760-site1";
-export const RUN_ID = `update-nodepool-${LARK}`;
+const RUN_ID = `update-nodepool-${LARK}`;
 
 export const DETAIL: ClusterDetail = {
   name: LARK, site: SITE, mce: MCE,
@@ -42,8 +42,8 @@ export const DETAIL: ClusterDetail = {
 };
 
 /**
- * Two zones (zone-b removes its nodes by fewest-pods, zone-a has no policy), a locked NodePool whose file holds 3
- * (the flavor locks 2), and one that cannot be named.
+ * Two zones (zone-b removes its nodes by fewest-pods, zone-a has no policy), an r760 NodePool (its flavor once
+ * locked its replicas: no flavor holds one since 3.75.0), and one that cannot be named.
  */
 export const OPTIONS: ScaleOptions = {
   cluster: LARK, mce: MCE, flavor: FLAVOR,
@@ -57,7 +57,7 @@ export const OPTIONS: ScaleOptions = {
       scale_down_policy: "fewest-pods",
     },
     {
-      index: 2, name: R760, infra_env: "dell-r760-site1", replicas: 3, locked_by: FLAVOR, locked_replicas: 2, unnamed: null,
+      index: 2, name: R760, infra_env: "dell-r760-site1", replicas: 3, locked_by: null, locked_replicas: null, unnamed: null,
       scale_down_policy: null,
     },
     {
@@ -146,7 +146,7 @@ export const confirmation = (page: Page) => page.getByTestId("scale-confirm");
 export const yes = (page: Page) => page.getByTestId("scale-confirm-yes");
 export const UNHEALTHY = "Unhealthy machines always go first.";
 
-/** The MCE's NodePools as cards: the two zones, the locked r760, and one the day1 file does not name. */
+/** The MCE's NodePools as cards: the two zones, the r760, and one the day1 file does not name. */
 export const CARDS = mockNodes({
   hosted_cluster: "prod-lark-site1",
   node_pools: [ZONE_A, ZONE_B, R760, "prod-lark-site1-extra"].map((name) => mockNodePool({ name, ready: 3, wanted: 3 })),

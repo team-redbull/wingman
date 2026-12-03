@@ -22,12 +22,12 @@
   776  apps/day2-service/src/wingman_day2/application/plan_writer.py
   541  apps/web/app/(app)/addons/page.tsx
   626  apps/web/app/(app)/approvals/[id]/page.tsx
- 1722  apps/web/app/(app)/clusters/new/page.tsx
+ 1674  apps/web/app/(app)/clusters/new/page.tsx
   666  apps/web/app/(app)/specs/[name]/page.tsx
   603  apps/web/components/addons/authoring-flow.tsx
   721  apps/web/components/clusters/dynamic-variable-form.tsx
   529  apps/web/components/clusters/mce-placement.tsx
-  679  apps/web/components/specs/flavor-editor/model.ts
+  640  apps/web/components/specs/flavor-editor/model.ts
   814  apps/web/e2e/tests/mce-placement.spec.ts
   771  packages/wingman-core/src/wingman_core/infrastructure/fake_gitlab/gitlab.py
   665  packages/wingman-core/src/wingman_core/infrastructure/gitlab/adapter.py

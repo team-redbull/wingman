@@ -226,5 +226,7 @@ def test_a_split_cluster_holding_its_flavor_has_no_drift_and_one_zone_off_is_its
 
     assert drift(pools) == [], "one position, three zones, the zone label never a flavor's"
     pools[1]["replicas"] = 3
-    assert drift(pools) == [("nodepool[1].replicas", f"{HP}-az2")]
+    assert drift(pools) == [], "replicas are never a flavor's (ADR-0040's 2026-12-03 amendment)"
+    pools[1]["configs"] = []
+    assert drift(pools) == [("nodepool[1].configs", f"{HP}-az2")]
     assert zone_labels_missing({"nodepool": pools}, cluster_name="prod-x-site1") == ()

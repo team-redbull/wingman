@@ -4,20 +4,20 @@ import { useState } from "react";
 import { AlertTriangle, ChevronRight, Network, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
-import { Switch } from "@/components/ui/switch";
 import { ConfigListEditor } from "@/components/machine-configs/config-list-editor";
 import { TuningCatalogProblems } from "@/components/tuning/tuning-profiles-picker";
 import { useTuningProfiles } from "@/lib/tuning-profiles";
 import { NETWORK_CONFIG, defaultHardware, hardwareOptions, isNetworkEntry } from "@/lib/machine-configs";
 import { cn } from "@/lib/utils";
 import type { ConfigEntry, MachineConfigs, TemplateField } from "@/types";
-import { fieldId, inputCls, ValueField } from "./controls";
+import { ValueField } from "./controls";
 import { ConfigsModeChoice } from "./configs-mode-choice";
 import { EveryNodepoolPanel } from "./every-nodepool-panel";
 import { NodeLabelsEditor, PresetInput } from "./inputs";
 import { InfraEnvsPreset } from "./infra-envs-preset";
 import { NodeTypeField } from "./node-type-field";
 import { INFRA_ENVS_INPUT } from "@/lib/infra-envs";
+import { LegacyReplicasNote } from "./legacy-replicas-note";
 import { NodepoolFrame } from "./nodepool-frame";
 import { PolicyField } from "./policy-field";
 import { TuningField } from "./tuning-field";
@@ -32,16 +32,12 @@ import {
   nodepoolValues,
   otherPoolInputs,
   poolConfigs,
-  ratioLabel,
   removeNodepool,
   setLocked,
   setNodepoolValue,
   setPoolHardware,
-  setPoolRatio,
-  setRatioOn,
-  setSizedReplicas,
-  ratioSize,
   type FlavorDraft,
+  type LegacyReplicas,
 } from "./model";
 
 type Update = (change: (draft: FlavorDraft) => FlavorDraft) => void;
@@ -89,10 +85,12 @@ function DefaultsProblems({ catalog }: { catalog: MachineConfigs | undefined }) 
 
 /**
  * Part 2: how many nodepools a cluster of the flavor starts with and, for
- * each, its replicas, machine configs, node labels and tuning profiles, each
+ * each, its node type, machine configs, node labels and tuning profiles, each
  * a preset or locked (by position, §6), or the configs and tuning profiles
  * locked for every nodepool as rules in one panel (§9, ADR-0061). A new
- * nodepool starts with the nodepool defaults (ADR-0027).
+ * nodepool starts with the nodepool defaults (ADR-0027). Never replicas: each
+ * cluster sets them per zone at create (ADR-0040's 2026-12-03 amendment), and
+ * a flavor that still sets them says so (`legacy`).
  */
 export function NodepoolsSection({
   draft,
@@ -104,9 +102,12 @@ export function NodepoolsSection({
   problems,
   configProblems,
   notEnforced,
+  legacy,
 }: {
   draft: FlavorDraft;
   update: Update;
+  /** The replicas the loaded flavor still sets (from before 3.75.0); a save drops them. */
+  legacy: LegacyReplicas | null;
   catalog: MachineConfigs | undefined;
   catalogLoading: boolean;
   /** Why a saved lock is not enforced (it breaks a rule); `undefined` when it is. */
@@ -147,7 +148,7 @@ export function NodepoolsSection({
         />
       )}
 
-      {count > 1 && <RatioChoice draft={draft} update={update} />}
+      {legacy && <LegacyReplicasNote legacy={legacy} />}
 
       {count === 0 ? (
         <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -186,45 +187,6 @@ export function NodepoolsSection({
   );
 }
 
-/** Whether the nodepools grow together by a ratio; each card then has its part (ADR-0040). */
-function RatioChoice({ draft, update }: { draft: FlavorDraft; update: Update }) {
-  const on = draft.ratio.length > 0;
-  const size = on ? ratioSize(draft) : null;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5" data-testid="nodepool-ratio">
-      <div className="min-w-0">
-        <h3 className="text-sm font-semibold">Sized by a ratio</h3>
-        <p className="text-xs text-muted-foreground">
-          {on ? (
-            <>
-              Nodepools grow together at <span className="font-mono text-foreground" data-testid="nodepool-ratio-label">{ratioLabel(draft)}</span>
-              {size !== null ? (
-                <>
-                  {" "}· replicas{" "}
-                  <span className="font-mono text-foreground" data-testid="nodepool-ratio-replicas">
-                    {draft.ratio.map((r) => Number(r) * size).join(" · ")}
-                  </span>{" "}
-                  = {draft.ratio.reduce((sum, r) => sum + Number(r) * size, 0)} nodes
-                </>
-              ) : (
-                ": set any nodepool's replicas and the others follow; each cluster can resize them together."
-              )}
-            </>
-          ) : (
-            "Off: each cluster sets every nodepool's replicas. Turn on to keep them in proportion, like zones at 1:2:1."
-          )}
-        </p>
-      </div>
-      <Switch
-        aria-label="Size the nodepools by a ratio"
-        checked={on}
-        onCheckedChange={(checked) => update((d) => setRatioOn(d, checked))}
-      />
-    </div>
-  );
-}
-
-// eslint-disable-next-line max-lines-per-function -- size baseline (ADR-0056)
 function NodepoolCard({
   index,
   draft,
@@ -253,7 +215,6 @@ function NodepoolCard({
   const pool = nodepoolValues(draft, index);
   const rule = configsMode(draft) === "rule";
   const title = `Nodepool ${index + 1}`;
-  const replicasPath = nodepoolPath(index, "replicas");
   const configsPath = nodepoolPath(index, "configs");
   const labelsPath = nodepoolPath(index, "node_labels");
   const entries = poolConfigs(draft, index);
@@ -261,77 +222,13 @@ function NodepoolCard({
   const [moreOpen, setMoreOpen] = useState(() => others.some((o) => pool[o.name] !== undefined));
   const setValue = (key: string, value: unknown) => update((d) => setNodepoolValue(d, index, key, value));
   const setLock = (path: string, locked: boolean) => update((d) => setLocked(d, path, locked));
-  const replicas = pool.replicas;
   const hardware = hardwareOf(entries);
   const configsLocked = isLocked(draft, configsPath);
-  const ratioPath = nodepoolPath(index, "ratio");
-  const ratioProblems = problems(ratioPath);
 
   return (
     <NodepoolFrame index={index} draft={draft} canRemove={canRemove} onRemove={() => update((d) => removeNodepool(d, index))}>
       <div className="space-y-6 p-4">
         <NodeTypeField index={index} draft={draft} update={update} problems={problems} />
-        <ValueField
-          path={replicasPath}
-          label="Replicas"
-          locked={isLocked(draft, replicasPath)}
-          onLockedChange={(locked) => setLock(replicasPath, locked)}
-          notEnforced={notEnforced(replicasPath)}
-          empty={replicas === undefined || replicas === ""}
-          problems={problems(replicasPath, { deeper: true })}
-          className="max-w-[17rem]"
-        >
-          {({ inputId, describedBy, invalid }) => (
-            <input
-              id={inputId}
-              aria-describedby={describedBy}
-              aria-invalid={invalid}
-              className={cn(inputCls, "w-28 font-mono tabular")}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="Not set"
-              value={replicas === undefined ? "" : String(replicas)}
-              onChange={(e) => {
-                const text = e.target.value.trim();
-                const value = text === "" ? undefined : /^\d+$/.test(text) ? Number(text) : text;
-                // Under a ratio the nodepools move together: this one's replicas set the others'
-                if (draft.ratio.length > 0) update((d) => setSizedReplicas(d, index, value));
-                else setValue("replicas", value);
-              }}
-            />
-          )}
-        </ValueField>
-
-        {draft.ratio.length > 0 && (
-          <div id={fieldId(ratioPath)} className="scroll-mt-28 space-y-1.5" data-testid={`nodepool-${index}-ratio`}>
-            <label htmlFor={`${fieldId(ratioPath)}-input`} className="block text-sm font-medium">
-              Ratio
-            </label>
-            <input
-              id={`${fieldId(ratioPath)}-input`}
-              aria-invalid={ratioProblems.length > 0}
-              aria-describedby={`${fieldId(ratioPath)}-hint`}
-              className={cn(inputCls, "w-28 font-mono tabular")}
-              inputMode="numeric"
-              autoComplete="off"
-              value={draft.ratio[index] ?? ""}
-              onChange={(e) => update((d) => setPoolRatio(d, index, e.target.value))}
-            />
-            <p id={`${fieldId(ratioPath)}-hint`} className="text-xs text-muted-foreground">
-              This nodepool&apos;s part: change any nodepool&apos;s replicas and the others follow at{" "}
-              <span className="font-mono">{ratioLabel(draft)}</span>. A cluster starts at these replicas and can resize
-              them together.
-            </p>
-            {ratioProblems.length > 0 && (
-              <ul role="alert" className="space-y-0.5 text-xs text-destructive">
-                {ratioProblems.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
         {rule ? (
           <ValueField
             path={configsPath}

@@ -64,9 +64,9 @@ type Mode = "split" | "off" | "unlabelled" | "no-hub";
 const SPLIT: NodeType = {
   name: HP,
   zones: [
-    { zone: "az1", infra_env: HP, confirmed: true, agents: { total: 3, free: 2, bound: 1 } },
-    { zone: "az2", infra_env: HP, confirmed: true, agents: { total: 2, free: 1, bound: 1 } },
-    { zone: "az3", infra_env: HP, confirmed: true, agents: { total: 1, free: 1, bound: 0 } },
+    { zone: "az1", infra_env: HP, confirmed: true, agents: { total: 3, free: 2, bound: 1 }, spares: 2 },
+    { zone: "az2", infra_env: HP, confirmed: true, agents: { total: 2, free: 1, bound: 1 }, spares: 1 },
+    { zone: "az3", infra_env: HP, confirmed: true, agents: { total: 1, free: 1, bound: 0 }, spares: 1 },
   ],
   source: "hub",
   zone_label: true,
@@ -147,26 +147,35 @@ const row = (page: Page, zone: string) => page.getByTestId(`nodepool-0-zone-${HP
 const sent = (previews: CreateClusterRequest[]) => (previews.at(-1)?.variables.nodepools as Record<string, unknown>[])[0];
 
 test.describe("A node type split by its Agents' zone labels", () => {
-  test("on, with the hub: a row per zone with its NodePool and Agents; the request and the file carry each zone", async ({ page }) => {
+  test("on, with the hub: a row per zone with its spares and dot, its NodePool and Agents behind the disclosure; the request and the file carry each zone", async ({ page }) => {
     const { form, previews } = await openCreate(page, "split");
     await form.nodeType(0).click();
     await expect(form.option(new RegExp(`^${HP}`))).toContainText("zones by Agent label · az1 · az2 · az3");
     await form.option(new RegExp(`^${HP}`)).click();
 
-    const note = page.getByTestId("nodepool-0-zone-split");
-    await expect(note).toContainText(`In 3 zones by Agent label (az1, az2, az3): one NodePool each on InfraEnv ${HP}`);
-    await expect(page.getByTestId("nodepool-0-unzoned")).toHaveText(`1 Agent of ${HP} carries no zone label: no NodePool takes it.`);
-    await expect(page.getByTestId("nodepool-0-herzi")).toContainText("herzi does not accept a zone");
-    await expect(row(page, "az1")).toContainText(`${HP} → NodePool ${HP}-az1`);
-    await expect(page.getByTestId(`nodepool-0-zone-${HP}-az1-agents`)).toHaveText("3 Agents in az1 · 2 free · 1 bound");
-    await expect(page.getByTestId(`nodepool-0-zone-${HP}-az2-agents-short`)).toContainText("2 needed, 1 free");
+    const note = page.getByTestId("nodepool-0-herzi");
+    await expect(note).toHaveText(`herzi orders no server for ${HP} while a NodePool selects one of its zones.`);
+    await expect(page.getByTestId("nodepool-0-supply")).toHaveText("from its free Agents only");
+    await expect(page.getByTestId(`nodepool-0-zone-${HP}-az1-spares`)).toHaveText("2 spares");
+    const fill = (zone: string) => page.getByTestId(`nodepool-0-zone-${HP}-${zone}-fill`);
+    await expect(fill("az1")).toHaveAttribute("data-fill", "spares");
+    await expect(fill("az2")).toHaveAttribute("data-fill", "short");
+    await expect(fill("az2")).toHaveAccessibleName(
+      `az2: short of servers. az2 has 1 spare (free Agents kept for repairs) for its 2: herzi orders no server for an InfraEnv split by its Agents' zones, so its free Agents are all it has.`
+    );
     await row(page, "az2").getByRole("spinbutton").fill("1");
-    await expect(page.getByTestId(`nodepool-0-zone-${HP}-az2-agents-short`)).toHaveCount(0);
+    await expect(fill("az2")).toHaveAttribute("data-fill", "spares");
     await row(page, "az3").getByRole("spinbutton").fill("0");
+    await expect(fill("az3")).toHaveAttribute("data-fill", "covered");
     await page.getByLabel("Nodepool 1 name suffix").fill("gpu");
-    await expect(row(page, "az3")).toContainText(`${HP} → NodePool ${HP}-az3-gpu`);
+    await page.getByTestId("nodepool-0-nodepools-toggle").click();
+    await expect(page.getByTestId(`nodepool-0-nodepool-${HP}-az3`)).toContainText(
+      `${HP}-az3-gpu on InfraEnv ${HP}, taking its Agents labelled ${ZONE}=az3; its Nodes labelled zone az3`
+    );
+    await expect(page.getByTestId(`nodepool-0-zone-${HP}-az1-agents`)).toHaveText("3 Agents in az1 · 2 free · 1 bound");
+    await expect(page.getByTestId("nodepool-0-unzoned")).toHaveText(`1 Agent of ${HP} carries no zone label: no NodePool takes it.`);
     await expect(page.getByTestId("nodepool-0-name-preview")).toContainText(`${HP}-az1-gpu, ${HP}-az2-gpu, ${HP}-az3-gpu`);
-    await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("3 nodes in 3 NodePools");
+    await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("3 nodes in 3 zones");
     if (SCREENSHOTS) {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.getByTestId("nodepool-0-zones").scrollIntoViewIfNeeded();

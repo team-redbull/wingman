@@ -207,7 +207,7 @@ OWNED = """apiVersion: wingman.io/v1
 kind: ClusterSpec
 metadata:
   name: agent-owned
-  description: "One team's clusters: its owner number and the first nodepool's size are fixed"
+  description: "One team's clusters: its owner number is fixed (its older replicas lock is not)"
   version: "1.0.0"
 spec:
   day1:
@@ -237,12 +237,9 @@ async def test_an_import_mr_shows_a_locked_value_as_the_file_has_it_and_the_flav
         "agent-owned", await picks(context, LARK), spec_version="1.0.0", user=support.ALICE
     )
     description = result.opened[0].merge_request.description
-    assert "Once linked: 2 locked values differ, 0 add-ons missing." in description
+    assert "Once linked: 1 locked value differs, 0 add-ons missing." in description
     assert "- `owner.anaf`: the file has '56', the flavor locks '99'" in description
-    assert (
-        "- `nodepool[0].replicas` (nodepool `prod-lark-site1-dell-r660-site1-128c-1024gb-5tb`): "
-        "the file has 3, the flavor locks 4"
-    ) in description
+    assert "replicas" not in description, "a flavor sets no replicas (ADR-0040, 2026-12-03)"
 
 
 async def test_each_imported_cluster_follows_the_flavor_once_its_own_mr_merges(

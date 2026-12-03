@@ -360,7 +360,7 @@ OWNED = """apiVersion: wingman.io/v1
 kind: ClusterSpec
 metadata:
   name: agent-owned
-  description: "One team's clusters: its owner number and the first nodepool's size are fixed"
+  description: "One team's clusters: its owner number is fixed (its older replicas lock is not)"
   version: "1.0.0"
   labels:
     platform: agent
@@ -381,7 +381,7 @@ spec:
 """
 
 
-async def test_scalar_locks_are_set_in_place_and_roll_nothing(
+async def test_scalar_locks_are_set_in_place_never_replicas_and_roll_nothing(
     context: Day1Context, support: Any, gitlab: InMemoryGitLab
 ) -> None:
     await support.push(
@@ -390,9 +390,10 @@ async def test_scalar_locks_are_set_in_place_and_roll_nothing(
     context.repos[RepoKey.SPECS].forget_files()
     before = await link(context, support, gitlab, LARK, "agent-owned")
     plan = await context.sync.preview(LARK, hardware={})
+    # The flavor's file still locks replicas to 4: a flavor sets none (ADR-0040, 2026-12-03)
     assert plan.content == header("agent-owned") + before.replace(
         '  anaf: "56"\n', '  anaf: "99"\n'
-    ).replace("  replicas: 3\n", "  replicas: 4\n")
+    )
     assert (plan.removals, plan.rebooting, plan.problems) == ((), (), ())
     result = await context.sync.sync(
         LARK,
@@ -404,7 +405,7 @@ async def test_scalar_locks_are_set_in_place_and_roll_nothing(
     )
     description = result.provision.merge_request.description
     assert "- `owner.anaf`: '56' → '99'" in description
-    assert f"- `nodepool[0].replicas` (nodepool `{LARK_POOLS[0]}`): 3 → 4" in description
+    assert "replicas" not in description
     assert "rolls nodes" not in description
 
 

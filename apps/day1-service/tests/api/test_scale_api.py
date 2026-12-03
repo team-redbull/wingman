@@ -111,7 +111,7 @@ async def on(
 
 
 async def follow(client: httpx.AsyncClient, support: Any, gitlab: InMemoryGitLab) -> None:
-    """Lark follows agent-sized, which locks its first NodePool's replicas at 3."""
+    """Lark follows agent-sized, whose file (from before 3.75.0) locks its first replicas at 3."""
     specs = await support.project_id(gitlab, support.SPECS)
     await support.push(
         gitlab, support.SPECS, branch="main", file="specs/agent-sized.yaml", content=SIZED
@@ -476,30 +476,25 @@ async def test_a_name_two_entries_render_is_refused_before_anything_is_sent(
     assert scale.started == []
 
 
-async def test_a_locked_nodepool_moves_only_to_its_locked_value(
+async def test_no_nodepool_is_held_by_its_flavors_older_replicas_lock(
     on: httpx.AsyncClient,
     auth: Auth,
     support: Any,
     gitlab: InMemoryGitLab,
     scale: FakeScaleWorkflow,
 ) -> None:
+    """A flavor sets no replicas (ADR-0062's 2026-12-03 amendment): every NodePool scales."""
     await follow(on, support, gitlab)
     alice = auth(support.ALICE)
     options = (await on.get(f"{BASE}/scale", headers=alice)).json()
     assert options["flavor"] == "agent-sized"
     assert [(p["locked_by"], p["locked_replicas"]) for p in options["nodepools"]] == [
-        ("agent-sized", 3),
         (None, None),
-    ]
+        (None, None),
+    ], "kept in the answer, always null"
     moved = await on.post(f"{BASE}/scale", json={"replicas": 4, "nodepool": SMALL}, headers=alice)
-    assert (moved.status_code, moved.json()["code"]) == (422, "VALIDATION_ERROR")
-    assert moved.json()["details"]["problems"] == [
-        f"{SMALL}: its replicas are locked by flavor agent-sized at 3; change the flavor, or "
-        "restore it to 3"
-    ]
-    assert scale.started == []
-    restore = await on.post(f"{BASE}/scale", json={"replicas": 3, "nodepool": SMALL}, headers=alice)
-    assert restore.status_code == 202, restore.text
+    assert moved.status_code == 202, moved.text
+    assert scale.started == [ScaleRequest(MCE, LARK, 4, nodepool=SMALL)]
 
 
 async def test_a_lost_answer_is_an_ambiguous_write_and_is_logged(

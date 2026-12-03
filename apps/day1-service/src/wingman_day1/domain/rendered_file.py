@@ -118,7 +118,7 @@ def render_new_file(
 ) -> str:
     """A new cluster file from ``inputs`` (already ``check_inputs``-safe), after every check.
 
-    ``problems`` are the caller's own (a flavor's locks and sizing); then the
+    ``problems`` are the caller's own (a flavor's locks); then the
     owners, the image mirrors, the machine configs for the chart's
     ``cluster_name``, the tuning profiles and the newer nodepool inputs. The
     network config is expanded, the deployment's excluded Agent labels added

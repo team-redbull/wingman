@@ -78,11 +78,11 @@ async def test_the_fake_fleets_runs_plan_from_the_day1_files(context: Day1Contex
     fleet = settings(day1_scale_nodepools=True, day1_fake_fleet=True)
     fake = scale_workflow(fleet, metrics=metrics(), clock=lambda: now[0], closers=[])
     assert isinstance(fake, FakeScaleWorkflow)
-    service = scale_service(fleet, fake, context.clusters, context.specs)
+    service = scale_service(fleet, fake, context.clusters)
     assert service is not None
-    assert scale_service(settings(), fake, context.clusters, context.specs) is None
+    assert scale_service(settings(), fake, context.clusters) is None
     turned_off = settings(day1_scale_nodepools=False, day1_fake_fleet=True)
-    assert scale_service(turned_off, fake, context.clusters, context.specs) is None
+    assert scale_service(turned_off, fake, context.clusters) is None
     admin = User(username="alice", role=Role.ADMIN)
     await service.start(LARK, ScaleTarget(4, nodepool=STORAGE), user=admin)
     assert (fake.started[0].mce_cluster, fake.started[0].cluster) == (LARK.mce, LARK.name)

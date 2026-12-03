@@ -38,7 +38,7 @@ export interface RolloutCluster {
   /** The MR for the version: open (`merge_request_open`) or closed (`declined`). */
   merge_request: MergeRequestLink | null;
   reasons: string[];
-  /** Drifted locked replicas its MR leaves out: restored with update-nodepool on its Nodes tab (ADR-0062). */
+  /** @deprecated Always empty since 3.75.0: a flavor sets no replicas (ADR-0062's 2026-12-03 amendment). */
   held_replicas?: HeldReplicas[];
 }
 

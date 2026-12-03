@@ -53,6 +53,8 @@ export interface NodeTypeZone {
   confirmed: boolean;
   /** Of a `zone_label` node type: the InfraEnv's Agents that carry this zone (since 3.74.0). */
   agents?: AgentCount | null;
+  /** The zone's free Agents on the MCE, kept for repairs; `null`: not read (no hub, or its Agents could not be listed). Since 3.75.0. */
+  spares?: number | null;
 }
 
 /** `GET /api/day1/mces/{mce}/node-types`: a node type (`r760-mtl`), InfraEnvs that differ only by zone. */
@@ -97,4 +99,36 @@ export interface FleetNodeType {
   mces: string[];
   /** Seen on an MCE's hub; `false` when only the day1 repo's cluster files name it. */
   confirmed: boolean;
+}
+
+/** Available servers (in no MCE, nothing the add-server workflow refuses for safety): ready to install, or needing a fix first. */
+export interface ServerCount {
+  /** A pool draw could pick it now: `HEALTHY` and reachable. */
+  ready: number;
+  /** Its health is not `HEALTHY`, or its BMC is unreachable: a pool draw skips it. */
+  needs_fix: number;
+}
+
+/** One node type at one site, from server-scan's servers named `ocp-<flavor>-<size>-<site>-<serial>`. */
+export interface NodeTypeServers extends ServerCount {
+  node_type: string;
+  site: string;
+  /** Every server of it at the site, whatever its state: where the node type exists. */
+  total: number;
+  /** The available ones server-scan places in a zone (none until server-scan records zones). */
+  zones: (ServerCount & { zone: string })[];
+  /** The available ones in no zone: any zone may take them. */
+  any_zone: ServerCount;
+}
+
+/** `GET /api/day1/node-types/servers[?site=]`: server-scan's servers by node type and site, or why they are unknown (ADR-0072, 2026-12-03). */
+export interface ServerSupply {
+  /** The site asked for; `null`: every site. */
+  site: string | null;
+  /** server-scan answered; `false`: every count is unknown, never zero. */
+  read: boolean;
+  detail: string | null;
+  /** server-scan records a zone on some server; `false`: every count is a site's ("any zone"). */
+  zones_known: boolean;
+  node_types: NodeTypeServers[];
 }

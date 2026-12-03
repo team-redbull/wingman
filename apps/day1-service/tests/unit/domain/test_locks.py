@@ -14,6 +14,7 @@ from wingman_day1.domain.locks import (
     EVERY,
     LOCKABLE,
     MISSING,
+    REPLICAS_LOCK,
     InputPath,
     InvalidPathError,
     Lock,
@@ -333,11 +334,8 @@ def test_locked_values_are_put_back_where_a_request_left_them_out() -> None:
     assert problems == []
     assert inputs == {
         "platform": "kubevirt",
-        "nodepools": [
-            {"infra_env": "pool-a", "configs": CONFIGS, "replicas": 3},
-            {"infra_env": "pool-b"},
-        ],
-    }
+        "nodepools": [{"infra_env": "pool-a", "configs": CONFIGS}, {"infra_env": "pool-b"}],
+    }, "a flavor's replicas lock is never put back (ADR-0040's 2026-12-03 amendment)"
     assert sent == {"nodepools": [{"infra_env": "pool-a"}, {"infra_env": "pool-b"}]}
 
 
@@ -426,11 +424,19 @@ def test_a_position_cannot_lock_configs_beside_the_rule() -> None:
         "locked_paths: nodepools[0].configs is covered by nodepools[*].configs, which locks "
         "every nodepool's configs; lock one or the other"
     ]
-    # A stored spec that has both enforces the rule, not the position.
-    assert enforced_locks(paths, RULE_VALUES) == (
-        Lock(CONFIGS_RULE, RULE),
-        Lock(InputPath.parse("nodepools[0].replicas"), 2),
-    )
+    # A stored spec that has both enforces the rule, not the position (nor the replicas).
+    assert enforced_locks(paths, RULE_VALUES) == (Lock(CONFIGS_RULE, RULE),)
+
+
+def test_a_replicas_lock_is_saved_as_before_and_never_enforced() -> None:
+    """A flavor sets no replicas (ADR-0040's 2026-12-03 amendment): parsed, never a lock."""
+    assert lock_problems(["nodepools[0].replicas"], VALUES) == []
+    assert lock_problems(["nodepools[3].replicas"], VALUES) == [
+        "locked_paths: nodepools[3].replicas is locked but spec.day1.values sets no value for it"
+    ], "a lock without a value was refused before 3.75.0, and still is"
+    assert enforced_locks(["nodepools[0].replicas"], VALUES) == ()
+    assert REPLICAS_LOCK.matches(InputPath.parse("nodepools[0].replicas"))
+    assert not REPLICAS_LOCK.matches(InputPath.parse("nodepools[0].configs"))
 
 
 def test_a_create_whose_nodepools_break_the_rule_conflicts() -> None:

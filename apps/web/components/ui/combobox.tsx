@@ -47,11 +47,11 @@ function optionMatches(option: ComboboxOption, query: string): boolean {
 
 const isSameOption = (a: ComboboxOption, b: ComboboxOption) => a.value === b.value
 
-/** The open list's panel, shared with `Autocomplete`. */
+/** The open list's panel. */
 export const popupClassName =
   "relative isolate z-50 flex max-h-[min(var(--available-height),24rem)] w-(--anchor-width) min-w-56 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
 
-/** One choice in the open list, shared with `Autocomplete`. */
+/** One choice in the open list. */
 export const itemClassName =
   "relative flex w-full cursor-default items-start rounded-md py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
 

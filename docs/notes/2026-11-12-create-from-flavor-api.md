@@ -13,6 +13,14 @@ Three additions to creating a cluster from a flavor, and one rule
 
 ## 1. The nodepool ratio
 
+> **Since 3.75.0 (2026-12-03) the ratio is never read** (ADR-0040's
+> 2026-12-03 amendment): a flavor sets no replicas. `nodepool_ratio` stays
+> in the document so a flavor file that has one loads and saves as before,
+> but a save checks nothing of it (the three problems below are no longer
+> returned), a create is not held to it, and the create form no longer asks
+> for a size: each cluster sets each zone's replicas. The rest of this
+> section is how 3.12 to 3.74 behaved.
+
 A flavor gains `spec.day1.nodepool_ratio`: one whole number per nodepool of
 the flavor, in order. Empty (the default) is no ratio: the flavor behaves as
 before.

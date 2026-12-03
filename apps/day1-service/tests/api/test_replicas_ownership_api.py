@@ -2,10 +2,12 @@
 
 Every write of an existing cluster file keeps each NodePool's replicas as
 main has them: a person's YAML (the raw editor, a review edit) is refused,
-pointing to Scale; a change Wingman writes (a flavor's sync, a rollout's MR)
-leaves them out and lists the NodePools to restore. A new cluster, a new
-nodepool and a removed one are left alone. Scale is on by default wherever the
-orchestrator is (3.53.0); off (no orchestrator, or turned off), nothing changes.
+pointing to Scale. A change Wingman writes (a flavor's sync, a rollout's MR)
+never sets replicas: a flavor sets none, even one whose file still locks them
+(ADR-0062's 2026-12-03 amendment), so nothing is held back for a restore. A
+new cluster, a new nodepool and a removed one are left alone. Scale is on by
+default wherever the orchestrator is (3.53.0); off (no orchestrator, or turned
+off), nothing changes.
 """
 
 from __future__ import annotations
@@ -34,7 +36,6 @@ LARK = "ocp4-prod-lark-site1"
 BASE = f"/api/day1/clusters/{LARK}"
 HOSTED = "sites/site1/mces/ocp4-prod-mce-site1-a/hostedClusters"
 PATH = f"{HOSTED}/{LARK}.yaml"
-SMALL = "prod-lark-site1-dell-r660-site1-128c-1024gb-5tb"
 WEBHOOK = {"X-Gitlab-Token": "test-webhook-secret", "X-Gitlab-Event": "Push Hook"}
 # With the orchestrator, Scale is on unless turned off (DAY1_SCALE_NODEPOOLS=false)
 ORCHESTRATOR = {
@@ -42,6 +43,7 @@ ORCHESTRATOR = {
     "server_scan_url": "http://server-scan.test:8000",
 }
 REFUSED = f"nodepool dell-r660-site1-128c-1024gb-5tb replicas: 3 → 4. {REPLICAS_BY_SCALE}"
+# A flavor saved before 3.75.0 that still locks replicas: parsed, never enforced
 SIZED = """\
 apiVersion: wingman.io/v1
 kind: ClusterSpec
@@ -101,7 +103,7 @@ async def modify(
 
 
 async def follow_sized(client: httpx.AsyncClient, support: Any, gitlab: InMemoryGitLab) -> None:
-    """Lark follows agent-sized at 1.0.0; the flavor is at 1.1.0 and locks five replicas."""
+    """Lark follows agent-sized at 1.0.0; the flavor is at 1.1.0, its file locking five replicas."""
     specs = await support.project_id(gitlab, support.SPECS)
     await support.push(
         gitlab, support.SPECS, branch="main", file="specs/agent-sized.yaml", content=SIZED
@@ -218,18 +220,19 @@ async def test_a_create_sets_the_first_replicas(
 # ── A change Wingman writes ──────────────────────────────────────────────────
 
 
-async def test_off_a_sync_writes_the_flavors_replicas(
+async def test_off_a_flavors_locked_replicas_are_no_drift_and_never_synced(
     client: httpx.AsyncClient, auth: Auth, support: Any, gitlab: InMemoryGitLab
 ) -> None:
     await follow_sized(client, support, gitlab)
-    preview = (
-        await client.post(f"{BASE}/sync/preview", json={}, headers=auth(support.ALICE))
-    ).json()
-    assert [c["file_key"] for c in preview["changes"]] == ["nodepool[0].replicas"]
-    assert preview["held_replicas"] == []
+    alice = auth(support.ALICE)
+    drift = (await client.get(f"{BASE}/drift", headers=alice)).json()
+    assert drift["value_drift"] == [], "3 replicas against a file locking 5: not drift"
+    preview = (await client.post(f"{BASE}/sync/preview", json={}, headers=alice)).json()
+    assert (preview["changes"], preview["held_replicas"]) == ([], [])
+    assert "replicas" not in preview["diff"]
 
 
-async def test_on_a_sync_leaves_replicas_out_of_its_mr_and_lists_them_to_restore(
+async def test_on_a_sync_sets_no_replicas_and_holds_none_back(
     on: httpx.AsyncClient, auth: Auth, support: Any, gitlab: InMemoryGitLab
 ) -> None:
     await follow_sized(on, support, gitlab)
@@ -237,8 +240,7 @@ async def test_on_a_sync_leaves_replicas_out_of_its_mr_and_lists_them_to_restore
     response = await on.post(f"{BASE}/sync/preview", json={}, headers=alice)
     assert response.status_code == 200, response.text
     preview = response.json()
-    held = [{"index": 0, "name": SMALL, "replicas": 3, "flavor_replicas": 5}]
-    assert (preview["changes"], preview["held_replicas"]) == ([], held)
+    assert (preview["changes"], preview["held_replicas"]) == ([], [])
     assert (preview["problems"], preview["can_sync"]) == ([], True)  # the header still moves
     assert "replicas" not in preview["diff"]
     synced = await on.post(
@@ -248,26 +250,23 @@ async def test_on_a_sync_leaves_replicas_out_of_its_mr_and_lists_them_to_restore
     )
     assert synced.status_code == 201, synced.text
     mr = synced.json()
-    assert mr["held_replicas"] == held
+    assert mr["held_replicas"] == []
     pid = await support.project_id(gitlab, support.DAY1)
     content = gitlab.snapshot(pid, mr["source_branch"])[PATH]
     assert "replicas: 3" in content and "replicas: 5" not in content
     assert '# specVersion: "1.1.0"' in content
-    assert "Not in this MR: NodePool replicas" in mr["description"]
-    assert f"`{SMALL}` replicas 3 → 5" in mr["description"]
+    assert "NodePool replicas" not in mr["description"]
+    assert "update-nodepool" not in mr["description"]
 
 
-async def test_on_a_rollout_mr_leaves_replicas_out_and_its_item_lists_them(
+async def test_on_a_rollout_mr_sets_no_replicas_and_its_item_holds_none(
     on: httpx.AsyncClient, scaling: FastAPI, auth: Auth, support: Any, gitlab: InMemoryGitLab
 ) -> None:
     await follow_sized(on, support, gitlab)
     started = await on.post("/api/day1/specs/agent-sized/rollout", headers=auth(support.ALICE))
     assert started.status_code == 202, started.text
     (item,) = [c for c in started.json()["clusters"] if c["name"] == LARK]
-    assert item["state"] == "pending"
-    assert item["held_replicas"] == [
-        {"index": 0, "name": SMALL, "replicas": 3, "flavor_replicas": 5}
-    ]
+    assert (item["state"], item["held_replicas"]) == ("pending", [])
     context: Day1Context = scaling.state.day1
     await context.rollouts.wait()
     pid = await support.project_id(gitlab, support.DAY1)
@@ -275,4 +274,4 @@ async def test_on_a_rollout_mr_leaves_replicas_out_and_its_item_lists_them(
     (mr,) = [m for m in opened if m.source_branch.endswith(LARK)]
     content = gitlab.snapshot(pid, mr.source_branch)[PATH]
     assert "replicas: 3" in content and "replicas: 5" not in content
-    assert "Not in this MR: NodePool replicas" in mr.description
+    assert "NodePool replicas" not in mr.description

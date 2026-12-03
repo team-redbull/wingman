@@ -76,6 +76,8 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["fleet.nodeTypes", day1Keys.fleet.nodeTypes("mce-prod-1"), ["mce-node-types", "mce-prod-1"]],
   ["fleet.zones", day1Keys.fleet.zones("mce-prod-1"), ["mce-zones", "mce-prod-1"]],
   ["fleet.fleetNodeTypes", day1Keys.fleet.fleetNodeTypes, ["fleet-node-types"]],
+  ["fleet.serverSupply site1", day1Keys.fleet.serverSupply("site1"), ["node-type-servers", "site1"]],
+  ["fleet.serverSupply (every site)", day1Keys.fleet.serverSupply(undefined), ["node-type-servers", "all"]],
   ["fleet.openshiftVersions", day1Keys.fleet.openshiftVersions("mce-prod-1"), ["mce-openshift-versions", "mce-prod-1"]],
   ["fleet.openshiftVersions (no MCE)", day1Keys.fleet.openshiftVersions(undefined), ["mce-openshift-versions", undefined]],
   ["fleet.machineConfigs", day1Keys.fleet.machineConfigs, ["machine-configs"]],

@@ -1,8 +1,9 @@
 /**
  * Creating a cluster from a flavor (docs/notes/2026-11-12-create-from-flavor-api.md,
  * ADR-0040): the name day1 suggests and the person's override, the
- * one-letter sequence, a flavor's nodepool ratio sized by one number, and
- * the node type picker with live status off. Every API is mocked.
+ * one-letter sequence, an old flavor's replicas and ratio as a starting
+ * number only (ADR-0040's 2026-12-03 amendment), and the node type picker
+ * with live status off. Every API is mocked.
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
@@ -58,10 +59,12 @@ function flavor(name: string, day1: Partial<SpecEntry["spec"]["day1"]>): SpecEnt
 
 const RCS = flavor("rcs", {});
 /** Three zones that grow together at 1:2:1. */
+/** Three nodepools from before 3.75.0: a ratio 1:2:1, a preset 4 on the second, its replicas locked (never enforced since). */
 const ZONES = flavor("zones", {
   structure: { nodepools: [{}, {}, {}] },
-  values: { nodepools: [{ configs: STATIC }, { configs: STATIC }, { configs: STATIC }] },
+  values: { nodepools: [{ configs: STATIC }, { configs: STATIC, replicas: 4 }, { configs: STATIC }] },
   nodepool_ratio: [1, 2, 1],
+  locked_paths: ["nodepools[1].replicas"],
 });
 
 const MCES: Mce[] = [
@@ -182,49 +185,31 @@ test.describe("Create from a flavor: the suggested name", () => {
   });
 });
 
-test.describe("Create from a flavor: the nodepool ratio", () => {
-  test("one size sets every sized nodepool's replicas, and they are sent", async ({ page }) => {
+test.describe("Create from a flavor: an old flavor's replicas", () => {
+  test("a ratio and preset replicas from before 3.75.0 are only where each nodepool starts: no size, every one editable", async ({ page }) => {
     const calls = await setup(page);
     const form = new ClusterNewPage(page);
     await form.goto();
     await form.chooseSpec("zones");
     await form.place({ site: "site1", env: "prod", version: "4.16.27" });
     await expect(form.placementPickName).toHaveText("ocp4-prod-mce-site1-a");
-    await expect(form.nameInput).toHaveValue("ocp4-prod-zones-site1-a");
+    await expect(page.getByTestId("nodepool-size")).toHaveCount(0);
 
-    const sizing = page.getByTestId("nodepool-size");
-    await expect(sizing).toContainText("zones sizes its first 3 nodepools 1:2:1");
-    await expect(page.getByTestId("nodepool-size-replicas")).toHaveText("Replicas 1 · 2 · 1 = 4 nodes");
-
-    const size = page.getByTestId("nodepool-size-input");
-    await size.fill("2");
-    await expect(page.getByTestId("nodepool-size-replicas")).toHaveText("Replicas 2 · 4 · 2 = 8 nodes");
-    // Each sized nodepool shows its replicas read-only, with where they come from
-    await expect(page.getByTestId("nodepool-1-replicas-sized")).toHaveText("4ratio 2 × size 2");
-
-    await size.fill("");
-    await expect(page.getByTestId("nodepool-size-replicas")).toHaveText("Enter a whole number of at least 1");
-    await size.fill("3");
+    const replicas = (i: number) => page.locator(`[data-field-path="nodepools[${i}].replicas"]`).getByRole("textbox");
+    await expect(replicas(1)).toHaveValue("4");
+    await expect(replicas(1)).toBeEditable();
+    await replicas(1).fill("5");
 
     await fillOwners(form);
     for (const [i, zone] of ["zone-a", "zone-b", "zone-c"].entries()) await form.pickNodeType(i, zone);
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     const pools = calls.previews[0].variables.nodepools as { infra_env: string; replicas: unknown }[];
-    expect(pools.map((p) => [p.infra_env, p.replicas])).toEqual([
-      ["zone-a", 3],
-      ["zone-b", 6],
-      ["zone-c", 3],
+    expect(pools.map((p) => [p.infra_env, Number(p.replicas)])).toEqual([
+      ["zone-a", 2],
+      ["zone-b", 5],
+      ["zone-c", 2],
     ]);
-  });
-
-  test("a flavor without a ratio has no size, and its replicas stay editable", async ({ page }) => {
-    await setup(page);
-    const form = new ClusterNewPage(page);
-    await form.goto();
-    await form.chooseSpec("rcs");
-    await expect(page.getByTestId("nodepool-size")).toHaveCount(0);
-    await expect(page.locator('[data-field-path="nodepools[0].replicas"]').getByRole("textbox")).toBeEditable();
   });
 });
 

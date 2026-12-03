@@ -8,6 +8,12 @@
  * rule), ADR-0061 (tuning profiles, `tuning-model.ts`) and ADR-0063 (image
  * mirrors, `lib/image-mirrors.ts`). Day1 is the authority: these checks only answer sooner.
  *
+ * A flavor names its nodepools' node type, never their replicas (ADR-0040's
+ * 2026-12-03 amendment): how big a cluster is is each cluster's, per zone at
+ * create. A flavor saved before 3.75.0 may still carry them (a preset, a lock,
+ * the `nodepool_ratio`); the draft leaves them out (`legacyReplicas` says what
+ * there was), so the next save drops them.
+ *
  * Every value lives in `spec.day1.values` (presets and locked values alike);
  * a path in `locked_paths` makes its value fixed. The draft keeps `values`
  * as loaded and changes only what the person edits, so keys the editor does
@@ -41,10 +47,13 @@ export const PLATFORM = "platform";
 /** The one rule: every nodepool has exactly these configs (ADR-0029). */
 export const CONFIGS_RULE = "nodepools[*].configs";
 
-export type NodepoolKey = "replicas" | "configs" | "node_labels" | "scale_down_policy";
-const NODEPOOL_LOCKABLE: readonly NodepoolKey[] = ["replicas", "configs", "node_labels", "scale_down_policy"];
+export type NodepoolKey = "configs" | "node_labels" | "scale_down_policy";
+const NODEPOOL_LOCKABLE: readonly NodepoolKey[] = ["configs", "node_labels", "scale_down_policy"];
 const TOP_LOCKABLE: readonly string[] = [...OWNERS.map((o) => o.path), PLATFORM, ...MIRROR_INPUTS];
-const POSITIONAL = /^nodepools\[(0|[1-9]\d{0,2})\]\.(replicas|configs|node_labels|scale_down_policy)$/;
+const POSITIONAL = /^nodepools\[(0|[1-9]\d{0,2})\]\.(configs|node_labels|scale_down_policy)$/;
+/** A nodepool's replicas: each cluster's, set per zone at create; never a flavor's preset or lock. */
+const REPLICAS = "replicas";
+const REPLICAS_LOCK = /^nodepools\[\d+\]\.replicas$/;
 const POSITIONAL_CONFIGS = /^nodepools\[(0|[1-9]\d{0,2})\]\.configs$/;
 
 /** The inputs day1 sets for each cluster at create: never preset or locked here. */
@@ -73,8 +82,6 @@ export interface FlavorDraft {
   addons: SpecAddon[];
   /** One stable key per nodepool, for the page only (never saved). */
   keys: number[];
-  /** `spec.day1.nodepool_ratio` as typed, one per nodepool; empty: no ratio (ADR-0040). */
-  ratio: string[];
 }
 
 export type ConfigsMode = "each" | "rule";
@@ -96,18 +103,35 @@ export function newDraft(defaults: ConfigEntry[]): FlavorDraft {
     structure: { nodepools: [{}] },
     addons: [],
     keys: [0],
-    ratio: [],
   };
+}
+
+/** `values` and `locked` without a nodepool's replicas or a lock on them: what a flavor no longer sets. */
+function withoutReplicas(values: Values, locked: readonly string[]): { values: Values; locked: string[] } {
+  const kept = locked.filter((path) => !REPLICAS_LOCK.test(path));
+  if (!Array.isArray(values.nodepools)) return { values, locked: kept };
+  const pools = values.nodepools.map((pool) => {
+    if (!isMapping(pool) || !(REPLICAS in pool)) return pool;
+    const rest = { ...pool };
+    delete rest[REPLICAS];
+    return rest;
+  });
+  return { values: normalizePools({ ...values, nodepools: pools }, pools.length), locked: kept };
 }
 
 /**
  * A loaded flavor as a draft. Owners stored as numbers become their digits
  * (day1 refuses a number, §4); a values list longer than the structure's
- * gets placeholders, so every nodepool the flavor sets shows.
+ * gets placeholders, so every nodepool the flavor sets shows. Its replicas
+ * are left out (a flavor no longer sets them), unless `asStored` (the saved
+ * side of the review's diff).
  */
-export function draftFromSpec(spec: ClusterSpec): FlavorDraft {
+export function draftFromSpec(spec: ClusterSpec, { asStored = false }: { asStored?: boolean } = {}): FlavorDraft {
   const day1 = spec.spec.day1;
-  const values = clone(day1.values ?? {});
+  const loaded = clone(day1.values ?? {});
+  const locks = day1.locked_paths ?? [];
+  const kept = asStored ? { values: loaded, locked: [...locks] } : withoutReplicas(loaded, locks);
+  const values = kept.values;
   for (const { path } of OWNERS) {
     if (typeof values[path] === "number") values[path] = String(values[path]);
   }
@@ -122,89 +146,47 @@ export function draftFromSpec(spec: ClusterSpec): FlavorDraft {
     version: spec.metadata.version,
     description: spec.metadata.description ?? "",
     values,
-    locked: [...(day1.locked_paths ?? [])],
+    locked: kept.locked,
     structure,
     addons: clone(spec.spec.day2.addons ?? []),
     keys: Array.from({ length: Array.isArray(structure.nodepools) ? structure.nodepools.length : 0 }, (_, i) => i),
-    ratio: (day1.nodepool_ratio ?? []).map(String),
   };
 }
 
-// ── The nodepool ratio (ADR-0040) ───────────────────────────────────────────
-
-const RATIO_HINT = "A whole number from 1 to 100";
-
-/**
- * Turn the ratio on (every nodepool at 1) or off. On, the first nodepool's
- * replicas, if set, become the size every nodepool follows.
- */
-export function setRatioOn(draft: FlavorDraft, on: boolean): FlavorDraft {
-  if (!on) return { ...draft, ratio: [] };
-  const next = { ...draft, ratio: Array.from({ length: nodepoolCount(draft) }, () => "1") };
-  const first = nodepoolValues(draft, 0).replicas;
-  return isWholeNumber(first) && Number(first) >= 1 ? withRatioSize(next, Number(first)) : next;
+/** What a flavor saved before 3.75.0 still sets of its nodepools' size; a save drops all of it. */
+export interface LegacyReplicas {
+  /** Each nodepool's preset replicas, by position (`null`: none); empty when no nodepool sets any. */
+  presets: (number | string | null)[];
+  /** The positions whose replicas are locked. */
+  locked: number[];
+  /** `nodepool_ratio`; empty: none. */
+  ratio: number[];
 }
 
-/** One nodepool's part of the ratio; the replicas follow it at the size they had. */
-export function setPoolRatio(draft: FlavorDraft, index: number, value: string): FlavorDraft {
-  const size = ratioSize(draft);
-  const next = { ...draft, ratio: draft.ratio.map((r, i) => (i === index ? value : r)) };
-  return size !== null ? withRatioSize(next, size) : next;
+/** The replicas a loaded flavor still sets (a preset, a lock, a ratio); `null` when none, or no flavor. */
+export function legacyReplicas(spec: ClusterSpec | null | undefined): LegacyReplicas | null {
+  if (!spec) return null;
+  const day1 = spec.spec.day1;
+  const presets = poolList(day1.values ?? {}).map((pool) => {
+    const value = pool[REPLICAS];
+    return typeof value === "number" || typeof value === "string" ? value : null;
+  });
+  const locked = (day1.locked_paths ?? []).filter((path) => REPLICAS_LOCK.test(path)).map((path) => Number(/\d+/.exec(path)?.[0]));
+  const ratio = day1.nodepool_ratio ?? [];
+  const set = presets.some((value) => value !== null) ? presets : [];
+  return set.length > 0 || locked.length > 0 || ratio.length > 0 ? { presets: set, locked, ratio } : null;
 }
 
-/** The ratio's parts as numbers; `null` while one is not a whole number from 1 to 100. */
-function ratioParts(draft: FlavorDraft): number[] | null {
-  const parts = draft.ratio.map((r) => (/^\d+$/.test(r.trim()) ? Number(r) : NaN));
-  return parts.length > 0 && parts.every((n) => n >= 1 && n <= 100) ? parts : null;
-}
-
-/**
- * The size the nodepools' replicas are at: the first nodepool with replicas,
- * divided by its part. `null` with no ratio, no replicas, or replicas that
- * are not a whole multiple of their part.
- */
-export function ratioSize(draft: FlavorDraft): number | null {
-  const parts = ratioParts(draft);
-  if (!parts) return null;
-  for (let i = 0; i < parts.length; i++) {
-    const replicas = nodepoolValues(draft, i).replicas;
-    if (replicas === undefined || replicas === "") continue;
-    if (!isWholeNumber(replicas)) return null;
-    const size = Number(replicas) / parts[i];
-    return Number.isInteger(size) && size >= 1 ? size : null;
-  }
-  return null;
-}
-
-/** Every sized nodepool's replicas at its part times `size`. */
-function withRatioSize(draft: FlavorDraft, size: number): FlavorDraft {
-  const parts = ratioParts(draft);
-  if (!parts) return draft;
-  return parts.reduce((d, part, i) => setNodepoolValue(d, i, "replicas", part * size), draft);
-}
-
-/**
- * One nodepool's replicas under a ratio: the others follow (ADR-0040). At
- * 1:2:1, 3 on the first gives 3 · 6 · 3, and 4 on the second 2 · 4 · 2.
- * Cleared, every sized nodepool is cleared. A number that is not a whole
- * multiple of this nodepool's part stays as typed, for the check to flag.
- */
-export function setSizedReplicas(draft: FlavorDraft, index: number, value: number | string | undefined): FlavorDraft {
-  const parts = ratioParts(draft);
-  if (!parts || index >= parts.length) return setNodepoolValue(draft, index, "replicas", value);
-  if (value === undefined) return parts.reduce((d, _, i) => setNodepoolValue(d, i, "replicas", undefined), draft);
-  const size = typeof value === "number" ? value / parts[index] : NaN;
-  if (Number.isInteger(size) && size >= 1) return withRatioSize(draft, size);
-  return setNodepoolValue(draft, index, "replicas", value);
-}
-
-/** `1:2:1`; a part that is not a number yet shows as `?`. */
-export function ratioLabel(draft: FlavorDraft): string {
-  return draft.ratio.map((r) => (/^\d+$/.test(r.trim()) ? String(Number(r)) : "?")).join(":");
-}
-
-function ratioValue(text: string): number | string {
-  return /^\d+$/.test(text.trim()) ? Number(text) : text;
+/** `nodepool 1 at 3, locked; nodepool 2 at 6; ratio 1:2`: what `legacy` sets, in a few words. */
+export function legacyReplicasText(legacy: LegacyReplicas): string {
+  const count = Math.max(legacy.presets.length, ...legacy.locked.map((i) => i + 1), 0);
+  const pools = Array.from({ length: count }, (_, i) => {
+    const value = legacy.presets[i] ?? null;
+    const locked = legacy.locked.includes(i) ? ", locked" : "";
+    return value !== null ? `nodepool ${i + 1} at ${value}${locked}` : locked ? `nodepool ${i + 1} locked` : null;
+  }).filter((part): part is string => part !== null);
+  const ratio = legacy.ratio.length > 0 ? [`ratio ${legacy.ratio.join(":")}`] : [];
+  return [...pools, ...ratio].join("; ");
 }
 
 export function nodepoolCount(draft: FlavorDraft): number {
@@ -354,11 +336,6 @@ export function addNodepool(
   };
   const configs = configsMode(draft) === "rule" ? withHardware(ruleEntries(draft), hardware) : defaults.map(cleanEntry);
   if (configs.length > 0) next = setNodepoolValue(next, index, "configs", configs);
-  if (draft.ratio.length > 0) {
-    const size = ratioSize(draft);
-    next = { ...next, ratio: [...draft.ratio, "1"] };
-    if (size !== null) next = withRatioSize(next, size);
-  }
   return next;
 }
 
@@ -383,7 +360,6 @@ export function removeNodepool(draft: FlavorDraft, index: number): FlavorDraft {
     locked,
     structure: { ...draft.structure, nodepools: placeholders.filter((_, i) => i !== index) },
     keys: draft.keys.filter((_, i) => i !== index),
-    ratio: draft.ratio.length > 0 && count > 0 ? draft.ratio.filter((_, i) => i !== index) : [],
   };
 }
 
@@ -412,10 +388,14 @@ export function otherTopInputs(schema: TemplateField[], values: Values): OtherIn
   return [...fromSchema, ...release, ...extra];
 }
 
-/** A nodepool's inputs besides its node type, replicas, configs, node labels, scale-down policy and tuning; its InfraEnv only when preset (ADR-0072). */
+/**
+ * A nodepool's inputs besides its node type, configs, node labels,
+ * scale-down policy and tuning; its InfraEnv only when preset (ADR-0072).
+ * Never its replicas: each cluster's (ADR-0040's 2026-12-03 amendment).
+ */
 export function otherPoolInputs(schema: TemplateField[], pool: Values): OtherInput[] {
   const fields = schema.find((f) => f.name === "nodepools")?.fields ?? [];
-  const lockable = new Set<string>([...NODEPOOL_LOCKABLE, TUNING, "node_type"]);
+  const lockable = new Set<string>([...NODEPOOL_LOCKABLE, TUNING, "node_type", REPLICAS]);
   const fromSchema = fields
     .filter((f) => !lockable.has(f.name) && (f.name !== "infra_env" || pool.infra_env !== undefined))
     .map((f) => ({ name: f.name, type: f.type, example: f.example, unread: false }));
@@ -439,9 +419,12 @@ function typeOf(value: unknown): TemplateField["type"] {
 /**
  * The document a save sends. An edit starts from the loaded document
  * (`specDocument`: legacy `variables` and labels kept, the read's extras
- * dropped); the name of a loaded flavor never changes.
+ * dropped); the name of a loaded flavor never changes. It sets no replicas:
+ * no nodepool's, no lock on them and no `nodepool_ratio` (ADR-0040's
+ * 2026-12-03 amendment), unless `asStored` (the saved side of the review's
+ * diff, from `draftFromSpec(spec, { asStored: true })`).
  */
-export function buildDocument(draft: FlavorDraft, loaded: ClusterSpec | null): ClusterSpec {
+export function buildDocument(draft: FlavorDraft, loaded: ClusterSpec | null, { asStored = false }: { asStored?: boolean } = {}): ClusterSpec {
   const base: ClusterSpec = loaded
     ? specDocument(loaded)
     : {
@@ -450,9 +433,10 @@ export function buildDocument(draft: FlavorDraft, loaded: ClusterSpec | null): C
         metadata: { name: "", description: "", version: "", labels: {} },
         spec: { day1: { variables: [], structure: {}, locked_paths: [], template: "", values: {} }, day2: { addons: [] } },
       };
-  // The draft's ratio replaces the stored one; off, the document has none
+  // A flavor no longer sets replicas: the next save drops a stored ratio, a preset and a lock
   const day1 = { ...base.spec.day1 };
-  delete day1.nodepool_ratio;
+  if (!asStored) delete day1.nodepool_ratio;
+  const kept = asStored ? { values: draft.values, locked: draft.locked } : withoutReplicas(draft.values, draft.locked);
   return {
     ...base,
     metadata: {
@@ -465,11 +449,9 @@ export function buildDocument(draft: FlavorDraft, loaded: ClusterSpec | null): C
       day1: {
         ...day1,
         structure: draft.structure,
-        locked_paths: draft.locked,
+        locked_paths: kept.locked,
         template: "",
-        values: draft.values,
-        // Numbers as day1 reads them; a part not typed as one is sent as typed, and day1 says why
-        ...(draft.ratio.length > 0 ? { nodepool_ratio: draft.ratio.map(ratioValue) as number[] } : {}),
+        values: kept.values,
       },
       day2: { addons: draft.addons },
     },
@@ -501,7 +483,6 @@ export interface Issue {
  * of the field it belongs to. Config entries are checked by the config list
  * editor where they are shown; they are counted here, at their list's path.
  */
-// eslint-disable-next-line complexity -- size baseline (ADR-0056)
 export function draftIssues(
   draft: FlavorDraft,
   catalog: MachineConfigs | undefined,
@@ -524,21 +505,6 @@ export function draftIssues(
   const rule = configsMode(draft) === "rule";
   for (let i = 0; i < nodepoolCount(draft); i++) {
     const pool = nodepoolValues(draft, i);
-    const replicas = nodepoolPath(i, "replicas");
-    if (pool.replicas === undefined || pool.replicas === "") {
-      if (isLocked(draft, replicas)) add(replicas, LOCK_NEEDS_VALUE);
-    } else if (!isWholeNumber(pool.replicas)) add(replicas, "A whole number, like 3");
-
-    if (draft.ratio.length > 0) {
-      const part = (draft.ratio[i] ?? "").trim();
-      if (!/^\d+$/.test(part) || Number(part) < 1 || Number(part) > 100) add(nodepoolPath(i, "ratio"), RATIO_HINT);
-      if (isLocked(draft, replicas)) add(replicas, "The ratio sizes this nodepool: make its replicas a preset, not locked");
-      const parts = ratioParts(draft);
-      if (parts && isWholeNumber(pool.replicas) && Number(pool.replicas) % parts[i] !== 0) {
-        add(replicas, `A multiple of ${parts[i]}, this nodepool's part of ${ratioLabel(draft)}`);
-      }
-    }
-
     const configs = nodepoolPath(i, "configs");
     const entries = asEntries(pool.configs);
     if (rule) {
@@ -562,11 +528,6 @@ export function draftIssues(
     );
   }
   return issues;
-}
-
-function isWholeNumber(value: unknown): boolean {
-  if (typeof value === "number") return Number.isInteger(value) && value >= 0;
-  return typeof value === "string" && /^\d+$/.test(value);
 }
 
 // ── What every cluster gets (the review's summary) ──────────────────────────

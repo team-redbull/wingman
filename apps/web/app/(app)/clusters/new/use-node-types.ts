@@ -1,7 +1,7 @@
 /**
  * The create form's node types (ADR-0072): the MCE's, read from day1 (its
  * hub's, or with live status off the day1 repo's, ADR-0072's 2026-12-02
- * amendment), its zones, and the rules that size each nodepool's zones. The
+ * amendment), its zones, and server-scan's servers at its site. The
  * MCE is the one placement picked on the last render, since placement asks
  * for the servers the nodepools' zones need: the picked MCE has every zone the
  * last needs named, so the needs only grow with a new pick and settle.
@@ -12,8 +12,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { nodepoolTypes, withTyped } from "@/lib/node-type-choices";
-import type { MceZones, NodeType } from "@/types";
-import type { FlavorLocks } from "./flavor-form";
+import type { MceZones, NodeType, ServerSupply } from "@/types";
 
 /** A day1 read of the MCE; `null` from a day1 that does not answer it (before 3.73, live status off). */
 function useMceRead<T>(key: readonly unknown[], read: () => Promise<T>, enabled: boolean) {
@@ -53,19 +52,19 @@ export function useNodeTypes(mce: string, enabled: boolean, form: Record<string,
   return { data, zones: zones.data, isLoading: types.isLoading || zones.isLoading, error: types.error ?? zones.error };
 }
 
-export interface ZoneRules {
-  /** The flavor locks the nodepool's replicas: every zone has them, and they are sent. */
-  locked: (index: number) => boolean;
-  /** Every zone has the nodepool's replicas (a ratio or a lock). */
-  fixed: (index: number) => boolean;
-  /** Why every zone has the nodepool's replicas; `null` when each zone is set apart. */
-  why: (index: number) => string | null;
-}
-
-/** How each nodepool's zones are sized: a ratio sizes every zone of a sized nodepool, a lock fixes them. */
-export function zoneRules(ratio: readonly number[], size: number | null, locks: FlavorLocks): ZoneRules {
-  const locked = (i: number) => locks.values.has(`nodepools[${i}].replicas`);
-  const why = (i: number) =>
-    i < ratio.length ? `ratio ${ratio[i]} × size ${size ?? "?"}` : locked(i) ? "locked by the flavor" : null;
-  return { locked, why, fixed: (i: number) => why(i) !== null };
+/**
+ * server-scan's servers by node type at the MCE's site (ADR-0072's 2026-12-03
+ * amendment): what herzi could install, per zone once server-scan records
+ * zones. `undefined` until read; a failed read is `null` (the rows say
+ * server-scan is unknown, never "none").
+ */
+export function useServerSupply(site: string, enabled: boolean): ServerSupply | null | undefined {
+  const read = useQuery<ServerSupply>({
+    queryKey: day1Keys.fleet.serverSupply(site),
+    queryFn: () => day1Api.fleet.serverSupply(site),
+    enabled: enabled && Boolean(site),
+    staleTime: 30_000,
+    retry: false,
+  });
+  return read.isError ? null : read.data;
 }

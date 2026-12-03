@@ -4,7 +4,7 @@
  * the parts a viewer collapsed on a flavor, remembered in their browser.
  */
 
-import { hardwareOf, nodepoolCount, nodepoolValues, poolConfigs, ratioLabel, type FlavorDraft } from "./model";
+import { hardwareOf, nodepoolCount, nodepoolValues, poolConfigs, type FlavorDraft } from "./model";
 
 export const SECTIONS = [
   { id: "basics", title: "Basics", description: "What the flavor is, and the owner, platform and image mirrors of its clusters." },
@@ -54,39 +54,29 @@ export function basicsSummary(draft: FlavorDraft): string {
   ].join(" · ");
 }
 
-const replicasOf = (draft: FlavorDraft, index: number): number | null => {
-  const replicas = nodepoolValues(draft, index).replicas;
-  if (typeof replicas === "number") return replicas;
-  return typeof replicas === "string" && /^\d+$/.test(replicas.trim()) ? Number(replicas) : null;
-};
-
-/** Nodepools in one line: how many, their replicas together, and the ratio they grow by. */
-export function nodepoolsSummary(draft: FlavorDraft): string {
-  const count = nodepoolCount(draft);
-  if (count === 0) return "No nodepools: each cluster adds its own";
-  const replicas = Array.from({ length: count }, (_, i) => replicasOf(draft, i));
-  const set = replicas.filter((r): r is number => r !== null);
-  const parts = [plural(count, "nodepool")];
-  if (set.length > 0) parts.push(plural(set.reduce((sum, r) => sum + r, 0), "replica"));
-  if (set.length < count) parts.push(set.length === 0 ? "replicas not set" : `${count - set.length} not set`);
-  if (draft.ratio.length > 0) parts.push(`ratio ${ratioLabel(draft)}`);
-  return parts.join(" · ");
-}
-
 const preset = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
 /**
+ * Nodepools in one line: how many, and the node types they preset, once each.
+ * No replicas: each cluster sets them per zone (ADR-0040's 2026-12-03 amendment).
+ */
+export function nodepoolsSummary(draft: FlavorDraft): string {
+  const count = nodepoolCount(draft);
+  if (count === 0) return "No nodepools: each cluster adds its own";
+  const types = Array.from({ length: count }, (_, i) => preset(nodepoolValues(draft, i).node_type)).filter(Boolean);
+  return [plural(count, "nodepool"), ...new Set(types)].join(" · ");
+}
+
+/**
  * One nodepool in one line: its node type (ADR-0072), else the InfraEnv or the
- * network hardware it is preset to, its replicas, its machine configs.
+ * network hardware it is preset to, and its machine configs.
  */
 export function nodepoolSummary(draft: FlavorDraft, index: number): string {
   const pool = nodepoolValues(draft, index);
   const entries = poolConfigs(draft, index);
   const source = preset(pool.node_type) || preset(pool.infra_env) || hardwareOf(entries);
-  const replicas = replicasOf(draft, index);
   return [
     ...(source ? [source] : []),
-    replicas === null ? "replicas not set" : plural(replicas, "replica"),
     entries.length === 0 ? "no machine configs" : plural(entries.length, "machine config"),
   ].join(" · ");
 }

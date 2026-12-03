@@ -94,12 +94,16 @@ export function isConfigsPath(path: string): boolean {
 
 // ── Locks (§6, §9) ────────────────────────────────────────────────────────────
 
-/** What day1 lets a flavor lock (§6); anything else it lists in `warnings` and does not enforce. */
+/**
+ * What day1 enforces of a flavor's locks (§6). A lock on a nodepool's replicas is
+ * never one since 3.75.0: a flavor sets no replicas, and an old one's are only
+ * where each zone starts (ADR-0040's 2026-12-03 amendment).
+ */
 const LOCKABLE = [
   /^owner_(merkaz|anaf|mador)$/,
   /^platform$/,
   /^(image_content_sources|disable_idms_merge)$/,
-  /^nodepools\[(0|[1-9][0-9]{0,2})\]\.(replicas|configs|node_labels|scale_down_policy)$/,
+  /^nodepools\[(0|[1-9][0-9]{0,2})\]\.(configs|node_labels|scale_down_policy)$/,
 ];
 
 export interface FlavorLocks {
@@ -448,41 +452,4 @@ export function placeProblems(lines: string[], fields: ReadonlySet<string>): Pla
     (placed.byField[field] ??= []).push(line);
   }
   return placed;
-}
-
-// ── The nodepool ratio (ADR-0040) ─────────────────────────────────────────────
-
-/**
- * The ratio day1 enforces on create: the flavor's `nodepool_ratio`, unless it
- * breaks the save rules (then it is a warning and day1 does not enforce it).
- */
-export function sizingRatio(spec: SpecEntry | null): number[] {
-  const ratio = spec?.spec.day1.nodepool_ratio ?? [];
-  if (ratio.length === 0) return [];
-  return (spec?.warnings ?? []).some((w) => w.startsWith("nodepool_ratio")) ? [] : ratio;
-}
-
-/** `nodepools[1].replicas` → 1 when the ratio sizes that nodepool; else `null`. */
-export function sizedIndex(path: string, ratio: number[]): number | null {
-  const match = /^nodepools\[(\d+)\]\.replicas$/.exec(path);
-  const index = match ? Number(match[1]) : -1;
-  return index >= 0 && index < ratio.length ? index : null;
-}
-
-/** The size the form starts at: the flavor's preset replicas, when they follow the ratio; else 1. */
-export function startingSize(values: FormValues, ratio: number[]): number {
-  const pools = Array.isArray(values[NODEPOOLS]) ? values[NODEPOOLS] : [];
-  const replicas = ratio.map((_, i) => Number(isMap(pools[i]) ? (pools[i] as FieldValueMap).replicas : NaN));
-  const size = replicas[0] / ratio[0];
-  return Number.isInteger(size) && size >= 1 && replicas.every((r, i) => r === ratio[i] * size) ? size : 1;
-}
-
-/** `values` with each sized nodepool's replicas set to its ratio times `size`. */
-export function withSize(values: FormValues, ratio: number[], size: number): FormValues {
-  const pools = values[NODEPOOLS];
-  if (!Array.isArray(pools)) return values;
-  return {
-    ...values,
-    [NODEPOOLS]: pools.map((pool, i) => (i < ratio.length && isMap(pool) ? { ...(pool as FieldValueMap), replicas: ratio[i] * size } : pool)),
-  };
 }

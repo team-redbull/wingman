@@ -418,33 +418,18 @@ test.describe("The flavor's rollout", () => {
     await expect(page.getByRole("button", { name: "Reconcile now" })).toHaveCount(0);
   });
 
-  test("a cluster whose MR leaves locked replicas out says which, and links its Nodes tab to restore them", async ({ page }) => {
-    const pool = "prod-held-site1-dell-r760-site1";
+  test("a cluster's MR holds no replicas back: a flavor sets none (3.75.0), so nothing to restore", async ({ page }) => {
+    // As an older day1 answered when its flavor locked replicas: the row says nothing of them
     const held = mockRolloutCluster("ocp4-prod-held-site1", "pending", {
-      held_replicas: [{ index: 1, name: pool, replicas: 3, flavor_replicas: 2 }],
+      held_replicas: [{ index: 1, name: "prod-held-site1-dell-r760-site1", replicas: 3, flavor_replicas: 2 }],
     });
     await openFlavor(page, { rollout: mockRollout({ spec_name: FLAVOR, version: "1.1.0", clusters: [held] }) });
     await clustersTab(page);
 
-    const row = page.getByTestId("rollout-cluster-ocp4-prod-held-site1").getByTestId("held-replicas");
-    await expect(row).toContainText(`Not in its merge request, restored with update-nodepool: ${pool} 3 → 2.`);
-    await expect(row.getByRole("link", { name: "Restore on its Nodes tab" })).toHaveAttribute(
-      "href",
-      "/clusters/ocp4-prod-held-site1?site=site1&mce=ocp4-prod-mce-site1-a&tab=nodes"
-    );
-  });
-
-  test("a viewer reads which replicas are left out, with no link to a Nodes tab they do not have", async ({ page }) => {
-    const pool = "prod-held-site1-dell-r760-site1";
-    const held = mockRolloutCluster("ocp4-prod-held-site1", "pending", {
-      held_replicas: [{ index: 1, name: pool, replicas: 3, flavor_replicas: 2 }],
-    });
-    await openFlavor(page, { rollout: mockRollout({ spec_name: FLAVOR, version: "1.1.0", clusters: [held] }), asViewer: true });
-    await clustersTab(page);
-
-    const row = page.getByTestId("rollout-cluster-ocp4-prod-held-site1").getByTestId("held-replicas");
-    await expect(row).toContainText(`Not in its merge request, restored with update-nodepool: ${pool} 3 → 2.`);
-    await expect(row.getByRole("link")).toHaveCount(0);
+    const row = page.getByTestId("rollout-cluster-ocp4-prod-held-site1");
+    await expect(row).toBeVisible();
+    await expect(row.getByTestId("held-replicas")).toHaveCount(0);
+    await expect(row.getByRole("link", { name: /Restore/ })).toHaveCount(0);
   });
 
   test("with no cluster following the flavor it says so, and offers nothing to reconcile", async ({ page }) => {

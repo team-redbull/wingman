@@ -36,7 +36,7 @@ from wingman_day1.application.provision_mrs import provision_merge_requests
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.tree import read_tree
-from wingman_day1.domain import rendered_file, zone_inputs
+from wingman_day1.domain import rendered_file
 from wingman_day1.domain.changes import ClusterAction, ClusterChange, ProvisionResult
 from wingman_day1.domain.cluster_delete import delete_confirm_problems, delete_summary
 from wingman_day1.domain.cluster_file import (
@@ -73,7 +73,6 @@ from wingman_day1.domain.names import (
 from wingman_day1.domain.openshift_versions import unhostable_problems
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.placement import Admission, Choice, Decision
-from wingman_day1.domain.sizing import sizing_problems
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.template import build_inputs, check_inputs
 from wingman_day1.domain.tuning_profiles import TuningCatalog, edit_text_problems
@@ -390,10 +389,8 @@ class ClusterService:
         catalog: MachineConfigCatalog,
         tuning: TuningCatalog,
     ) -> str:
-        locks = spec.locks()
+        locks = spec.locks()  # never replicas: a flavor sets none (ADR-0040's 2026-12-03 amendment)
         conflicts = lock_conflicts(variables, locks, flavor=spec.metadata.name)
-        locked = zone_inputs.locked_replicas([(lock.path, lock.value) for lock in locks])
-        conflicts += zone_inputs.lock_conflicts(variables, locked, flavor=spec.metadata.name)
         inputs = build_inputs(
             variables=variables,
             cluster_name=ref.name,
@@ -413,11 +410,7 @@ class ClusterService:
             tuning=tuning,
             owned=self._owned,
             cluster_name=self._naming.for_file(ref.name).cluster_name,
-            problems=[
-                *conflicts,
-                *missing,
-                *sizing_problems(inputs, spec.sizing_ratio(), flavor=spec.metadata.name),
-            ],
+            problems=[*conflicts, *missing],
         )
 
     async def _require_hostable(self, mce: str, content: str) -> None:

@@ -175,7 +175,9 @@ async def test_node_types_group_an_mces_infra_envs_by_zone(
     assert listed.json() == [
         {
             "name": legacy,
-            "zones": [{"zone": None, "infra_env": legacy, "confirmed": True, "agents": None}],
+            "zones": [
+                {"zone": None, "infra_env": legacy, "confirmed": True, "agents": None, "spares": 0}
+            ],
             "source": "hub",
             "zone_label": False,
             "unzoned_agents": None,
@@ -183,8 +185,20 @@ async def test_node_types_group_an_mces_infra_envs_by_zone(
         {
             "name": "r760-mtl",
             "zones": [
-                {"zone": "az1", "infra_env": "r760-mtl-az1", "confirmed": True, "agents": None},
-                {"zone": "az2", "infra_env": "r760-mtl-az2", "confirmed": True, "agents": None},
+                {
+                    "zone": "az1",
+                    "infra_env": "r760-mtl-az1",
+                    "confirmed": True,
+                    "agents": None,
+                    "spares": 0,
+                },
+                {
+                    "zone": "az2",
+                    "infra_env": "r760-mtl-az2",
+                    "confirmed": True,
+                    "agents": None,
+                    "spares": 0,
+                },
             ],
             "source": "hub",
             "zone_label": False,
