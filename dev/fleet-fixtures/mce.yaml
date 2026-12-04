@@ -43,9 +43,11 @@ agent_namespace: inventory
 # free, a worker cordoned, three infra nodes; one healthy Dell, the other in
 # maintenance, and two HP free) and -c (no cluster, 40 free, a worker not
 # ready; it hosts 4.16 and 4.17 only). Before any nodepool names a type the
-# form picks -b; two dell-r650-site1-96c-768gb move the pick to -a (-b is one
-# healthy Dell short), two hp-gen12-site1-64c-512gb keep -b (-a is one short).
-# No fixture cluster uses these two types, so the nodes view is unchanged.
+# form picks -b. Placement asks only that the MCE has the nodepools'
+# InfraEnvs (ADR-0050's 2026-12-04 amendment): the free Agents are spares,
+# shown on each row. r760-mtl's three zones are only on -a, with no spare (herzi
+# installs a new cluster's nodes), so naming r760-mtl moves the pick to -a.
+# No fixture cluster uses these types, so the nodes view is unchanged.
 #
 # `infra_envs`: InfraEnvs named and labelled by the platform's naming
 # convention (2026-11-22): `<flavor>-<mtl|kv<cpu>>-<zone>`, whose agentLabels
