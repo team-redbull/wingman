@@ -191,7 +191,7 @@ async def test_the_pick_its_numbers_and_why(
     assert found[B]["spare"] == {"total": 4, "usable": 4}
     assert found[C]["spare"] is None
     assert found[C]["spare_detail"] == (
-        f"server-scan names no server for {C}, so its spare servers are unknown."
+        f"server-scan names no server for {C}, so its available servers are unknown."
     )
     assert found[B]["pods"] == {
         "free": 450,
@@ -239,7 +239,7 @@ async def test_the_min_free_pods_is_a_setting(
         body = await get_placement(client, auth(support.ALICE), version="4.17.58")
     assert by_mce(body)[C]["eligible"] is True
     assert body["server_scan_error"] == (
-        "server-scan is not configured (SERVER_SCAN_URL), so spare servers are unknown."
+        "server-scan is not configured (SERVER_SCAN_URL), so available servers are unknown."
     )
 
 
@@ -603,7 +603,9 @@ async def test_the_needs_the_form_sends_are_checked_per_type(
         "used": 0,
         "missing": [],
         "status": "pass",
-        "detail": f"{DELL}: 2 nodes; 2 healthy spares here (1 more free, not in server-scan)",
+        "detail": (
+            f"{DELL}: 2 nodes; 2 healthy available servers here (1 more free, not in server-scan)"
+        ),
     }
     assert servers_check(found[B])[0] == "pass"
     assert servers_check(found[C]) == (
@@ -622,9 +624,12 @@ async def test_more_nodes_than_spares_still_leaves_a_pick(
     found = by_mce(body)
     assert servers_check(found[A]) == (
         "pass",
-        f"{DELL}: 3 nodes; 2 healthy spares here (1 more free, not in server-scan).",
+        f"{DELL}: 3 nodes; 2 healthy available servers here (1 more free, not in server-scan).",
     )
-    assert servers_check(found[B]) == ("pass", f"{DELL}: 3 nodes; 2 healthy spares here.")
+    assert servers_check(found[B]) == (
+        "pass",
+        f"{DELL}: 3 nodes; 2 healthy available servers here.",
+    )
     assert body["pick"] in (A, B)
 
 
@@ -641,7 +646,10 @@ async def test_an_infraenv_the_pick_lacks_takes_it_out(
         "fail",
         f"{G12}: 3 nodes; this MCE has no InfraEnv {G12}.",
     )
-    assert servers_check(by_mce(zoned)[A]) == ("pass", f"{G12}: 3 nodes; 0 healthy spares here.")
+    assert servers_check(by_mce(zoned)[A]) == (
+        "pass",
+        f"{G12}: 3 nodes; 0 healthy available servers here.",
+    )
     assert zoned["pick"] == A
 
 
@@ -701,7 +709,12 @@ class NoAgents(FakeHubApi):
     ("hub_type", "status", "words", "picked"),
     [
         (NoInfraEnvs, "unknown", "Its token may not list InfraEnvs", False),
-        (NoAgents, "pass", "1 node; its spares unknown: the MCE's Agents could not be read.", True),
+        (
+            NoAgents,
+            "pass",
+            "1 node; its available servers unknown: the MCE's Agents could not be read.",
+            True,
+        ),
     ],
 )
 async def test_what_the_token_may_not_list(
@@ -749,7 +762,7 @@ async def test_without_server_scan_the_spares_are_counted_as_they_are(
     assert found[A]["server_pools"][0]["health_checked"] is False
     assert servers_check(found[A]) == (
         "pass",
-        f"{DELL}: 6 nodes; 4 spares here, their health not checked (server-scan is not "
+        f"{DELL}: 6 nodes; 4 available servers here, their health not checked (server-scan is not "
         "configured).",
     )
 

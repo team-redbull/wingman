@@ -93,7 +93,7 @@ function serverPool(mce: string, need: PlacementNeed): PlacementServerPool {
     not_in_server_scan: 0,
     missing: free ? [] : [need.infra_env],
     status: free ? "pass" : "fail",
-    detail: free ? `${nodes}; ${free.healthy} healthy spares here` : `${nodes}; this MCE has no InfraEnv ${need.infra_env}`,
+    detail: free ? `${nodes}; ${free.healthy} healthy available servers here` : `${nodes}; this MCE has no InfraEnv ${need.infra_env}`,
   };
 }
 
@@ -181,7 +181,7 @@ function placement(query: URLSearchParams, overrides: Partial<Placement> = {}): 
         server_pools: cPools,
         versions: ["4.17.30", "4.16.27"],
         spare: null,
-        spare_detail: `server-scan names no server for ${C}, so its spare servers are unknown.`,
+        spare_detail: `server-scan names no server for ${C}, so its available servers are unknown.`,
         pods: { ...PODS(40, 250, 1), nodes_excluded: { control_plane: 3, infra: 0, not_ready: 1, unschedulable: 0, tainted: 0 } },
       }),
     ],
@@ -302,7 +302,7 @@ test.describe("MCE placement: Wingman's pick", () => {
     );
     // Whether each candidate has the InfraEnv, and its spares, in its row's reasons
     await expect(form.candidate(B).getByTestId(`placement-server-pool-${DELL}`)).toHaveText(
-      `${DELL}: 2 nodes; 4 healthy spares here`
+      `${DELL}: 2 nodes; 4 healthy available servers here`
     );
     await expect(form.candidate(A).getByTestId(`placement-server-pool-${DELL}`)).toHaveAttribute("data-status", "pass");
 
@@ -325,7 +325,7 @@ test.describe("MCE placement: Wingman's pick", () => {
     await expect(runnerUp.getByTestId("placement-cell-owner")).toContainText("2");
     await expect(runnerUp.getByTestId("placement-cell-clusters")).toContainText("6");
     await expect(runnerUp.getByTestId("placement-cell-spare")).toContainText("1");
-    await expect(runnerUp.getByTestId("placement-cell-spare")).toHaveAttribute("title", "1 usable of 3 spare");
+    await expect(runnerUp.getByTestId("placement-cell-spare")).toHaveAttribute("title", "1 usable of 3 available");
     await expect(runnerUp.getByTestId("placement-cell-pods")).toContainText("140");
     const pick = form.candidate(B).getByTestId("placement-cell-clusters");
     await expect(pick).toHaveAttribute("title", "1 of its 2 clusters in an open merge request.");
@@ -333,7 +333,7 @@ test.describe("MCE placement: Wingman's pick", () => {
     // The reasons open on hover and on keyboard focus, and close on Escape
     await form.candidateState(A).hover();
     await expect(form.tooltip).toContainText("Passes every check · behind the pick: more clusters of this owner");
-    await expect(form.tooltip).toContainText("1 usable of 3 spare servers.");
+    await expect(form.tooltip).toContainText("1 usable of 3 available servers.");
     await expect(form.tooltip).toContainText("Free pods: 750 allocatable less 610 in use, on 3 workers");
     await page.mouse.move(0, 0);
     await expect(form.tooltip).toHaveCount(0);
@@ -413,13 +413,13 @@ test.describe("MCE placement: Wingman's pick", () => {
     await expect(failing.getByTestId(`placement-server-pool-${DELL}`)).toHaveAttribute("data-status", "fail");
     // A number Wingman does not have is a dash; why is its tooltip
     const spare = failing.getByTestId("placement-cell-spare");
-    await expect(spare.getByRole("button", { name: "Spare servers unknown" })).toHaveText("—");
-    await expect(spare.getByRole("button", { name: "Spare servers unknown" })).toHaveAccessibleDescription(
-      `server-scan names no server for ${C}, so its spare servers are unknown.`
+    await expect(spare.getByRole("button", { name: "Available servers unknown" })).toHaveText("—");
+    await expect(spare.getByRole("button", { name: "Available servers unknown" })).toHaveAccessibleDescription(
+      `server-scan names no server for ${C}, so its available servers are unknown.`
     );
     await expect(failing).not.toContainText("server-scan", { useInnerText: true });
     await spare.getByRole("button").hover();
-    await expect(form.tooltip).toHaveText(`server-scan names no server for ${C}, so its spare servers are unknown.`);
+    await expect(form.tooltip).toHaveText(`server-scan names no server for ${C}, so its available servers are unknown.`);
     await page.mouse.move(0, 0);
     await expect(form.candidateRadio(C)).toBeDisabled();
     await failing.click({ force: true });
@@ -729,8 +729,8 @@ test.describe("MCE placement: always", () => {
     // server-scan's error is the spare dashes' tooltip, not a second line
     await expect(page.getByTestId("placement-server-scan")).toHaveCount(0);
     await expect(
-      form.candidate(A).getByTestId("placement-cell-spare").getByRole("button", { name: "Spare servers unknown" })
-    ).toHaveAccessibleDescription("server-scan is not configured, so spare servers are unknown.");
+      form.candidate(A).getByTestId("placement-cell-spare").getByRole("button", { name: "Available servers unknown" })
+    ).toHaveAccessibleDescription("server-scan is not configured, so available servers are unknown.");
 
     // Not checked is its own mark, never a problem: the MCE stays choosable
     const picked = form.candidate(A);
@@ -743,7 +743,7 @@ test.describe("MCE placement: always", () => {
     // From one dash to the next by keyboard, each tooltip opens as its dash takes focus
     await pods.focus();
     await page.keyboard.press("Shift+Tab");
-    await expect(form.tooltip.filter({ hasText: "server-scan is not configured, so spare servers are unknown." })).toBeVisible();
+    await expect(form.tooltip.filter({ hasText: "server-scan is not configured, so available servers are unknown." })).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(pods).toBeFocused();
     // For a moment both are open (the next opens before the last closes): wait for the one

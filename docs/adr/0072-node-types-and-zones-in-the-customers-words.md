@@ -608,3 +608,36 @@ without live status, the flavor editor's picker); the flavor editor's by
 server-scan, what may be typed) and the mocked Playwright
 `flavor-editor.spec.ts` (the picker's options, sites and counts, a typed
 convention node type, a refused off-convention name, an old listed one).
+
+## Amendment (2026-12-04): a zone shows its available servers
+
+The user (2026-12-04), on the create form's zone rows: "I don't like the
+spare explanation". Two shapes were tried in review: a free Agents and a
+server-scan column, then one "Free servers" number adding them. The user's
+final word (2026-12-05): "call it Available Servers and count only free
+Agents in the zone's InfraEnv, herzi's buffer", the dot comparing those alone
+with the zone's nodes. The words "spares" and "kept for repairs" leave the
+zone rows and the placement panel.
+
+1. **Available servers** (`GET /mces/{mce}/node-types`, each zone's `spares`,
+   unchanged in the API): the free Agents in the zone's InfraEnv on the MCE;
+   a dash when the MCE is not read.
+2. **The dot** (`lib/zone-supply.ts` `zoneStatuses`): **green** when they
+   cover the zone's nodes, **red** when not, **grey** when not read. The
+   amber "only its spares would cover it" is gone, and server-scan's servers
+   no longer decide a zone: they stay the footer's line ("server-scan: 7
+   r760-mtl servers at site1, any zone, for herzi to install"). The tooltip:
+   "az1 needs 2: 1 available server in r760-mtl-az1, 1 missing."
+3. **The placement panel says the same words**: each server pool's detail
+   ("r760-mtl-az1: 3 nodes; 2 healthy available servers here"), the rule
+   ("its free Agents are its available servers"), and the ranking column
+   **Available** (server-scan's usable servers in the MCE's inventory, as
+   before). The API's field names (`spares`, `spare`, `spare_detail`,
+   `spare_servers`) are unchanged.
+4. **Not yet: a wallet.** Each customer seeing how many nodes they can
+   install is the user's next step.
+
+Placement's rule is unchanged (ADR-0050's 2026-12-04 amendment). Tests:
+`lib/zone-supply.test.ts`, the day1 placement tests' texts, and the mocked
+Playwright `logical-nodepools.spec.ts`, `zone-label-split.spec.ts`,
+`node-types-from-day1.spec.ts` and `mce-placement.spec.ts`.

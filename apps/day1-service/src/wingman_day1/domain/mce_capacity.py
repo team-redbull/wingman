@@ -16,7 +16,8 @@ free Agents, which it keeps to repair its clusters (the user, 2026-12-03:
 "the nodes that are inside the inventory are for repair"). An MCE without the
 InfraEnv would leave the NodePool waiting for ever, so it is not a candidate.
 
-**Spares**, for information: the MCE's free Agents in those InfraEnvs (the
+**Spares**, for information, said "available servers" (the user, 2026-12-05):
+the MCE's free Agents in those InfraEnvs (the
 Agent provider's rule, as in the nodes view: ``node_pools.why_not_free``),
 each joined to its server in server-scan (``node_pools.ServerFinder``) and
 counted healthy when that server is usable. A free Agent that carries a
@@ -238,7 +239,7 @@ class PoolSupply:
 
     @property
     def detail(self) -> str:
-        """``r760-mtl-az1: 3 nodes; 2 healthy spares here``, or the InfraEnv the MCE lacks."""
+        """``r760-mtl-az1: 3 nodes; 2 healthy available servers here``, or the missing InfraEnv."""
         nodes = f"{self.infra_env}: {self.needed} node{'' if self.needed == 1 else 's'}"
         if self.missing is None:
             return f"{nodes}; the MCE's InfraEnvs could not be read"
@@ -249,7 +250,7 @@ class PoolSupply:
     @property
     def _spares(self) -> str:
         if self.free_agents is None:
-            return "its spares unknown: the MCE's Agents could not be read"
+            return "its available servers unknown: the MCE's Agents could not be read"
         if not self.health_checked:
             text = (
                 f"{self.free_agents} {_spares(self.free_agents)} here, their health not checked "
@@ -365,4 +366,5 @@ def _them(count: int) -> str:
 
 
 def _spares(count: int) -> str:
-    return "spare" if count == 1 else "spares"
+    """The free Agents' words since 2026-12-05 (the user: "call it Available Servers")."""
+    return "available server" if count == 1 else "available servers"

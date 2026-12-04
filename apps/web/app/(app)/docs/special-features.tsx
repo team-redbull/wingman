@@ -205,8 +205,9 @@ maxConcurrentControlPlanes: 1`}
         <FeaturePanel icon={Tag} tint="bg-sky-500/10 text-sky-500" title="NodePool names" where="New Cluster → nodepool fields, a flavor's nodepools, Edit cluster">
           <p>
             A new NodePool is named after the node type and zone it draws from:{" "}
-            <InlineCode>{"<node type>-<zone>"}</InlineCode>, or <InlineCode>{"<node type>-<zone>-<suffix>"}</InlineCode>. That part
-            is fixed; the <strong>Name suffix</strong> beside it is yours, and lets several NodePools draw from one
+            <InlineCode>{"<node type>-<zone>"}</InlineCode>, or <InlineCode>{"<node type>-<zone>-<suffix>"}</InlineCode>; one on an
+            InfraEnv with no zone in its name (<InlineCode>dell-r660-site1-128c-1024gb-5tb</InlineCode>) is named after that
+            InfraEnv. That part is fixed; the <strong>Name suffix</strong> beside it is yours, and lets several NodePools draw from one
             node type in one zone. The form shows the whole
             name as you type. There is no cluster prefix: each cluster&apos;s NodePools sit in its own namespace,{" "}
             <InlineCode>{"hcp-<clusterName>"}</InlineCode>.

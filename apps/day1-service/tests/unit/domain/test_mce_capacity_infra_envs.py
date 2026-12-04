@@ -62,7 +62,7 @@ def test_a_multi_infraenv_pool_shows_the_spares_of_all_its_infraenvs() -> None:
     assert supply == PoolSupply(f"{A} + {B}", 3, free_agents=3, healthy=3)
     assert supply.status is Supply.PRESENT
     assert supply.infra_envs == (A, B)
-    assert supply.detail == f"{A} + {B}: 3 nodes; 3 healthy spares here"
+    assert supply.detail == f"{A} + {B}: 3 nodes; 3 healthy available servers here"
 
 
 def test_a_multi_infraenv_pool_needs_every_infraenv_on_the_mce() -> None:

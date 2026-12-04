@@ -108,7 +108,7 @@ export function placementAnswer(query: URLSearchParams, offered: Record<string, 
     pick,
     why: pick ? (eligible.length === 1 ? `${pick} is the only MCE that passes every check.` : `${pick} comes first by name.`) : null,
     problems,
-    server_scan_error: "server-scan is not configured, so spare servers are unknown.",
+    server_scan_error: "server-scan is not configured, so available servers are unknown.",
     candidates: [...eligible, ...candidates.filter((c) => !c.eligible)],
   };
 }

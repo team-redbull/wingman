@@ -26,15 +26,13 @@ export interface ZoneRowsContext {
 
 const DOT: Record<ZoneFill, string> = {
   covered: "bg-status-ready",
-  spares: "bg-status-warning",
   short: "bg-status-error",
   unknown: "bg-muted-foreground/35",
 };
 const FILL_WORDS: Record<ZoneFill, string> = {
-  covered: "server-scan can fill it",
-  spares: "only its spares would fill it",
-  short: "short of servers",
-  unknown: "not known",
+  covered: "enough available servers",
+  short: "short of available servers",
+  unknown: "not read",
 };
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
@@ -126,8 +124,9 @@ function NodePoolsDisclosure({ index, type, suffix, mceZones }: { index: number;
 /**
  * A logical nodepool's zones (ADR-0072, ADR-0073; the 2026-12-03 amendment):
  * one compact row per zone with its nodes (a stepper, 0 allowed, one at least
- * in all), its spares (the zone's free Agents on the MCE, kept for repairs)
- * and a dot saying whether server-scan can fill it; a footer with the
+ * in all), its available servers (the free Agents in the zone's InfraEnv on
+ * the MCE, herzi's buffer) and a dot saying whether they cover its nodes; a
+ * footer with the
  * nodepool's nodes and server-scan's servers of the node type at the site;
  * the NodePools themselves behind a disclosure.
  */
@@ -141,18 +140,25 @@ export function ZoneRows({ index, pool, type, context, problem }: {
   const counts = zoneCounts(pool, type);
   const total = counts.reduce<number>((sum, c) => sum + (c ?? 0), 0);
   const view = supplyFor(type, context.supply);
-  const statuses = zoneStatuses(type, context.needs.get(type.name) ?? new Map(), view);
+  const statuses = zoneStatuses(type, context.needs.get(type.name) ?? new Map());
   const set = (key: string, value: number) => context.setPool(index, setZoneReplicas(pool, key, Number.isNaN(value) ? "" : value));
   return (
     <div className="max-w-xl space-y-2" role="group" aria-label={`Nodepool ${index + 1}: nodes per zone`} data-testid={`nodepool-${index}-zones`}>
       <div className="w-fit max-w-full overflow-hidden rounded-xl border bg-muted/20">
       <table className="w-full border-separate border-spacing-0 text-sm">
-        <caption className="sr-only">Nodes in each zone, the zone&apos;s spares, and whether server-scan can fill it</caption>
+        <caption className="sr-only">Nodes in each zone, its available servers, and whether they cover it</caption>
         <thead>
           <tr className="text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground [&>th]:px-3 [&>th]:pt-2 [&>th]:pb-1">
             <th scope="col" className="w-16 font-medium">Zone</th>
             <th scope="col" className="font-medium">Nodes</th>
-            <th scope="col" className="w-full font-medium" title="The zone's free Agents on the MCE, kept for repairs">Spares</th>
+            <th
+              scope="col"
+              className="whitespace-nowrap text-right font-medium"
+              title="The free Agents in the zone's InfraEnv on the MCE (herzi's buffer)"
+            >
+              Available servers
+            </th>
+            <th scope="col" className="w-full"><span className="sr-only">Enough</span></th>
           </tr>
         </thead>
         <tbody>
@@ -171,14 +177,12 @@ export function ZoneRows({ index, pool, type, context, problem }: {
                     changed={false}
                   />
                 </td>
+                <td className="text-right font-mono tabular-nums" data-testid={`nodepool-${index}-zone-${key}-available`}>
+                  {zone.spares ?? <span title="Not read: live status is off, or the MCE's Agents could not be listed">—</span>}
+                  <span className="sr-only"> available servers</span>
+                </td>
                 <td>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="min-w-6 text-right font-mono tabular-nums" data-testid={`nodepool-${index}-zone-${key}-spares`}>
-                      {zone.spares ?? <span title="Not read: live status is off, or the MCE's Agents could not be listed">—</span>}
-                      <span className="sr-only"> spares</span>
-                    </span>
-                    <ZoneDot zone={name} status={statuses[j]} testId={`nodepool-${index}-zone-${key}-fill`} />
-                  </span>
+                  <ZoneDot zone={name} status={statuses[j]} testId={`nodepool-${index}-zone-${key}-fill`} />
                 </td>
               </tr>
             );

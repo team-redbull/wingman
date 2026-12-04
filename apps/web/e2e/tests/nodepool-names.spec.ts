@@ -113,7 +113,8 @@ test.describe("A NodePool's name on the create form", () => {
   test("is its InfraEnv, then a suffix; a clash shows before day1 is asked", async ({ page }) => {
     const { form, previews } = await openCreate(page, flavor([{}, {}]));
     await expect(page.locator('[data-field-path="nodepools[0].name_suffix"]')).toContainText("Name suffix");
-    await expect(name(page, 0).getByTestId("nodepool-0-name-preview")).toContainText(`NodePool ${DELL}:`);
+    await expect(name(page, 0).getByTestId("nodepool-0-name-prefix")).toHaveText(`${DELL}-`);
+    await expect(name(page, 0).getByTestId("nodepool-0-name-preview")).toContainText(`NodePool ${DELL}: its InfraEnv, then the suffix.`);
     await expect(name(page, 1).getByTestId("nodepool-1-name-problem")).toHaveText(
       `Nodepool 1 is named ${DELL} already: give one of them another suffix`
     );

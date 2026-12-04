@@ -307,7 +307,8 @@ def test_an_mce_with_every_infraenv_passes_whatever_its_spares() -> None:
     (candidate,) = place(NEEDS, [picture(A, server_pools=none_free)]).candidates
     assert servers(candidate) == (
         Status.PASS,
-        "dell-r650: 6 nodes; 0 healthy spares here; hp-gen11: 2 nodes; 1 healthy spare here.",
+        "dell-r650: 6 nodes; 0 healthy available servers here; "
+        "hp-gen11: 2 nodes; 1 healthy available server here.",
     )
     assert candidate.picked
 
@@ -341,7 +342,10 @@ def test_unread_infraenvs_are_unknown_and_never_picked() -> None:
 @pytest.mark.parametrize(
     ("server_pool", "words"),
     [
-        (supply(DELL, 6, None, None), "its spares unknown: the MCE's Agents could not be read"),
+        (
+            supply(DELL, 6, None, None),
+            "its available servers unknown: the MCE's Agents could not be read",
+        ),
         (supply(DELL, 6, 8, None), "their health unknown without server-scan"),
         (supply(DELL, 6, 8, 4, not_in_server_scan=2), "2 more free, not in server-scan"),
     ],
@@ -364,7 +368,7 @@ def test_without_server_scan_the_spares_are_counted_as_they_are() -> None:
     (candidate,) = place(NEEDS, [picture(A, server_pools=unchecked)]).candidates
     assert servers(candidate) == (
         Status.PASS,
-        "dell-r650: 6 nodes; 1 spare here, their health not checked (server-scan is not "
+        "dell-r650: 6 nodes; 1 available server here, their health not checked (server-scan is not "
         "configured).",
     )
 
