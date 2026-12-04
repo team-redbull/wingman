@@ -41,7 +41,7 @@ Operations of the other dependencies (day1):
 | `kubernetes` | `get_hosted_cluster`, `list_node_pools`, `list_infra_envs`, `list_machines`, `list_machine_sets`, `list_agent_machines`, `list_agents`, `list_nodes`, `list_pods` |
 | `openshift_oauth` | `discover`, `exchange_code`, `get_user` |
 | `day2` | `list_installed_addons`, `list_open_installs`, `install_addons` |
-| `server_scan` | `list_server_rows`, `get_server` |
+| `server_scan` | `list_server_rows`, `get_server`, `list_manager_servers` |
 | `workflows` | `list_runs`, `get_run`, `start_uninstall`, `start_provision`, `upgrade_targets`, `start_upgrade`, `decide_upgrade`, `start_add_server`, `start_update_nodepool` |
 | `segments_manager` | `get_segment` |
 
@@ -121,7 +121,11 @@ start. Time-series legends list only the series with something to show.
   placement and Inventory Management read them from one cache entry, at most
   once per replica per `DAY1_CACHE_TTL_SECONDS` however many pages poll, each
   a `304` from server-scan while nothing changed. `get_server` is the
-  uninstall's fresh check of a server's cluster.
+  uninstall's fresh check of a server's cluster. `list_manager_servers` is
+  one page of a KV cluster's VMs, server-scan's server list filtered by its
+  collector's manager id (two ids per KV cluster, at most ten pages each;
+  ADR-0074), kept per id for the same TTL while a KV cluster's Nodes tab is
+  open.
 - `workflows` `start_uninstall` `ambiguous` means an uninstall start was sent
   and its answer was lost (ADR-0006, ADR-0038). It is never retried: look at
   the node's uninstall run before starting it again. `conflict` is the

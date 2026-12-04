@@ -18,7 +18,7 @@ from wingman_day1.domain.errors import (
     ServerScanDeniedError,
     ServerScanUnavailableError,
 )
-from wingman_day1.domain.servers import ServerDetail, ServerRow
+from wingman_day1.domain.servers import ManagerServers, ServerDetail, ServerRow
 from wingman_day1.integrations.server_scan.infrastructure.adapter import HttpServerInventory
 from wingman_day1.integrations.server_scan.infrastructure.cached import CachedServerInventory
 
@@ -316,6 +316,9 @@ class CountingInventory:
     async def server(self, server_id: str) -> ServerDetail:
         self.server_reads += 1
         return ServerDetail(server_id, "n", None)
+
+    async def managed_by(self, manager_id: str) -> ManagerServers:
+        return ManagerServers(manager_id, ())
 
 
 async def test_the_cache_reads_the_fleet_once_per_ttl_and_one_server_every_time() -> None:

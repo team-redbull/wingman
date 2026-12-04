@@ -1,0 +1,204 @@
+# The KV clusters' VMs for DAY1_FAKE_FLEET=true (development only, ADR-0074).
+#
+# `items` has the shape of server-scan's `GET /api/v1/servers` items (its
+# ServerSummary), and day1 reads it with the same parser as the real answer
+# (wingman_day1.integrations.server_scan.infrastructure.parse.managed_server).
+# The fake server-scan answers `GET /api/v1/servers?manager_id=<id>` from it.
+# Nothing here is real: the ids and names are invented.
+#
+# Each KV cluster runs its own KubeVirt collector, whose VMs carry
+# `manager_id` `mgr_kubevirt_<slug>`, the slug its configured cluster name:
+# - ocp4-prod-kv-site1-az1-a's collector is named like the HostedCluster
+#   (`ocp4-prod-kv-site1-az1-a`, as servers.yaml names its two hypervisors).
+#   Its running VMs carry `vm_host`: server-scan's list does not carry it
+#   yet (only a server's own page does), so this shows the KV node a VM runs
+#   on once it does.
+# - ocp4-prod-kv-site1-az1-b's collector is named by its bare clusterName
+#   (`prod-kv-site1-az1-b`), with no `vm_host`: today's list.
+#
+# Where each VM is, from its `openshift` membership: INSTALLED (a node of a
+# tenant cluster on a Customer MCE of site1; karniol's under its bare
+# clusterName, swift's a cluster the day1 repo does not have),
+# INSTALLED_TO_INVENTORY (a spare in an MCE's inventory) or AVAILABLE
+# (created by create-vm, not installed yet). Names follow the platform's
+# convention, `ocp-<flavor>-kv<cpu>-<site>-<serial>`: kv8, kv16 and kv32.
+#
+# server-scan's fleet rows list these VMs too; the fake leaves them out of
+# servers.yaml, so the Nodes tabs, placement and Inventory Management demos
+# stay as they are.
+
+x-kv-a: &kv-a mgr_kubevirt_ocp4-prod-kv-site1-az1-a
+x-kv-b: &kv-b mgr_kubevirt_prod-kv-site1-az1-b
+x-node-1: &node-1 {cluster_name: ocp4-prod-kv-site1-az1-a, node_name: ocp-dell-r760-site1-64c-512gb-dlfake0901}
+x-node-2: &node-2 {cluster_name: ocp4-prod-kv-site1-az1-a, node_name: ocp-dell-r760-site1-64c-512gb-dlfake0902}
+x-healthy: &healthy
+  overall: HEALTHY
+  memory: HEALTHY
+  storage: HEALTHY
+  raid: UNKNOWN
+  network: HEALTHY
+  connectivity: UNKNOWN
+  power: UNKNOWN
+  gpu: UNKNOWN
+  bmc: UNKNOWN
+  name: HEALTHY
+  profile: UNKNOWN
+  evaluated_at: "2026-12-04T06:00:00Z"
+  active_policy_keys: []
+  reasons: []
+x-warning: &warning {<<: *healthy, overall: WARNING, memory: WARNING}
+x-member: &member
+  lifecycle_state: AVAILABLE
+  cluster_name: null
+  mce_name: null
+  last_reported_at: null
+  reported_by_agent_id: null
+  reported_name: null
+  agent_uid: null
+  previous_reporter: null
+  previous_agent_uid: null
+  claim_changed_at: null
+  contested_with: null
+  contested_name: null
+x-vm: &vm
+  vendor: kubevirt
+  model: KubeVirt VirtualMachine
+  site_id: site1
+  source_provider: KUBEVIRT
+  classification:
+    installation_type: HOSTED_CLUSTER
+    matched_rule_id: null
+    matched_rule_name: null
+    matched_pattern: null
+    matched_field: null
+    classified_at: null
+    classification_version: 0
+  health: *healthy
+  maintenance: {enabled: false, reason: null, created_by: null, created_at: null, updated_at: null, expected_end: null}
+  connectivity: {facts: {fabric_paths_total: 0, fabric_paths_up: 0, fabric_paths_down: 0, fabrics_present: []}}
+  last_seen_at: "2026-12-04T06:00:02Z"
+  stale: false
+  reachable: true
+  unreachable_since: null
+  unreachable_reason: null
+  unreachable_detail: null
+  updated_at: "2026-12-04T06:00:02Z"
+
+items:
+  # ── ocp4-prod-kv-site1-az1-a: 14 VMs ────────────────────────────────────────
+  - <<: *vm
+    id: srv_00000000000000000000000000009a01
+    name: ocp-c200-kv32-site1-a7k2m9qd
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prod-heron-site1, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-1
+  - <<: *vm
+    id: srv_00000000000000000000000000009a02
+    name: ocp-c200-kv32-site1-b3n8x2we
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prod-heron-site1, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-2
+  - <<: *vm
+    id: srv_00000000000000000000000000009a03
+    name: ocp-c200-kv32-site1-c9p4r7tz
+    manager_id: *kv-a
+    health: *warning
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prod-heron-site1, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-1
+  - <<: *vm
+    id: srv_00000000000000000000000000009a04
+    name: ocp-c200-kv32-site1-d2f6h1jk
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prod-heron-site1, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-2
+  - <<: *vm
+    id: srv_00000000000000000000000000009a05
+    name: ocp-c200-kv16-site1-e5g7j3lm
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prod-owl-site1, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-1
+  - <<: *vm
+    id: srv_00000000000000000000000000009a06
+    name: ocp-c200-kv16-site1-f8h2k4np
+    manager_id: *kv-a
+    maintenance: {enabled: true, reason: live migration test, created_by: dev, created_at: "2026-12-03T10:00:00Z", updated_at: "2026-12-03T10:00:00Z", expected_end: null}
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prod-owl-site1, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-2
+  - <<: *vm
+    id: srv_00000000000000000000000000009a07
+    name: ocp-c200-kv16-site1-g1j5m8qr
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prod-owl-site1, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-1
+  - <<: *vm
+    id: srv_00000000000000000000000000009a08
+    name: ocp-c200-kv32-site1-q6s9v4ef
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prod-swift-site1, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-2
+  - <<: *vm
+    id: srv_00000000000000000000000000009a09
+    name: ocp-c200-kv8-site1-h4k7n2st
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prep-eyal-site1, mce_name: ocp4-prep-mce-site1-a}
+    vm_host: *node-2
+  - <<: *vm
+    id: srv_00000000000000000000000000009a10
+    name: ocp-c200-kv8-site1-j7m3p5uv
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: ocp4-prep-eyal-site1, mce_name: ocp4-prep-mce-site1-a}
+    vm_host: *node-1
+  - <<: *vm
+    id: srv_00000000000000000000000000009a11
+    name: ocp-c200-kv16-site1-k2n6q9wx
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED_TO_INVENTORY, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-2
+  - <<: *vm
+    id: srv_00000000000000000000000000009a12
+    name: ocp-c200-kv16-site1-m5p8r3yz
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED_TO_INVENTORY, mce_name: ocp4-prod-mce-site1-a}
+    vm_host: *node-1
+  - <<: *vm
+    id: srv_00000000000000000000000000009a13
+    name: ocp-c200-kv8-site1-n8q2s6ab
+    manager_id: *kv-a
+    openshift: {<<: *member, lifecycle_state: INSTALLED_TO_INVENTORY, mce_name: ocp4-prep-mce-site1-a}
+    vm_host: *node-2
+  # Created and stopped: no node until it runs
+  - <<: *vm
+    id: srv_00000000000000000000000000009a14
+    name: ocp-c200-kv32-site1-p3r7t1cd
+    manager_id: *kv-a
+    openshift: *member
+    vm_host: {cluster_name: ocp4-prod-kv-site1-az1-a, node_name: null}
+
+  # ── ocp4-prod-kv-site1-az1-b: 5 VMs, no vm_host (today's list) ──────────────
+  - <<: *vm
+    id: srv_00000000000000000000000000009b01
+    name: ocp-c200-kv32-site1-r9t3w7gh
+    manager_id: *kv-b
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: prod-karniol-site1, mce_name: ocp4-prod-mce-site1-a}
+  - <<: *vm
+    id: srv_00000000000000000000000000009b02
+    name: ocp-c200-kv32-site1-s2v6x1jk
+    manager_id: *kv-b
+    openshift: {<<: *member, lifecycle_state: INSTALLED, cluster_name: prod-karniol-site1, mce_name: ocp4-prod-mce-site1-a, contested_with: ocp4-prod-hawk-site1, contested_name: ocp-c200-kv32-site1-s2v6x1jk}
+  - <<: *vm
+    id: srv_00000000000000000000000000009b03
+    name: ocp-c200-kv32-site1-t5w9y4lm
+    manager_id: *kv-b
+    stale: true
+    last_seen_at: "2026-12-01T06:00:02Z"
+    openshift: {<<: *member, lifecycle_state: INSTALLED_TO_INVENTORY, mce_name: ocp4-prod-mce-site1-a}
+  - <<: *vm
+    id: srv_00000000000000000000000000009b04
+    name: ocp-c200-kv8-site1-u8x2z7np
+    manager_id: *kv-b
+    openshift: *member
+  - <<: *vm
+    id: srv_00000000000000000000000000009b05
+    name: ocp-c200-kv8-site1-v1y5a3qr
+    manager_id: *kv-b
+    openshift: *member

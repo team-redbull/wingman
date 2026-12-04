@@ -86,6 +86,8 @@ class ServerScanOperation(StrEnum):
     LIST_SERVER_ROWS = "list_server_rows"
     GET_SERVER = "get_server"
     """``GET /api/v1/servers/{id}``, its name and cluster only: the uninstall's fresh check."""
+    LIST_MANAGER_SERVERS = "list_manager_servers"
+    """One page of ``GET /api/v1/servers?manager_id=``: a KV cluster's VMs (ADR-0074)."""
 
 
 class SegmentsManagerOperation(StrEnum):

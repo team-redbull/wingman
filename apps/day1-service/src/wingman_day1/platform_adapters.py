@@ -72,7 +72,7 @@ def fleet_adapters(
     """server-scan and the orchestrator, real or none; or the fake fleet (ADR-0038).
 
     The fake fleet is both fakes and a fake MCE, which then also serves live
-    status and InfraEnvs.
+    status and InfraEnvs; its server-scan also lists the KV clusters' VMs (ADR-0074).
     """
     if settings.day1_fake_fleet:
         from wingman_day1.infrastructure.fakes.fleet import FakeUninstallWorkflow, load_fleet
@@ -80,10 +80,12 @@ def fleet_adapters(
         from wingman_day1.integrations.server_scan.infrastructure.fake import (
             FakeServerInventory,
             default_fleet_file,
+            default_vms_file,
+            load_vms,
         )
 
         rows, runs = load_fleet(default_fleet_file())
-        fake = FakeServerInventory(rows)
+        fake = FakeServerInventory(rows, vms=load_vms(default_vms_file()))
         workflow = FakeUninstallWorkflow(fake, clock=clock, runs=runs)
         naming = HostedClusterNaming(settings.day1_cluster_name_strip_prefix)
         mce = load_fake_mce(default_mce_file(), servers=rows, naming=naming)
