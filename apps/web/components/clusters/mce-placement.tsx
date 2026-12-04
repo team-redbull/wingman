@@ -55,9 +55,8 @@ export function PlacementRule({
           </span>
           <span className="mt-1 block">
             An MCE must host the version, have{" "}
-            {placement ? `at least ${placement.min_free_pods}` : "enough"} free pods on its workers and the InfraEnv of
-            each nodepool&apos;s node type in each zone, and answer Wingman. Its free servers are spares, kept for
-            repairs: a new cluster&apos;s nodes are servers herzi installs.
+            {placement ? `at least ${placement.min_free_pods}` : "enough"} free pods on its workers and the InfraEnv of each
+            nodepool&apos;s node type in each zone, and answer Wingman; its free servers are spares, kept for repairs.
           </span>
           <span className="mt-1 block">
             Among those: fewest clusters of this owner, then fewest clusters, then most usable spare servers. The owner
