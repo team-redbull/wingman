@@ -127,6 +127,7 @@ test.describe("A logical nodepool on the create form", () => {
     await fewer.click();
     await expect(fewer).toBeDisabled();
     await expect(zone(page, AZ[1]).getByRole("spinbutton")).toHaveValue("0");
+    await expect(page.getByTestId("nodepool-0-name-prefix")).toHaveText("r760-mtl-<zone>-");
     await page.getByLabel("Nodepool 1 name suffix").fill("gpu");
     await expect(page.getByTestId("nodepool-0-name-preview")).toContainText(`NodePools ${AZ.map((z) => `${z}-gpu`).join(", ")}`);
     await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("4 nodes in 3 zones");
@@ -194,6 +195,7 @@ test.describe("A logical nodepool on the create form", () => {
       "In one zone on this MCE (az1): one NodePool, its Nodes labelled topology.kubernetes.io/zone=az1."
     );
     await expect(page.getByTestId("nodepool-0-zones")).toHaveCount(0);
+    await expect(page.getByTestId("nodepool-0-name-prefix")).toHaveText("g12-mtl-az1-");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     expect(sent(previews)).toMatchObject({ infra_env: "g12-mtl-az1", replicas: 2 });
