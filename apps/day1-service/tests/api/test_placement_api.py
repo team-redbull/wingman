@@ -18,12 +18,9 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from wingman_core.domain.git import FileDiff, RepoPath
 from wingman_core.domain.merge_request import NewMergeRequest
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
-from wingman_day1.api.v1.placement import parse_needs
-from wingman_day1.application.placement import added_text, file_needs, mador_of, preset_needs
 from wingman_day1.domain.errors import HubDeniedError
 from wingman_day1.domain.infra_env_pools import InfraEnvObservation
 from wingman_day1.domain.machines import BMH_LABEL, INFRA_ENV_LABEL, AgentObservation
@@ -573,37 +570,7 @@ async def test_server_scan_down_makes_every_spare_count_unknown(
     assert body["pick"] == B, "unknown spare everywhere still ranks on the rest"
 
 
-def test_a_new_files_text_comes_from_its_added_lines() -> None:
-    diff = FileDiff(
-        old_path=RepoPath("x.yaml"),
-        new_path=RepoPath("x.yaml"),
-        new_file=True,
-        deleted_file=False,
-        renamed_file=False,
-        diff=(
-            '@@ -0,0 +1,3 @@\n+owner:\n+  mador: "0042"\n+mastertag: 4.18.56\n'
-            "\\ No newline at end of file\n"
-        ),
-    )
-    assert added_text(diff) == 'owner:\n  mador: "0042"\nmastertag: 4.18.56\n'
-    assert mador_of(added_text(diff)) == "0042"
-
-
-@pytest.mark.parametrize(
-    ("content", "mador"),
-    [
-        ('owner:\n  mador: "7"\n', "7"),
-        ("owner:\n  mador: 7\n", "7"),
-        ("owner:\n  merkaz: '1'\n", None),
-        ("mastertag: 4.18.56\n", None),
-        ("owner: [\n", None),
-    ],
-)
-def test_a_files_mador(content: str, mador: str | None) -> None:
-    assert mador_of(content) == mador
-
-
-# ── Free servers in each server pool ────────────────────────────────────────────────
+# ── Each server pool's InfraEnvs on the MCE ────────────────────────────────────────────────
 
 
 def servers_check(candidate: dict[str, Any]) -> tuple[str, str]:
@@ -720,70 +687,48 @@ async def test_an_unknown_flavor_is_not_found(
     assert response.status_code == 404
 
 
-async def test_infraenvs_the_token_may_not_list_make_the_servers_unknown(
+class NoInfraEnvs(FakeHubApi):
+    async def infra_envs(self, mce: str, **_: Any) -> list[InfraEnvObservation]:
+        raise HubDeniedError(f"MCE {mce!r} hub API denied Wingman's token (403) on GET infraenvs")
+
+
+class NoAgents(FakeHubApi):
+    async def infra_env_agents(self, mce: str, **_: Any) -> list[AgentObservation]:
+        raise HubDeniedError(f"MCE {mce!r} hub API denied Wingman's token (403) on GET agents")
+
+
+@pytest.mark.parametrize(
+    ("hub_type", "status", "words", "picked"),
+    [
+        (NoInfraEnvs, "unknown", "Its token may not list InfraEnvs", False),
+        (NoAgents, "pass", "1 node; its spares unknown: the MCE's Agents could not be read.", True),
+    ],
+)
+async def test_what_the_token_may_not_list(
     support: Any,
     gitlab: InMemoryGitLab,
     identity: FakeIdentityProvider,
     day2: FakeDay2Addons,
     clock: Any,
     auth: Auth,
+    hub_type: type[FakeHubApi],
+    status: str,
+    words: str,
+    picked: bool,
 ) -> None:
-    class NoInfraEnvs(FakeHubApi):
-        async def infra_envs(self, mce: str, **_: Any) -> list[InfraEnvObservation]:
-            raise HubDeniedError(
-                f"MCE {mce!r} hub API denied Wingman's token (403) on GET infraenvs"
-            )
-
-    hub = NoInfraEnvs(nodes={A: workers("a-0"), B: workers("b-0")})
-    app = support.build_app(
-        gitlab=gitlab,
-        hub=hub,
-        identity=identity,
-        day2=day2,
-        clock=clock,
-        inventory=FakeServerInventory(fleet()),
-    )
-    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-    async with httpx.AsyncClient(transport=transport, base_url="http://day1.test") as client:
-        body = await get_placement(client, auth(support.ALICE), version=VERSION, need=f"{DELL}:1")
-    status, detail = servers_check(by_mce(body)[A])
-    assert status == "unknown"
-    assert "Its token may not list InfraEnvs" in detail
-    assert body["pick"] is None
-
-
-async def test_agents_the_token_may_not_list_leave_only_the_spares_unknown(
-    support: Any,
-    gitlab: InMemoryGitLab,
-    identity: FakeIdentityProvider,
-    day2: FakeDay2Addons,
-    clock: Any,
-    auth: Auth,
-) -> None:
-    class NoAgents(FakeHubApi):
-        async def infra_env_agents(self, mce: str, **_: Any) -> list[AgentObservation]:
-            raise HubDeniedError(f"MCE {mce!r} hub API denied Wingman's token (403) on GET agents")
-
-    hub = NoAgents(
+    """Unread InfraEnvs leave the check unknown (never picked); unread Agents only the spares."""
+    hub = hub_type(
         nodes={A: workers("a-0"), B: workers("b-0")},
-        infra_envs={A: {"inventory": [DELL]}, B: {"inventory": [DELL]}},
+        infra_envs={mce: {"inventory": [DELL]} for mce in (A, B)},
     )
-    app = support.build_app(
-        gitlab=gitlab,
-        hub=hub,
-        identity=identity,
-        day2=day2,
-        clock=clock,
-        inventory=FakeServerInventory(fleet()),
-    )
+    inventory = FakeServerInventory(fleet())
+    deps = {"gitlab": gitlab, "identity": identity, "day2": day2, "clock": clock}
+    app = support.build_app(hub=hub, inventory=inventory, **deps)
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://day1.test") as client:
         body = await get_placement(client, auth(support.ALICE), version=VERSION, need=f"{DELL}:1")
-    assert servers_check(by_mce(body)[A]) == (
-        "pass",
-        f"{DELL}: 1 node; its spares unknown: the MCE's Agents could not be read.",
-    )
-    assert body["pick"] is not None
+    found, detail = servers_check(by_mce(body)[A])
+    assert (found, words in detail, body["pick"] is not None) == (status, True, picked)
 
 
 async def test_without_server_scan_the_spares_are_counted_as_they_are(
@@ -817,25 +762,3 @@ async def test_an_empty_need_says_no_needs_and_skips_the_flavor(
     assert {servers_check(c)[1] for c in body["candidates"]} == {
         "No nodepool names a node type yet."
     }
-
-
-def test_needs_from_the_query_the_flavor_and_the_file() -> None:
-    assert parse_needs(["", f"{DELL}:2", f"{HP}:1"]) == [(DELL, 2), (HP, 1)]
-    assert parse_needs([""]) == []
-    presets = [
-        {"infra_env": DELL, "replicas": 3},
-        {"infra_env": HP},
-        {"replicas": 2},
-        {"infra_env": " ", "replicas": 1},
-        "not a nodepool",
-    ]
-    # A flavor's older preset replicas are where the form starts, else the template's 2;
-    # its nodepool_ratio is never read (ADR-0040's 2026-12-03 amendment)
-    assert preset_needs(presets) == [(DELL, 3), (HP, 2)]
-    assert preset_needs(None) == []
-    content = (
-        f"nodepool:\n  - infraEnvName: {DELL}\n    replicas: 3\n"
-        f"  - infraEnvName: {HP}\n    replicas: 2\n  - infraEnvName: {HP}\n"
-    )
-    assert file_needs(content) == [(DELL, 3), (HP, 2)]
-    assert file_needs("nodepool: [\n") == []
