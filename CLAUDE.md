@@ -198,36 +198,40 @@ Then the step no command covers: re-read the docs your change made wrong.
 you finish yours, move this entry to the top of `docs/notes/session-log.md`
 and write yours here.
 
-**2026-12-04 — 3.71.0 to 3.75.1: zones as the platform names them, flavors without replicas, placement by InfraEnv, herzi's claimed label.**
-- **The zone label only on new NodePools** (3.71.0, 3.72.0, ADR-0072's
-  2026-11-28 amendments): each zone's NodePool sets
-  `nodeLabels.topology.kubernetes.io/zone`; the InfraEnv grammar is the
-  convention's exactly (`^[a-z][0-9a-z]*-(mtl|kv[1-9][0-9]*)-az[1-9][0-9]*$`);
-  Sync never relabels an existing NodePool (the user: "the fix will be
-  create new Nodepool"); drift lists them as information.
-- **Node types without live status** (3.73.0): from the day1 repo,
-  `DAY1_DEFAULT_ZONES` (az1..az3) a floor, unconfirmed.
-- **The zone-label split** (3.74.0, ADR-0073, `DAY1_ZONE_LABEL_SPLIT` off):
-  an InfraEnv off the convention split by its Agents' zone labels. **The
-  team keeps an InfraEnv per zone** (2026-12-04): leave it off; its code
-  waits for the user's word to be removed.
-- **A flavor names the node type, never replicas** (3.75.0, ADR-0040's,
-  ADR-0062's, ADR-0072's 2026-12-03 amendments): the picker of the fleet's
-  node types (MCEs' and server-scan's server names); the create form's zone
-  rows (stepper, spares, a dot from server-scan's count, per site until
-  server-scan records zones).
-- **Placement asks for the InfraEnvs, never free Agents** (3.75.1, ADR-0050's
-  2026-12-04 amendment): the user's rule (site, env, version; the
-  inventory's servers are for repair). `server_pools` gain `missing`.
-- **herzi's label is `redbull.io/claimed`** (3.75.1, ADR-0065's 2026-12-04
-  amendment): herzi `main` `668a1ee` ships it and accepts the InfraEnv label
-  plus `redbull.io/claimed DoesNotExist`; a deployment sets
-  `day1.excludedAgentLabels: ["redbull.io/claimed"]` with chart patch 0002
-  and the template lines (`docs/upgrade/3.75.0-to-3.75.1.md`).
+**2026-12-05 — 3.76.0 to 3.78.0: pins in Edit add-on, a KV cluster's VMs, available servers per zone.**
+- **Edit add-on changes OCP-version pins** (3.76.0, ADR-0043's 2026-12-04
+  amendment): add, change and remove pins in the edit's one merge request
+  (`PUT /addons/{team}/{addon}` `ocp_versions`; `application/pin_plans.py`,
+  `application/team_default.py`). Operator channels stay parked.
+- **A KV cluster's VMs** (3.77.0, ADR-0074): `GET /clusters/{name}/kv-vms`
+  (admin) reads server-scan's collector of that KV cluster
+  (`mgr_kubevirt_<slug>`, both name forms) and its Nodes tab says where each
+  VM is. Empty until a KubeVirt collector runs: redbull-platform's
+  `server-scan-collectors` has `collectors.kubevirt.enabled: false`, and on
+  the lab the kubevirt-redfish facade never started (its Secret
+  `kubevirt-redfish-secret` was never created). Each VM's KV node needs
+  server-scan's list to carry `vm_host` (team-redbull/server-scan PR #55,
+  open, the team's to merge).
+- **Available servers** (3.78.0, ADR-0072's 2026-12-04 amendment): the
+  user's word for an InfraEnv's free Agents (herzi's buffer), never
+  "spares": the create form's zone rows show one number, **Available
+  servers**, and the dot compares it with the zone's nodes (server-scan stays
+  the footer); placement says the same; the API's field names are unchanged.
+  Next is the user's "wallet": each customer sees how many nodes they can
+  install. A nodepool on an InfraEnv with no zone shows that InfraEnv before
+  its name suffix (no `<zone>`); zone rows appear only for a convention node
+  type (`r760-mtl`), never for a legacy InfraEnv (`dell-r660-…`).
 
 **Next:**
+- server-scan PR #55 (`vm_host` and `server_type` on `GET /servers` items):
+  the team merges; then the KV node shows with no Wingman change.
+- The KubeVirt collector on the lab (on the user's OK): the facade's Secret,
+  a redbull-platform override turning `collectors.kubevirt` on with a
+  cluster name Wingman knows; the lab's six VMs are stopped.
 - The lab's `day1.excludedAgentLabels: ["redbull.io/claimed"]` (a
   redbull-platform PR, on the user's OK) once its specs template writes it.
+- The KV VMs view still says "spare" for a VM in an MCE's inventory: say
+  "available" there too, on the user's word.
 - Removing the zone-label split, when the user confirms the team's choice.
 - Logical nodepools left for later (ADR-0072): Edit cluster changing a
   logical nodepool's config in every zone at once, Scale per logical
