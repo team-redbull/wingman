@@ -45,6 +45,14 @@ class PinSpec:
     values: Mapping[str, object] = field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class PinChange:
+    """A change of one pin: ``None`` leaves that part as it is; empty values delete the file."""
+
+    target_revision: str | None = None
+    values: Mapping[str, object] | None = None
+
+
 def check_ocp_version(version: object) -> str:
     """``version`` as a pin's folder name, or the refusal of anything but a full version."""
     text = str(version).strip()

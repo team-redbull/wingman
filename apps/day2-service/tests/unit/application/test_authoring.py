@@ -20,14 +20,10 @@ from wingman_core.domain.mr_conventions import (
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
-from wingman_day2.application.authoring import (
-    UNSET,
-    AuthoringResult,
-    NewAddon,
-    TeamDefaultEdit,
-)
+from wingman_day2.application.authoring import UNSET, AuthoringResult, NewAddon
 from wingman_day2.application.changes import InstallSpec
 from wingman_day2.application.services import Day2Services
+from wingman_day2.application.team_default import TeamDefaultEdit
 from wingman_day2.domain.clusters import DefaultsScope
 from wingman_day2.domain.errors import (
     ChangeRefusedError,
@@ -106,9 +102,7 @@ async def test_a_team_without_write_access_gets_no_write_at_all(
     # sigs/orca gives Wingman Reporter only (dev/gitlab-fixtures/access.yaml).
     writes = [
         services.authoring.create(new_addon(team="orca"), jane_user),
-        services.authoring.update_team_default(
-            "orca", "metrics", TeamDefaultEdit(sync=AUTO), jane_user
-        ),
+        services.team_default.update("orca", "metrics", TeamDefaultEdit(sync=AUTO), jane_user),
         services.authoring.make_default("orca", "metrics", HOSTED, jane_user, values={}),
         services.authoring.update_fleet_default(
             "orca", "metrics", DefaultsScope.UPI, jane_user, values={"a": 1}
@@ -287,7 +281,7 @@ async def test_editing_the_team_default_rewrites_only_what_changes(
     assert entry.deploy.file is not None
     result = await confirmed(
         partial(
-            services.authoring.update_team_default,
+            services.team_default.update,
             "redbull",
             "bmhgen",
             TeamDefaultEdit(
@@ -322,7 +316,7 @@ async def test_an_add_on_edit_says_sig_values_and_one_opened_saying_team_default
 ) -> None:
     # ADR-0043's amendment: the title, commit and description say Sig values since 3.19.1.
     edit = TeamDefaultEdit(values={"replicas": 3})
-    write = partial(services.authoring.update_team_default, "redbull", "bmhgen", edit, jane_user)
+    write = partial(services.team_default.update, "redbull", "bmhgen", edit, jane_user)
     mr = (await confirmed(write)).merge_request
     assert mr is not None and mr.title.endswith(" redbull/bmhgen Sig values")
     [commit] = await gitlab.list_commits(mr.ref.project_id, ref=mr.source_branch, limit=1)
@@ -367,7 +361,7 @@ async def test_setting_repourl_fixes_a_miscased_one_in_place(
     url = f"{FAKE_GITLAB_URL}/redbull/helm-charts/kyverno.git"
     result = await confirmed(
         partial(
-            services.authoring.update_team_default,
+            services.team_default.update,
             "redbull",
             "kyverno",
             TeamDefaultEdit(keys={"repourl": url}),
@@ -390,10 +384,10 @@ async def test_team_default_edits_that_cannot_be_written_are_refused(
     ]
     for chart, edit, rule in cases:
         with pytest.raises(ChangeRefusedError) as raised:
-            await services.authoring.update_team_default("redbull", chart, edit, jane_user)
+            await services.team_default.update("redbull", chart, edit, jane_user)
         assert raised.value.details["rule"] == rule, edit
     with pytest.raises(UnknownChartError):
-        await services.authoring.update_team_default(
+        await services.team_default.update(
             "redbull", "ghost", TeamDefaultEdit(sync=AUTO), jane_user
         )
 
@@ -403,7 +397,7 @@ async def test_team_default_values_are_replaced_guarded(
 ) -> None:
     result = await confirmed(
         partial(
-            services.authoring.update_team_default,
+            services.team_default.update,
             "redbull",
             "bmhgen",
             TeamDefaultEdit(values={"replicas": 3}),

@@ -26,9 +26,9 @@ from wingman_day2.application.authoring import (
     FleetDefault,
     KeyChange,
     NewAddon,
-    TeamDefaultEdit,
 )
 from wingman_day2.application.changes import MceInstall, MceInstalls
+from wingman_day2.application.team_default import TeamDefaultEdit
 from wingman_day2.domain.clusters import DefaultsScope
 from wingman_day2.domain.deploy_config import (
     IGNORE_DIFFERENCES,

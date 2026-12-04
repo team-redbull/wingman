@@ -12,9 +12,10 @@ from wingman_core.domain.errors import RevisionConflictError
 from wingman_core.domain.git import ChangeKind, FileChange, RepoPath
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
-from wingman_day2.application.authoring import AuthoringResult, Effect, NewAddon, TeamDefaultEdit
+from wingman_day2.application.authoring import AuthoringResult, Effect, NewAddon
 from wingman_day2.application.changes import InstallSpec
 from wingman_day2.application.services import Day2Services
+from wingman_day2.application.team_default import TeamDefaultEdit
 from wingman_day2.domain.clusters import DefaultsScope
 from wingman_day2.domain.errors import ChangeRefusedError
 from wingman_day2.domain.platform import AppSource
@@ -93,7 +94,7 @@ async def test_a_team_default_edit_lists_what_it_changes_on_every_destination(
     services: Day2Services, jane_user: User
 ) -> None:
     plan = (
-        await services.authoring.update_team_default(
+        await services.team_default.update(
             "redbull", "bmhgen", TeamDefaultEdit(values={"replicas": 3}), jane_user, dry_run=True
         )
     ).plan
@@ -175,7 +176,7 @@ async def test_a_values_file_deleted_since_the_read_is_a_conflict(
     read_at = (await gitlab.read_file(project.id, path, ref="main")).last_commit_id
     await commit(gitlab, FileChange.delete(path))
     with pytest.raises(RevisionConflictError):
-        await services.authoring.update_team_default(
+        await services.team_default.update(
             "redbull",
             "bmhgen",
             TeamDefaultEdit(values={"replicas": 3}, last_commit_id=read_at),
@@ -188,7 +189,7 @@ async def test_an_empty_ignore_differences_removes_the_key(
     services: Day2Services, jane_user: User
 ) -> None:
     plan = (
-        await services.authoring.update_team_default(
+        await services.team_default.update(
             "redbull",
             "bmhgen",
             TeamDefaultEdit(keys={"ignoreDifferences": [{"kind": "Secret"}]}),
@@ -198,7 +199,7 @@ async def test_an_empty_ignore_differences_removes_the_key(
     ).plan
     assert "ignoreDifferences" in (plan.changes[0].content or "")
     with pytest.raises(ChangeRefusedError) as raised:
-        await services.authoring.update_team_default(
+        await services.team_default.update(
             "redbull", "bmhgen", TeamDefaultEdit(keys={"ignoreDifferences": []}), jane_user
         )
     assert raised.value.details["rule"] == "no-change"

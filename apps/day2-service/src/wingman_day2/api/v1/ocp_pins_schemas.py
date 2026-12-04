@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import Field
 
 from wingman_day2.api.v1.schemas import ConfirmedIn, OcpPinIn
-from wingman_day2.application.ocp_pins import PinChange
+from wingman_day2.domain.ocp_pins import PinChange
 
 
 class AddPinBody(OcpPinIn):

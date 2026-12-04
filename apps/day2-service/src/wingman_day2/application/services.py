@@ -18,6 +18,7 @@ from wingman_day2.application.lints import LintService
 from wingman_day2.application.ocp_pins import OcpPinService
 from wingman_day2.application.operators import OperatorService
 from wingman_day2.application.preview import PreviewService
+from wingman_day2.application.team_default import TeamDefaultService
 from wingman_day2.application.topology import TopologyService
 from wingman_day2.ports import ChartRepository, Day1Repository, SigsRepository
 
@@ -42,6 +43,7 @@ class Day2Services:
     preview: PreviewService
     changes: ChangeService
     authoring: AuthoringService
+    team_default: TeamDefaultService
     fleet_targets: FleetTargetService
     ocp_pins: OcpPinService
     operators: OperatorService
@@ -74,6 +76,7 @@ class Day2Services:
             preview=PreviewService(topology, sigs, charts),
             changes=ChangeService(gitlab, topology, sigs, access, clock),
             authoring=authoring,
+            team_default=TeamDefaultService(gitlab, topology, sigs, charts, access, clock),
             fleet_targets=FleetTargetService(gitlab, topology, sigs, charts, access, clock),
             ocp_pins=OcpPinService(gitlab, topology, sigs, charts, access, clock),
             operators=OperatorService(topology, sigs, catalog, authoring, access),
