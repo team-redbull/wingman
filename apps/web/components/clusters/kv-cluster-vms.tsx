@@ -35,7 +35,7 @@ function VmsSkeleton() {
   );
 }
 
-/** A small titled block inside a card: a tenant cluster, or an MCE's spares. */
+/** A small titled block inside a card: a tenant cluster, or the VMs available in an MCE's inventory. */
 function Block({ testId, title, count, children }: { testId: string; title: React.ReactNode; count: number; children: React.ReactNode }) {
   return (
     <div data-testid={testId}>
@@ -74,7 +74,7 @@ function MceGroup({ group }: { group: KvVmMceGroup }) {
             title={
               <span className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
                 <PackageOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                Spares in the inventory
+                Available in the inventory
               </span>
             }
             count={group.spares.length}
@@ -160,7 +160,7 @@ function Groups({ data }: { data: Vms }) {
  * tenants and where each one is now (ADR-0074), read from server-scan only,
  * so it shows with live status off too. Each Customer MCE holding one lists
  * its tenant clusters (each opening its page in Wingman when the day1 repo has
- * it) and the spares in its inventory; the VMs not installed yet come last.
+ * it) and the VMs available in its inventory; the VMs not installed yet come last.
  * An admin's: the read is never sent for a viewer.
  */
 export function KvClusterVms({ name, where, enabled = true }: { name: string; where: string; enabled?: boolean }) {

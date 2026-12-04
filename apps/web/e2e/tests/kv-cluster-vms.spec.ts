@@ -2,7 +2,7 @@
  * The VMs a KV cluster runs, on its Nodes tab (mocked; ADR-0074). Below its
  * own nodes, a KV cluster lists the tenants' VMs create-vm made on it, as
  * server-scan's collector for it lists them: by Customer MCE, each tenant
- * cluster's (opening its Wingman page when day1 knows it), the MCE's spares,
+ * cluster's (opening its Wingman page when day1 knows it), the VMs available in the MCE's inventory,
  * then the VMs not installed yet; each VM opens in server-scan, with its size,
  * health and, once server-scan's list carries it, its KV node. It needs
  * server-scan only (the MCE may be unread), and says so when server-scan is not
@@ -112,14 +112,14 @@ async function openNodesTab(page: Page, vms: Answer = VMS) {
 const vmRow = (page: Page, name: string) => page.getByTestId(`kv-vm-${name}`);
 
 test.describe("A KV cluster's Nodes tab: the VMs it runs", () => {
-  test("below its own nodes, by Customer MCE: tenant clusters, spares, then the VMs not installed yet", async ({ page }) => {
+  test("below its own nodes, by Customer MCE: tenant clusters, the available ones, then the VMs not installed yet", async ({ page }) => {
     const { reads, section } = await openNodesTab(page);
 
     // The KV cluster's own nodes need the MCE (off here); the VMs need server-scan only
     await expect(page.getByTestId("cluster-nodes-off")).toBeVisible();
     await expect(section.getByRole("heading", { name: "VMs it runs" })).toBeVisible();
     await expect(section.getByTestId("kv-vms-summary")).toHaveText(
-      "5 VMs: 3 in 3 tenant clusters, 1 spare in 1 MCE's inventory, 1 not installed yet. Each name opens the VM in server-scan."
+      "5 VMs: 3 in 3 tenant clusters, 1 available in 1 MCE's inventory, 1 not installed yet. Each name opens the VM in server-scan."
     );
     expect(reads.at(-1)).toBe(`/api/day1/clusters/${KV}/kv-vms?site=site1&mce=${SEED}`);
 
@@ -128,7 +128,7 @@ test.describe("A KV cluster's Nodes tab: the VMs it runs", () => {
     await expect(mces).toHaveCount(2);
     await expect(mces.nth(0)).toHaveAttribute("data-testid", `kv-vms-mce-${PREP}`);
     const prod = section.getByTestId(`kv-vms-mce-${MCE}`);
-    await expect(prod).toContainText("2 in 2 tenant clusters · 1 spare");
+    await expect(prod).toContainText("2 in 2 tenant clusters · 1 available");
 
     // A tenant cluster day1 knows opens its page in Wingman; one it does not is plain text
     const heron = prod.getByTestId(`kv-vms-cluster-${HERON}`);
@@ -152,9 +152,9 @@ test.describe("A KV cluster's Nodes tab: the VMs it runs", () => {
     await expect(eyal).toHaveAttribute("href", `/clusters/ocp4-prep-eyal-site1?site=site1&mce=${PREP}`);
     await expect(eyal).toHaveAttribute("title", "server-scan names it prep-eyal-site1");
 
-    // The MCE's spares, then the VMs no MCE has yet
+    // The VMs available in the MCE's inventory, then the VMs no MCE has yet
     const spares = prod.getByTestId(`kv-vms-spares-${MCE}`);
-    await expect(spares).toContainText("Spares in the inventory");
+    await expect(spares).toContainText("Available in the inventory");
     await expect(spares.getByTestId(`kv-vm-${SPARE.name}`)).toContainText("kv16 · 16 vCPU · 120 GiB");
     const waiting = section.getByTestId("kv-vms-not-installed");
     await expect(waiting).toContainText("Not installed yet");

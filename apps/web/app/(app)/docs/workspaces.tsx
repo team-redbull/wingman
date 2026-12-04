@@ -53,7 +53,7 @@ export function WorkspacesSection() {
           Its Nodes tab lists, below its own nodes, <strong>VMs it runs</strong>: the tenants&apos; worker VMs create-vm
           made on it, as server-scan&apos;s collector for that cluster lists them (manager{" "}
           <InlineCode>mgr_kubevirt_&lt;cluster&gt;</InlineCode>), by Customer MCE: each tenant cluster&apos;s nodes (the
-          cluster opens its page here when the day1 repo has it), the <strong>spares</strong> in the MCE&apos;s inventory,
+          cluster opens its page here when the day1 repo has it), the ones <strong>available</strong> in the MCE&apos;s inventory,
           then those <strong>not installed yet</strong>. Each VM shows its size (<InlineCode>kv32 · 32 vCPU · 240 GiB</InlineCode>),
           health and flags, and opens in Server Scan; the KV node it runs on shows once server-scan&apos;s list carries it.
           It needs server-scan only, not live status, and is an Admin&apos;s read,{" "}

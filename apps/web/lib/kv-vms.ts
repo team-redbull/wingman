@@ -1,6 +1,6 @@
 /**
  * The VMs a KV cluster runs for the tenants, and where each one is now
- * (ADR-0074): a node of a tenant cluster on a Customer MCE, a spare in a
+ * (ADR-0074): a node of a tenant cluster on a Customer MCE, available in a
  * Customer MCE's inventory, or made by create-vm and not installed yet. day1
  * reads them from server-scan, from the KV cluster's own KubeVirt collector;
  * they are an admin's (a viewer never knows of a KV cluster, ADR-0067), so a
@@ -123,7 +123,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /**
  * The section's one line, from day1's counts: "13 VMs: 9 in 4 tenant clusters,
- * 3 spare in 2 MCEs' inventories, 1 not installed yet". A part with nothing
+ * 3 available in 2 MCEs' inventories, 1 not installed yet". A part with nothing
  * in it is left out; no VM at all is "No VMs".
  */
 export function kvVmSummary(counts: KvVmCounts): string {
@@ -140,20 +140,20 @@ export function kvVmSummary(counts: KvVmCounts): string {
     const spareMces = counts.by_mce.filter((m) => m.spares > 0).length;
     parts.push(
       spareMces > 0
-        ? `${counts.spares} spare in ${spareMces === 1 ? "1 MCE's inventory" : `${spareMces} MCEs' inventories`}`
-        : `${counts.spares} spare`
+        ? `${counts.spares} available in ${spareMces === 1 ? "1 MCE's inventory" : `${spareMces} MCEs' inventories`}`
+        : `${counts.spares} available`
     );
   }
   if (counts.not_installed > 0) parts.push(`${counts.not_installed} not installed yet`);
   return `${plural(counts.total, "VM", "VMs")}: ${parts.join(", ")}`;
 }
 
-/** A Customer MCE's own line: "7 in 3 tenant clusters · 2 spare". */
+/** A Customer MCE's own line: "7 in 3 tenant clusters · 2 available". */
 export function mceCountWords(group: KvVmMceGroup): string {
   const inClusters = group.clusters.reduce((n, c) => n + c.vms.length, 0);
   const parts: string[] = [];
   if (inClusters > 0) parts.push(`${inClusters} in ${plural(group.clusters.length, "tenant cluster", "tenant clusters")}`);
-  if (group.spares.length > 0) parts.push(`${group.spares.length} spare`);
+  if (group.spares.length > 0) parts.push(`${group.spares.length} available`);
   return parts.join(" · ");
 }
 

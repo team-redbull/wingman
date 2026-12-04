@@ -102,8 +102,8 @@ def server_page(raw: JSON) -> tuple[tuple[ManagedServer, ...], str | None]:
 def managed_server(raw: JSON) -> ManagedServer:
     """One ``ServerSummary`` of ``GET /api/v1/servers``; a malformed one raises Type/Key/ValueError.
 
-    ``vm_host`` is not on server-scan's summary today (only its server detail
-    has it): read when a later release adds it, else the node is unknown.
+    ``vm_host`` is on server-scan's summary since 7.9.0 (its PR #55); an older
+    release lists none, and the node is then unknown.
     """
     if not isinstance(raw, dict):
         raise TypeError("a server is not an object")

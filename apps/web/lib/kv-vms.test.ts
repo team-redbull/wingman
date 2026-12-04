@@ -62,9 +62,9 @@ describe("groupKvVms", () => {
 
   it("counts an MCE's own line", () => {
     const [prep, prod] = groupKvVms(vms).mces;
-    expect(mceCountWords(prod)).toBe("4 in 3 tenant clusters · 2 spare");
+    expect(mceCountWords(prod)).toBe("4 in 3 tenant clusters · 2 available");
     expect(mceCountWords(prep)).toBe("1 in 1 tenant cluster");
-    expect(mceCountWords({ mce: PROD, clusters: [], spares: [spare("s")] })).toBe("1 spare");
+    expect(mceCountWords({ mce: PROD, clusters: [], spares: [spare("s")] })).toBe("1 available");
   });
 });
 
@@ -79,19 +79,19 @@ describe("kvVmSummary", () => {
         ],
       })
     );
-    expect(summary).toBe("13 VMs: 9 in 4 tenant clusters, 3 spare in 2 MCEs' inventories, 1 not installed yet");
+    expect(summary).toBe("13 VMs: 9 in 4 tenant clusters, 3 available in 2 MCEs' inventories, 1 not installed yet");
   });
 
   it("is singular for one, and leaves out a part with nothing in it", () => {
     expect(kvVmSummary(counts({ total: 1, in_clusters: 1, clusters: 1, mces: 1 }))).toBe("1 VM: 1 in 1 tenant cluster");
     expect(
       kvVmSummary(counts({ total: 2, spares: 2, mces: 1, by_mce: [{ mce: PROD, in_clusters: 0, spares: 2, clusters: 0 }] }))
-    ).toBe("2 VMs: 2 spare in 1 MCE's inventory");
+    ).toBe("2 VMs: 2 available in 1 MCE's inventory");
     expect(kvVmSummary(counts({ total: 4, not_installed: 4 }))).toBe("4 VMs: 4 not installed yet");
   });
 
   it("does not count clusters or MCEs server-scan does not name", () => {
-    expect(kvVmSummary(counts({ total: 3, in_clusters: 2, spares: 1 }))).toBe("3 VMs: 2 in tenant clusters, 1 spare");
+    expect(kvVmSummary(counts({ total: 3, in_clusters: 2, spares: 1 }))).toBe("3 VMs: 2 in tenant clusters, 1 available");
   });
 
   it("says no VMs for none", () => {
