@@ -49,7 +49,7 @@ def row(name: str) -> ServerRow:
 
 
 def test_the_keys_are_the_excluded_labels_else_herzis() -> None:
-    assert used_labels(()) == (HERZI_LABEL,) == ("redbull.io/ever-installed",)
+    assert used_labels(()) == (HERZI_LABEL,) == ("redbull.io/claimed",)
     assert used_labels(("example.com/used", "example.com/old")) == (
         "example.com/used",
         "example.com/old",
@@ -74,10 +74,10 @@ def test_retiring_is_used_and_bound_to_nothing() -> None:
     assert not retiring(agent("s3"), keys)
 
 
-# ── Placement: a used Agent is no free server ────────────────────────────────
+# ── Placement: a used Agent is no spare ────────────────────────────────────
 
 
-def test_placement_leaves_used_free_agents_out_and_counts_them_apart() -> None:
+def test_placement_leaves_used_free_agents_out_of_the_spares_and_counts_them_apart() -> None:
     agents = [
         agent("s1"),
         agent("s2", used=HERZI_LABEL),
@@ -85,30 +85,34 @@ def test_placement_leaves_used_free_agents_out_and_counts_them_apart() -> None:
         agent("s4", used=HERZI_LABEL, bound=True),
     ]
     rows = [row("s1"), row("s2"), row("s3"), row("s4")]
-    (dell,) = pool_supply([(DELL, 2)], agents, rows, used_labels=(HERZI_LABEL,))
+    (dell,) = pool_supply([(DELL, 2)], agents, rows, infra_envs=[DELL], used_labels=(HERZI_LABEL,))
     assert dell == PoolSupply(DELL, 2, free_agents=1, healthy=1, used=2)
-    assert dell.status is Supply.SHORT, "two used Agents would have made it enough"
+    assert dell.status is Supply.PRESENT, "spares never decide the check"
     assert dell.detail == (
-        "dell-r660: 1 healthy free of 2 needed; 2 used, left out (herzi removes them)"
+        "dell-r660: 2 nodes; 1 healthy spare here; 2 used, left out (herzi removes them)"
     )
 
 
 def test_without_used_labels_every_free_agent_counts_as_before() -> None:
     agents = [agent("s1"), agent("s2", used=HERZI_LABEL)]
-    (dell,) = pool_supply([(DELL, 2)], agents, [row("s1"), row("s2")])
-    assert (dell.free_agents, dell.healthy, dell.used, dell.status) == (2, 2, 0, Supply.ENOUGH)
+    (dell,) = pool_supply([(DELL, 2)], agents, [row("s1"), row("s2")], infra_envs=[DELL])
+    assert (dell.free_agents, dell.healthy, dell.used, dell.status) == (2, 2, 0, Supply.PRESENT)
 
 
 def test_the_used_count_is_said_without_server_scan_too() -> None:
     agents = [agent("s1"), agent("s2", used=HERZI_LABEL)]
-    (dell,) = pool_supply([(DELL, 1)], agents, None, server_scan=False, used_labels=(HERZI_LABEL,))
+    (dell,) = pool_supply(
+        [(DELL, 1)], agents, None, infra_envs=[DELL], server_scan=False, used_labels=(HERZI_LABEL,)
+    )
     assert dell == PoolSupply(DELL, 1, 1, None, health_checked=False, used=1)
     assert dell.detail.endswith("; 1 used, left out (herzi removes it)")
 
 
 def test_another_key_marks_used_agents_when_the_deployment_names_it() -> None:
     agents = [agent("s1", used=HERZI_LABEL), agent("s2", used="example.com/used")]
-    (dell,) = pool_supply([(DELL, 1)], agents, None, used_labels=("example.com/used",))
+    (dell,) = pool_supply(
+        [(DELL, 1)], agents, None, infra_envs=[DELL], used_labels=("example.com/used",)
+    )
     assert (dell.free_agents, dell.used) == (1, 1), "the setting is the one source of the keys"
 
 

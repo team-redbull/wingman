@@ -88,7 +88,7 @@ export function InventorySection() {
         servers&apos; names are unknown: it counts none ready, and its list is every free server.
       </p>
       <Callout type="info" title="Used Agents, waiting for herzi to remove">
-        herzi labels every Agent installed in a cluster <InlineCode>redbull.io/ever-installed</InlineCode>. Once such
+        herzi labels every Agent installed in a cluster <InlineCode>redbull.io/claimed</InlineCode>. Once such
         an Agent is free again (a scale-down, an uninstall, a deleted cluster) it is <strong>used</strong>: no NodePool
         that excludes the label takes it, and herzi takes it out of the MCE. It is never counted as available or in a
         total: the MCE and its pool say <strong>2 used</strong>, with the servers in the tooltip. herzi removes none of

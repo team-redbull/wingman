@@ -1,6 +1,6 @@
 /**
  * Inventory Management and herzi's used Agents (mocked; ADR-0057's 3.55.0
- * amendment): a free Agent labelled `redbull.io/ever-installed` is shown
+ * amendment): a free Agent labelled `redbull.io/claimed` is shown
  * apart, "used", on its MCE and its pool, never as available; the MCE's
  * NodePools that do not exclude the label are listed by cluster once it
  * matters (herzi has used Agents there, or the deployment excludes the label),

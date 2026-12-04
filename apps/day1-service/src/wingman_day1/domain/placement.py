@@ -4,10 +4,11 @@ The person gives the site, the environment, the OpenShift version, the
 owner (the cluster's mador, ADR-0028) and the flavor with its nodepools. The
 **candidates** are the MCEs at the site whose name says that environment
 (ADR-0014). Each candidate is **checked**: it hosts the version (ADR-0034),
-it has at least the minimum free pods on its workers, it has enough healthy
-free free servers in every server pool the nodepools need, and Wingman could read
-it; one that fails a check is not offered, and one whose check is unknown is
-never picked. The candidates
+it has at least the minimum free pods on its workers, it has every InfraEnv
+the nodepools name (a new cluster's nodes are servers herzi installs; the
+MCE's free Agents are its spares, kept for repairs: ADR-0050's 2026-12-04
+amendment), and Wingman could read it; one that fails a check is not offered,
+and one whose check is unknown is never picked. The candidates
 that pass are **ranked**: fewest clusters of this owner, then fewest
 clusters, then most usable spare servers (an unknown count after every
 known one), then name. The first is the pick.
@@ -16,7 +17,7 @@ Nothing is reserved and there is no cap: two creates at the same moment can
 get the same pick, and both are accepted.
 
 Placement always runs. Without live MCE reads (``CLUSTER_STATUS_ENABLED``
-off) it decides on Git and server-scan alone: the free pods, the servers of
+off) it decides on Git and server-scan alone: the free pods, the InfraEnvs of
 each server pool and the hub read are ``not_checked``, which does not block a
 pick, and the form says so (ADR-0050's amendment). An admin may choose
 another candidate that passes every check, with a reason; the choice is
@@ -127,9 +128,9 @@ class McePicture:
     """``None`` when the MCE could not be read; ``hub_error`` says why."""
     hub_error: str | None = None
     server_pools: tuple[PoolSupply, ...] = ()
-    """Per need, the MCE's healthy free servers of that type."""
+    """Per need, whether the MCE has its InfraEnvs, and their spares."""
     agents_error: str | None = None
-    """Why the MCE's Agents could not be read, when they could not."""
+    """Why the MCE's InfraEnvs or Agents could not be read, when they could not."""
     live: bool = True
     """``False`` when live MCE reads are off: nothing was asked of the MCE itself."""
 
@@ -246,8 +247,8 @@ def free_pods_check(pods: FreePods | None, minimum: int) -> CheckResult:
 
 
 _SUPPLY_STATUS: Final = {
-    Supply.ENOUGH: Status.PASS,
-    Supply.SHORT: Status.FAIL,
+    Supply.PRESENT: Status.PASS,
+    Supply.MISSING: Status.FAIL,
     Supply.UNKNOWN: Status.UNKNOWN,
 }
 
@@ -255,10 +256,12 @@ _SUPPLY_STATUS: Final = {
 def servers_check(
     server_pools: Sequence[PoolSupply], agents_error: str | None = None
 ) -> CheckResult:
-    """Enough healthy free free servers in every server pool the nodepools need.
+    """The MCE has every InfraEnv the nodepools name (ADR-0050's 2026-12-04 amendment).
 
-    One type short fails the check; one unknown (and none short) makes it
-    unknown; with no type needed yet there is nothing to check.
+    One it lacks fails the check; InfraEnvs it could not read (and none
+    lacking) make it unknown; with no node type named yet there is nothing to
+    check. Its free Agents are spares, kept for repairs: each server pool's
+    detail says how many, and they never decide the check.
     """
     if not server_pools:
         return CheckResult(Check.SERVERS, Status.PASS, "No nodepool names a node type yet.")

@@ -17,20 +17,26 @@ export interface PlacementNeed {
   replicas: number;
 }
 
-/** One server pool's part of a candidate's `servers` check. */
+/**
+ * One server pool's part of a candidate's `servers` check: whether the MCE has its InfraEnvs.
+ * Its free Agents are spares, kept for repairs: shown, never the check (ADR-0050's 2026-12-04 amendment).
+ */
 export interface PlacementServerPool {
-  /** One InfraEnv, or several joined by " + ": server pools that share one are a single row, no server counted twice. */
+  /** One InfraEnv, or several joined by " + ". */
   infra_env: string;
   infra_envs?: string[];
+  /** The new cluster's nodes in it: servers herzi installs. */
   needed: number;
-  /** `null` when the MCE's Agents could not be read. */
+  /** Its spares; `null` when the MCE's Agents could not be read. */
   free_agents: number | null;
   /** `null` when server-scan could not be read, or is not configured. */
   healthy: number | null;
   /** Free Agents server-scan has no server for. */
   not_in_server_scan: number;
+  /** Its InfraEnvs the MCE does not have (fails); `null` when its InfraEnvs could not be read (unknown). */
+  missing?: string[] | null;
   status: "pass" | "fail" | "unknown";
-  /** E.g. "dell-r660: 4 healthy free of 3 needed". */
+  /** E.g. "r760-mtl-az1: 3 nodes; 2 healthy spares here". */
   detail: string;
 }
 

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { MceInventory, UnguardedNodepool, UsedLabels } from "@/types/inventory";
 import { byCluster, showUnguarded, unguardedHint, unguardedSummary, usedHint } from "./used";
 
-const HERZI: UsedLabels = { keys: ["redbull.io/ever-installed"], source: "herzi" };
-const SETTING: UsedLabels = { keys: ["redbull.io/ever-installed"], source: "setting" };
+const HERZI: UsedLabels = { keys: ["redbull.io/claimed"], source: "herzi" };
+const SETTING: UsedLabels = { keys: ["redbull.io/claimed"], source: "setting" };
 
 const nodepool = (cluster: string, name: string, replace = false): UnguardedNodepool => ({
-  cluster, nodepool: name, infra_envs: ["r650-mtl-az1"], missing: ["redbull.io/ever-installed"], replace,
+  cluster, nodepool: name, infra_envs: ["r650-mtl-az1"], missing: ["redbull.io/claimed"], replace,
 });
 
 const mce = (overrides: Partial<MceInventory> = {}): MceInventory => ({
@@ -19,7 +19,7 @@ describe("herzi's used Agents", () => {
   it("are named in the hint, with the label and why they are not available", () => {
     const hint = usedHint(HERZI, ["ocp-r650-mtl-site1-dl1", "ocp-r650-mtl-site1-dl2"]);
     expect(hint).toContain("waiting for herzi to remove: ocp-r650-mtl-site1-dl1, ocp-r650-mtl-site1-dl2.");
-    expect(hint).toContain("labelled redbull.io/ever-installed");
+    expect(hint).toContain("labelled redbull.io/claimed");
     expect(hint).toContain("Not counted as available or in the total.");
     expect(usedHint(HERZI, [])).toContain("waiting for herzi to remove. Each");
   });
@@ -41,9 +41,9 @@ describe("the NodePools that do not exclude the label", () => {
       ["a", ["a-1"]],
     ]);
     expect(unguardedSummary(mce({ unguarded: pools }), SETTING)).toBe(
-      "3 NodePools in 2 clusters do not exclude redbull.io/ever-installed"
+      "3 NodePools in 2 clusters do not exclude redbull.io/claimed"
     );
-    expect(unguardedSummary(mce(), SETTING)).toBe("1 NodePool in 1 cluster does not exclude redbull.io/ever-installed");
+    expect(unguardedSummary(mce(), SETTING)).toBe("1 NodePool in 1 cluster does not exclude redbull.io/claimed");
   });
 
   it("say herzi holds removals until each excludes it, one merge request per cluster", () => {

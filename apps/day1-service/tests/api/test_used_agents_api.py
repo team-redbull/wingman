@@ -1,6 +1,6 @@
 """herzi's used Agents over HTTP: placement leaves them out, Inventory shows them apart.
 
-site1-a's free Dell Agents are ``s1`` (fresh), ``s2`` (``redbull.io/ever-installed``,
+site1-a's free Dell Agents are ``s1`` (fresh), ``s2`` (``redbull.io/claimed``,
 herzi's label) and ``s3`` (``example.com/used``); ``s4`` carries herzi's label
 but an AgentMachine holds it. server-scan has a healthy spare row for each.
 herzi paused the Dell InfraEnv, and its block marker is set.
@@ -126,13 +126,13 @@ async def dell_on_a(client: httpx.AsyncClient, headers: dict[str, str]) -> dict[
 # ── Placement ────────────────────────────────────────────────────────────────
 
 
-async def test_placement_counts_herzis_used_agents_as_no_free_server(
+async def test_placement_counts_herzis_used_agents_as_no_spare(
     day1: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:
     dell = await dell_on_a(day1, auth(support.ALICE))
     assert (dell["free_agents"], dell["healthy"], dell["used"]) == (2, 2, 1)
     assert dell["detail"] == (
-        f"{DELL}: 2 healthy free of 2 needed; 1 used, left out (herzi removes it)"
+        f"{DELL}: 2 nodes; 2 healthy spares here; 1 used, left out (herzi removes it)"
     )
 
 

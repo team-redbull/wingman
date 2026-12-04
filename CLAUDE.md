@@ -198,49 +198,43 @@ Then the step no command covers: re-read the docs your change made wrong.
 you finish yours, move this entry to the top of `docs/notes/session-log.md`
 and write yours here.
 
-**2026-11-27 — 3.67.0 to 3.70.0: the clusters list by MCE, the flavor editor, node types and logical nodepools.**
-- **Clusters by MCE** (3.67.0, ADR-0018's 2026-11-27 amendment): the
-  clusters list has an MCE filter (a combobox grouped by site); `?site=` and
-  `?mce=` live in the URL like `?upgrade=` (`components/clusters/list/list-url.ts`,
-  `lib/clusters.ts` `clustersHref`). A Customer MCEs row's cluster count opens
-  its hosted clusters; the row still opens Inventory. The clusters page was
-  split into `components/clusters/list/*`.
-- **Flavor editor** (3.68.0): Basics, Nodepools and Add-ons collapse to a
-  one-line summary (Collapse all / Expand all; a problem opens its part and
-  nodepool; per-flavor memory in localStorage), each nodepool card collapses
-  (`nodepool-frame.tsx`, `components/ui/collapsible.tsx`); the add-ons
-  transfer list has an arrow from Available to Selected, counts, and a chosen
-  add-on leaves Available (`lib/addon-transfer.ts`).
-- **Node types** (3.69.0, ADR-0072): a node type is an InfraEnv's name
-  without its zone (`r760-mtl` for `r760-mtl-az1`); the zone is the hub's
-  `topology.kubernetes.io/zone` label, else the name's. The Customers
-  workspace says "node type · zone", Infrastructure keeps "InfraEnv".
-  `GET /mces/{mce}/node-types`; placement's old "node type" is a **server
-  pool** (`GET /placement` candidates carry `server_pools`).
-- **Logical nodepools** (3.70.0, ADR-0072): a customer's nodepool is a node
-  type, one config and replicas per zone; day1 writes one NodePool per zone
-  (`<InfraEnv>[-<suffix>]`), every zone even at 0, with no new key in the
-  cluster file (`domain/zone_inputs.py` `spread`). Drift, Sync and Import
-  group a file's NodePools by node type and suffix, read from the names
-  (`domain/logical_pools.py`); older clusters keep one entry per position. A
-  flavor presets a node type. A template that turns 0 into 2 is refused
-  (`docs/upgrade/3.69-to-3.70.md`).
-- **Deferred by the user** ("too soon, we will try this in the future"):
-  operator versions like OperatorHub (channel, version, approval; editing
-  pins in Edit add-on). Draft ADR-0073 on `roiblum/operator-channels` and the
-  web half on `roiblum/operator-channels-web`; no PR. Don't resume unasked.
+**2026-12-04 — 3.71.0 to 3.75.1: zones as the platform names them, flavors without replicas, placement by InfraEnv, herzi's claimed label.**
+- **The zone label only on new NodePools** (3.71.0, 3.72.0, ADR-0072's
+  2026-11-28 amendments): each zone's NodePool sets
+  `nodeLabels.topology.kubernetes.io/zone`; the InfraEnv grammar is the
+  convention's exactly (`^[a-z][0-9a-z]*-(mtl|kv[1-9][0-9]*)-az[1-9][0-9]*$`);
+  Sync never relabels an existing NodePool (the user: "the fix will be
+  create new Nodepool"); drift lists them as information.
+- **Node types without live status** (3.73.0): from the day1 repo,
+  `DAY1_DEFAULT_ZONES` (az1..az3) a floor, unconfirmed.
+- **The zone-label split** (3.74.0, ADR-0073, `DAY1_ZONE_LABEL_SPLIT` off):
+  an InfraEnv off the convention split by its Agents' zone labels. **The
+  team keeps an InfraEnv per zone** (2026-12-04): leave it off; its code
+  waits for the user's word to be removed.
+- **A flavor names the node type, never replicas** (3.75.0, ADR-0040's,
+  ADR-0062's, ADR-0072's 2026-12-03 amendments): the picker of the fleet's
+  node types (MCEs' and server-scan's server names); the create form's zone
+  rows (stepper, spares, a dot from server-scan's count, per site until
+  server-scan records zones).
+- **Placement asks for the InfraEnvs, never free Agents** (3.75.1, ADR-0050's
+  2026-12-04 amendment): the user's rule (site, env, version; the
+  inventory's servers are for repair). `server_pools` gain `missing`.
+- **herzi's label is `redbull.io/claimed`** (3.75.1, ADR-0065's 2026-12-04
+  amendment): herzi `main` `668a1ee` ships it and accepts the InfraEnv label
+  plus `redbull.io/claimed DoesNotExist`; a deployment sets
+  `day1.excludedAgentLabels: ["redbull.io/claimed"]` with chart patch 0002
+  and the template lines (`docs/upgrade/3.75.0-to-3.75.1.md`).
 
 **Next:**
+- The lab's `day1.excludedAgentLabels: ["redbull.io/claimed"]` (a
+  redbull-platform PR, on the user's OK) once its specs template writes it.
+- Removing the zone-label split, when the user confirms the team's choice.
 - Logical nodepools left for later (ADR-0072): Edit cluster changing a
-  logical nodepool's config in every zone at once (today it warns), Scale per
-  logical nodepool, a NodePool for a zone an MCE gains later, placement
-  reading each candidate MCE's own zones, drift lines grouped in the web.
-- The specs repo's `cluster-template.j2` comment above `name:` is stale: an
-  MR to the user's GitLab, when the user says so.
-- The team: acceptance tests name NodePools `<cluster>-<InfraEnv>`; InfraEnvs
-  on production MCEs need `redbull.io/flavor`, `redbull.io/size`,
-  `redbull.io/site` agentLabels and the zone label; the seed name to confirm;
-  ADR-0069's open questions.
+  logical nodepool's config in every zone at once, Scale per logical
+  nodepool, a NodePool for a zone an MCE gains later.
+- The team: server-scan's zone per server (ACI leaf, in progress);
+  add-server-to-mce labelling Agents by zone; the seed name; ADR-0069's
+  open questions.
+- Deferred by the user: operator versions like OperatorHub (branches
+  `roiblum/operator-channels`, `roiblum/operator-channels-web`, no PR).
 - Code organisation is paused (PR #4 and the create-page branch wait).
-- The air-gap's upgrade path: `docs/upgrade/`, through 3.69-to-3.70.
-

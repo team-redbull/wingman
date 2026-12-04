@@ -103,7 +103,7 @@ def test_a_zones_nodepool_on_a_shared_infra_env_selects_its_zone(
             "labels": {"allowDeletion": False},
             "matchAgentLabels": {ZONE: zone},
             "nodeLabels": {ZONE: zone},
-            **({"excludeAgentLabels": ["redbull.io/ever-installed"]} if zone == "az2" else {}),
+            **({"excludeAgentLabels": ["redbull.io/claimed"]} if zone == "az2" else {}),
         }
         for zone, replicas in (("az1", 2), ("az2", 0), ("az3", 1))
     ]
@@ -121,7 +121,7 @@ def test_a_zones_nodepool_on_a_shared_infra_env_selects_its_zone(
         "hp-gen11-site1-64c-az1": {"matchLabels": {**want, ZONE: "az1"}},
         "hp-gen11-site1-64c-az2": {
             "matchLabels": {**want, ZONE: "az2"},
-            "matchExpressions": [{"key": "redbull.io/ever-installed", "operator": "DoesNotExist"}],
+            "matchExpressions": [{"key": "redbull.io/claimed", "operator": "DoesNotExist"}],
         },
         "hp-gen11-site1-64c-az3": {"matchLabels": {**want, ZONE: "az3"}},
     }

@@ -38,15 +38,17 @@ class ExcludedNodesOut(BaseModel):
 
 
 class ServerPoolOut(BaseModel):
-    """One server pool the new cluster needs, on one candidate MCE."""
+    """One server pool the new cluster's nodepools name, on one candidate MCE."""
 
     infra_env: str
     """The server pool: an InfraEnv, or several joined by `` + `` (ADR-0064)."""
     infra_envs: list[str]
-    """Its InfraEnvs; server pools that share one are a single row, so no server counts twice."""
+    """Its InfraEnvs."""
     needed: int
+    """The new cluster's nodes in it: servers herzi installs, never its spares."""
     free_agents: int | None
-    """Free Agents in its InfraEnvs; ``None`` when the MCE's Agents could not be read."""
+    """Its spares: free Agents in its InfraEnvs, kept for repairs (information, never the
+    check); ``None`` when the MCE's Agents could not be read."""
     healthy: int | None
     """Of those, the ones whose server-scan server is usable; ``None`` without server-scan."""
     not_in_server_scan: int
@@ -54,6 +56,9 @@ class ServerPoolOut(BaseModel):
     """``False`` when this deployment has no server-scan: free Agents counted as they are."""
     used: int
     """Free Agents left out: they carry a used-Agent label, and herzi removes them."""
+    missing: list[str] | None
+    """Its InfraEnvs the MCE does not have (the check fails); ``None`` when the MCE's
+    InfraEnvs could not be read (unknown)."""
     status: Literal["pass", "fail", "unknown"]
     detail: str
 
@@ -120,6 +125,7 @@ class PlacementCandidateOut(BaseModel):
                     not_in_server_scan=t.not_in_server_scan,
                     health_checked=t.health_checked,
                     used=t.used,
+                    missing=None if t.missing is None else list(t.missing),
                     status=t.status.value,
                     detail=t.detail,
                 )

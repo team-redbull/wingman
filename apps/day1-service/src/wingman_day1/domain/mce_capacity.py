@@ -1,4 +1,4 @@
-"""What an MCE has room for: free pods, free servers per server pool, spare servers (ADR-0050).
+"""What an MCE has room for: free pods, each server pool's InfraEnvs and spares (ADR-0050).
 
 **Free pods** are counted on the MCE's workers only (the user, 2026-11-12: a
 production MCE has three masters, three infra nodes that run HAProxy and are
@@ -9,24 +9,24 @@ has the infra role, is not Ready, is cordoned, or has a ``NoSchedule`` or
 ``status.allocatable.pods``, less the pods bound to them that are not
 ``Succeeded`` or ``Failed``: what the scheduler counts against a node's limit.
 
-**Free servers in each server pool**: for every InfraEnv the new cluster's
-nodepools use, the MCE's free Agents there (the Agent provider's rule, as in
-the nodes view: ``node_pools.why_not_free``), each joined to its server in
-server-scan (``node_pools.ServerFinder``) and counted when that server is
-usable. The new cluster needs at least its replicas of each type. A free
-Agent that carries a used-Agent label (``used_agents``: herzi's
-``redbull.io/ever-installed``, or the deployment's excluded labels) is no
-free server: the new cluster's NodePools exclude it and herzi removes it; it
-is counted apart (``used``).
+**Each server pool's InfraEnvs** (ADR-0050's 2026-12-04 amendment): for every
+InfraEnv the new cluster's nodepools name, whether the MCE has it. A new
+cluster's nodes are servers herzi installs from server-scan, never the MCE's
+free Agents, which it keeps to repair its clusters (the user, 2026-12-03:
+"the nodes that are inside the inventory are for repair"). An MCE without the
+InfraEnv would leave the NodePool waiting for ever, so it is not a candidate.
+
+**Spares**, for information: the MCE's free Agents in those InfraEnvs (the
+Agent provider's rule, as in the nodes view: ``node_pools.why_not_free``),
+each joined to its server in server-scan (``node_pools.ServerFinder``) and
+counted healthy when that server is usable. A free Agent that carries a
+used-Agent label (``used_agents``: herzi's, or the
+deployment's excluded labels) is no spare: the new cluster's NodePools exclude
+it and herzi removes it; it is counted apart (``used``).
 
 A nodepool's **server pool** is the InfraEnvs it draws from: one InfraEnv, a
-zone of a node type (``r760-mtl-az1``, ADR-0072), or several (ADR-0064).
-A nodepool that draws from several InfraEnvs (ADR-0064) is one server pool,
-``a + b``: a free Agent of either counts for it. Server pools that share an
-InfraEnv are judged together, so no free server counts twice: their row is
-all their InfraEnvs against all their replicas, and every part of it must
-hold too (Hall's condition), so a nodepool that draws only from ``a`` is short
-when ``a`` is, however many free ``b`` has.
+zone of a node type (``r760-mtl-az1``, ADR-0072), or several (ADR-0064,
+``a + b``).
 
 **Spare servers** come from server-scan's fleet rows: a row in
 ``INSTALLED_TO_INVENTORY`` registered to the MCE is in no cluster, and the
@@ -37,10 +37,9 @@ contested. An MCE server-scan never names is unknown, never zero.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from enum import StrEnum
-from itertools import combinations
 from typing import Final
 
 from wingman_day1.domain.machines import AgentObservation
@@ -62,8 +61,6 @@ SPARE_STATE: Final = "INSTALLED_TO_INVENTORY"
 UNUSABLE_HEALTH: Final = frozenset({"CRITICAL", "UNKNOWN"})
 POOL_SEPARATOR: Final = " + "
 """Joins the InfraEnvs of a server pool that has several, sorted (ADR-0064)."""
-MAX_EXACT: Final = 10
-"""Server pools judged together up to this many are checked part by part; more, each alone."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,18 +181,15 @@ def spare_servers(rows: Iterable[ServerRow], scan_name: str) -> SpareServers | N
     return SpareServers(total=len(spare), usable=sum(1 for row in spare if usable(row)))
 
 
-# ── Free servers in each server pool ────────────────────────────────────────────────
+# ── Each server pool: its InfraEnvs on the MCE, and their spares ────────────────────
 
 
 class Supply(StrEnum):
-    """Whether an MCE has the servers of one server pool that a new cluster needs."""
+    """Whether an MCE has the InfraEnvs of one server pool the new cluster's nodepools name."""
 
-    ENOUGH = "pass"
-    SHORT = "fail"
+    PRESENT = "pass"
+    MISSING = "fail"
     UNKNOWN = "unknown"
-
-
-_SEVERITY: Final = {Supply.SHORT: 0, Supply.UNKNOWN: 1, Supply.ENOUGH: 2}
 
 
 def server_pool(infra_envs: Iterable[str]) -> str:
@@ -210,72 +204,64 @@ def infra_envs_in(node: str) -> tuple[str, ...]:
 
 @dataclass(frozen=True, slots=True)
 class PoolSupply:
-    """One server pool (InfraEnvs) on one MCE: what the new cluster needs, and is free."""
+    """One server pool (InfraEnvs) on one MCE: whether the MCE has it, its nodes and its spares."""
 
     infra_env: str
     """The server pool: one InfraEnv, or several joined by `` + `` (ADR-0064)."""
     needed: int
+    """The new cluster's nodes in it: servers herzi installs, never its spares."""
     free_agents: int | None
-    """Free Agents in its InfraEnvs; ``None`` when the MCE's Agents could not be read."""
+    """Its spares: free Agents in its InfraEnvs, kept for repairs; ``None`` when the MCE's
+    Agents could not be read."""
     healthy: int | None
     """Of those, the ones whose server-scan server is usable; ``None`` without server-scan."""
     not_in_server_scan: int = 0
     """Free Agents server-scan has no server for: neither healthy nor not."""
     health_checked: bool = True
     """``False`` when this deployment has no server-scan: free Agents are counted as they are."""
-    within: PoolSupply | None = None
-    """A part of it that falls shorter, for the nodepools that draw only on that part."""
     used: int = 0
     """Free Agents left out: they carry a used-Agent label, and herzi removes them."""
+    missing: tuple[str, ...] | None = ()
+    """Its InfraEnvs the MCE does not have; ``None`` when the MCE's InfraEnvs could not be read."""
 
     @property
     def infra_envs(self) -> tuple[str, ...]:
-        """The InfraEnvs whose free Agents it counts."""
+        """The InfraEnvs it names."""
         return infra_envs_in(self.infra_env)
 
     @property
     def status(self) -> Supply:
-        """Enough, short, or unknown (never picked); a part that falls shorter decides."""
-        own = self._own_status
-        if self.within is None or _SEVERITY[own] <= _SEVERITY[self.within.status]:
-            return own
-        return self.within.status
-
-    @property
-    def _own_status(self) -> Supply:
-        if self.free_agents is None:
+        """Present when the MCE has every one of its InfraEnvs; unknown (never picked) unread."""
+        if self.missing is None:
             return Supply.UNKNOWN
-        if self.free_agents < self.needed:
-            return Supply.SHORT
-        if not self.health_checked:
-            return Supply.ENOUGH
-        if self.healthy is None:
-            return Supply.UNKNOWN
-        if self.healthy >= self.needed:
-            return Supply.ENOUGH
-        if self.healthy + self.not_in_server_scan >= self.needed:
-            return Supply.UNKNOWN
-        return Supply.SHORT
+        return Supply.MISSING if self.missing else Supply.PRESENT
 
     @property
     def detail(self) -> str:
-        """``dell-r660: 2 healthy free of 6 needed``, what is not known, and a short part."""
-        if self.within is not None:
-            return f"{replace(self, within=None).detail}; of those, {self.within.detail}"
+        """``r760-mtl-az1: 3 nodes; 2 healthy spares here``, or the InfraEnv the MCE lacks."""
+        nodes = f"{self.infra_env}: {self.needed} node{'' if self.needed == 1 else 's'}"
+        if self.missing is None:
+            return f"{nodes}; the MCE's InfraEnvs could not be read"
+        if self.missing:
+            return f"{nodes}; this MCE has no InfraEnv {' or '.join(self.missing)}"
+        return f"{nodes}; {self._spares}"
+
+    @property
+    def _spares(self) -> str:
         if self.free_agents is None:
-            return f"{self.infra_env}: {self.needed} needed; the MCE's Agents could not be read"
+            return "its spares unknown: the MCE's Agents could not be read"
         if not self.health_checked:
             text = (
-                f"{self.infra_env}: {self.free_agents} free of {self.needed} needed, their health "
-                "not checked (server-scan is not configured)"
+                f"{self.free_agents} {_spares(self.free_agents)} here, their health not checked "
+                "(server-scan is not configured)"
             )
         elif self.healthy is None:
             text = (
-                f"{self.infra_env}: {self.free_agents} free of {self.needed} needed, their "
-                "health unknown without server-scan"
+                f"{self.free_agents} {_spares(self.free_agents)} here, their health unknown "
+                "without server-scan"
             )
         else:
-            text = f"{self.infra_env}: {self.healthy} healthy free of {self.needed} needed"
+            text = f"{self.healthy} healthy {_spares(self.healthy)} here"
             if self.not_in_server_scan:
                 text += f" ({self.not_in_server_scan} more free, not in server-scan)"
         if self.used:
@@ -293,63 +279,33 @@ def summed_needs(nodepools: Iterable[tuple[str, int]]) -> tuple[tuple[str, int],
     return tuple(sorted(needs.items()))
 
 
-def judged_together(needs: Sequence[tuple[str, int]]) -> list[list[tuple[str, int]]]:
-    """The needs in groups whose server pools share InfraEnvs, each group in the needs' order."""
-    groups: list[list[tuple[str, int]]] = []
-    for need in needs:
-        mine = set(infra_envs_in(need[0]))
-        joined = [g for g in groups if any(mine.intersection(infra_envs_in(t)) for t, _ in g)]
-        rest = [g for g in groups if all(g is not j for j in joined)]
-        groups = [*rest, [*(n for g in joined for n in g), need]]
-    return sorted(groups, key=lambda group: needs.index(group[0]))
-
-
 def pool_supply(
     needs: Sequence[tuple[str, int]],
     agents: Sequence[AgentObservation] | None,
     rows: Sequence[ServerRow] | None,
     *,
+    infra_envs: Collection[str] | None,
     server_scan: bool = True,
     used_labels: Sequence[str] = (),
 ) -> tuple[PoolSupply, ...]:
-    """For each need, the MCE's free Agents of that type and how many are healthy in server-scan.
+    """For each need, whether the MCE has its InfraEnvs, and their spares (ADR-0050's amendment).
 
-    ``agents`` is ``None`` when the MCE's Agents could not be read, ``rows``
-    when server-scan could not be. ``server_scan`` is ``False`` when this
-    deployment has none: the free Agents are then counted without their health.
-    A free Agent carrying one of ``used_labels`` is no free server, counted as
-    ``used``. Needs whose server pools share an InfraEnv are one row
-    (:func:`judged_together`).
+    ``infra_envs`` are the MCE's InfraEnvs, ``None`` when they could not be
+    read; ``agents`` is ``None`` when the MCE's Agents could not be read,
+    ``rows`` when server-scan could not be. ``server_scan`` is ``False`` when
+    this deployment has none: the spares are then counted without their health.
+    A free Agent carrying one of ``used_labels`` is no spare, counted as
+    ``used``. The spares are information: a new cluster's nodes are servers
+    herzi installs, and the MCE keeps its free Agents for repairs.
     """
     finder = ServerFinder(rows) if rows is not None else None
     count = _Count(agents, finder, server_scan, used_labels)
-    return tuple(_judged(group, count) for group in judged_together(needs))
-
-
-def _judged(group: Sequence[tuple[str, int]], count: _Count) -> PoolSupply:
-    """A group's row: all of it, with the part that falls shortest when that one is worse."""
-    whole = count.supply(group)
-    if len(group) == 1:
-        return whole
-    worst = min((count.supply(part) for part in _parts(group)), key=lambda s: _SEVERITY[s.status])
-    if _SEVERITY[worst.status] < _SEVERITY[whole.status]:
-        return replace(whole, within=worst)
-    return whole
-
-
-def _parts(group: Sequence[tuple[str, int]]) -> list[Sequence[tuple[str, int]]]:
-    """Every part of a group but the whole, up to :data:`MAX_EXACT` needs; else each need alone."""
-    if len(group) > MAX_EXACT:
-        return [[need] for need in group]
-    return [part for size in range(1, len(group)) for part in combinations(group, size)]
+    have = None if infra_envs is None else frozenset(infra_envs)
+    return tuple(count.supply(node, needed, have) for node, needed in needs)
 
 
 class _Count:
-    """The MCE's free Agents per InfraEnv and their health, counted once: a pool sums its own.
-
-    Every Agent is in one InfraEnv, so a sum over a set of InfraEnvs counts
-    each free server once.
-    """
+    """The MCE's free Agents per InfraEnv and their health: a server pool sums its own."""
 
     def __init__(
         self,
@@ -379,22 +335,24 @@ class _Count:
             elif row is not None and usable(row):
                 _add(self._healthy, agent.infra_env)
 
-    def supply(self, needs: Sequence[tuple[str, int]]) -> PoolSupply:
-        """What the needs' InfraEnvs, together, have free for all of the needs."""
-        envs = {env for node, _ in needs for env in infra_envs_in(node)}
-        label, needed = server_pool(envs), sum(replicas for _, replicas in needs)
+    def supply(self, node: str, needed: int, have: frozenset[str] | None) -> PoolSupply:
+        """One server pool: the InfraEnvs the MCE lacks, and the spares of those it has."""
+        envs = infra_envs_in(node)
+        missing = None if have is None else tuple(env for env in envs if env not in have)
         if not self._known:
-            return PoolSupply(label, needed, None, None)
+            return PoolSupply(node, needed, None, None, missing=missing)
         free = sum(self._free.get(env, 0) for env in envs)
         used = sum(self._used.get(env, 0) for env in envs)
         if not self._checked:
-            return PoolSupply(label, needed, free, None, health_checked=False, used=used)
+            return PoolSupply(
+                node, needed, free, None, health_checked=False, used=used, missing=missing
+            )
         if not self._health_known:
-            return PoolSupply(label, needed, free, None, used=used)
+            return PoolSupply(node, needed, free, None, used=used, missing=missing)
         healthy = sum(self._healthy.get(env, 0) for env in envs)
-        missing = sum(self._missing.get(env, 0) for env in envs)
+        lost = sum(self._missing.get(env, 0) for env in envs)
         return PoolSupply(
-            label, needed, free, healthy=healthy, not_in_server_scan=missing, used=used
+            node, needed, free, healthy, not_in_server_scan=lost, used=used, missing=missing
         )
 
 
@@ -404,3 +362,7 @@ def _add(counts: dict[str, int], key: str) -> None:
 
 def _them(count: int) -> str:
     return "it" if count == 1 else "them"
+
+
+def _spares(count: int) -> str:
+    return "spare" if count == 1 else "spares"

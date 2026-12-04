@@ -35,8 +35,8 @@ user's estimate is about 67 pods, not yet measured).
 **Inputs**: the site, the environment (`prod` or `prep`), the OpenShift
 version, the owner (the cluster's mador, ADR-0028), and the flavor with its
 nodepools: each nodepool's server pool (its InfraEnv) and replicas. The flavor
-matters only to the `servers` check (how many servers of each type the new
-cluster needs); it does not change the ranking.
+matters only to the `servers` check (the InfraEnvs the new cluster's
+nodepools name); it does not change the ranking.
 
 **Candidates**: the MCE folders under `sites/<site>/mces/` whose name says
 that environment, `ocp4-<env>-mce-<site>-<letter>` (ADR-0014). An MCE that
@@ -49,7 +49,7 @@ whose check is unknown is never picked either):
 |---|---|---|
 | `version` | the MCE hosts the version: it is in the MCE's list from the upgrade ladder (ADR-0034) | no version was asked for yet |
 | `free_pods` | at least `PLACEMENT_MIN_FREE_PODS` (default 70) free pods on its workers | the MCE could not be read |
-| `servers` | for every server pool the nodepools use, the MCE has at least as many healthy free servers of that type as the new cluster needs | the MCE's Agents or server-scan could not be read, or a free Agent server-scan has no server for is needed to reach the count |
+| `servers` | the MCE has every InfraEnv the nodepools name (2026-12-04: its free Agents are spares, kept for repairs, and never decide it) | the MCE's InfraEnvs could not be read |
 | `readable` | Wingman read the MCE's nodes and pods | never: it passes or fails |
 
 With live MCE reads off, `free_pods`, `servers` and `readable` are
@@ -72,29 +72,34 @@ use are the pods on them that are not `Succeeded` or `Failed`. The MCE's
 nodes and pods are read when the form asks (a 5-second cache, shared by
 everyone), never from a source minutes old.
 
-**Servers of each server pool.** The *needs* are, per server pool (InfraEnv),
-the replicas of the nodepools that use it, summed. For each type, the MCE's
-*free* servers are its Agents in that InfraEnv (label
-`infraenvs.agent-install.openshift.io`) that the Agent provider would take:
-bound to no cluster, approved, connected and validated (the rule of the nodes
-view, ADR-0038). Each free Agent is joined to its server in server-scan the
-way the nodes view joins them (its BareMetalHost name, then MAC, then
-serial), and it is *healthy* when that server is out of maintenance,
+**InfraEnvs of each server pool** (since 2026-12-04, ADR-0050's amendment;
+before, the MCE needed as many healthy free Agents as the new cluster's
+nodes). The *needs* are, per server pool (InfraEnv), the replicas of the
+nodepools that use it, summed. For each, the MCE must have the InfraEnv:
+listed on its hub, or with Agents registered in it. A new cluster's nodes are
+servers herzi installs from server-scan, and the MCE's free Agents are its
+*spares*, kept to repair its clusters (the user, 2026-12-03), so they are
+said, never counted against the nodes. The spares are its Agents in that
+InfraEnv (label `infraenvs.agent-install.openshift.io`) that the Agent
+provider would take: bound to no cluster, approved, connected and validated
+(the rule of the nodes view, ADR-0038), each joined to its server in
+server-scan the way the nodes view joins them (its BareMetalHost name, then
+MAC, then serial), and *healthy* when that server is out of maintenance,
 reachable, not stale, neither `CRITICAL` nor `UNKNOWN`, and not contested.
-For each type:
 
-| Healthy free | Free not in server-scan | The type |
-|---|---|---|
-| at least the needs | any | passes: "dell-r660: 4 healthy free of 3 needed" |
-| fewer, and fewer free Agents than the needs | any | fails: "dell-r650: 2 healthy free of 6 needed" |
-| fewer, but enough if the ones not in server-scan were healthy | some | unknown |
-| fewer | none | fails |
-| unknown: server-scan configured but not answering | | unknown, unless there are fewer free Agents than the needs (fails) |
-| not checked: server-scan not configured (`SERVER_SCAN_URL` empty) | | passes with at least the needs in free Agents, fails with fewer; the sentence says their health was not checked |
-| unknown: the MCE's Agents could not be read | | unknown |
+| The MCE's InfraEnvs | The server pool |
+|---|---|
+| it has every one | passes: "r760-mtl-az1: 3 nodes; 2 healthy spares here" |
+| it lacks one | fails: "r760-mtl-az1: 3 nodes; this MCE has no InfraEnv r760-mtl-az1" |
+| they could not be read | unknown |
 
-The `servers` check fails when one type fails, is unknown when one type is
-unknown and none fails, and passes when every type passes. With no nodepool
+The spares' part of the sentence says what is known: "N spares here, their
+health not checked (server-scan is not configured)", "their health unknown
+without server-scan", "(1 more free, not in server-scan)", "its spares
+unknown: the MCE's Agents could not be read", and herzi's used Agents left out.
+
+The `servers` check fails when one server pool fails, is unknown when one is
+unknown and none fails, and passes when every one passes. With no nodepool
 naming a node type yet, there is nothing to check and it passes ("No
 nodepool names a node type yet.").
 
@@ -174,16 +179,16 @@ get the pick, and again whenever a nodepool's InfraEnv or replicas change.
       "checks": [
         {"check": "version", "status": "pass", "detail": "Hosts OpenShift 4.18.56."},
         {"check": "free_pods", "status": "pass", "detail": "400 free pods; a new cluster needs 70."},
-        {"check": "servers", "status": "pass", "detail": "dell-r660-site1-128c-1024gb-5tb: 4 healthy free of 3 needed; hp-gen11-site1-64c-512gb: 2 healthy free of 2 needed."},
+        {"check": "servers", "status": "pass", "detail": "dell-r660-site1-128c-1024gb-5tb: 3 nodes; 4 healthy spares here; hp-gen11-site1-64c-512gb: 2 nodes; 2 healthy spares here."},
         {"check": "readable", "status": "pass", "detail": "Wingman read its nodes and pods."}
       ],
       "server_pools": [
         {"infra_env": "dell-r660-site1-128c-1024gb-5tb", "needed": 3, "free_agents": 4, "healthy": 4,
-         "not_in_server_scan": 0, "health_checked": true, "status": "pass",
-         "detail": "dell-r660-site1-128c-1024gb-5tb: 4 healthy free of 3 needed"},
+         "not_in_server_scan": 0, "health_checked": true, "used": 0, "missing": [], "status": "pass",
+         "detail": "dell-r660-site1-128c-1024gb-5tb: 3 nodes; 4 healthy spares here"},
         {"infra_env": "hp-gen11-site1-64c-512gb", "needed": 2, "free_agents": 3, "healthy": 2,
-         "not_in_server_scan": 0, "health_checked": true, "status": "pass",
-         "detail": "hp-gen11-site1-64c-512gb: 2 healthy free of 2 needed"}
+         "not_in_server_scan": 0, "health_checked": true, "used": 0, "missing": [], "status": "pass",
+         "detail": "hp-gen11-site1-64c-512gb: 2 nodes; 2 healthy spares here"}
       ],
       "versions": ["4.18.56", "4.17.58", "4.16.55"],
       "clusters": 0,
@@ -208,7 +213,7 @@ get the pick, and again whenever a nodepool's InfraEnv or replicas change.
       "checks": [
         {"check": "version", "status": "fail", "detail": "Does not host OpenShift 4.18.56; it hosts 4.17.58, 4.16.55."},
         {"check": "free_pods", "status": "fail", "detail": "40 free pods; a new cluster needs 70."},
-        {"check": "servers", "status": "fail", "detail": "dell-r660-site1-128c-1024gb-5tb: 1 healthy free of 3 needed; hp-gen11-site1-64c-512gb: 0 healthy free of 2 needed."},
+        {"check": "servers", "status": "fail", "detail": "dell-r660-site1-128c-1024gb-5tb: 3 nodes; this MCE has no InfraEnv dell-r660-site1-128c-1024gb-5tb; hp-gen11-site1-64c-512gb: 2 nodes; this MCE has no InfraEnv hp-gen11-site1-64c-512gb."},
         {"check": "readable", "status": "pass", "detail": "Wingman read its nodes and pods."}
       ],
       "server_pools": ["…"],
@@ -234,12 +239,16 @@ get the pick, and again whenever a nodepool's InfraEnv or replicas change.
   `unknown`, and `pods` is `null`. It is never picked.
 - `needs` (top level) are the summed needs the `servers` check used, sorted
   by InfraEnv; empty when no nodepool names a type yet.
-- `server_pools`, per candidate, one entry per need: `free_agents` is `null`
-  when the MCE's Agents could not be read; `healthy` is `null` when
-  server-scan could not be read or is not configured; `health_checked` is
-  `false` when it is not configured; `not_in_server_scan` counts the free
-  Agents server-scan has no server for; `status` and `detail` are that type's
-  part of the `servers` check.
+- `server_pools`, per candidate, one entry per need: `missing` lists its
+  InfraEnvs the MCE does not have (`[]` when it has them all, `null` when its
+  InfraEnvs could not be read); `needed` is the new cluster's nodes there;
+  `free_agents` are its spares, `null` when the MCE's Agents could not be
+  read; `healthy` is `null` when server-scan could not be read or is not
+  configured; `health_checked` is `false` when it is not configured;
+  `not_in_server_scan` counts the spares server-scan has no server for;
+  `used` the free Agents herzi's label leaves out; `status` and `detail` are
+  that server pool's part of the `servers` check. Server pools that share an
+  InfraEnv (ADR-0064) are each their own entry since 2026-12-04.
 - `eligible` is "every check passes". `rank` is 1-based among the eligible,
   `null` for the rest. `picked` is `rank == 1`.
 - `behind_on`, for an eligible candidate that is not the pick: the first

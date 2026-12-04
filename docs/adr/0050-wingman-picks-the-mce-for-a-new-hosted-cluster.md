@@ -383,3 +383,53 @@ Verification: `apps/day1-service/tests/api/test_cluster_kinds_api.py`
 (`test_placement_never_offers_a_seed`,
 `test_a_create_on_a_seed_is_refused_by_its_kind`); the placement tests read
 as an admin.
+
+## Amendment (2026-12-04): the servers check asks for the InfraEnvs, never for free Agents
+
+The user (2026-12-03): "we should be selecting by site + prep/prod and version
+… because the nodes that are inside the inventory are for repair and we take
+them into consideration. There always should be servers inside each
+infraenv." A new cluster's nodes are servers herzi installs from server-scan
+into the InfraEnv (its waiting claims, `docs/ecosystem` and herzi's design);
+the MCE's free Agents are its spares, kept to repair its clusters. ADR-0072's
+2026-12-03 amendment said so for the create form's zone rows, but placement
+still required as many healthy free Agents as the new cluster's nodes, so with
+one InfraEnv per zone (herzi keeps a few spares in each) every MCE failed a
+cluster of more than a few nodes per zone (found 2026-12-04 on the dev fleet:
+`r760-mtl` 3/2/1, "0 healthy free of 3 needed" on every MCE, no pick, no
+create).
+
+1. **The `servers` check passes when the MCE has every InfraEnv the
+   nodepools name**: listed on its hub (`HubApi.infra_envs`, the InfraEnv
+   namespace), or with Agents registered in it. It fails naming the one it
+   lacks ("r760-mtl-az1: 3 nodes; this MCE has no InfraEnv r760-mtl-az1"),
+   since that NodePool would wait for ever, and is unknown when the MCE's
+   InfraEnvs cannot be read (never picked, as before). Without live reads it
+   is `not_checked`, as before.
+2. **The spares are information**: each server pool's sentence says its
+   healthy free Agents ("2 healthy spares here"), those server-scan lacks,
+   herzi's used ones left out; unread Agents say "its spares unknown" and no
+   longer make the check unknown. They never decide the check. The ranking
+   (owner's clusters, clusters, then usable spare servers from server-scan's
+   rows) is unchanged.
+3. **Server pools that share an InfraEnv are each their own row** (ADR-0064's
+   "judged together", Hall's condition, went with the count): nothing is
+   counted against the nodes, so no server can be counted twice.
+4. `GET /placement`'s `server_pools` gain `missing` (`[]`, the InfraEnvs the
+   MCE lacks, or `null` unread); the panel and its short reason say
+   "no r760-mtl-az1" and "InfraEnvs not checked"
+   (`docs/notes/2026-11-12-mce-placement-api.md`).
+
+Rejected: **counting server-scan's available servers instead** (they are the
+site's, the same for every candidate, and the create form's zone rows already
+say whether they cover the cluster, ADR-0072); **keeping the count for an
+InfraEnv herzi cannot refill** (one without the pool labels): the rule is the
+user's, the form's dot says when nothing would fill a zone.
+
+Verification: `test_mce_capacity.py` and `test_mce_capacity_infra_envs.py`
+(present, missing, unread, no spare at all, a multi-InfraEnv pool),
+`test_placement.py` (the check's words and statuses), `test_placement_api.py`
+(more nodes than spares still picks, an InfraEnv the pick lacks moves it, a
+create naming one the chosen MCE lacks, unread InfraEnvs and Agents),
+`test_used_agents_api.py`, the dev fleet (`fakes/test_mce.py`), and the
+mocked Playwright `mce-placement.spec.ts`.

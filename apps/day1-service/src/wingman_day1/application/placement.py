@@ -9,17 +9,20 @@ needs:
   there (each MR's diff says where, and its file says the owner);
 - each candidate's free pods, from its own nodes and pods, read when asked
   (a cache of seconds, shared; never the minutes another source would be);
-- each candidate's healthy free free servers in every server pool the new cluster
-  needs: its free Agents in those InfraEnvs, joined to server-scan's servers,
-  less the used ones (a used-Agent label: herzi removes them, ``used_agents``).
-  The needs come from the form (each nodepool's InfraEnvs and replicas), else
-  from the flavor's presets, and at create from the rendered file; a
-  nodepool that draws from several InfraEnvs needs ``a + b`` (ADR-0064);
+- whether each candidate has every InfraEnv the new cluster's nodepools name
+  (its InfraEnvs, and those its Agents are registered in), and, for
+  information, their spares: its free Agents there, joined to server-scan's
+  servers, less the used ones (a used-Agent label: herzi removes them,
+  ``used_agents``). A new cluster's nodes are servers herzi installs; the
+  spares are kept for repairs (ADR-0050's 2026-12-04 amendment). The needs
+  come from the form (each nodepool's InfraEnvs and replicas), else from the
+  flavor's presets, and at create from the rendered file; a nodepool that
+  draws from several InfraEnvs needs ``a + b`` (ADR-0064);
 - each candidate's spare servers, from server-scan's fleet rows (cached as
   for the nodes view).
 
 Without live MCE reads (no hub: ``CLUSTER_STATUS_ENABLED`` off) placement
-still runs, on the day1 repo and server-scan: the free pods, the servers of
+still runs, on the day1 repo and server-scan: the free pods, the InfraEnvs of
 each server pool and the hub read are ``not_checked`` and do not block a pick.
 
 A source that cannot be read makes its numbers unknown, never zero: an MCE
@@ -33,7 +36,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections import OrderedDict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -331,12 +334,13 @@ class PlacementService:
     ) -> McePicture:
         files = [ref for ref in tree.clusters if (ref.site, ref.mce) == (inputs.site, mce)]
         here = [o for o in opens if (o.ref.site, o.ref.mce) == (inputs.site, mce)]
-        versions, owners, (pods, hub_error), (agents, agents_error) = await asyncio.gather(
+        versions, owners, (pods, hub_error), (pools, agents_error) = await asyncio.gather(
             self._sites.openshift_versions(mce),
             asyncio.gather(*(self._owner_of(ref) for ref in files)),
             self._free_pods(mce),
-            self._agents(mce, inputs.needs),
+            self._pools(mce, inputs.needs),
         )
+        agents, infra_envs = pools
         owner_clusters = None
         if inputs.owner is not None:
             every = [*owners, *(o.owner for o in here)]
@@ -363,6 +367,7 @@ class PlacementService:
                     inputs.needs,
                     agents,
                     rows,
+                    infra_envs=infra_envs,
                     server_scan=self._inventory is not None,
                     used_labels=self._used_labels,
                 )
@@ -381,25 +386,32 @@ class PlacementService:
         needs = preset_needs(spec.presets().get("nodepools"))
         return [n for n in needs if not need_problems([n])]
 
-    async def _agents(
+    async def _pools(
         self, mce: str, needs: Sequence[Need]
-    ) -> tuple[list[AgentObservation] | None, str | None]:
-        """The MCE's Agents of the needed InfraEnvs, or why they could not be read."""
+    ) -> tuple[tuple[list[AgentObservation] | None, list[str] | None], str | None]:
+        """The MCE's Agents of the needed InfraEnvs and its InfraEnvs' names, or why not.
+
+        Either is ``None`` when it could not be read: unread InfraEnvs leave the
+        servers check unknown, unread Agents only the spares. An InfraEnv Agents
+        are registered in is on the MCE, listed or not.
+        """
         if not needs or self._hub is None:
-            return [], None
-        try:
-            agents = await self._hub.infra_env_agents(
+            return ([], []), None
+        namespace = self._infraenv_namespace
+        wanted = sorted({name for node, _ in needs for name in infra_envs_in(node)})
+        (agents, agents_error), (found, found_error) = await asyncio.gather(
+            _read(
                 mce,
-                infra_envs=sorted({name for node, _ in needs for name in infra_envs_in(node)}),
-                namespace=self._infraenv_namespace,
-            )
-        except HubNotConfiguredError:
-            return None, f"Wingman has no token for {mce} (MCE_TOKENS_FILE)."
-        except HubDeniedError as exc:
-            return None, f"Its token may not list Agents ({exc})."
-        except HubError as exc:
-            return None, f"Its Agents could not be read: {exc}."
-        return agents, None
+                "Agents",
+                self._hub.infra_env_agents(mce, infra_envs=wanted, namespace=namespace),
+            ),
+            _read(mce, "InfraEnvs", self._hub.infra_envs(mce, namespace=namespace)),
+        )
+        names = None
+        if found is not None:
+            registered = {agent.infra_env for agent in agents or () if agent.infra_env}
+            names = sorted({infra_env.name for infra_env in found} | registered)
+        return (agents, names), found_error or agents_error
 
     async def _free_pods(self, mce: str) -> tuple[FreePods | None, str | None]:
         """The MCE's free pods, or why its nodes and pods could not be read."""
@@ -469,3 +481,15 @@ class PlacementService:
             return await self._inventory.rows(), None
         except ServerScanUnavailableError as exc:
             return None, f"server-scan could not be read, so spare servers are unknown: {exc}"
+
+
+async def _read[T](mce: str, what: str, read: Awaitable[T]) -> tuple[T | None, str | None]:
+    """A read of an MCE's hub, or why it failed, in the placement panel's words."""
+    try:
+        return await read, None
+    except HubNotConfiguredError:
+        return None, f"Wingman has no token for {mce} (MCE_TOKENS_FILE)."
+    except HubDeniedError as exc:
+        return None, f"Its token may not list {what} ({exc})."
+    except HubError as exc:
+        return None, f"Its {what} could not be read: {exc}."

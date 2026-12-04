@@ -160,7 +160,7 @@ def test_needs_are_summed_per_node_type() -> None:
     assert summed_needs([(DELL, 2), ("hp", 1), (DELL, 3), ("hp", 0)]) == ((DELL, 5), ("hp", 1))
 
 
-def test_free_agents_are_joined_to_server_scan_and_counted_when_healthy() -> None:
+def test_free_agents_are_joined_to_server_scan_and_counted_as_spares_when_healthy() -> None:
     agents = [
         agent("S1"),
         agent("s2"),
@@ -171,33 +171,58 @@ def test_free_agents_are_joined_to_server_scan_and_counted_when_healthy() -> Non
         agent("ghost"),
     ]
     rows = [row("s1"), row("s2", maintenance=True), row("s3", health="WARNING"), row("s6")]
-    (dell,) = pool_supply([(DELL, 3)], agents, rows)
+    (dell,) = pool_supply([(DELL, 3)], agents, rows, infra_envs=[DELL, "hp"])
     assert dell == PoolSupply(DELL, 3, free_agents=4, healthy=2, not_in_server_scan=1)
-    assert dell.status is Supply.UNKNOWN, "the one not in server-scan could be the third"
-    assert dell.detail == "dell-r660: 2 healthy free of 3 needed (1 more free, not in server-scan)"
+    assert dell.status is Supply.PRESENT, "a new cluster's nodes are servers herzi installs"
+    assert (
+        dell.detail == "dell-r660: 3 nodes; 2 healthy spares here (1 more free, not in server-scan)"
+    )
 
 
 @pytest.mark.parametrize(
     ("supply", "status"),
     [
-        (PoolSupply(DELL, 3, 5, 3), Supply.ENOUGH),
-        (PoolSupply(DELL, 3, 5, 2), Supply.SHORT),
-        (PoolSupply(DELL, 3, 2, None), Supply.SHORT),
-        (PoolSupply(DELL, 3, 5, None), Supply.UNKNOWN),
-        (PoolSupply(DELL, 3, None, None), Supply.UNKNOWN),
-        (PoolSupply(DELL, 3, 5, 1, not_in_server_scan=2), Supply.UNKNOWN),
-        (PoolSupply(DELL, 3, 5, 1, not_in_server_scan=1), Supply.SHORT),
-        (PoolSupply(DELL, 3, 3, None, health_checked=False), Supply.ENOUGH),
-        (PoolSupply(DELL, 3, 2, None, health_checked=False), Supply.SHORT),
+        (PoolSupply(DELL, 3, 5, 3), Supply.PRESENT),
+        (PoolSupply(DELL, 3, 0, 0), Supply.PRESENT),
+        (PoolSupply(DELL, 3, None, None), Supply.PRESENT),
+        (PoolSupply(DELL, 3, 0, None, health_checked=False), Supply.PRESENT),
+        (PoolSupply(DELL, 3, 5, 5, missing=(DELL,)), Supply.MISSING),
+        (PoolSupply(DELL, 3, 5, 5, missing=None), Supply.UNKNOWN),
     ],
 )
-def test_a_node_types_status(supply: PoolSupply, status: Supply) -> None:
+def test_a_server_pools_status_is_whether_the_mce_has_its_infraenvs(
+    supply: PoolSupply, status: Supply
+) -> None:
     assert supply.status is status
 
 
-def test_unread_agents_or_server_scan_leave_the_counts_unknown() -> None:
-    assert pool_supply([(DELL, 1)], None, [row("s1")]) == (PoolSupply(DELL, 1, None, None),)
-    assert pool_supply([(DELL, 1)], [agent("s1")], None) == (PoolSupply(DELL, 1, 1, None),)
-    assert pool_supply([(DELL, 1)], [agent("s1")], None, server_scan=False) == (
+def test_an_infraenv_the_mce_lacks_fails_and_says_so() -> None:
+    (r760,) = pool_supply([("r760-mtl-az3", 1)], [], [], infra_envs=["r760-mtl-az1"])
+    assert r760.missing == ("r760-mtl-az3",)
+    assert r760.detail == "r760-mtl-az3: 1 node; this MCE has no InfraEnv r760-mtl-az3"
+
+
+def test_no_spare_at_all_still_passes() -> None:
+    """herzi keeps a few spares per InfraEnv and installs the rest (the user, 2026-12-03)."""
+    zones = [(f"r760-mtl-az{n}", 3) for n in (1, 2, 3)]
+    pools = pool_supply(zones, [], [], infra_envs=[name for name, _ in zones])
+    assert [p.status for p in pools] == [Supply.PRESENT] * 3
+    assert pools[0].detail == "r760-mtl-az1: 3 nodes; 0 healthy spares here"
+
+
+def test_unread_infraenvs_agents_or_server_scan() -> None:
+    assert pool_supply([(DELL, 1)], [agent("s1")], [row("s1")], infra_envs=None) == (
+        PoolSupply(DELL, 1, 1, 1, missing=None),
+    )
+    assert pool_supply([(DELL, 1)], None, [row("s1")], infra_envs=[DELL]) == (
+        PoolSupply(DELL, 1, None, None),
+    )
+    assert pool_supply([(DELL, 1)], None, None, infra_envs=[DELL])[0].detail == (
+        "dell-r660: 1 node; its spares unknown: the MCE's Agents could not be read"
+    )
+    assert pool_supply([(DELL, 1)], [agent("s1")], None, infra_envs=[DELL]) == (
+        PoolSupply(DELL, 1, 1, None),
+    )
+    assert pool_supply([(DELL, 1)], [agent("s1")], None, infra_envs=[DELL], server_scan=False) == (
         PoolSupply(DELL, 1, 1, None, health_checked=False),
     )

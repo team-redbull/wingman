@@ -5,7 +5,7 @@
  * only shows its answer and sends the choice back, which day1 checks again.
  *
  * Placement always answers. With the MCE hubs' live reads off (`live_reads`
- * false), free pods and servers are `not_checked`, which does not block the
+ * false), free pods and InfraEnvs are `not_checked`, which does not block the
  * pick. The form has no MCE select of its own: a read that fails is a problem
  * with a retry.
  */
@@ -123,13 +123,13 @@ export function notCheckedChecks(candidate: PlacementCandidate): PlacementCheck[
 export const CHECK_NAMES: Record<PlacementCheck["check"], string> = {
   version: "the version",
   free_pods: "free pods",
-  servers: "servers",
+  servers: "InfraEnvs",
   readable: "the MCE's API",
 };
 
 /**
  * Why a candidate cannot be chosen, in a few words for its row ("no 4.18.22",
- * "40 free pods", "1 of 2 servers"): its first failed check, else what is
+ * "40 free pods", "no r760-mtl-az1"): its first failed check, else what is
  * unknown. `null` for a candidate that can be chosen. The full reasons are the
  * checks' own sentences.
  */
@@ -143,9 +143,8 @@ export function shortReason(candidate: PlacementCandidate, version: string | nul
     case "free_pods":
       return candidate.pods ? `${candidate.pods.free} free pods` : "too few free pods";
     case "servers": {
-      const type = candidate.server_pools.find((t) => t.status === "fail");
-      const free = type ? (type.healthy ?? type.free_agents) : null;
-      return type && free !== null ? `${free} of ${type.needed} servers` : "too few servers";
+      const lacking = candidate.server_pools.find((t) => t.status === "fail")?.missing?.[0];
+      return lacking ? `no ${lacking}` : "lacks a node type";
     }
     case "readable":
       return "not readable";
@@ -157,7 +156,7 @@ export function shortReason(candidate: PlacementCandidate, version: string | nul
 const SHORT_NAMES: Record<PlacementCheck["check"], string> = {
   version: "version",
   free_pods: "free pods",
-  servers: "servers",
+  servers: "InfraEnvs",
   readable: "API",
 };
 

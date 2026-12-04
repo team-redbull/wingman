@@ -1,6 +1,6 @@
 /**
  * herzi's used Agents (ADR-0057's 3.55.0 amendment): free Agents that carry
- * a used-Agent label (herzi's `redbull.io/ever-installed`, or the
+ * a used-Agent label (herzi's `redbull.io/claimed`, or the
  * deployment's excluded labels). No NodePool that excludes the label takes
  * one, and herzi takes it out of the MCE, so day1 never counts it as
  * available. This is the page's words for them, and for the NodePools that
@@ -9,7 +9,7 @@
 
 import type { MceInventory, UnguardedNodepool, UsedLabels } from "@/types/inventory";
 
-/** `redbull.io/ever-installed`, or the deployment's keys joined. */
+/** `redbull.io/claimed`, or the deployment's keys joined. */
 const keysText = (labels: UsedLabels): string => labels.keys.join(", ");
 
 /** The tooltip of a used count: which servers, and why they are not available. */
@@ -46,7 +46,7 @@ export function byCluster(pools: UnguardedNodepool[]): UnguardedCluster[] {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** `3 NodePools in 2 clusters do not exclude redbull.io/ever-installed`. */
+/** `3 NodePools in 2 clusters do not exclude redbull.io/claimed`. */
 export function unguardedSummary(mce: MceInventory, labels: UsedLabels): string {
   const clusters = byCluster(mce.unguarded).length;
   const pools = mce.unguarded.length;

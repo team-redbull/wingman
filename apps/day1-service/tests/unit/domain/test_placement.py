@@ -284,7 +284,7 @@ def test_reasons_are_folded_and_cut() -> None:
     assert len(long.reason) == MAX_REASON
 
 
-# ── Free servers in each server pool ────────────────────────────────────────────────
+# ── Each server pool's InfraEnvs on the MCE ─────────────────────────────────────────
 
 DELL, HP = "dell-r650", "hp-gen11"
 NEEDS = replace(INPUTS, needs=((DELL, 6), (HP, 2)))
@@ -301,66 +301,71 @@ def servers(candidate: Candidate) -> tuple[Status, str]:
     return check.status, check.detail
 
 
-def test_enough_healthy_free_servers_of_every_type_passes() -> None:
-    enough = (supply(DELL, 6, 7, 6), supply(HP, 2, 2, 2))
-    (candidate,) = place(NEEDS, [picture(A, server_pools=enough)]).candidates
+def test_an_mce_with_every_infraenv_passes_whatever_its_spares() -> None:
+    """A new cluster's nodes are servers herzi installs; free Agents are kept for repairs."""
+    none_free = (supply(DELL, 6, 0, 0), supply(HP, 2, 1, 1))
+    (candidate,) = place(NEEDS, [picture(A, server_pools=none_free)]).candidates
     assert servers(candidate) == (
         Status.PASS,
-        "dell-r650: 6 healthy free of 6 needed; hp-gen11: 2 healthy free of 2 needed.",
+        "dell-r650: 6 nodes; 0 healthy spares here; hp-gen11: 2 nodes; 1 healthy spare here.",
     )
     assert candidate.picked
 
 
-def test_one_type_short_fails_the_mce_in_plain_words() -> None:
-    short = (supply(DELL, 6, 6, 2), supply(HP, 2, 2, 2))
+def test_an_mce_without_an_infraenv_fails_in_plain_words() -> None:
+    lacking = (supply(DELL, 6, 0, 0, missing=(DELL,)), supply(HP, 2, 2, 2))
     placement = place(
         NEEDS,
         [
-            picture(A, server_pools=short),
-            picture(B, clusters=9, server_pools=(supply(DELL, 6, 8, 8), supply(HP, 2, 3, 3))),
+            picture(A, server_pools=lacking),
+            picture(B, clusters=9, server_pools=(supply(DELL, 6, 0, 0), supply(HP, 2, 0, 0))),
         ],
     )
     candidate = placement.candidate(A)
     assert candidate is not None
     status, detail = servers(candidate)
     assert status is Status.FAIL
-    assert detail.startswith("dell-r650: 2 healthy free of 6 needed;")
+    assert detail.startswith("dell-r650: 6 nodes; this MCE has no InfraEnv dell-r650;")
     assert placement.pick == B, "the servers check is required, not a ranking step"
 
 
-def test_too_few_free_agents_fails_even_when_health_is_unknown() -> None:
-    (candidate,) = place(NEEDS, [picture(A, server_pools=(supply(DELL, 6, 3, None),))]).candidates
-    assert servers(candidate)[0] is Status.FAIL
+def test_unread_infraenvs_are_unknown_and_never_picked() -> None:
+    unread = (supply(DELL, 6, 8, 8, missing=None), supply(HP, 2, 2, 2))
+    placement = place(NEEDS, [picture(A, server_pools=unread)])
+    (candidate,) = placement.candidates
+    status, detail = servers(candidate)
+    assert (status, placement.pick) == (Status.UNKNOWN, None)
+    assert "the MCE's InfraEnvs could not be read" in detail
 
 
 @pytest.mark.parametrize(
     ("server_pool", "words"),
     [
-        (supply(DELL, 6, None, None), "the MCE's Agents could not be read"),
+        (supply(DELL, 6, None, None), "its spares unknown: the MCE's Agents could not be read"),
         (supply(DELL, 6, 8, None), "their health unknown without server-scan"),
         (supply(DELL, 6, 8, 4, not_in_server_scan=2), "2 more free, not in server-scan"),
     ],
 )
-def test_an_unknown_type_is_unknown_and_never_picked(server_pool: PoolSupply, words: str) -> None:
-    placement = place(NEEDS, [picture(A, server_pools=(server_pool, supply(HP, 2, 2, 2)))])
-    (candidate,) = placement.candidates
+def test_spares_not_known_still_pass(server_pool: PoolSupply, words: str) -> None:
+    (candidate,) = place(NEEDS, [picture(A, server_pools=(server_pool,))]).candidates
     status, detail = servers(candidate)
-    assert (status, placement.pick) == (Status.UNKNOWN, None)
+    assert status is Status.PASS
     assert words in detail
 
 
-def test_a_short_type_beats_an_unknown_one() -> None:
-    mixed = (supply(DELL, 6, None, None), supply(HP, 2, 2, 1))
+def test_a_missing_infraenv_beats_an_unread_one() -> None:
+    mixed = (supply(DELL, 6, None, None, missing=None), supply(HP, 2, 2, 1, missing=(HP,)))
     (candidate,) = place(NEEDS, [picture(A, server_pools=mixed)]).candidates
     assert servers(candidate)[0] is Status.FAIL
 
 
-def test_without_server_scan_free_agents_count_as_they_are() -> None:
-    unchecked = (supply(DELL, 6, 6, None, health_checked=False),)
+def test_without_server_scan_the_spares_are_counted_as_they_are() -> None:
+    unchecked = (supply(DELL, 6, 1, None, health_checked=False),)
     (candidate,) = place(NEEDS, [picture(A, server_pools=unchecked)]).candidates
     assert servers(candidate) == (
         Status.PASS,
-        "dell-r650: 6 free of 6 needed, their health not checked (server-scan is not configured).",
+        "dell-r650: 6 nodes; 1 spare here, their health not checked (server-scan is not "
+        "configured).",
     )
 
 
@@ -369,14 +374,14 @@ def test_no_node_type_named_yet_has_nothing_to_check() -> None:
     assert servers(candidate) == (Status.PASS, "No nodepool names a node type yet.")
 
 
-def test_the_agents_read_error_is_said_when_it_makes_the_check_unknown() -> None:
+def test_the_hub_read_error_is_said_when_it_makes_the_check_unknown() -> None:
     unread = picture(
         A,
-        server_pools=(supply(DELL, 6, None, None),),
-        agents_error="Its token may not list Agents (403).",
+        server_pools=(supply(DELL, 6, None, None, missing=None),),
+        agents_error="Its token may not list InfraEnvs (403).",
     )
     (candidate,) = place(NEEDS, [unread]).candidates
-    assert servers(candidate)[1].endswith("Its token may not list Agents (403).")
+    assert servers(candidate)[1].endswith("Its token may not list InfraEnvs (403).")
 
 
 # ── Without live MCE reads (ADR-0050's amendment) ────────────────────────────

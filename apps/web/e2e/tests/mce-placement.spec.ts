@@ -68,7 +68,7 @@ const HP = "hp-gen11-site1-64c-512gb";
 const FREE: Record<string, Record<string, { agents: number; healthy: number }>> = {
   [B]: { [DELL]: { agents: 4, healthy: 4 }, [HP]: { agents: 3, healthy: 2 } },
   [A]: { [DELL]: { agents: 5, healthy: 5 }, [HP]: { agents: 3, healthy: 3 } },
-  [C]: { [DELL]: { agents: 1, healthy: 1 }, [HP]: { agents: 0, healthy: 0 } },
+  [C]: {},
 };
 
 /** The `need` params, summed per InfraEnv and sorted, as day1 echoes them. */
@@ -81,17 +81,19 @@ function needsOf(query: URLSearchParams): PlacementNeed[] {
   return [...summed].sort(([a], [b]) => a.localeCompare(b)).map(([infra_env, replicas]) => ({ infra_env, replicas }));
 }
 
-/** One server pool's part of the servers check, from `FREE`. */
+/** One server pool's part of the servers check, from `FREE`: whether the MCE has the InfraEnv, and its spares. */
 function serverPool(mce: string, need: PlacementNeed): PlacementServerPool {
-  const free = FREE[mce]?.[need.infra_env] ?? { agents: 0, healthy: 0 };
+  const free = FREE[mce]?.[need.infra_env];
+  const nodes = `${need.infra_env}: ${need.replicas} node${need.replicas === 1 ? "" : "s"}`;
   return {
     infra_env: need.infra_env,
     needed: need.replicas,
-    free_agents: free.agents,
-    healthy: free.healthy,
+    free_agents: free?.agents ?? 0,
+    healthy: free?.healthy ?? 0,
     not_in_server_scan: 0,
-    status: free.healthy >= need.replicas ? "pass" : "fail",
-    detail: `${need.infra_env}: ${free.healthy} healthy free of ${need.replicas} needed`,
+    missing: free ? [] : [need.infra_env],
+    status: free ? "pass" : "fail",
+    detail: free ? `${nodes}; ${free.healthy} healthy spares here` : `${nodes}; this MCE has no InfraEnv ${need.infra_env}`,
   };
 }
 
@@ -293,14 +295,14 @@ test.describe("MCE placement: Wingman's pick", () => {
     // Who it ranked for, the rule and the servers counted: behind the ⓘ beside the label
     const rule = form.placement.getByTestId("placement-rule-text");
     await expect(rule.getByTestId("placement-owner")).toHaveText("Ranked for owner 7.");
-    await expect(rule.getByTestId("placement-needs")).toHaveText(`Servers counted for the nodepools: 2 × ${DELL}.`);
+    await expect(rule.getByTestId("placement-needs")).toHaveText(`The nodepools' nodes: 2 × ${DELL}.`);
     await expect(rule).toContainText("have at least 70 free pods");
     await expect(form.placement.getByRole("button", { name: "How Wingman picks the MCE" })).toHaveAccessibleDescription(
       /^Ranked for owner 7\.\s*An MCE must host the version/
     );
-    // Each candidate's healthy free servers of the type, against the need, in its row's reasons
+    // Whether each candidate has the InfraEnv, and its spares, in its row's reasons
     await expect(form.candidate(B).getByTestId(`placement-server-pool-${DELL}`)).toHaveText(
-      `${DELL}: 4 healthy free of 2 needed`
+      `${DELL}: 2 nodes; 4 healthy spares here`
     );
     await expect(form.candidate(A).getByTestId(`placement-server-pool-${DELL}`)).toHaveAttribute("data-status", "pass");
 
@@ -400,14 +402,14 @@ test.describe("MCE placement: Wingman's pick", () => {
     await form.candidateState(C).hover();
     await expect(form.tooltip).toContainText("Hosts 4.16 to 4.17 only (4.17.30, 4.16.27), not 4.18.22.");
     await expect(form.tooltip).toContainText("40 free pods; a new cluster needs 70.");
-    await expect(form.tooltip).toContainText(`${DELL}: 1 healthy free of 2 needed`);
+    await expect(form.tooltip).toContainText(`${DELL}: 2 nodes; this MCE has no InfraEnv ${DELL}`);
     await page.mouse.move(0, 0);
     await expect(failing.getByTestId("placement-check-version")).toHaveText("Hosts 4.16 to 4.17 only (4.17.30, 4.16.27), not 4.18.22.");
     await expect(failing.getByTestId("placement-check-free_pods")).toHaveText("40 free pods; a new cluster needs 70.");
     await expect(failing.getByTestId("placement-check-readable")).toHaveCount(0);
     // The servers check is told per server pool, not as one more sentence
     await expect(failing.getByTestId("placement-check-servers")).toHaveCount(0);
-    await expect(failing.getByTestId(`placement-server-pool-${DELL}`)).toHaveText(`${DELL}: 1 healthy free of 2 needed`);
+    await expect(failing.getByTestId(`placement-server-pool-${DELL}`)).toHaveText(`${DELL}: 2 nodes; this MCE has no InfraEnv ${DELL}`);
     await expect(failing.getByTestId(`placement-server-pool-${DELL}`)).toHaveAttribute("data-status", "fail");
     // A number Wingman does not have is a dash; why is its tooltip
     const spare = failing.getByTestId("placement-cell-spare");
@@ -425,13 +427,13 @@ test.describe("MCE placement: Wingman's pick", () => {
     await expect(form.placementReason).toHaveCount(0);
   });
 
-  test("an MCE short only of servers of a server pool is explained and cannot be chosen", async ({ page }) => {
+  test("an MCE without a nodepool's InfraEnv is explained and cannot be chosen", async ({ page }) => {
     await setup(page, {
       answer: (query) =>
         withAPools(query, (needs) =>
           needs.map((need) => ({
-            ...serverPool(A, need), healthy: 1, status: "fail" as const,
-            detail: `${need.infra_env}: 1 healthy free of ${need.replicas} needed`,
+            ...serverPool(A, need), missing: [need.infra_env], status: "fail" as const,
+            detail: `${need.infra_env}: ${need.replicas} nodes; this MCE has no InfraEnv ${need.infra_env}`,
           }))
         ),
     });
@@ -442,22 +444,22 @@ test.describe("MCE placement: Wingman's pick", () => {
     const short = form.candidate(A);
     // Its version, free pods and readability pass: only the server pool is listed, and why
     await expect(short.locator("[data-testid^='placement-check-']")).toHaveCount(0);
-    await expect(short.getByTestId(`placement-server-pool-${DELL}`)).toHaveText(`${DELL}: 1 healthy free of 2 needed`);
+    await expect(short.getByTestId(`placement-server-pool-${DELL}`)).toHaveText(`${DELL}: 2 nodes; this MCE has no InfraEnv ${DELL}`);
     await expect(short.getByTestId(`placement-server-pool-${DELL}`)).toHaveAttribute("data-status", "fail");
     await expect(short).not.toContainText("Passes every check");
     await expect(short).toHaveAttribute("data-state", "fail");
-    await expect(short.getByTestId("placement-short")).toHaveText("1 of 2 servers");
+    await expect(short.getByTestId("placement-short")).toHaveText(`no ${DELL}`);
     await expect(form.candidateRadio(A)).toBeDisabled();
     await expect(form.candidateRadio(B)).toBeChecked();
   });
 
-  test("a server pool Wingman cannot count is unknown, and that MCE is not offered", async ({ page }) => {
+  test("an MCE whose InfraEnvs Wingman cannot read is unknown, and not offered", async ({ page }) => {
     await setup(page, {
       answer: (query) =>
         withAPools(query, (needs) =>
           needs.map((need) => ({
-            ...serverPool(A, need), healthy: null, not_in_server_scan: 0, status: "unknown" as const,
-            detail: `${need.infra_env}: 5 free Agents for ${need.replicas} needed; server-scan did not answer, so their health is unknown`,
+            ...serverPool(A, need), missing: null, status: "unknown" as const,
+            detail: `${need.infra_env}: ${need.replicas} nodes; the MCE's InfraEnvs could not be read`,
           }))
         ),
     });
@@ -466,14 +468,12 @@ test.describe("MCE placement: Wingman's pick", () => {
 
     const unknown = form.candidate(A).getByTestId(`placement-server-pool-${DELL}`);
     await expect(unknown).toHaveAttribute("data-status", "unknown");
-    await expect(unknown).toHaveText(
-      `Unknown: ${DELL}: 5 free Agents for 2 needed; server-scan did not answer, so their health is unknown`
-    );
+    await expect(unknown).toHaveText(`Unknown: ${DELL}: 2 nodes; the MCE's InfraEnvs could not be read`);
     await expect(form.candidate(A)).toHaveAttribute("data-eligible", "false");
     // Unknown is its own mark, and says what is unknown in a few words
     await expect(form.candidate(A)).toHaveAttribute("data-state", "unknown");
     await expect(form.candidateState(A)).toHaveAccessibleName("A check is unknown");
-    await expect(form.candidate(A).getByTestId("placement-short")).toHaveText("servers unknown");
+    await expect(form.candidate(A).getByTestId("placement-short")).toHaveText("InfraEnvs unknown");
     await expect(form.candidateRadio(A)).toBeDisabled();
   });
 
@@ -489,7 +489,7 @@ test.describe("MCE placement: Wingman's pick", () => {
     // No InfraEnv yet: nothing to count, said calmly; the pick may change once there is one
     await expect(page.getByTestId("placement-pick-name")).toHaveText(B);
     await expect(page.getByTestId("placement-no-needs")).toHaveText(
-      "Servers not checked until a nodepool names its node type; the pick may change then."
+      "InfraEnvs not checked until a nodepool names its node type; the pick may change then."
     );
     expect(calls.placements.every((q) => q.getAll("need").join("") === "")).toBe(true);
     expect(lastPlacement(calls).getAll("need")).toEqual([""]);
@@ -711,7 +711,7 @@ test.describe("MCE placement: always", () => {
     await expect(page.getByRole("combobox", { name: /^mce\b/i })).toHaveCount(0);
   });
 
-  test("with live MCE reads off, the pick is shown, free pods and servers read 'not checked', and an MCE is choosable", async ({ page }) => {
+  test("with live MCE reads off, the pick is shown, free pods and InfraEnvs read 'not checked', and an MCE is choosable", async ({ page }) => {
     const calls = await setup(page);
     await mockPlacement(
       page,
@@ -723,7 +723,7 @@ test.describe("MCE placement: always", () => {
 
     await expect(form.placementPickName).toHaveText(A);
     // One quiet line says what was not checked and why; no per-type lines, no "servers counted"
-    await expect(page.getByTestId("placement-live-reads-off")).toHaveText("Free pods and servers not checked (live status off).");
+    await expect(page.getByTestId("placement-live-reads-off")).toHaveText("Free pods and InfraEnvs not checked (live status off).");
     await expect(page.getByTestId("placement-needs")).toHaveCount(0);
     await expect(page.getByTestId("placement-server-pools")).toHaveCount(0);
     // server-scan's error is the spare dashes' tooltip, not a second line
@@ -736,7 +736,7 @@ test.describe("MCE placement: always", () => {
     const picked = form.candidate(A);
     await expect(picked).toHaveAttribute("data-state", "partly");
     await expect(form.candidateState(A)).toHaveAccessibleName("Passes the checks made");
-    await expect(picked.getByTestId("placement-not-checked")).toHaveText("Free pods and servers: not checked (live status off).");
+    await expect(picked.getByTestId("placement-not-checked")).toHaveText("Free pods and InfraEnvs: not checked (live status off).");
     const pods = picked.getByTestId("placement-cell-pods").getByRole("button", { name: "Free pods not checked" });
     await expect(pods).toHaveText("—");
     await expect(pods).toHaveAccessibleDescription("Not checked: live status is off, so Wingman does not read the MCEs.");

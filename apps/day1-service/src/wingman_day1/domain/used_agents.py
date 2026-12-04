@@ -1,21 +1,22 @@
 """herzi's used Agents: free Agents no NodePool may take, which herzi removes from the MCE.
 
-herzi's plan to retire used servers (team-redbull/herzi, branch
-``docs/retire-used-servers-plan``, ``578edf1``, its owner's decisions
-approved; herzi's ``main`` labels nothing yet): herzi labels every Agent
-bound to a tenant cluster ``redbull.io/ever-installed: "true"`` as it binds,
-and once such an Agent is free again it starts ``remove-server-from-mce`` for
-it. A labelled free Agent is **retiring**: never spare to herzi, and never
-bound again, because every NodePool excludes the label (``{key:
-redbull.io/ever-installed, operator: DoesNotExist}``, ADR-0065). herzi holds
-an Agent's removal while any Agent NodePool whose selector matches it lacks
-that exclusion (its rule 6) and while its pool is paused (rule 7).
+herzi's retirer (team-redbull/herzi ``main`` since ``668a1ee``, 2026-12-03;
+``internal/kube`` ``LabelClaimed``): herzi labels every Agent bound to a
+tenant cluster ``redbull.io/claimed: "true"``, and once such an Agent is free
+again it starts ``remove-server-from-mce`` for it. A labelled free Agent is
+**retiring**: never spare to herzi, and never bound again, because every
+NodePool excludes the label (``{key: redbull.io/claimed, operator:
+DoesNotExist}``, ADR-0065), the one selector besides the InfraEnv label herzi
+accepts. herzi holds an Agent's removal while any Agent NodePool whose
+selector matches it lacks that exclusion, and while its pool is paused. The
+label was ``redbull.io/ever-installed`` in herzi's plan until 2026-11-26; it
+never shipped under that name.
 
 Which keys mark a used Agent comes from one place, :func:`used_labels`: the
 deployment's ``DAY1_EXCLUDED_AGENT_LABELS`` when it is set (what its NodePools
 exclude), else herzi's label. An Agent that carries no such key is untouched,
 so nothing changes until herzi labels Agents. Placement counts a used Agent as
-no free server (ADR-0050), Inventory Management shows it apart from the
+no spare (ADR-0050), Inventory Management shows it apart from the
 available ones (ADR-0057), and the agent nodepools that do not exclude every
 key are listed per MCE (:func:`unguarded`).
 """
@@ -37,8 +38,8 @@ from wingman_day1.domain.nodepool_infra_envs import (
 )
 from wingman_day1.domain.servers import ServerRow
 
-HERZI_LABEL: Final = "redbull.io/ever-installed"
-"""herzi's mark on an Agent that was ever bound to a cluster (the user's choice, 2026-11-23)."""
+HERZI_LABEL: Final = "redbull.io/claimed"
+"""herzi's mark on an Agent that was ever bound to a cluster (herzi's ``LabelClaimed``)."""
 _KUBEVIRT: Final = "kubevirt"
 
 

@@ -1,7 +1,7 @@
 # ADR-0073: A node type off the naming convention is split by its Agents' zone labels, one NodePool per zone on the same InfraEnv
 
 Date: 2026-12-02
-Status: Accepted, behind `DAY1_ZONE_LABEL_SPLIT` (off by default)
+Status: Accepted, behind `DAY1_ZONE_LABEL_SPLIT` (off by default); not to be turned on since the team keeps an InfraEnv per zone (2026-12-04 amendment)
 
 ## Context
 
@@ -248,3 +248,31 @@ Verified by `lib/zone-supply.test.ts` (a split InfraEnv's dots) and the
 mocked Playwright `zone-label-split.spec.ts` (the rows, spares, dots and
 their reasons, the herzi line, the NodePools and Agents behind the
 disclosure, the request and the file unchanged).
+
+## Amendment (2026-12-04): the team keeps an InfraEnv per zone; the split stays off
+
+The user (2026-12-04): "now each zone will have its own InfraEnv as before".
+That is the naming convention (`<flavor>-<mtl|kv<cpu>>-az<N>`, one InfraEnv
+per node type and zone, the architecture's AD21), which ADR-0072 built and
+which is Wingman's default path: this ADR's alternative "an InfraEnv per zone"
+is the team's choice after all.
+
+- **Nothing changes for a convention InfraEnv**: a node type's zones are its
+  InfraEnvs (`r760-mtl-az1`, `-az2`, `-az3`), one NodePool each on its own
+  InfraEnv, `name: <InfraEnv>[-<suffix>]`, the zone nodeLabel, and a selector
+  of the InfraEnv label alone, plus the claimed exclusion where the deployment
+  sets it (ADR-0065's 2026-12-04 amendment): exactly what herzi accepts, so
+  herzi refills every zone's pool. This ADR never split a convention
+  InfraEnv.
+- **The split stays off** (`DAY1_ZONE_LABEL_SPLIT=false`, the default), and
+  chart patch 0003 and the template's `match_agent_labels` lines are not
+  needed. Its code is kept, off, while the team's choice settles; removing it
+  is one change (`domain/agent_zones.py`'s split, `domain/zone_selectors.py`,
+  the web's `lib/zone-label-split.ts` and `zone-split-note.tsx`, the setting
+  and the patch), with the user's word.
+- **An InfraEnv named per hardware type** (`hp-gen11-site1-64c`, from before
+  the convention) stays one NodePool in one zone, as with the setting off.
+- **Placement** no longer asks for free Agents (ADR-0050's 2026-12-04
+  amendment), which every per-zone InfraEnv with only herzi's few spares
+  failed.
+

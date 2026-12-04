@@ -554,7 +554,9 @@ soon as it gives one, per site meanwhile, without another change.
    and in the dot's accessible name.
 6. **Placement is unchanged**: the MCE is chosen by site, prod or prep and
    version, as before; the supply is information beside the pick, never its
-   rule.
+   rule. (Corrected 2026-12-04: placement still required as many free Agents
+   as the cluster's nodes; its `servers` check now asks only that the MCE has
+   the InfraEnvs, ADR-0050's 2026-12-04 amendment.)
 7. **The flavor editor's node type is a picker of the fleet's list**
    (supersedes item 5 of the 2026-12-02 amendment's text field with
    suggestions): `GET /node-types` (the MCEs' InfraEnvs, a hub's or the day1

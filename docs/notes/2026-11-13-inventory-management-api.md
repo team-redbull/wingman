@@ -47,7 +47,7 @@ fix), and `infra_envs_error` says why its own list is unknown. When the
 MCE's list is read, it is the only source (no union).
 
 **Used Agents (since 3.55.0, ADR-0057's amendment).** A free Agent that
-carries a used-Agent key (herzi's `redbull.io/ever-installed`, or
+carries a used-Agent key (herzi's `redbull.io/claimed`, or
 `DAY1_EXCLUDED_AGENT_LABELS`'s keys when set: `used_labels`) is herzi's to
 remove from the MCE, and no NodePool that excludes the label takes it. Day1
 reads only those from the hub, one label-selected list per key
@@ -137,7 +137,7 @@ ConfigMap only, which Wingman cannot read.
           "cluster": "ocp4-prod-heron-site1",
           "nodepool": "prod-heron-site1-r650",
           "infra_envs": ["r650-mtl-az1"],
-          "missing": ["redbull.io/ever-installed"],
+          "missing": ["redbull.io/claimed"],
           "replace": false
         }
       ]
@@ -145,7 +145,7 @@ ConfigMap only, which Wingman cannot read.
   ],
   "add_servers": {"available": true, "detail": null},
   "runs": {"available": true, "detail": null},
-  "used_labels": {"keys": ["redbull.io/ever-installed"], "source": "herzi"}
+  "used_labels": {"keys": ["redbull.io/claimed"], "source": "herzi"}
 }
 ```
 

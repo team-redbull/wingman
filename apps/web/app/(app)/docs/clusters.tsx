@@ -40,11 +40,13 @@ export function ClustersSection() {
             wait in tooltips, which open on hover, on keyboard focus or on a tap: the ⓘ beside MCE gives the rule,
             the pick&apos;s mark says why it won, each row&apos;s check mark (passes, fails, or passes with some
             checks not made) gives its reasons and numbers, and a dash says why a number is missing. A candidate
-            must host the version, have enough free pods for a control plane on its workers, have enough healthy
-            free servers for each nodepool&apos;s node type, zone by zone, and answer Wingman; among those, the pick
+            must host the version, have enough free pods for a control plane on its workers, have the InfraEnv of
+            each nodepool&apos;s node type in each zone, and answer Wingman; its free servers are spares, kept to
+            repair its clusters, and never decide it, since a new cluster&apos;s nodes are servers herzi installs from
+            server-scan. Among those, the pick
             has the fewest clusters of this owner, then the fewest clusters, then the most usable spare servers.
             The owner&apos;s mador and the nodepools below refine the pick; they are not needed to see one. Where
-            this deployment does not read the MCEs live, one line under the table says free pods and servers were
+            this deployment does not read the MCEs live, one line under the table says free pods and InfraEnvs were
             not checked, and the pick rests on the rest. An MCE that fails a check says why in a few words
             (<InlineCode>no 4.18.56</InlineCode>) and cannot be chosen. An admin may choose another MCE that
             passes, with a reason; day1&apos;s log records the numbers, the pick and the reason.
@@ -96,7 +98,7 @@ export function ClustersSection() {
           each zone, free and in use, and since herzi orders no server for such an InfraEnv its free servers are all a
           zone gets (a zone with fewer than its nodes is red: its NodePool waits for them). Where your operator turns it on, a nodepool may also{" "}
           <strong>draw from</strong> other node types or zones: its own still names its NodePool, and a new node takes the first free server of any of them; Wingman
-          counts its free servers over all of them, and never one server twice. Where the specs project&apos;s
+          shows its spares over all of them. Where the specs project&apos;s
           template writes it, each nodepool has a <strong>Scale-down policy</strong>: which nodes leave first when it
           scales down (<InlineCode>fewest-pods</InlineCode>, <InlineCode>least-requested</InlineCode>,{" "}
           <InlineCode>least-utilized</InlineCode>, which needs the hosted cluster&apos;s metrics API), written as its{" "}
