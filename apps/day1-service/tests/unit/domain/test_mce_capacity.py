@@ -175,7 +175,8 @@ def test_free_agents_are_joined_to_server_scan_and_counted_as_spares_when_health
     assert dell == PoolSupply(DELL, 3, free_agents=4, healthy=2, not_in_server_scan=1)
     assert dell.status is Supply.PRESENT, "a new cluster's nodes are servers herzi installs"
     assert (
-        dell.detail == "dell-r660: 3 nodes; 2 healthy spares here (1 more free, not in server-scan)"
+        dell.detail
+        == "dell-r660: 3 nodes; 2 healthy available servers here (1 more free, not in server-scan)"
     )
 
 
@@ -207,7 +208,7 @@ def test_no_spare_at_all_still_passes() -> None:
     zones = [(f"r760-mtl-az{n}", 3) for n in (1, 2, 3)]
     pools = pool_supply(zones, [], [], infra_envs=[name for name, _ in zones])
     assert [p.status for p in pools] == [Supply.PRESENT] * 3
-    assert pools[0].detail == "r760-mtl-az1: 3 nodes; 0 healthy spares here"
+    assert pools[0].detail == "r760-mtl-az1: 3 nodes; 0 healthy available servers here"
 
 
 def test_unread_infraenvs_agents_or_server_scan() -> None:
@@ -218,7 +219,7 @@ def test_unread_infraenvs_agents_or_server_scan() -> None:
         PoolSupply(DELL, 1, None, None),
     )
     assert pool_supply([(DELL, 1)], None, None, infra_envs=[DELL])[0].detail == (
-        "dell-r660: 1 node; its spares unknown: the MCE's Agents could not be read"
+        "dell-r660: 1 node; its available servers unknown: the MCE's Agents could not be read"
     )
     assert pool_supply([(DELL, 1)], [agent("s1")], None, infra_envs=[DELL]) == (
         PoolSupply(DELL, 1, 1, None),

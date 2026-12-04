@@ -15,30 +15,23 @@ const servers = (ready: number, extra: Partial<NodeTypeServers> = {}): NodeTypeS
 const read = (...types: NodeTypeServers[]): ServerSupply => ({ site: "site1", read: true, detail: null, zones_known: false, node_types: types });
 const NOT_READ: ServerSupply = { site: "site1", read: false, detail: "server-scan is not configured (SERVER_SCAN_URL is empty).", zones_known: false, node_types: [] };
 const needs = (...counts: number[]): ZoneNeeds => new Map(counts.map((n, i) => [`az${i + 1}`, n]));
-const fills = (type: NodeType, need: ZoneNeeds, supply: ServerSupply | null | undefined) =>
-  zoneStatuses(type, need, supplyFor(type, supply)).map((s) => s.fill);
+const fills = (type: NodeType, need: ZoneNeeds) => zoneStatuses(type, need).map((s) => s.fill);
 
-describe("a zone's dot", () => {
-  it("is green in every zone while server-scan, with no zones yet, has servers for the cluster's nodes at the site", () => {
-    expect(fills(r760(), needs(2, 1, 1), read(servers(4)))).toEqual(["covered", "covered", "covered"]);
-    const [first] = zoneStatuses(r760(), needs(2, 1, 1), supplyFor(r760(), read(servers(7))));
-    expect(first.reason).toBe("server-scan has 7 r760-mtl servers at site1, any zone, for the cluster's 4 nodes: herzi installs them.");
+describe("a zone's available servers and dot", () => {
+  it("is green when the zone's available servers (its InfraEnv's free Agents) cover its nodes, red when they do not", () => {
+    expect(fills(r760([2, 0, 1]), needs(2, 1, 2))).toEqual(["covered", "short", "short"]);
+    const [first, second] = zoneStatuses(r760([2, 0, 1]), needs(2, 1, 1));
+    expect(first.reason).toBe("az1 needs 2: 2 available servers in r760-mtl-az1, enough.");
+    expect(second.reason).toBe("az2 needs 1: 0 available servers in r760-mtl-az2, 1 missing.");
   });
 
-  it("is amber where only the zone's spares would cover it, red where not even they would", () => {
-    expect(fills(r760([2, 0, 1]), needs(2, 1, 1), read(servers(3)))).toEqual(["spares", "short", "spares"]);
-    const [, second] = zoneStatuses(r760([2, 0, 1]), needs(2, 1, 1), supplyFor(r760(), read(servers(3))));
-    expect(second.reason).toBe("server-scan has 3 r760-mtl servers at site1, any zone, short of the cluster's 4; az2 has 0 spares (free Agents kept for repairs) for its 1.");
-  });
-
-  it("counts a zone's own servers first, then any zone's for every shortfall together, once server-scan records zones", () => {
-    const zoned = servers(4, { zones: [{ zone: "az1", ready: 2, needs_fix: 0 }, { zone: "az2", ready: 1, needs_fix: 0 }], any_zone: { ready: 1, needs_fix: 0 } });
-    expect(fills(r760(), needs(2, 1, 1), read(zoned))).toEqual(["covered", "covered", "covered"]);
-    expect(fills(r760(), needs(3, 1, 1), read(zoned)), "two short, one any-zone server").toEqual(["short", "covered", "short"]);
+  it("never counts server-scan's servers in a zone: they are the footer's", () => {
+    expect(fills(r760([0, 0, 0]), needs(1, 1, 1))).toEqual(["short", "short", "short"]);
+    expect(supplyLine(supplyFor(r760(), read(servers(9))))).toBe("server-scan: 9 r760-mtl servers at site1, any zone, for herzi to install");
   });
 
   it("is green for a zone with no node asked, and counts every nodepool of the node type", () => {
-    expect(fills(r760(), needs(0, 2, 0), read(servers(1)))).toEqual(["covered", "short", "covered"]);
+    expect(fills(r760([0, 1, 0]), needs(0, 2, 0))).toEqual(["covered", "short", "covered"]);
     const form = {
       nodepools: [
         { node_type: "r760-mtl", replicas: 1 },
@@ -51,17 +44,15 @@ describe("a zone's dot", () => {
     expect([...(found.get("g12-mtl") ?? [])]).toEqual([["az1", 2]]);
   });
 
-  it("is amber on the spares alone, else grey, while server-scan is unknown", () => {
-    expect(fills(r760([1, null, 0]), needs(1, 1, 1), NOT_READ)).toEqual(["spares", "unknown", "unknown"]);
-    const off: NodeType = { name: "hp-gen12-site1-64c", zones: [{ zone: null, infra_env: "hp-gen12-site1-64c", confirmed: true, spares: 0 }], source: "hub" };
-    const [legacy] = zoneStatuses(off, new Map([[null, 1]]), supplyFor(off, read(servers(9))));
-    expect(legacy.fill).toBe("unknown");
-    expect(legacy.reason).toMatch(/carry only node types of the naming convention/);
+  it("is grey while the zone's available servers were not read", () => {
+    expect(fills(r760([1, null, 0]), needs(1, 1, 0))).toEqual(["covered", "unknown", "covered"]);
+    const [, notRead] = zoneStatuses(r760([1, null, 0]), needs(1, 1, 0));
+    expect(notRead.reason).toBe("az2 needs 1: the available servers in r760-mtl-az2 were not read.");
   });
 
-  it("of a split InfraEnv is its free Agents alone: herzi orders it no server", () => {
+  it("of a split InfraEnv is its zone's free Agents too", () => {
     const split: NodeType = { ...r760([2, 0]), name: "hp-gen11-site1-64c", zone_label: true };
-    expect(fills(split, needs(1, 1), read())).toEqual(["spares", "short"]);
+    expect(fills(split, needs(1, 1))).toEqual(["covered", "short"]);
   });
 });
 

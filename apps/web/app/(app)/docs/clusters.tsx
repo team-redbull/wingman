@@ -41,10 +41,10 @@ export function ClustersSection() {
             the pick&apos;s mark says why it won, each row&apos;s check mark (passes, fails, or passes with some
             checks not made) gives its reasons and numbers, and a dash says why a number is missing. A candidate
             must host the version, have enough free pods for a control plane on its workers, have the InfraEnv of
-            each nodepool&apos;s node type in each zone, and answer Wingman; its free servers are spares, kept to
-            repair its clusters, and never decide it, since a new cluster&apos;s nodes are servers herzi installs from
-            server-scan. Among those, the pick
-            has the fewest clusters of this owner, then the fewest clusters, then the most usable spare servers.
+            each nodepool&apos;s node type in each zone, and answer Wingman; its free Agents are its{" "}
+            <strong>available servers</strong>, shown and never deciding it, since a new cluster&apos;s nodes are
+            servers herzi installs from server-scan. Among those, the pick
+            has the fewest clusters of this owner, then the fewest clusters, then the most usable available servers.
             The owner&apos;s mador and the nodepools below refine the pick; they are not needed to see one. Where
             this deployment does not read the MCEs live, one line under the table says free pods and InfraEnvs were
             not checked, and the pick rests on the rest. An MCE that fails a check says why in a few words
@@ -73,13 +73,10 @@ export function ClustersSection() {
           suffix), and you set <strong>each zone&apos;s nodes</strong> with its − and + (or type the number, or the
           arrow keys): they start at 2 (an older flavor&apos;s replicas, when it still has some), a zone may have 0 and
           keeps its NodePool, and the nodepool needs one node at least. A flavor never sets them: how big a cluster is
-          is yours. Beside each zone are its <strong>spares</strong>, the MCE&apos;s free servers in that zone, kept for
-          repairs (a dash when the MCE is not read), and a dot: <strong>green</strong> when server-scan has enough
-          servers of the node type for herzi to install (while server-scan records no zone, enough at the site for the
-          cluster&apos;s nodes of that node type, every zone alike; once it does, the zone&apos;s own and any
-          zone&apos;s), <strong>amber</strong> when only the zone&apos;s spares would cover it, <strong>red</strong>{" "}
-          when not even they would, <strong>grey</strong> when server-scan could not be read; hover or focus a dot for
-          why. The line under the zones counts the nodepool&apos;s nodes and server-scan&apos;s servers of the node type
+          is yours. Beside each zone are its <strong>available servers</strong>: the free Agents in that zone&apos;s
+          InfraEnv on the MCE, herzi&apos;s buffer (a dash when the MCE is not read), and a dot saying whether they
+          cover the zone&apos;s nodes: <strong>green</strong> when they do, <strong>red</strong> when they do not,{" "}
+          <strong>grey</strong> when they were not read; hover or focus a dot for why. The line under the zones counts the nodepool&apos;s nodes and server-scan&apos;s servers of the node type
           at the site (&ldquo;any zone&rdquo; until server-scan records zones). <strong>The NodePools Wingman
           writes</strong> opens the details: the NodePools are named{" "}
           <InlineCode>{"<node type>-<zone>[-<suffix>]"}</InlineCode>, and each labels its Nodes with its own zone
@@ -95,10 +92,10 @@ export function ClustersSection() {
           your operator splits such node types by zone and the MCE is read: then its zones are the ones its servers
           (Agents) are labelled with, one NodePool per zone on that same InfraEnv taking only that zone&apos;s servers,
           named <InlineCode>{"<InfraEnv>-<zone>[-<suffix>]"}</InlineCode>; its details say how many servers carry
-          each zone, free and in use, and since herzi orders no server for such an InfraEnv its free servers are all a
+          each zone, free and in use, and since herzi orders no server for such an InfraEnv its free Agents are all a
           zone gets (a zone with fewer than its nodes is red: its NodePool waits for them). Where your operator turns it on, a nodepool may also{" "}
           <strong>draw from</strong> other node types or zones: its own still names its NodePool, and a new node takes the first free server of any of them; Wingman
-          shows its spares over all of them. Where the specs project&apos;s
+          shows its available servers over all of them. Where the specs project&apos;s
           template writes it, each nodepool has a <strong>Scale-down policy</strong>: which nodes leave first when it
           scales down (<InlineCode>fewest-pods</InlineCode>, <InlineCode>least-requested</InlineCode>,{" "}
           <InlineCode>least-utilized</InlineCode>, which needs the hosted cluster&apos;s metrics API), written as its{" "}

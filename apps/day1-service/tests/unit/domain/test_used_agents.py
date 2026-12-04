@@ -89,7 +89,7 @@ def test_placement_leaves_used_free_agents_out_of_the_spares_and_counts_them_apa
     assert dell == PoolSupply(DELL, 2, free_agents=1, healthy=1, used=2)
     assert dell.status is Supply.PRESENT, "spares never decide the check"
     assert dell.detail == (
-        "dell-r660: 2 nodes; 1 healthy spare here; 2 used, left out (herzi removes them)"
+        "dell-r660: 2 nodes; 1 healthy available server here; 2 used, left out (herzi removes them)"
     )
 
 

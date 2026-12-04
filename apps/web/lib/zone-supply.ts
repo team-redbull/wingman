@@ -1,25 +1,20 @@
 /**
- * Can each zone of a nodepool be filled? (ADR-0072's 2026-12-03 amendment.)
+ * Can each zone of a nodepool be filled? (ADR-0072's 2026-12-03 and
+ * 2026-12-04 amendments.)
  *
- * A new cluster's nodes are servers herzi installs from server-scan into the
- * MCE's pools; the MCE's free Agents in a zone are its **spares**, kept for
- * repairs (the user, 2026-12-03: "there always should be servers inside each
- * infraenv"). So each zone's dot asks server-scan first:
+ * Each zone shows its **available servers** (the user, 2026-12-05: "call it
+ * Available Servers and count only free Agents in the zone's InfraEnv,
+ * herzi's buffer"): the free Agents in its InfraEnv on the MCE (`null`: not
+ * read, no hub or its Agents could not be listed). Its dot compares them with
+ * the zone's nodes:
  *
- * - **covered** (green): server-scan has enough servers of the node type for
- *   that zone's nodes; while server-scan records no zone, for the cluster's
- *   nodes of that node type at the site, every zone alike;
- * - **spares** (amber): server-scan does not, but the zone's spares would
- *   cover its nodes (taking the repair buffer);
- * - **short** (red): not even that;
- * - **unknown** (grey): server-scan was not read (or cannot name the node
- *   type: only the naming convention's appear in server names) and the
- *   spares do not settle it.
+ * - **covered** (green): they cover its nodes;
+ * - **short** (red): they do not;
+ * - **unknown** (grey): they were not read.
  *
- * A server server-scan places in a zone counts for that zone only; one in no
- * zone ("any zone", every server until server-scan records zones) may fill
- * any zone's shortfall. The needs are the whole form's: every nodepool's
- * nodes of the node type, zone by zone.
+ * server-scan's servers of the node type (what herzi could install) are the
+ * footer's line, never part of a zone's number. The needs are the whole
+ * form's: every nodepool's nodes of the node type, zone by zone.
  */
 
 import { isNodeTypeName } from "@/lib/node-types";
@@ -27,7 +22,7 @@ import { plural } from "@/lib/utils";
 import { formPools, listedType, spreadType, zoneCounts } from "@/lib/zone-form";
 import type { NodeType, NodeTypeServers, ServerSupply } from "@/types";
 
-export type ZoneFill = "covered" | "spares" | "short" | "unknown";
+export type ZoneFill = "covered" | "short" | "unknown";
 
 /** One zone's dot and why, in one line. */
 export interface ZoneStatus {
@@ -90,17 +85,6 @@ export function clusterNeeds(form: Record<string, unknown>, nodeTypes: readonly 
   return needs;
 }
 
-const zoneReady = (servers: NodeTypeServers | null, zone: string | null) =>
-  servers?.zones.find((z) => z.zone === zone)?.ready ?? 0;
-
-/** Whether server-scan's servers fill each zone: its own zone's first, then those in no zone for every shortfall at once. */
-function filledByServerScan(type: NodeType, needs: ZoneNeeds, view: SupplyView): Map<string | null, boolean> {
-  const shortfall = new Map(type.zones.map((z) => [z.zone, Math.max(0, (needs.get(z.zone) ?? 0) - zoneReady(view.servers, z.zone))]));
-  const anyZone = view.servers?.any_zone.ready ?? 0;
-  const all = [...shortfall.values()].reduce((sum, n) => sum + n, 0) <= anyZone;
-  return new Map([...shortfall].map(([zone, short]) => [zone, view.known && (short === 0 || all)]));
-}
-
 const zoneName = (zone: string | null) => zone ?? "this zone";
 
 /** What server-scan has of the node type, in a few words: `7 r760-mtl servers at site1, any zone`. */
@@ -114,37 +98,22 @@ function serversWords(view: SupplyView): string {
   return `${plural(servers.ready, `${view.nodeType} server`)}${where}${split}`;
 }
 
-/**
- * Each zone's dot, in `type.zones` order. `needs` are the cluster's nodes of
- * `type` by zone; a zone's spares are its free Agents on the MCE (`null`:
- * not read).
- */
-export function zoneStatuses(type: NodeType, needs: ZoneNeeds, view: SupplyView): ZoneStatus[] {
-  const filled = filledByServerScan(type, needs, view);
-  const total = [...needs.values()].reduce((sum, n) => sum + n, 0);
-  const asked = (zone: string | null) => needs.get(zone) ?? 0;
+/** Each zone's dot, in `type.zones` order: its available servers against its nodes (`needs`, by zone). */
+export function zoneStatuses(type: NodeType, needs: ZoneNeeds): ZoneStatus[] {
   return type.zones.map((zone): ZoneStatus => {
-    const n = asked(zone.zone);
+    const n = needs.get(zone.zone) ?? 0;
     const name = zoneName(zone.zone);
-    const spares = zone.spares ?? null;
     if (n === 0) return { fill: "covered", reason: `No node asked in ${name}.` };
-    const has = `server-scan has ${serversWords(view)}`;
-    if (filled.get(zone.zone)) return { fill: "covered", reason: `${has}, for the cluster's ${plural(total, "node")}: herzi installs them.` };
-    const sparesWords = spares === null ? "its spares were not read" : `${plural(spares, "spare")} (free Agents kept for repairs) for its ${n}`;
-    if (spares !== null && spares >= n) {
-      const first = view.known ? `${has}, short of the cluster's ${total}` : type.zone_label ? view.unknown : `server-scan unknown: ${view.unknown}`;
-      return { fill: "spares", reason: `${first}; ${name}'s ${sparesWords} would cover it.` };
-    }
-    if (view.known) return { fill: "short", reason: `${has}, short of the cluster's ${total}; ${name} has ${sparesWords}.` };
-    // A split InfraEnv's free Agents are all it gets: short of them, its NodePool waits (ADR-0073)
-    if (type.zone_label && spares !== null) return { fill: "short", reason: `${name} has ${sparesWords}: ${view.unknown}.` };
-    return { fill: "unknown", reason: `server-scan unknown (${view.unknown}); ${name} has ${sparesWords}.` };
+    const available = zone.spares ?? null;
+    if (available === null) return { fill: "unknown", reason: `${name} needs ${n}: the available servers in ${zone.infra_env} were not read.` };
+    const has = `${name} needs ${n}: ${plural(available, "available server")} in ${zone.infra_env}`;
+    return available >= n ? { fill: "covered", reason: `${has}, enough.` } : { fill: "short", reason: `${has}, ${n - available} missing.` };
   });
 }
 
 /** The footer's server-scan part: what herzi could install for this node type at the site, or why it is unknown. */
 export function supplyLine(view: SupplyView): string {
-  if (view.unknown === SPLIT) return "from its free Agents only";
+  if (view.unknown === SPLIT) return "from its available servers only";
   if (!view.known) return `server-scan: ${view.unknown}`;
   const servers = view.servers;
   const fix = servers && servers.needs_fix > 0 ? `; ${plural(servers.needs_fix, "more needs", "more need")} a fix` : "";

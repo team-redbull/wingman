@@ -3,7 +3,7 @@
  * sets each zone's replicas; the request carries `node_type` and `zones`, and
  * day1 writes a NodePool per zone with one configuration.
  * - the create form: the Node type picker, a row per zone with its stepper
- *   (0 allowed, one node at least in all), its spares and its dot, the footer's
+ *   (0 allowed, one node at least in all), its available servers and its dot, the footer's
  *   server-scan count, the NodePools' names behind the disclosure, the request
  *   and placement's needs; a flavor's preset node type and its old replicas
  *   only as each zone's start; a flavor's older InfraEnv spread over every
@@ -164,27 +164,24 @@ test.describe("A logical nodepool on the create form", () => {
     expect(sent(previews)).toMatchObject({ zones: [{ replicas: 0 }, { replicas: 0 }, { replicas: 1 }] });
   });
 
-  test("each zone's dot: green while server-scan covers the cluster, amber on its spares alone, red when not even they would", async ({ page }) => {
+  test("each zone's available servers, its InfraEnv's free Agents, and its dot: green when they cover its nodes, red when not", async ({ page }) => {
     const servers = [siteServers("r760-mtl", SITE, 5, 2, 12)];
     await openCreate(page, flavor({ node_type: "r760-mtl", replicas: 1 }), false, { servers, spares: { [AZ[0]]: 3, [AZ[1]]: 0, [AZ[2]]: 1 } });
     await expect(page.getByTestId("nodepool-0-supply")).toHaveText(
       "server-scan: 5 r760-mtl servers at site1, any zone, for herzi to install; 2 more need a fix"
     );
     const fill = (infraEnv: string) => page.getByTestId(`nodepool-0-zone-${infraEnv}-fill`);
-    for (const infraEnv of AZ) await expect(fill(infraEnv)).toHaveAttribute("data-fill", "covered");
-    await expect(page.getByTestId(`nodepool-0-zone-${AZ[0]}-spares`)).toHaveText("3 spares");
-
-    const more = page.getByRole("button", { name: "One replica more for nodepool 1 in az3" });
-    for (let i = 0; i < 3; i++) await more.click();
-    await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("6 nodes in 3 zones");
-    await expect(fill(AZ[0])).toHaveAttribute("data-fill", "spares");
+    await expect(page.getByTestId(`nodepool-0-zone-${AZ[0]}-available`)).toHaveText("3 available servers");
+    await expect(fill(AZ[0])).toHaveAttribute("data-fill", "covered");
     await expect(fill(AZ[1])).toHaveAttribute("data-fill", "short");
+    await expect(fill(AZ[2])).toHaveAttribute("data-fill", "covered");
+    await expect(fill(AZ[1])).toHaveAccessibleName("az2: short of available servers. az2 needs 1: 0 available servers in r760-mtl-az2, 1 missing.");
+
+    await page.getByRole("button", { name: "One replica more for nodepool 1 in az3" }).click();
+    await expect(page.getByTestId("nodepool-0-zones-total")).toContainText("4 nodes in 3 zones");
     await expect(fill(AZ[2])).toHaveAttribute("data-fill", "short");
-    await expect(fill(AZ[1])).toHaveAccessibleName(
-      "az2: short of servers. server-scan has 5 r760-mtl servers at site1, any zone, short of the cluster's 6; az2 has 0 spares (free Agents kept for repairs) for its 1."
-    );
     await fill(AZ[0]).hover();
-    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText("az1's 3 spares (free Agents kept for repairs) for its 1 would cover it.");
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText("az1 needs 1: 3 available servers in r760-mtl-az1, enough.");
   });
 
   test("a node type in one zone is one NodePool, sent as that InfraEnv", async ({ page }) => {
@@ -233,11 +230,11 @@ test.describe("A logical nodepool on the create form", () => {
     await expect(zone(page, AZ[0])).toBeVisible();
   });
 
-  test("without live status a flavor's node type is a NodePool in every zone of the site, none checked, spares unknown", async ({ page }) => {
+  test("without live status a flavor's node type is a NodePool in every zone of the site, none checked, its Agents unknown", async ({ page }) => {
     const { form, previews } = await openCreate(page, flavor({ node_type: "r760-mtl" }), true);
     await expect(page.getByTestId("node-types-source")).toContainText("live status is off");
     await expect(form.nodeType(0)).toContainText("r760-mtl");
-    for (const infraEnv of AZ) await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-spares`)).toHaveText("— spares");
+    for (const infraEnv of AZ) await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-available`)).toHaveText("— available servers");
     await expect(page.getByTestId("nodepool-0-supply")).toHaveText("server-scan: server-scan is not configured (SERVER_SCAN_URL is empty).");
     await page.getByTestId("nodepool-0-nodepools-toggle").click();
     for (const infraEnv of AZ) {

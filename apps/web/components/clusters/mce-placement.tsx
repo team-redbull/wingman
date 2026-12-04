@@ -16,7 +16,7 @@ import type { Placement, PlacementCandidate, PlacementPods } from "@/types";
 const COLUMNS = [
   { key: "owner", label: "Owner", title: "This owner's clusters on the MCE (fewest first)" },
   { key: "clusters", label: "Clusters", title: "Cluster files, plus open merge requests that create one there" },
-  { key: "spare", label: "Spare", title: "Usable spare servers server-scan registers to the MCE (most first), of all its spare" },
+  { key: "spare", label: "Available", title: "Usable available servers server-scan registers to the MCE (most first), of all its available ones" },
   { key: "pods", label: "Free pods", title: "Allocatable pods less the pods running, on the workers: Ready, schedulable, untainted, neither control-plane nor infra" },
 ] as const;
 
@@ -56,10 +56,10 @@ export function PlacementRule({
           <span className="mt-1 block">
             An MCE must host the version, have{" "}
             {placement ? `at least ${placement.min_free_pods}` : "enough"} free pods on its workers and the InfraEnv of each
-            nodepool&apos;s node type in each zone, and answer Wingman; its free servers are spares, kept for repairs.
+            nodepool&apos;s node type in each zone, and answer Wingman; its free Agents are its available servers.
           </span>
           <span className="mt-1 block">
-            Among those: fewest clusters of this owner, then fewest clusters, then most usable spare servers. The owner
+            Among those: fewest clusters of this owner, then fewest clusters, then most usable available servers. The owner
             and the nodepools refine the pick; neither is needed to see one.
           </span>
           {needs.length > 0 && (
@@ -293,7 +293,7 @@ function CandidateRow({
   version: string | null;
   /** `false`: the MCE was not read live; its free pods and InfraEnvs are "not checked", not a problem. */
   liveReads: boolean;
-  /** Why every MCE's spare servers are unknown, when they are. */
+  /** Why every MCE's available servers are unknown, when they are. */
   scanError: string | null;
 }) {
   const radioId = useId();
@@ -381,14 +381,14 @@ function CandidateRow({
           {candidate.clusters}
         </Cell>
         <Cell
-          label="Spare"
+          label="Available"
           testId="spare"
-          title={candidate.spare ? `${candidate.spare.usable} usable of ${candidate.spare.total} spare` : undefined}
+          title={candidate.spare ? `${candidate.spare.usable} usable of ${candidate.spare.total} available` : undefined}
         >
           {candidate.spare ? (
             candidate.spare.usable
           ) : (
-            <Dash label="Spare servers unknown" hint={scanError ?? candidate.spare_detail ?? "Unknown."} />
+            <Dash label="Available servers unknown" hint={scanError ?? candidate.spare_detail ?? "Unknown."} />
           )}
         </Cell>
         <Cell label="Free pods" testId="pods" title={pods ? podsBreakdown(pods) : undefined}>
@@ -415,7 +415,7 @@ function RowDetail({ candidate, state, liveReads }: { candidate: PlacementCandid
   const notChecked = notCheckedChecks(candidate).filter((check) => check.check !== "readable");
   const numbers = [
     candidate.open_creates > 0 && openCreates(candidate),
-    candidate.spare && `${candidate.spare.usable} usable of ${candidate.spare.total} spare servers.`,
+    candidate.spare && `${candidate.spare.usable} usable of ${candidate.spare.total} available servers.`,
     candidate.pods && `Free pods: ${podsBreakdown(candidate.pods)}.`,
   ].filter((line): line is string => Boolean(line));
   return (

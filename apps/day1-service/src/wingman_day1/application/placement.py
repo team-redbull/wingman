@@ -90,7 +90,7 @@ from wingman_day1.ports import HubApi, RepoReads
 MAX_OWNERS: Final = 4096
 """Owners kept, by file content; a production repo has a few hundred cluster files."""
 SERVER_SCAN_OFF: Final = (
-    "server-scan is not configured (SERVER_SCAN_URL), so spare servers are unknown."
+    "server-scan is not configured (SERVER_SCAN_URL), so available servers are unknown."
 )
 
 MAX_REPLICAS: Final = 1000
@@ -350,7 +350,7 @@ class PlacementService:
             spare = spare_servers(rows, self._scan_names.get(mce, mce))
             if spare is None:
                 spare_detail = (
-                    f"server-scan names no server for {mce}, so its spare servers are unknown."
+                    f"server-scan names no server for {mce}, so its available servers are unknown."
                 )
         return McePicture(
             mce=mce,
@@ -480,7 +480,7 @@ class PlacementService:
         try:
             return await self._inventory.rows(), None
         except ServerScanUnavailableError as exc:
-            return None, f"server-scan could not be read, so spare servers are unknown: {exc}"
+            return None, f"server-scan could not be read, so available servers are unknown: {exc}"
 
 
 async def _read[T](mce: str, what: str, read: Awaitable[T]) -> tuple[T | None, str | None]:

@@ -53,7 +53,7 @@ export interface NodeTypeZone {
   confirmed: boolean;
   /** Of a `zone_label` node type: the InfraEnv's Agents that carry this zone (since 3.74.0). */
   agents?: AgentCount | null;
-  /** The zone's free Agents on the MCE, kept for repairs; `null`: not read (no hub, or its Agents could not be listed). Since 3.75.0. */
+  /** The zone's available servers: the free Agents in its InfraEnv on the MCE (herzi's buffer); `null`: not read (no hub, or its Agents could not be listed). Since 3.75.0. */
   spares?: number | null;
 }
 

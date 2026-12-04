@@ -105,7 +105,7 @@ test.describe("The create form without live status", () => {
     await page.getByTestId("nodepool-0-nodepools-toggle").click();
     for (const infraEnv of KV2) {
       await expect(zone(page, infraEnv)).toBeVisible();
-      await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-spares`)).toHaveText("— spares");
+      await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-available`)).toHaveText("— available servers");
       await expect(page.getByTestId(`nodepool-0-zone-${infraEnv}-unchecked`)).toHaveText("Not checked on the MCE: live status is off.");
     }
     await zone(page, KV2[2]).getByRole("spinbutton").fill("0");

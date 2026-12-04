@@ -164,7 +164,7 @@ const SHORT_NAMES: Record<PlacementCheck["check"], string> = {
 export const BEHIND_ON: Record<NonNullable<PlacementCandidate["behind_on"]>, string> = {
   owner_clusters: "more clusters of this owner",
   clusters: "more clusters",
-  spare_servers: "fewer usable spare servers",
+  spare_servers: "fewer usable available servers",
   name: "same numbers; after the pick by name",
 };
 
