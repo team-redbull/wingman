@@ -86,7 +86,7 @@ default.
 | Argo CD | none | none | Nothing: Argo CD reads the merged files and applies them. Each MCE's ApplicationSet makes one Application per cluster file in `hostedClusters/`, rendered by the hostedclusters-setup chart; day2's ApplicationSets find the team repos' folders. Quick Links only links to each Argo CD (ADR-0052). |
 | MCE hubs (Kubernetes API) | `infrastructure/hub/`: `adapter.py` (ADR-0019; its objects parsed in `parse.py`), a token per hub from `MCE_TOKENS_FILE`, an address by `MCE_API_DOMAIN` or per hub (ADR-0045) | `CLUSTER_STATUS_ENABLED` | Read only: HostedClusters, NodePools and InfraEnvs (live status), each cluster's Machines and Agents (the Nodes tab, ADR-0038), the hub's nodes and pods (MCE placement, ADR-0050). |
 | OpenShift OAuth | `openshift_oauth.py` | the OpenShift OAuth settings, or dev login | Login only (below). |
-| server-scan | `integrations/server_scan/` (`HttpServerInventory` in `infrastructure/adapter.py`) | `SERVER_SCAN_URL`, with `SERVER_SCAN_TOKEN` | Read only, with the viewer token: its servers on the Nodes tab (ADR-0038), placement's spare servers (ADR-0050) and Inventory Management's pools (ADR-0057); a node's server links to its page in server-scan's own UI, and the Infrastructure workspace's sidebar to that UI (ADR-0067). Never `/servers/available` or a reservation: those are the workflows'. The version Wingman matches and how to sync: [integrations/server-scan.md](integrations/server-scan.md). |
+| server-scan | `integrations/server_scan/` (`HttpServerInventory` in `infrastructure/adapter.py`) | `SERVER_SCAN_URL`, with `SERVER_SCAN_TOKEN` | Read only, with the viewer token: its servers on the Nodes tab (ADR-0038), placement's spare servers (ADR-0050), Inventory Management's pools (ADR-0057) and, per KV cluster, the VMs its own collector lists (ADR-0074); a node's server links to its page in server-scan's own UI, and the Infrastructure workspace's sidebar to that UI (ADR-0067). Never `/servers/available` or a reservation: those are the workflows'. The version Wingman matches and how to sync: [integrations/server-scan.md](integrations/server-scan.md). |
 | segments-manager | `integrations/segments_manager/` (`HttpSegmentLedger` in `infrastructure/adapter.py`) | `SEGMENTS_MANAGER_URL` | Read only, one open GET: a cluster's EPG checked against its file (ADR-0039); the cluster page and the Infrastructure workspace's sidebar link to its own UI. The commit Wingman matches and how to sync: [integrations/segments-manager.md](integrations/segments-manager.md). |
 | workflows orchestrator | `infrastructure/workflows/`, one adapter per workflow: `uninstall.py`, `provision.py`, `upgrade.py`, `add_server.py`, `scale.py` | `WORKFLOWS_API_URL` (required), plus each workflow's own switch (next table) | Starts a run and shows it in the workflow's words; never re-implements its procedure, checks or phases. The orchestrator has no auth (accepted); day1 lets only admins start a run and logs who did. |
 | cluster-navigator | none | none | Not wired. Its data on the cluster page is planned (`docs/ideas/single-pane.md`, workstream 5). |
@@ -196,8 +196,9 @@ fake; a router never calls a client. Files and functions stay small
   clear what they change; day1's GitLab webhook (`POST /api/webhooks/gitlab`,
   `GITLAB_WEBHOOK_SECRET`) clears what a change made in GitLab touched.
 - **The platform systems are read through short caches too**: server-scan's
-  fleet rows for day1's TTL, a hub's HostedClusters and NodePools and the
-  workflow run lists for 10 s, a hub's InfraEnvs for
+  fleet rows and each KV cluster's collector's VMs for day1's TTL, a hub's
+  HostedClusters and NodePools and the workflow run lists for 10 s, a hub's
+  InfraEnvs for
   `MCE_INFRAENV_CACHE_SECONDS`; one read per replica however many pages are
   open.
 - **A failed read is an error, never an empty answer** (ADR-0004): "GitLab

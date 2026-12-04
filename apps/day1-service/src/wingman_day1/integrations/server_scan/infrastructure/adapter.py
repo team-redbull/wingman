@@ -5,7 +5,10 @@ read, or none for an instance that runs with auth off. The fleet is one
 read, ``GET /api/v1/servers/rows`` (about 250 KB gzipped for 3,000 servers);
 its weak ``ETag`` goes back as ``If-None-Match``, so an unchanged fleet costs
 a 304 and no download. One server is ``GET /api/v1/servers/{id}``, read
-fresh for the uninstall's check.
+fresh for the uninstall's check. One manager's servers (a KV cluster's VMs,
+ADR-0074) are ``GET /api/v1/servers?manager_id=``, page after page of
+server-scan's largest page until it says there are no more, or until
+``MANAGER_SERVERS_LIMIT``.
 
 Any failure is ``ServerScanUnavailableError`` (``ServerScanDeniedError`` when
 server-scan refuses the token): nodes are then unknown, never "none"
@@ -29,13 +32,28 @@ from wingman_day1.domain.errors import (
     ServerScanDeniedError,
     ServerScanUnavailableError,
 )
-from wingman_day1.domain.servers import ServerDetail, ServerRow
+from wingman_day1.domain.servers import (
+    MANAGER_SERVERS_LIMIT,
+    ManagedServer,
+    ManagerServers,
+    ServerDetail,
+    ServerRow,
+)
 from wingman_day1.infrastructure.http import json_client
 from wingman_day1.infrastructure.observed import Observer, ServerScanOperation, Timer
-from wingman_day1.integrations.server_scan.infrastructure.parse import fleet_rows, server_detail
+from wingman_day1.integrations.server_scan.infrastructure.parse import (
+    fleet_rows,
+    server_detail,
+    server_page,
+)
 
 ROWS_PATH: Final = "/api/v1/servers/rows"
 SERVER_PATH: Final = "/api/v1/servers/{id}"
+LIST_PATH: Final = "/api/v1/servers"
+PAGE_SIZE: Final = 200
+"""server-scan's largest page (its default ``max_page_size``)."""
+MAX_PAGES: Final = MANAGER_SERVERS_LIMIT // PAGE_SIZE
+"""Enough pages for the limit; a run of short pages still stops here, as truncated."""
 
 
 class HttpServerInventory:
@@ -85,6 +103,36 @@ class HttpServerInventory:
         """See ServerInventory.server."""
         return await self._observer.call(ServerScanOperation.GET_SERVER, self._server(server_id))
 
+    async def managed_by(self, manager_id: str) -> ManagerServers:
+        """See ServerInventory.managed_by: each page is one call, ``MAX_PAGES`` at most."""
+        servers: list[ManagedServer] = []
+        cursor: str | None = None
+        for _ in range(MAX_PAGES):
+            page, cursor = await self._observer.call(
+                ServerScanOperation.LIST_MANAGER_SERVERS, self._page(manager_id, cursor)
+            )
+            servers.extend(page)
+            if cursor is None or len(servers) >= MANAGER_SERVERS_LIMIT:
+                break
+        truncated = cursor is not None or len(servers) > MANAGER_SERVERS_LIMIT
+        return ManagerServers(manager_id, tuple(servers[:MANAGER_SERVERS_LIMIT]), truncated)
+
+    async def _page(
+        self, manager_id: str, cursor: str | None
+    ) -> tuple[tuple[ManagedServer, ...], str | None]:
+        what = f"listing the servers of {manager_id}"
+        params = {"manager_id": manager_id, "page_size": str(PAGE_SIZE)}
+        if cursor is not None:
+            params["cursor"] = cursor
+        response = await self._get(LIST_PATH, what=what, params=params)
+        _check(response, what=what)
+        try:
+            return server_page(response.json())
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ServerScanUnavailableError(
+                f"server-scan returned a malformed server list for {manager_id}"
+            ) from exc
+
     async def _read_rows(self) -> tuple[ServerRow, ...]:
         what = "listing servers"
         last = self._rows
@@ -115,11 +163,16 @@ class HttpServerInventory:
             ) from exc
 
     async def _get(
-        self, path: str, *, what: str, headers: Mapping[str, str] | None = None
+        self,
+        path: str,
+        *,
+        what: str,
+        headers: Mapping[str, str] | None = None,
+        params: Mapping[str, str] | None = None,
     ) -> httpx.Response:
         """``GET path``; server-scan not reached is ``ServerScanUnavailableError``."""
         try:
-            return await self._client.get(path, headers=headers)
+            return await self._client.get(path, headers=headers, params=params)
         except httpx.TransportError as exc:
             raise ServerScanUnavailableError(
                 f"server-scan unreachable {what}: {type(exc).__name__}"

@@ -49,6 +49,16 @@ export function WorkspacesSection() {
           Only <strong>Delete</strong> differs: it says the tenants&apos; VMs it hosts go with it, and asks you to type the
           cluster&apos;s name before it opens the merge request.
         </Callout>
+        <Callout type="info" title="The VMs a KV cluster runs">
+          Its Nodes tab lists, below its own nodes, <strong>VMs it runs</strong>: the tenants&apos; worker VMs create-vm
+          made on it, as server-scan&apos;s collector for that cluster lists them (manager{" "}
+          <InlineCode>mgr_kubevirt_&lt;cluster&gt;</InlineCode>), by Customer MCE: each tenant cluster&apos;s nodes (the
+          cluster opens its page here when the day1 repo has it), the <strong>spares</strong> in the MCE&apos;s inventory,
+          then those <strong>not installed yet</strong>. Each VM shows its size (<InlineCode>kv32 · 32 vCPU · 240 GiB</InlineCode>),
+          health and flags, and opens in Server Scan; the KV node it runs on shows once server-scan&apos;s list carries it.
+          It needs server-scan only, not live status, and is an Admin&apos;s read,{" "}
+          <InlineCode>{"GET /api/day1/clusters/{name}/kv-vms"}</InlineCode> (ADR-0074).
+        </Callout>
         <Callout type="info" title="Create MCE is a preview">
           Customer MCEs&apos; <strong>Create MCE</strong> shows what creating one will ask for and do on the platform&apos;s
           design: the site, the lifecycle, the OpenShift version and the workers per zone; the name,{" "}

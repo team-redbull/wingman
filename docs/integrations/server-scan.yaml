@@ -4,7 +4,9 @@
 # tests/repo/test_integrations_map.py keeps it true: every wingman path
 # exists, and a file is listed here exactly when it names this map.
 #
-# Wingman's Server Scan area was removed in 3.52.1 (ADR-0066). What is left reads two routes: the fleet rows and one server.
+# Wingman's Server Scan area was removed in 3.52.1 (ADR-0066). What is left
+# reads three routes: the fleet rows, one server, and one manager's servers
+# (a KV cluster's VMs, ADR-0074).
 
 upstream: team-redbull/server-scan
 # v6.6.0 is 635e08a; Wingman was matched to v5.3.0 (92146d3), brought to
@@ -12,23 +14,31 @@ upstream: team-redbull/server-scan
 # in 3.48.0 (its 2026-11-18 amendment).
 synced_at: v6.6.0
 
-# What Wingman reads: the two routes, their shapes and the values in them.
-# Every path here is followed below, so nothing is listed as not followed;
-# the rest of server-scan (its other routes, writes, reservations, login and
-# UI) is not watched.
+# What Wingman reads: the three routes, their shapes and the values in them,
+# the list's manager_id filter, and how a KubeVirt collector's manager id is
+# made. Every path here is followed below, so nothing is listed as not
+# followed; the rest of server-scan (its other routes, writes, reservations,
+# login and UI) is not watched.
 watch:
   - backend/app/api/v1/servers.py
   - backend/app/api/v1/schemas.py
   - backend/app/domain/enums/
   - backend/app/domain/models/openshift.py
+  - backend/app/domain/models/manager.py
+  - backend/app/domain/services/search.py
 
 files:
   - wingman: apps/day1-service/src/wingman_day1/integrations/server_scan/infrastructure/adapter.py
-    upstream: [backend/app/api/v1/servers.py]
-    note: GET /servers/rows (its weak ETag and 304) and GET /servers/{id}
+    upstream:
+      - backend/app/api/v1/servers.py
+      - backend/app/domain/services/search.py
+    note: GET /servers/rows (its weak ETag and 304), GET /servers/{id}, and GET /servers?manager_id= (the manager_id filter, keyset pages of 200, at most ten)
   - wingman: apps/day1-service/src/wingman_day1/integrations/server_scan/infrastructure/parse.py
     upstream:
       - backend/app/api/v1/schemas.py
       - backend/app/domain/enums/
       - backend/app/domain/models/openshift.py
-    note: ServerRowsResponse and ServerDetail's openshift.cluster_name; a row's zone once server-scan records one (it has none at v6.6.0)
+    note: ServerRowsResponse, ServerDetail's openshift.cluster_name and ServerListResponse (its ServerSummary items and page); a row's zone once server-scan records one (it has none at v6.6.0); a summary's vm_host once server-scan adds it (only its ServerDetail has it at v6.6.0)
+  - wingman: apps/day1-service/src/wingman_day1/domain/kv_vms.py
+    upstream: [backend/app/domain/models/manager.py]
+    note: kubevirt_cluster_slug and a KUBEVIRT collector's manager id, mgr_kubevirt_<slug>

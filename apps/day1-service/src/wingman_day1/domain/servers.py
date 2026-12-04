@@ -1,6 +1,7 @@
 """The servers under a hosted cluster, as server-scan reports them (ADR-0038).
 
-server-scan is the platform's record of physical servers. A server's
+server-scan is the platform's record of physical servers, and of the VMs a
+KV cluster's own collector reports (``ManagedServer``, ADR-0074). A server's
 ``cluster_name`` comes from the ``nodes-status`` jobs, and between them they
 write either the HostedCluster's name (``ocp4-<clusterName>``) or the bare
 ``clusterName``, so a cluster's nodes are the servers with either.
@@ -77,6 +78,50 @@ class ServerDetail:
     name: str
     cluster_name: str | None
     """``openshift.cluster_name``."""
+
+
+MANAGER_SERVERS_LIMIT: Final = 2000
+"""The most servers one manager's read takes (ten of server-scan's largest pages); more is
+``truncated``. A KV cluster holds at most 40 workers (ADR-0069), so this is far above any."""
+
+
+@dataclass(frozen=True, slots=True)
+class ManagedServer:
+    """One server of server-scan's list (``GET /api/v1/servers``), as one manager collects it.
+
+    A KubeVirt collector's servers are the VMs of its KV cluster (ADR-0074): their
+    ``openshift`` membership says where each one is now.
+    """
+
+    id: str
+    name: str
+    manager_id: str | None
+    state: str
+    """``openshift.lifecycle_state``: ``AVAILABLE``, ``INSTALLED`` or ``INSTALLED_TO_INVENTORY``."""
+    health: str
+    """``health.overall``; ``UNKNOWN`` is not a verdict."""
+    site: str | None = None
+    cluster_name: str | None = None
+    """``openshift.cluster_name``: the cluster it is a node of, as its membership job names it."""
+    mce: str | None = None
+    """``openshift.mce_name``: the MCE whose Agent it is."""
+    contested_with: str | None = None
+    maintenance: bool = False
+    stale: bool = False
+    reachable: bool = True
+    last_seen_at: datetime | None = None
+    node_name: str | None = None
+    """``vm_host.node_name``, the node a VM runs on, when the list carries it (it does not yet)."""
+
+
+@dataclass(frozen=True, slots=True)
+class ManagerServers:
+    """Every server one manager collects, up to ``MANAGER_SERVERS_LIMIT``."""
+
+    manager_id: str
+    servers: tuple[ManagedServer, ...]
+    truncated: bool = False
+    """server-scan lists more than the limit: only the first are here."""
 
 
 @dataclass(frozen=True, slots=True)

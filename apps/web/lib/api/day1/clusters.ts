@@ -18,6 +18,7 @@ import type {
   ClusterStatus,
   CreateClusterRequest,
   DriftSummaryItem,
+  KvClusterVms,
   MRDetail,
   ModifyClusterRequest,
   NameSuggestion,
@@ -57,6 +58,8 @@ export const clustersApi = {
   /** The file's commits: day1's `CommitOut`, the shape `SpecCommit` mirrors. */
   history: (name: string, where: string) => api.get<SpecCommit[]>(`${clusterPath(name)}/history${where}`),
   network: (name: string, where: string) => api.get<ClusterNetworkRead>(`${clusterPath(name)}/network${where}`),
+  /** The VMs a KV cluster runs, from server-scan (admins; 501 FEATURE_DISABLED without server-scan; ADR-0074). */
+  kvVms: (name: string, where: string) => api.get<KvClusterVms>(`${clusterPath(name)}/kv-vms${where}`),
   modify: (name: string, where: string, body: ModifyClusterRequest) =>
     api.patch<MRDetail>(`${clusterPath(name)}${where}`, body),
   /**

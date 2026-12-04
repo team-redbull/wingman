@@ -3,7 +3,7 @@
 server-scan (team-redbull/server-scan, public) is the platform's inventory of
 bare-metal servers and, where a KubeVirt cluster runs its collector, of that
 cluster's VMs (vendor `kubevirt`, `server_type: vm`; server-scan's ADR-0058 to
-ADR-0060). Wingman reads two of its routes for its own pages. This
+ADR-0060). Wingman reads three of its routes for its own pages. This
 guide says what Wingman reads, where that code lives, and how to bring
 Wingman to a new server-scan release. How server-scan itself works is
 [its study](../ecosystem/notes/server-scan.md).
@@ -23,6 +23,17 @@ linked from an admin's top bar (`GET /api/day1/platforms`).
   and Inventory Management's pools (ADR-0057).
 - **One server**, `GET /api/v1/servers/{id}`, read fresh, never cached: the
   node uninstall's check (ADR-0038).
+- **One collector's servers**, `GET /api/v1/servers?manager_id=<id>`, every
+  page (200 a page, at most 2,000 servers, past which the answer says it is
+  truncated), cached per id for day1's TTL: a KV cluster's VMs on its Nodes
+  tab (ADR-0074). Each KV cluster runs its own KubeVirt collector, whose id is
+  `mgr_kubevirt_<slug>`, the slug its configured cluster name lowercased with
+  every other run of characters one `-` (server-scan's `kubevirt_cluster_slug`,
+  mirrored in `domain/kv_vms.py`). That name must be the one the cluster's own
+  nodes are reported under, the HostedCluster's or the bare `clusterName`, so
+  day1 asks both ids. Never one read per VM: the node a VM runs on
+  (`vm_host`) is only on a server's own page, so it shows once server-scan's
+  list carries it.
 - **Links, not calls**: a node's server link opens server-scan's own server
   page, built by day1 from `SERVER_SCAN_UI_URL`.
 - **Never**: a write of any kind, `/servers/available` and reservations (the
@@ -44,9 +55,9 @@ server-scan adds is ignored until a feature needs it.
 | What | Where |
 |---|---|
 | day1's package | `apps/day1-service/src/wingman_day1/integrations/server_scan/`: `ports.py` (`ServerInventory`), `infrastructure/` (`adapter.py`, `parse.py`, `cached.py`, `fake.py`), `compose.py` |
-| The domain types | `apps/day1-service/src/wingman_day1/domain/servers.py` (`ServerRow`, `ServerDetail`) |
-| day1's tests | `apps/day1-service/tests/integrations/server_scan/unit/infrastructure/` (`test_server_scan.py`, `test_server_scan_rows.py`) |
-| The fake fleet | `dev/fleet-fixtures/servers.yaml`, in server-scan's row shape, with `DAY1_FAKE_FLEET` |
+| The domain types | `apps/day1-service/src/wingman_day1/domain/servers.py` (`ServerRow`, `ServerDetail`, `ManagedServer`, `ManagerServers`); a KV cluster's collector ids and its VMs' places: `domain/kv_vms.py` |
+| day1's tests | `apps/day1-service/tests/integrations/server_scan/unit/infrastructure/` (`test_server_scan.py`, `test_server_scan_rows.py`, `test_server_scan_managed.py`) |
+| The fake fleet | `dev/fleet-fixtures/servers.yaml`, in server-scan's row shape, and `dev/fleet-fixtures/kv-vms.yaml`, the KV clusters' VMs in its list's shape, with `DAY1_FAKE_FLEET` |
 | The web | `apps/web/components/clusters/node-server-link.tsx` (the link to server-scan's server page) |
 
 Every file that follows a server-scan file is a `files` entry of the map and
@@ -89,3 +100,9 @@ removed area; git has them.
   spare servers and Inventory Management's pool servers like bare metal. A
   stopped VM is `UNKNOWN`, which is not usable. Seeds and KV clusters:
   [the readiness review](../ideas/kubevirt-seed-kv-readiness.md).
+- **No KV node on the list** (v6.6.0, and server-scan's `main` read
+  2026-12-04): a VM's `vm_host` is on
+  `GET /servers/{id}` only, so a KV cluster's VMs show where they are but not
+  which of its nodes runs each. day1 reads `vm_host.node_name` from the list's
+  items as soon as server-scan adds it; proposed to server-scan as
+  `vm_host` on `ServerSummary` (ADR-0074).

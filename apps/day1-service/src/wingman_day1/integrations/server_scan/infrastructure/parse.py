@@ -1,7 +1,9 @@
 """server-scan's server answers, read into the domain (ADR-0038).
 
-The shapes are server-scan's ``ServerRowsResponse`` and ``ServerDetail``
-(``backend/app/api/v1/schemas.py`` in team-redbull/server-scan).
+The shapes are server-scan's ``ServerRowsResponse``, ``ServerDetail`` and
+``ServerListResponse`` (``backend/app/api/v1/schemas.py`` in
+team-redbull/server-scan): the last for one manager's servers, a KV
+cluster's VMs (ADR-0074).
 A row is read for what Wingman's features use: its identity, state and
 health, where it is (its site, and its zone once server-scan records one), its
 maintenance, reservation and claims, its MACs. Read
@@ -20,7 +22,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Final
 
-from wingman_day1.domain.servers import ServerDetail, ServerRow
+from wingman_day1.domain.servers import ManagedServer, ServerDetail, ServerRow
 from wingman_day1.infrastructure.http import JSON, optional_text, required_text
 
 ZONE_KEY: Final = "zone"
@@ -79,6 +81,48 @@ def server_detail(raw: JSON) -> ServerDetail:
         id=required_text(raw, "id"),
         name=required_text(raw, "name"),
         cluster_name=optional_text(openshift, "cluster_name"),
+    )
+
+
+def server_page(raw: JSON) -> tuple[tuple[ManagedServer, ...], str | None]:
+    """One page of ``GET /api/v1/servers``: its servers, and the cursor of the next page if any."""
+    if not isinstance(raw, dict):
+        raise TypeError("the response is not an object")
+    items = raw["items"]
+    if not isinstance(items, list):
+        raise TypeError("items is not a list")
+    page = json_object(raw, "page")
+    more = _flag(page, "has_more")
+    cursor = optional_text(page, "next_cursor")
+    if more and cursor is None:
+        raise ValueError("a page says it has more but gives no next_cursor")
+    return tuple(managed_server(item) for item in items), cursor if more else None
+
+
+def managed_server(raw: JSON) -> ManagedServer:
+    """One ``ServerSummary`` of ``GET /api/v1/servers``; a malformed one raises Type/Key/ValueError.
+
+    ``vm_host`` is not on server-scan's summary today (only its server detail
+    has it): read when a later release adds it, else the node is unknown.
+    """
+    if not isinstance(raw, dict):
+        raise TypeError("a server is not an object")
+    openshift = json_object(raw, "openshift")
+    return ManagedServer(
+        id=required_text(raw, "id"),
+        name=required_text(raw, "name"),
+        manager_id=optional_text(raw, "manager_id"),
+        state=required_text(openshift, "lifecycle_state"),
+        health=required_text(json_object(raw, "health"), "overall"),
+        site=optional_text(raw, "site_id"),
+        cluster_name=optional_text(openshift, "cluster_name"),
+        mce=optional_text(openshift, "mce_name"),
+        contested_with=optional_text(openshift, "contested_with"),
+        maintenance=_flag(json_object(raw, "maintenance"), "enabled", default=False),
+        stale=_flag(raw, "stale"),
+        reachable=_flag(raw, "reachable"),
+        last_seen_at=timestamp(raw, "last_seen_at"),
+        node_name=optional_text(json_object(raw, "vm_host"), "node_name"),
     )
 
 

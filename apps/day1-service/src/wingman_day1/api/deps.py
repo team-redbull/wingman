@@ -22,6 +22,7 @@ from wingman_day1.application.drift import DriftService
 from wingman_day1.application.imports import ImportService
 from wingman_day1.application.inventory import InventoryService
 from wingman_day1.application.kv_clusters import KvClusterService
+from wingman_day1.application.kv_vms import KvVmService
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.network import NetworkService
 from wingman_day1.application.node_types import NodeTypeService
@@ -90,6 +91,8 @@ class Day1Context:
     """A new KV cluster on a seed (ADR-0069); ``main`` always builds it."""
     node_types: NodeTypeService | None = None
     """Node types and zones, from a hub or the day1 repo (ADR-0072); ``main`` always builds it."""
+    kv_vms: KvVmService | None = None
+    """A KV cluster's VMs (ADR-0074); ``None`` when ``SERVER_SCAN_URL`` is empty: 501."""
 
 
 def day1_context(request: Request) -> Day1Context:
@@ -217,6 +220,19 @@ def kv_cluster_service(
     return context.kv_clusters
 
 
+KV_VMS_NOT_AVAILABLE = (
+    "A KV cluster's VMs are not available in this deployment: they are read from server-scan, "
+    "and SERVER_SCAN_URL is empty."
+)
+
+
+def kv_vm_service(context: Annotated[Day1Context, Depends(day1_context)]) -> KvVmService:
+    """A KV cluster's VMs, or 501 when server-scan is not configured (ADR-0074)."""
+    if context.kv_vms is None:
+        raise FeatureDisabled(KV_VMS_NOT_AVAILABLE)
+    return context.kv_vms
+
+
 def node_type_service(context: Annotated[Day1Context, Depends(day1_context)]) -> NodeTypeService:
     """Node types and zones (``main`` always builds it; a bare context has none: 501)."""
     if context.node_types is None:
@@ -229,6 +245,7 @@ Context = Annotated[Day1Context, Depends(day1_context)]
 DeleteWorkflow = Annotated[ClusterDeleteWorkflow, Depends(delete_workflow)]
 Inventory = Annotated[InventoryService, Depends(inventory_service)]
 KvClusters = Annotated[KvClusterService, Depends(kv_cluster_service)]
+KvVms = Annotated[KvVmService, Depends(kv_vm_service)]
 Nodes = Annotated[NodeService, Depends(node_service)]
 NodeTypes = Annotated[NodeTypeService, Depends(node_type_service)]
 Placements = Annotated[PlacementService, Depends(placement_service)]

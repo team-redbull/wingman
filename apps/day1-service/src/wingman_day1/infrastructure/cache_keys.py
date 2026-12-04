@@ -77,6 +77,11 @@ def server_scan_rows() -> str:
     return "server-scan:rows"
 
 
+def server_scan_manager(manager_id: str) -> str:
+    """One server-scan manager's servers: a KV cluster's VMs (expires, as the rows do)."""
+    return f"server-scan:manager:{manager_id}"
+
+
 def segment(cidr: str) -> str:
     """segments-manager's answer for one segment (expires; it has no webhook to day1)."""
     return f"segments-manager:segment:{cidr}"

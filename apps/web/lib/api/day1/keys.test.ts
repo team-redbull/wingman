@@ -26,6 +26,7 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["clusters.history", day1Keys.clusters.history(name), ["clusters", name, "history", "day1"]],
   ["clusters.network", day1Keys.clusters.network(name), ["clusters", name, "network"]],
   ["clusters.nodes", day1Keys.clusters.nodes(name), ["clusters", name, "nodes"]],
+  ["clusters.kvVms", day1Keys.clusters.kvVms(name), ["clusters", name, "kv-vms"]],
   ["clusters.provisionRun", day1Keys.clusters.provisionRun(name), ["clusters", name, "provision-run"]],
   ["clusters.deleteWorkflow", day1Keys.clusters.deleteWorkflow(name), ["clusters", name, "delete-workflow"]],
   [

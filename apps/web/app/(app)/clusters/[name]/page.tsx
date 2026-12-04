@@ -367,7 +367,7 @@ function ClusterDetailContent() {
         {nodesTab && (
           <TabsContent value="nodes" className="mt-4">
             {mounted ? (
-              <ClusterNodes name={name} where={where} isAdmin={isAdmin} enabled={activeTab === "nodes"} />
+              <ClusterNodes name={name} where={where} isAdmin={isAdmin} enabled={activeTab === "nodes"} kv={cluster?.kind === "kv"} />
             ) : (
               <Skeleton className="h-40 w-full rounded-xl" />
             )}
