@@ -18,6 +18,7 @@ from wingman_day1.api.v1 import cluster_status as cluster_status_api
 from wingman_day1.api.v1 import clusters as clusters_api
 from wingman_day1.api.v1 import inventory as inventory_api
 from wingman_day1.api.v1 import kv_clusters as kv_clusters_api
+from wingman_day1.api.v1 import kv_vms as kv_vms_api
 from wingman_day1.api.v1 import placement as placement_api
 from wingman_day1.api.v1 import platforms as platforms_api
 from wingman_day1.api.v1 import quick_links as quick_links_api
@@ -32,6 +33,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     auth_api.router,
     clusters_api.router,
     cluster_status_api.router,
+    kv_vms_api.router,
     sites_api.sites_router,
     sites_api.mces_router,
     sites_api.node_types_router,

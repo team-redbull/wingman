@@ -68,6 +68,7 @@ from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.sync import SyncService
 from wingman_day1.compose_hubs import node_service, node_type_service, status_service
 from wingman_day1.compose_inventory import add_server_workflow, inventory_service
+from wingman_day1.compose_kv import kv_vm_service
 from wingman_day1.compose_platforms import platforms
 from wingman_day1.compose_quick_links import quick_links_service
 from wingman_day1.compose_scale import scale_service, scale_workflow
@@ -420,6 +421,7 @@ def build_context(
             hub_infra_envs=status.infra_envs if status is not None else None,
         ),
         node_types=node_type_service(settings, site_catalog, cluster_service, status, inventory),
+        kv_vms=kv_vm_service(settings, cluster_service, day1, inventory, naming=naming),
     )
 
 
@@ -437,10 +439,7 @@ def create_app(
     runtime = runtime or RuntimeSettings()
     check_runtime(settings, runtime)
     metrics = WingmanMetrics(
-        CollectorRegistry(),
-        component=SERVICE,
-        version=runtime.version,
-        commit=runtime.commit,
+        CollectorRegistry(), component=SERVICE, version=runtime.version, commit=runtime.commit
     )
     secret = auth.jwt_secret_key.get_secret_value()
     session_tokens = SessionTokens(secret, ttl=timedelta(hours=auth.jwt_expiry_hours), clock=clock)

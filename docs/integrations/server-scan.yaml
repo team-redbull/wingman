@@ -15,7 +15,8 @@ upstream: team-redbull/server-scan
 synced_at: v6.6.0
 
 # What Wingman reads: the three routes, their shapes and the values in them,
-# and the list's manager_id filter. Every path here is followed below, so nothing is listed as not
+# the list's manager_id filter, and how a KubeVirt collector's manager id is
+# made. Every path here is followed below, so nothing is listed as not
 # followed; the rest of server-scan (its other routes, writes, reservations,
 # login and UI) is not watched.
 watch:
@@ -23,6 +24,7 @@ watch:
   - backend/app/api/v1/schemas.py
   - backend/app/domain/enums/
   - backend/app/domain/models/openshift.py
+  - backend/app/domain/models/manager.py
   - backend/app/domain/services/search.py
 
 files:
@@ -37,3 +39,6 @@ files:
       - backend/app/domain/enums/
       - backend/app/domain/models/openshift.py
     note: ServerRowsResponse, ServerDetail's openshift.cluster_name and ServerListResponse (its ServerSummary items and page); a row's zone once server-scan records one (it has none at v6.6.0); a summary's vm_host once server-scan adds it (only its ServerDetail has it at v6.6.0)
+  - wingman: apps/day1-service/src/wingman_day1/domain/kv_vms.py
+    upstream: [backend/app/domain/models/manager.py]
+    note: kubevirt_cluster_slug and a KUBEVIRT collector's manager id, mgr_kubevirt_<slug>
