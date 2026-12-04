@@ -39,6 +39,8 @@ const clusters = {
   history: (name: string) => ["clusters", name, "history", "day1"] as const,
   network: (name: string) => ["clusters", name, "network"] as const,
   nodes: (name: string) => ["clusters", name, "nodes"] as const,
+  /** The VMs a KV cluster runs, from server-scan (ADR-0074). */
+  kvVms: (name: string) => ["clusters", name, "kv-vms"] as const,
   provisionRun: (name: string) => ["clusters", name, "provision-run"] as const,
   deleteWorkflow: (name: string) => ["clusters", name, "delete-workflow"] as const,
   syncPreview: (name: string, where: string, hardware: HardwareChoice[]) =>

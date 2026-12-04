@@ -96,8 +96,11 @@ interface Flag {
   hint: string;
 }
 
+/** What NodeFlags reads of a server: a node's server, or a KV cluster's VM (ADR-0074). */
+type Flagged = Pick<ServerRecord, "maintenance" | "stale" | "reachable" | "contested" | "last_seen_at">;
+
 /** What server-scan says about a server beyond its health, and a Replace pool's outdated Machine. Shown only. */
-function flagsOf(server: ServerRecord | null, outdated: boolean | null): Flag[] {
+function flagsOf(server: Flagged | null, outdated: boolean | null): Flag[] {
   const flags: Flag[] = [];
   if (outdated) {
     flags.push({
@@ -142,7 +145,7 @@ const FLAG_TONE: Record<Flag["tone"], string> = {
   error: "bg-status-error/10 text-status-error-fg",
 };
 
-export function NodeFlags({ server, outdated = null }: { server: ServerRecord | null; outdated?: boolean | null }) {
+export function NodeFlags({ server, outdated = null }: { server: Flagged | null; outdated?: boolean | null }) {
   const flags = flagsOf(server, outdated);
   if (flags.length === 0) return null;
   return (

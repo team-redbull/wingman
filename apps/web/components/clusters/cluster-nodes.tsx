@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/empty-state";
 import { ProblemList } from "@/components/common/problem-list";
+import { KvClusterVms } from "@/components/clusters/kv-cluster-vms";
 import { NodePoolCard, UnassignedServers, type NodeActions } from "@/components/clusters/node-pools";
 import { UninstallNodeDialog, type UninstallTarget } from "@/components/clusters/uninstall-node-dialog";
 import { ScalePanel } from "@/components/clusters/scale/scale-panel";
@@ -112,6 +113,9 @@ function Notes({ data, isAdmin }: { data: Nodes; isAdmin: boolean }) {
  * each card scales its own NodePool, and without cards (live status off, the
  * MCE unread) the sizes' rows do, so Scale needs no live status.
  *
+ * A KV cluster's (`kv`) also lists the VMs it runs below them, from
+ * server-scan alone, so with live status off too (ADR-0074).
+ *
  * Mount it where it is shown: it reads the nodes when mounted (a failed
  * read waits for its Retry; `useClusterNodes`).
  */
@@ -120,12 +124,15 @@ export function ClusterNodes({
   where,
   isAdmin,
   enabled = true,
+  kv = false,
 }: {
   name: string;
   /** `?site=&mce=`, as the cluster's other calls send it. */
   where: string;
   isAdmin: boolean;
   enabled?: boolean;
+  /** A KV cluster: the VMs it runs follow its nodes. */
+  kv?: boolean;
 }) {
   const [started, setStarted] = useState<Record<string, Started>>({});
   const [uninstalling, setUninstalling] = useState<{ target: UninstallTarget; trigger: HTMLElement } | null>(null);
@@ -171,9 +178,11 @@ export function ClusterNodes({
 
   // Each NodePool the MCE shows as a card scales on it; without cards, on the sizes' rows, which a read again keeps
   const scale = <ScalePanel name={name} where={where} enabled={enabled} live={liveCardsOf(read, isFetched)} />;
+  // A KV cluster's VMs follow its nodes whatever the MCE read says: they need server-scan only
   const tab = (children: React.ReactNode) => (
     <ScaleTab name={name} where={where} isAdmin={isAdmin} enabled={enabled}>
       {children}
+      {kv && <KvClusterVms name={name} where={where} enabled={enabled} />}
     </ScaleTab>
   );
   if (read?.off) {

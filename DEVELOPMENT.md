@@ -123,6 +123,12 @@ and `http://server-scan.example` (nothing answers there locally):
   `DAY1_ZONE_LABEL_SPLIT=true` to day1's line, and on **New Cluster** (site1, prod) choose
   `ocp4-prod-mce-site1-a` in the MCE table, then node type `hp-gen11-site1-64c`: three zone rows
   with their Agents, and **Review** shows each NodePool's `matchAgentLabels` (ADR-0073);
+- `kv-vms.yaml` is the two KV clusters' VMs in server-scan's server-list shape (ADR-0074):
+  `ocp4-prod-kv-site1-az1-a`'s 14 (in tenant clusters of site1's two Customer MCEs, spares in
+  their inventories, one not installed, one in maintenance, each running one naming its KV
+  node) and `ocp4-prod-kv-site1-az1-b`'s 5, its collector named by the bare `clusterName`
+  and with no KV node, as server-scan's list is today. Open either KV cluster's Nodes tab as
+  an admin: the VMs it runs are below its own nodes, with live status off too;
 - `segments.yaml` is a made-up segments-manager ledger in its own `by-segment` shape: the
   segments the fixture clusters' files hold, with their EPGs, and two free ones. It agrees with
   the files except for `ocp4-prod-herzi-site1`, whose VLAN differs on purpose (1418 against the

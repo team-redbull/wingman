@@ -23,3 +23,4 @@ export * from "./addon-installs";
 export * from "./workflows";
 export * from "./nodes";
 export * from "./kv-clusters";
+export * from "./kv-vms";

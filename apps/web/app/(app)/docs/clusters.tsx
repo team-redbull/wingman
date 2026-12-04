@@ -312,7 +312,9 @@ function ClusterPageDocs() {
         it, the tab says so (<InlineCode>501 FEATURE_DISABLED</InlineCode>). When server-scan does not answer, the
         Machines are still listed, without links or health. An admin&apos;s <strong>Uninstall</strong> beside a server,
         and <strong>Scale</strong> when it is on, are under{" "}
-        <a href="#cluster-workflows" className="text-primary hover:underline">Cluster Workflows</a>.
+        <a href="#cluster-workflows" className="text-primary hover:underline">Cluster Workflows</a>. A KV
+        cluster&apos;s tab also lists the VMs it runs for the tenants, and where each one is now (see{" "}
+        <a href="#workspaces" className="text-primary hover:underline">Workspaces</a>).
       </p>
     </>
   );

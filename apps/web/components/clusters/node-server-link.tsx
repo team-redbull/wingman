@@ -30,7 +30,7 @@ export function NodeServerAnchor({
 }
 
 /** A server's name on the Nodes tab, linked to server-scan and marked as leaving Wingman. */
-export function NodeServerName({ server }: { server: ServerRecord }) {
+export function NodeServerName({ server }: { server: Pick<ServerRecord, "name" | "url"> }) {
   return (
     <NodeServerAnchor
       server={server}
