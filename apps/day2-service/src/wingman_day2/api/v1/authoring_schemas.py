@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from wingman_day2.api.v1.ocp_pins_schemas import OcpVersionsIn
 from wingman_day2.api.v1.schemas import (
     ConfirmedIn,
     FileChangeOut,
@@ -26,9 +27,9 @@ from wingman_day2.application.authoring import (
     FleetDefault,
     KeyChange,
     NewAddon,
-    TeamDefaultEdit,
 )
 from wingman_day2.application.changes import MceInstall, MceInstalls
+from wingman_day2.application.team_default import TeamDefaultEdit
 from wingman_day2.domain.clusters import DefaultsScope
 from wingman_day2.domain.deploy_config import (
     IGNORE_DIFFERENCES,
@@ -37,6 +38,7 @@ from wingman_day2.domain.deploy_config import (
     REPOURL,
     TARGET_REVISION,
 )
+from wingman_day2.domain.ocp_pins import PinEdits
 from wingman_day2.domain.sync_policy import KNOWN_SYNC_OPTIONS, SyncSettings
 
 # ── Requests ────────────────────────────────────────────────────────────────
@@ -111,6 +113,9 @@ class UpdateTeamDefaultBody(_Input):
     sync: SyncIn | None = Field(default=None, description="Absent or null: unchanged.")
     ignore_differences: list[dict[str, Any]] | None = None
     values: dict[str, Any] | None = Field(default=None, description="Absent or null: unchanged.")
+    ocp_versions: OcpVersionsIn | None = Field(
+        default=None, description="Its pins added, changed, removed in the same MR. Absent: none."
+    )
     last_commit_id: str | None = None
     confirm_changes: list[str] = Field(default_factory=list)
     expected_digest: str | None = Field(default=None, description="The preview's digest.")
@@ -125,6 +130,7 @@ class UpdateTeamDefaultBody(_Input):
             },
             sync=self.sync.settings() if self.sync is not None else None,
             values=self.values,
+            pins=self.ocp_versions.edits() if self.ocp_versions else PinEdits(),
             last_commit_id=self.last_commit_id,
         )
 

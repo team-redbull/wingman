@@ -8,8 +8,7 @@ Wingman writes, on the team's own repo only:
   ``repourl``, and ``targetRevision``, ``path``, ``projectNamespace``,
   ``syncPolicy``, ``ignoreDifferences`` only when set) and
   ``operators/<chart>/values.yaml``; optionally pins and a fleet default too.
-- **update the team default**: the deploy config edited in place (comments
-  and untouched lines kept, ``domain.yaml_text``), and the values file.
+- **update the team default** (Edit add-on): ``application.team_default``.
 - **make default**: ``defaults/<scope>/<chart>/values.yaml`` (always: the file
   is what makes the folder exist) and ``<chart>.yaml`` only for a sync
   override. A cluster that already has the chart in its own folder would get
@@ -41,7 +40,7 @@ from wingman_core.domain.mr_conventions import Repo, ResourceType, Verb, mr_titl
 from wingman_core.domain.users import User
 from wingman_day2.application.apps import LoadedLayer, load_layers
 from wingman_day2.application.changes import check_chart_name
-from wingman_day2.application.ocp_pins import plan_new_pins
+from wingman_day2.application.pin_plans import plan_new_pins
 from wingman_day2.application.plan_writer import (
     SCOPE_LABELS,
     SCOPE_NOUNS,
@@ -72,8 +71,6 @@ from wingman_day2.domain.deploy_config import (
     check_ignore_differences,
     check_namespace,
     leaf_application,
-    miscased_repourl_keys,
-    truthy,
 )
 from wingman_day2.domain.errors import (
     ChangeRefusedError,
@@ -117,14 +114,10 @@ __all__ = [
     "KeyChange",
     "NewAddon",
     "ScopeReach",
-    "TeamDefaultEdit",
     "Unset",
     "fleet_apps",
     "new_deploy_config",
 ]
-
-EDITABLE_KEYS: Final = (REPOURL, TARGET_REVISION, PATH, PROJECT_NAMESPACE, IGNORE_DIFFERENCES)
-"""The team-default deploy-config keys an edit may set (sync options go separately)."""
 
 
 class _Unset(Enum):
@@ -154,16 +147,6 @@ class NewAddon:
     default_values: Mapping[str, object] = field(default_factory=dict)
     pins: tuple[PinSpec, ...] = ()
     confirm_changes: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class TeamDefaultEdit:
-    """An edit of ``operators/<chart>/``: the keys it sets (``None`` removes), sync, values."""
-
-    keys: Mapping[str, object | None] = field(default_factory=dict)
-    sync: SyncSettings | None = None
-    values: Mapping[str, object] | None = None
-    last_commit_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -428,139 +411,6 @@ class AuthoringService(PlanWriter):
         )
         self.confirm(plan, spec.confirm_changes, expected_digest, dry_run=dry_run)
         return await self.finish(plan, user, message, dry_run=dry_run)
-
-    # ── team default ────────────────────────────────────────────────────────
-
-    async def update_team_default(
-        self,
-        team: str,
-        chart: str,
-        edit: TeamDefaultEdit,
-        user: User,
-        *,
-        dry_run: bool = False,
-        message: str | None = None,
-        confirm_changes: Sequence[str] = (),
-        expected_digest: str | None = None,
-    ) -> AuthoringResult:
-        """Plan, and unless ``dry_run`` open, the MR editing ``operators/<chart>/``."""
-        topology = await self._topology.load()
-        state = topology.team(team)
-        await self._access.require_write(state.team)
-        tree = state.repo.tree
-        folder = layout.operators_dir(chart)
-        if not tree.is_dir(folder):
-            raise UnknownChartError(
-                f"team {team} has no operators/{chart}/", details={"team": team, "chart": chart}
-            )
-        plan = AuthoringPlan(state, Action.UPDATE_DEFAULT, chart, None)
-        deploy_path = folder.child(layout.deploy_config_name(chart))
-        file = await self._sigs.read(state.team, deploy_path) if tree.is_file(deploy_path) else None
-        if file is None:
-            await self.refuse_if_deleted(plan, deploy_path, edit.last_commit_id)
-        old_text = file.content if file else ""
-        doc, problem = parse_values(old_text, path=str(deploy_path))
-        if problem is not None:
-            raise ChangeRefusedError(
-                f"{problem.message} ({deploy_path}): fix it by hand first",
-                details={"rule": str(Rule.YAML_INVALID), "path": str(deploy_path)},
-            )
-        new, renames = self._edited_deploy(doc, edit)
-        repo_keys = {REPOURL, TARGET_REVISION, PATH}
-        if repo_keys & set(edit.keys) and truthy(new.get(REPOURL)):
-            plan.findings += await self.check_chart_repo(
-                str(new[REPOURL]),
-                new.get(TARGET_REVISION),
-                new.get(PATH),
-                file=str(deploy_path),
-                where={"team": team, "chart": chart},
-            )
-        if not same_value(new, doc):
-            text = (
-                edit_mapping_text(old_text, new, path=str(deploy_path), renames=renames)
-                if file
-                else dump_yaml(new)
-            )
-            self.write(plan, deploy_path, text, file, edit.last_commit_id)
-        if edit.values is not None:
-            await self.plan_values(
-                plan, folder.child(layout.VALUES_FILE), edit.values, edit.last_commit_id
-            )
-        if not plan.changes:
-            raise ChangeRefusedError(
-                f"nothing to change: operators/{chart}/ already holds this",
-                details={"rule": "no-change"},
-            )
-        after = await self.validate(topology, plan)
-        apps = [a for a in after.apps if a.chart == chart]
-        plan.reach = sorted({a.ref for a in apps}, key=lambda r: r.id)
-        changed = sum(1 for i in plan.impact if i.effect is Effect.CHANGED)
-        plan.notes.append(
-            f"Destinations that get {chart} from {team} inherit these Sig values and deploy config "
-            "unless an OCP-version pin, a fleet default or their own folder sets the same key: "
-            f"{len(plan.reach)} destination(s) get {chart} today, and what {changed} of them "
-            "deploy changes (listed key by key). "
-            + (
-                f"targetRevision moves to {new.get(TARGET_REVISION) or DEFAULT_REVISION} on every "
-                "one that does not pin it. "
-                if TARGET_REVISION in edit.keys
-                else ""
-            )
-            + "Leaves that are manual-sync deploy the change only when someone syncs them."
-        )
-        plan.title = mr_title(
-            Repo.DAY2, Verb.UPDATE, ResourceType.ADDON, f"{team}/{chart}", "Sig values"
-        )
-        self.confirm(plan, confirm_changes, expected_digest, dry_run=dry_run)
-        return await self.finish(plan, user, message, dry_run=dry_run)
-
-    @staticmethod
-    def _edited_deploy(  # noqa: C901 - baseline: one rule per editable key
-        doc: Mapping[str, object], edit: TeamDefaultEdit
-    ) -> tuple[dict[str, object], dict[str, str]]:
-        """The deploy config after ``edit``, and the miscased keys renamed to ``repourl``."""
-        new = dict(doc)
-        renames: dict[str, str] = {}
-        unknown = sorted(set(edit.keys) - set(EDITABLE_KEYS))
-        if unknown:
-            raise ChangeRefusedError(
-                f"{unknown[0]} is not a key Wingman edits", details={"rule": "key-not-editable"}
-            )
-        for key, value in edit.keys.items():
-            if key == REPOURL:
-                if value is None or not str(value).strip():
-                    raise ChangeRefusedError(
-                        "repourl cannot be removed: the platform needs it to find the chart",
-                        details={"rule": str(Rule.REPOURL_MISSING)},
-                    )
-                miscased = miscased_repourl_keys(new)
-                if miscased and REPOURL not in new:
-                    renames[miscased[0]] = REPOURL
-                    new = {(REPOURL if k == miscased[0] else k): v for k, v in new.items()}
-                    miscased = miscased[1:]
-                for stray in miscased:
-                    new.pop(stray, None)
-                value = str(value).strip()
-            if key == PROJECT_NAMESPACE:
-                check_namespace(value)
-            if key == IGNORE_DIFFERENCES:
-                check_ignore_differences(value)
-            if key == TARGET_REVISION and value == DEFAULT_REVISION:
-                value = None
-            if key == PATH and value is not None and str(value).strip("/") in ("", DEFAULT_PATH):
-                value = None
-            # An empty value removes the key: ArgoCD reads `ignoreDifferences: []` as none too.
-            if value is None or value == "" or value == []:
-                new.pop(key, None)
-            else:
-                new[key] = value
-        if edit.sync is not None:
-            policy = full_policy(edit.sync.checked(), new.get(SYNC_POLICY))
-            if policy:
-                new[SYNC_POLICY] = policy
-            else:
-                new.pop(SYNC_POLICY, None)
-        return new, renames
 
     # ── fleet defaults ──────────────────────────────────────────────────────
 

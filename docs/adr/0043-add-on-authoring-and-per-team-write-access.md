@@ -1,7 +1,7 @@
 # ADR-0043: Teams opt in to day2 writes per project; Wingman creates add-ons, edits team and fleet defaults, and a new fleet default takes over the clusters that already have the chart
 
 Date: 2026-11-12
-Status: Accepted; superseded in part by ADR-0053 (every write is confirmed against its preview's digest; a stale exclusion of an adopted cluster goes in the same commit; the review of 3.8.0); amended 2026-11-13 (the UI says sig values and the add-on, not team default; the API names stay; since 3.19.1 the MR titles say Sig values too); amended 2026-11-14 (ADR-0060: a new add-on's suggested chart address is the team's `<team>/helm-charts` group); amended 2026-11-25 (OCP-version pins are edited on the add-on's page and set when creating one, no longer left for later)
+Status: Accepted; superseded in part by ADR-0053 (every write is confirmed against its preview's digest; a stale exclusion of an adopted cluster goes in the same commit; the review of 3.8.0); amended 2026-11-13 (the UI says sig values and the add-on, not team default; the API names stay; since 3.19.1 the MR titles say Sig values too); amended 2026-11-14 (ADR-0060: a new add-on's suggested chart address is the team's `<team>/helm-charts` group); amended 2026-11-25 (OCP-version pins are edited on the add-on's page and set when creating one, no longer left for later); amended 2026-12-04 (Edit add-on adds, changes and removes the add-on's OCP-version pins in its one merge request)
 
 ## Context
 
@@ -282,3 +282,65 @@ with a pin, mocked), and the
 oracle's `test_a_pin_moves_the_destinations_at_its_version_only`:
 `render_chain.py` renders the pin Wingman writes on exactly the destinations
 at its version, with the revision and values the plan lists.
+
+## Amendment (2026-12-04): Edit add-on changes the pins in its merge request
+
+The user: "Inside Edit add-on we can see ocp-versions config!" Chosen: **Edit
+add-on also adds, changes and removes the add-on's OCP-version pins, in the
+same single merge request** as the rest of its change. The pins card's own
+writes (one MR per pin, the 2026-11-25 amendment) stay as they are.
+OperatorHub-style channels, versions and approval are not this: they stay
+deferred.
+
+**The API, additive.** `PUT /addons/{team}/{addon}` takes `ocp_versions`:
+`{add: [{version, target_revision, values}], change: [{version,
+target_revision?, values?}], remove: [version]}`, each list optional. Each
+pin is refused exactly as its own write refuses it: `pin-exists` (409) for an
+added version that has a folder, `pin-unknown` (404) for a changed or removed
+one that has none (409 when it was deleted since the read),
+`ocp-version-invalid`, `pin-revision-missing`, `pin-empty`, and
+`revision-unknown` against the chart repo the pin's or the add-on's deploy
+config names as the MR leaves it (an edit that moves `repourl` checks its
+pins against the new repo). A version named twice across the three lists is
+`pin-duplicate` (422): one folder is added, changed or removed, once. The
+body's `last_commit_id` guards every file, the pins' too (ADR-0006): it is
+the commit the repo was read at (ADR-0035), which is what the add-on's read
+gives each of its pins.
+
+**One MR.** The add-on's own files and the pins' are one commit. Nothing to
+change (`no-change`) only when neither changes anything; a pin change that
+sets what the pin holds writes nothing. The title says what changes:
+`Update addon <team>/<chart> Sig values` (the add-on's files, as before),
+`... OCP-version pins` (pins only), `... Sig values and OCP-version pins`
+(both); the label and action stay `update-default`, and ADR-0007's parse is
+unchanged. The plan's reach is every destination of the add-on, as before;
+its notes are the edit's own (when the add-on's files change), then each
+changed pin's as its own MR says it (who reads it, the versions left with no
+pin, the emergency pins its revision does not reach), and the
+`fleet-pin-overrides-ocp-versions` warning whenever a pin changes. A pin's
+own MR and Edit add-on's plan pins with the same code
+(`application.pin_plans.PinPlanner`), so they refuse and say the same; Edit
+add-on moved out of `application.authoring` into `application.team_default`
+for it (ADR-0056).
+
+**The web.** Edit add-on has an **OCP versions** section (collapsible, open,
+one line saying the pins or what the edit does to them): each pin the add-on
+has, its revision and values editable in place (the pin dialogs' fields), a
+**Remove** per pin that **Undo** takes back before the submit, and **Add an
+OCP version** (New add-on's rows, offering the versions the team's
+destinations run and refusing one already pinned). The pins come from the
+add-on's read, `GET /teams/{team}/addons/{addon}`, fetched when the dialog
+opens from the Addons list and shared with the add-on's page (one query
+key). Only the pins that change are sent; the form says what is wrong with a
+pin before the preview, and the preview lists the pins' files as any other.
+No new page (one view per thing): the pins card stays the pins' own view.
+
+Verification: `tests/unit/application/test_team_default_pins.py` (add,
+change and remove in one MR with its files, guards, title, reach and notes;
+pins with the add-on's values; every refusal; nothing to change; stale reads;
+the fleet-default warning only with pins) and
+`tests/api/test_ocp_pins_api.py` (the same over HTTP, with its status codes),
+`components/addons/ocp-pins/edit-model.test.ts` (the body and the form's
+refusals) and `e2e/tests/addon-ocp-pins.spec.ts` (the section: a revision
+edited, a pin removed and undone, a version added, one PUT; opened from the
+Addons list too). The pins' own writes keep their tests unchanged.

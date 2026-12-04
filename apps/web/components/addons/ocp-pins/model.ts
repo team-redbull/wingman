@@ -68,12 +68,16 @@ export function draftProblem(draft: PinDraft, taken: readonly string[]): string 
   return versionProblem(draft.version, taken) ?? revisionProblem(draft.revision) ?? (draft.values === null ? "Fix the values YAML" : null);
 }
 
-/** Why a new add-on's pins cannot be sent, or `null`: each pin's problem, and no version twice. */
-export function draftsProblem(drafts: readonly PinDraft[]): string | null {
+/**
+ * Why a list of new pins cannot be sent, or `null`: each pin's problem, and
+ * no version twice, nor one of `taken` (the pins the add-on has). `label`
+ * names a row in the message.
+ */
+export function draftsProblem(drafts: readonly PinDraft[], taken: readonly string[] = [], label = "Pin"): string | null {
   for (const [i, draft] of drafts.entries()) {
     const others = drafts.filter((_, j) => j !== i).map((d) => d.version.trim());
-    const problem = draftProblem(draft, others);
-    if (problem) return `Pin ${i + 1}: ${problem}`;
+    const problem = draftProblem(draft, [...taken, ...others]);
+    if (problem) return `${label} ${i + 1}: ${problem}`;
   }
   return null;
 }
@@ -100,16 +104,25 @@ export function changeBody(pin: AddonOcpVersion, draft: PinDraft): ChangePinBody
   return body;
 }
 
-/** Why a change of `pin` to `draft` cannot be sent, or `null`. */
-export function changeProblem(pin: AddonOcpVersion, draft: PinDraft): string | null {
+/** Why `draft` of `pin` cannot be sent, or `null`; one that changes nothing is no problem here. */
+export function draftChangeProblem(pin: AddonOcpVersion, draft: PinDraft): string | null {
   // A pin that pins a revision keeps one; a hand-written values-only layer may stay so.
   if (pin.target_revision && !draft.revision.trim()) return revisionProblem(draft.revision);
   if (draft.values === null) return "Fix the values YAML";
-  const body = changeBody(pin, draft);
-  if (!("target_revision" in body) && !("values" in body)) return "No changes yet";
   if (!pin.target_revision && !draft.revision.trim() && Object.keys(draft.values).length === 0)
     return "A pin with neither a revision nor values is no pin: remove it instead";
   return null;
+}
+
+/** Whether `draft` changes `pin`. */
+export function draftChanges(pin: AddonOcpVersion, draft: PinDraft): boolean {
+  const body = changeBody(pin, draft);
+  return "target_revision" in body || "values" in body;
+}
+
+/** Why a change of `pin` to `draft`, in a pin's own MR, cannot be sent, or `null`. */
+export function changeProblem(pin: AddonOcpVersion, draft: PinDraft): string | null {
+  return draftChangeProblem(pin, draft) ?? (draftChanges(pin, draft) ? null : "No changes yet");
 }
 
 /** A version to offer: how many of the team's destinations run it, and how many of them get this add-on. */

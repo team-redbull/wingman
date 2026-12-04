@@ -40,7 +40,8 @@ Cluster values  what a cluster gets where the add-on is used: create, a flavor, 
       <ul className="text-sm text-muted-foreground leading-relaxed mb-3 list-disc space-y-1 pl-5">
         <li>
           <strong>New add-on</strong>, on a team, adds one to the team&apos;s catalog; an add-on&apos;s{" "}
-          <strong>Edit add-on</strong> (the same fields) changes its deploy config, sync options and Sig values.
+          <strong>Edit add-on</strong> (the same fields) changes its deploy config, sync options, Sig values and
+          OCP-version pins, all in one merge request.
         </li>
         <li>
           Its <strong>Defaults &amp; overrides</strong> page has one panel per scope (hosted clusters, MCEs, the hub,
@@ -70,8 +71,14 @@ Cluster values  what a cluster gets where the add-on is used: create, a flavor, 
         the full one a cluster&apos;s <InlineCode>mastertag</InlineCode> gives (<InlineCode>4.16.27-x86_64</InlineCode>{" "}
         is <InlineCode>4.16.27</InlineCode>); <InlineCode>4.16</InlineCode> is refused, since a cluster even a z-stream
         away does not read it. The add-on&apos;s <strong>OCP-version pins</strong> card adds, edits and removes them,
-        offering the versions its destinations run; <strong>New add-on</strong> can set them in its create merge
-        request. Each one is previewed and confirmed, as above.
+        one merge request each, offering the versions its destinations run; <strong>New add-on</strong> can set them
+        in its create merge request. Each one is previewed and confirmed, as above.
+      </p>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+        <strong>Edit add-on</strong> has them too, in its <strong>OCP versions</strong> section: change a pin&apos;s
+        revision or values in place, <strong>Remove</strong> one (<strong>Undo</strong> keeps it, until you
+        send), or <strong>Add an OCP version</strong>. They go in the same merge request as the rest of the edit,
+        titled <em>Sig values and OCP-version pins</em> when both change, and only the pins you changed are sent.
       </p>
       <Callout type="warning" title="Two things the platform does with pins">
         A fleet default whose own <InlineCode>{"{chart}"}.yaml</InlineCode> sets <InlineCode>targetRevision</InlineCode>{" "}

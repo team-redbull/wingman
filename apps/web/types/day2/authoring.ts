@@ -42,10 +42,32 @@ export interface UpdateTeamDefaultBody {
   sync?: SyncSettings;
   ignore_differences?: unknown[] | null;
   values?: Record<string, unknown>;
+  /** The add-on's pins added, changed and removed in the same MR; sent only when one changes. */
+  ocp_versions?: OcpVersionsBody;
+  /** The commit the entry was read at: it guards every file, the pins' too. */
   last_commit_id: string | null;
   confirm_changes?: string[];
   expected_digest?: string | null;
   message?: string | null;
+}
+
+/**
+ * Edit add-on's `ocp_versions` (ADR-0043's 2026-12-04 amendment): each
+ * version is added, changed or removed, once; each list is sent only when it
+ * has one.
+ */
+export interface OcpVersionsBody {
+  add?: OcpPinBody[];
+  change?: PinChangeItem[];
+  /** The versions whose `ocp-versions/<version>/` goes. */
+  remove?: string[];
+}
+
+/** One existing pin changed in Edit add-on's MR: an absent field is unchanged; `values: {}` deletes `values.yaml`. */
+export interface PinChangeItem {
+  version: string;
+  target_revision?: string;
+  values?: Record<string, unknown>;
 }
 
 /** An OCP-version pin, `operators/<chart>/ocp-versions/<version>/` (ADR-0043's 2026-11-25 amendment). */

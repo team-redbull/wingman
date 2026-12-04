@@ -103,8 +103,8 @@ async def update_team_default(
     response: Response,
     dry_run: bool = DryRun,
 ) -> AuthoringPlanOut | AuthoringChangeOut:
-    """Open an MR editing the add-on's team default (deploy config edited in place, values)."""
-    result = await day2.authoring.update_team_default(
+    """Open an MR editing the add-on's team default (deploy config in place, values, pins)."""
+    result = await day2.team_default.update(
         team,
         addon,
         body.edit(),

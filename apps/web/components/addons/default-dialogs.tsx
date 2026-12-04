@@ -7,6 +7,9 @@ import { AuthoringDialogs } from "@/components/addons/authoring-flow";
 import { IgnoreDifferencesField, REPO_URL, TextField, useAddonTemplate } from "@/components/addons/authoring-fields";
 import { SyncOptionsControl } from "@/components/addons/sync-options";
 import { YamlValuesField } from "@/components/addons/yaml-values-field";
+import { useAddonDetail } from "@/components/addons/use-addon-detail";
+import { EditAddonPins } from "@/components/addons/ocp-pins/edit-addon-pins";
+import { NO_PIN_EDITS, pinsBody, pinsProblem, type PinsEdit } from "@/components/addons/ocp-pins/edit-model";
 import type {
   AuthoringChange,
   CatalogEntry,
@@ -30,9 +33,11 @@ function pathText(entry: CatalogEntry): string {
 
 /**
  * Edit add-on (ADR-0043): `operators/<chart>/<chart>.yaml`, edited in place,
- * and its Sig values, `values.yaml` (the API's team default): the fields of
- * New add-on. Only the fields that change are
- * sent; a blank optional field removes its key. Guarded by the commit the
+ * its Sig values, `values.yaml` (the API's team default), and its OCP-version
+ * pins (the 2026-12-04 amendment), all in one merge request: the fields of
+ * New add-on. Only the fields and pins that change are sent; a blank optional
+ * field removes its key. The pins come from the add-on's read, fetched when
+ * the dialog opens (from its page's cache there). Guarded by the commit the
  * entry was read at (ADR-0006); the plan says which destinations change, and
  * they are confirmed before the MR opens (ADR-0053).
  */
@@ -60,6 +65,9 @@ export function EditAddonDialog({
   const initialIgnore = ignoreDifferencesText(entry.ignore_differences);
   const [ignoreText, setIgnoreText] = useState(initialIgnore);
   const ignore = parseIgnoreDifferences(ignoreText);
+  const detail = useAddonDetail(entry.team, entry.name);
+  const [pinEdits, setPinEdits] = useState<PinsEdit>(NO_PIN_EDITS);
+  const pins = detail.data?.ocp_versions ?? [];
 
   function body(): UpdateTeamDefaultBody {
     const out: UpdateTeamDefaultBody = { last_commit_id: entry.last_commit_id };
@@ -71,6 +79,8 @@ export function EditAddonDialog({
     if (ignore.ok && ignoreText !== initialIgnore && !sameValues(ignore.value, entry.ignore_differences ?? null))
       out.ignore_differences = ignore.value;
     if (values !== null && !sameValues(values, entry.default_values)) out.values = values;
+    const ocpVersions = pinsBody(pins, pinEdits);
+    if (ocpVersions) out.ocp_versions = ocpVersions;
     return out;
   }
 
@@ -82,16 +92,14 @@ export function EditAddonDialog({
         ? "Fix the ignoreDifferences YAML"
         : !REPO_URL.test(repourl.trim())
           ? "Give the chart repo URL (http or https)"
-          : !changed
-            ? "No changes yet"
-            : null;
+          : (pinsProblem(pins, pinEdits) ?? (!changed ? "No changes yet" : null));
 
   return (
     <AuthoringDialogs
       open={open}
       onOpenChange={onOpenChange}
       title={`Edit add-on ${entry.team}/${entry.name}`}
-      description={`Changes operators/${entry.name}/ through one merge request: every destination that gets ${entry.name} from ${entry.team} and does not override what changes. The preview lists each one.`}
+      description={`Changes operators/${entry.name}/ (its deploy config, Sig values and OCP-version pins) through one merge request: every destination that gets ${entry.name} from ${entry.team} and does not override what changes. The preview lists each one.`}
       blocker={blocker}
       readOnlyReason={readOnlyReason}
       body={body}
@@ -129,6 +137,7 @@ export function EditAddonDialog({
         initial={entry.default_values}
         onChange={setValues}
       />
+      <EditAddonPins entry={entry} detail={detail} edit={pinEdits} onChange={setPinEdits} />
     </AuthoringDialogs>
   );
 }

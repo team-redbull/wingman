@@ -10,6 +10,7 @@ import type {
   DestinationImpact,
   FleetDefault,
   FleetScope,
+  OcpVersionsBody,
   PlannedFileChange,
   SyncSettings,
   Team,
@@ -224,22 +225,44 @@ export function planFor(method: string, url: URL, body: Record<string, unknown>)
       reach: SCOPES.find((s) => s.scope === scope)?.destinations ?? [],
     };
   }
+  const pins = pinFiles(chart, body.ocp_versions as OcpVersionsBody | undefined);
+  const addon = Object.keys(body).some((key) => !NOT_THE_ADDONS.has(key));
   return {
     ...base,
     action: "update-team-default",
     chart,
     scope: null,
-    title: `[Wingman/Day2] Update addon ${teamName}/${chart} Sig values`,
+    title: `[Wingman/Day2] Update addon ${teamName}/${chart} ${[addon ? "Sig values" : "", pins.length > 0 ? "OCP-version pins" : ""].filter(Boolean).join(" and ")}`,
     files: [
-      file(
-        "update",
-        `operators/${chart}/${chart}.yaml`,
-        `# the team default\nrepourl: https://gitlab.example.com/${teamName}/helm-charts/prometheus.git\nsyncPolicy:\n  automated:\n    prune: false\n    selfHeal: true\n  syncOptions:\n  - CreateNamespace=true\n`,
-        `# the team default\nrepourl: https://gitlab.example.com/${teamName}/helm-charts/prometheus.git\nsyncPolicy:\n  syncOptions:\n  - CreateNamespace=true\n`,
-      ),
+      ...(addon
+        ? [
+            file(
+              "update",
+              `operators/${chart}/${chart}.yaml`,
+              `# the team default\nrepourl: https://gitlab.example.com/${teamName}/helm-charts/prometheus.git\nsyncPolicy:\n  automated:\n    prune: false\n    selfHeal: true\n  syncOptions:\n  - CreateNamespace=true\n`,
+              `# the team default\nrepourl: https://gitlab.example.com/${teamName}/helm-charts/prometheus.git\nsyncPolicy:\n  syncOptions:\n  - CreateNamespace=true\n`,
+            ),
+          ]
+        : []),
+      ...pins,
     ],
     reach: [HOSTED_ID],
   };
+}
+
+/** Edit add-on's body keys that are not the add-on's own files. */
+const NOT_THE_ADDONS = new Set(["ocp_versions", "last_commit_id", "confirm_changes", "expected_digest", "message"]);
+
+/** The files Edit add-on's `ocp_versions` writes (ADR-0043's 2026-12-04 amendment), as the service lists them. */
+function pinFiles(chart: string, pins: OcpVersionsBody | undefined): PlannedFileChange[] {
+  const folder = (version: string) => `operators/${chart}/ocp-versions/${version}`;
+  return [
+    ...(pins?.add ?? []).map((p) => file("create", `${folder(p.version)}/${chart}.yaml`, `targetRevision: ${p.target_revision}\n`, null)),
+    ...(pins?.change ?? []).map((p) =>
+      file("update", `${folder(p.version)}/${chart}.yaml`, `targetRevision: ${p.target_revision ?? "2.44.0"}\n`, "targetRevision: 2.44.0\n"),
+    ),
+    ...(pins?.remove ?? []).map((v) => file("delete", `${folder(v)}/${chart}.yaml`, null, "targetRevision: 2.44.0\n")),
+  ];
 }
 
 let iid = 80;

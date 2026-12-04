@@ -80,6 +80,9 @@ to the platform. ADR-0023 and ADR-0034 are amended.
   (ADR-0056 Python rule 3). **Done** 2026-11-24, below.
 - day2's `application/changes.py` (895), `authoring.py` (852) and
   `plan_writer.py` (776) split by use case (ADR-0056 Python rule 2).
+  Begun 2026-12-04: Edit add-on moved to `team_default.py` and the pin
+  planning to `pin_plans.py`, shared by the pin MRs and Edit add-on's
+  (`authoring.py` 674).
 
 #### day1's infrastructure, one home per system (done 2026-11-24)
 

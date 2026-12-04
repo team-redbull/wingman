@@ -41,6 +41,7 @@ export function PinFields({
   draft,
   onChange,
   versionFixed = false,
+  hideVersion = false,
   taken,
   suggestions,
   revisions,
@@ -51,6 +52,8 @@ export function PinFields({
   onChange: (draft: PinDraft) => void;
   /** An existing pin: its version is its folder's name. */
   versionFixed?: boolean;
+  /** An existing pin whose card names its version already: no version field. */
+  hideVersion?: boolean;
   /** The versions pinned already (or by the form's other rows). */
   taken: readonly string[];
   suggestions: readonly VersionSuggestion[];
@@ -64,15 +67,17 @@ export function PinFields({
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          label="OpenShift version"
-          value={draft.version}
-          onChange={(v) => onChange({ ...draft, version: v })}
-          placeholder="4.16.27"
-          disabled={versionFixed}
-          help={shownProblem ? <span className="text-destructive">{shownProblem}</span> : undefined}
-          hint="The full version a cluster's mastertag gives (4.16.27-x86_64 is 4.16.27), never 4.16: a pin is read only by destinations at exactly that version, so every upgrade, z-streams too, needs its own pin."
-        />
+        {!hideVersion && (
+          <TextField
+            label="OpenShift version"
+            value={draft.version}
+            onChange={(v) => onChange({ ...draft, version: v })}
+            placeholder="4.16.27"
+            disabled={versionFixed}
+            help={shownProblem ? <span className="text-destructive">{shownProblem}</span> : undefined}
+            hint="The full version a cluster's mastertag gives (4.16.27-x86_64 is 4.16.27), never 4.16: a pin is read only by destinations at exactly that version, so every upgrade, z-streams too, needs its own pin."
+          />
+        )}
         <TextField
           label="Chart revision (targetRevision)"
           value={draft.revision}
