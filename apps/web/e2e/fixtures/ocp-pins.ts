@@ -47,6 +47,29 @@ function withVersions(detail: AddonDetail): AddonDetail {
   };
 }
 
+/** A second pin of observability/prometheus, which no destination runs: 2.43.0 and values. */
+export const OLD_PIN = "4.16.27";
+
+/**
+ * observability/prometheus with the second pin above, for Edit add-on's OCP
+ * versions (ADR-0043's 2026-12-04 amendment). Register after mockOcpPins.
+ */
+export async function mockSecondPin(page: Page): Promise<void> {
+  await page.route(/\/api\/day2\/teams\/observability\/addons\/prometheus(\?.*)?$/, (r) => {
+    const detail = withVersions(addonDetailOf("observability", "prometheus") as AddonDetail);
+    const [pin] = detail.ocp_versions;
+    const folder = `operators/prometheus/ocp-versions/${OLD_PIN}`;
+    const old = {
+      ...pin,
+      version: OLD_PIN,
+      target_revision: "2.43.0",
+      deploy_config: { ...pin.deploy_config, path: `${folder}/prometheus.yaml`, text: "targetRevision: 2.43.0\n", values: { targetRevision: "2.43.0" } },
+      values_file: { ...pin.values_file, path: `${folder}/values.yaml`, exists: true, text: "retention: 7d\n", values: { retention: "7d" } },
+    };
+    return json(r, { ...detail, ocp_versions: [old, ...detail.ocp_versions] });
+  });
+}
+
 /** What the mocked page sent. */
 export interface PinRequests {
   writes: { method: string; path: string; dryRun: boolean; body: Record<string, unknown> }[];

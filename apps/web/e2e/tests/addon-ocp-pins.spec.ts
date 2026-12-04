@@ -2,9 +2,10 @@
  * An add-on's OCP-version pins (ADR-0043's 2026-11-25 amendment), mocked:
  * the add-on page's pins card is their editor (add, edit, remove, each a
  * dry run first and then the write confirming it), the fleet-default
- * footgun is said above them, a read-only team's cannot be changed, and a
- * new add-on carries pins in its create MR
- * (docs/notes/2026-11-12-day2-addon-authoring-api.md §8).
+ * footgun is said above them, a read-only team's cannot be changed, a
+ * new add-on carries pins in its create MR, and Edit add-on changes them in
+ * its one MR (the 2026-12-04 amendment)
+ * (docs/notes/2026-11-12-day2-addon-authoring-api.md §4 and §8).
  */
 
 import { test, expect, type Page } from "@playwright/test";
@@ -12,7 +13,7 @@ import { go, injectAdminAuth, injectViewerAuth, mockDashboardApis } from "../fix
 import { HOSTED_ID, HOSTED_NAME, mockDay2World } from "../fixtures/day2";
 import { mockAuthoring } from "../fixtures/authoring";
 import { mockAddonDetail, type AddonRequests } from "../fixtures/addon-detail";
-import { DEPLOYING_TWIN, NEXT_VERSION, mockOcpPins, type PinRequests } from "../fixtures/ocp-pins";
+import { DEPLOYING_TWIN, NEXT_VERSION, OLD_PIN, mockOcpPins, mockSecondPin, type PinRequests } from "../fixtures/ocp-pins";
 
 let addons: AddonRequests;
 let pins: PinRequests;
@@ -186,4 +187,98 @@ test("A new add-on is created with a pin, in the same merge request", async ({ p
   const writes = addons.writes.filter((w) => w.path === "/api/day2/addons/platform");
   expect(writes.map((w) => w.dryRun)).toEqual([true, false]);
   for (const w of writes) expect(w.body.ocp_versions).toEqual([{ version: "4.18.22", target_revision: "1.0.0", values: {} }]);
+});
+
+test.describe("Edit add-on's OCP versions", () => {
+  test.beforeEach(async ({ page }) => {
+    await injectAdminAuth(page);
+    await world(page);
+    await mockSecondPin(page);
+  });
+
+  /** Edit add-on's form, once it has focused its first field. */
+  async function editAddon(page: Page) {
+    const form = formDialog(page);
+    await expect(form.getByRole("textbox", { name: "Chart repo URL (repourl)" })).toBeFocused();
+    return form;
+  }
+
+  test("edit a revision, remove a pin, add a version: one PUT, one merge request", async ({ page }) => {
+    await go(page, "/addons/observability/prometheus");
+    await page.getByRole("button", { name: "Edit add-on" }).click();
+    const form = await editAddon(page);
+    const section = form.getByRole("region", { name: "OCP versions" });
+    const summary = section.getByTestId("edit-pins-summary");
+    await expect(summary).toHaveText(`${OLD_PIN}: 2.43.0 · 4.18.22: 2.44.0`);
+    const previewButton = form.getByRole("button", { name: "Preview changes" });
+    await expect(previewButton).toHaveAttribute("title", "No changes yet");
+
+    // A pin's revision, edited in place; a blank one is refused before anything is sent.
+    const current = section.getByRole("group", { name: "OCP 4.18.22" });
+    await expect(current).toContainText("1 destination");
+    const revision = current.getByRole("combobox", { name: "Chart revision (targetRevision)" });
+    await expect(revision).toHaveValue("2.44.0");
+    await revision.fill("");
+    await expect(previewButton).toHaveAttribute("title", /^OCP 4\.18\.22: Give the chart revision/);
+    await revision.fill("2.45.0");
+
+    // A pin removed, undone, and removed again.
+    const old = section.getByRole("group", { name: `OCP ${OLD_PIN}` });
+    await expect(old.getByRole("textbox", { name: `Contents of operators/prometheus/ocp-versions/${OLD_PIN}/values.yaml` })).toHaveValue(/retention: 7d/);
+    await old.getByRole("button", { name: `Remove the pin for OCP ${OLD_PIN}` }).click();
+    await expect(old.getByTestId(`edit-pin-${OLD_PIN}-removed`)).toHaveText("Its folder goes in this merge request.");
+    await old.getByRole("button", { name: `Keep the pin for OCP ${OLD_PIN}` }).click();
+    await expect(old.getByTestId(`edit-pin-${OLD_PIN}-removed`)).toHaveCount(0);
+    await old.getByRole("button", { name: `Remove the pin for OCP ${OLD_PIN}` }).click();
+
+    // A new version: one pinned already is refused.
+    await section.getByRole("button", { name: "Add an OCP version" }).click();
+    const added = section.getByTestId("new-pin-0");
+    const version = added.getByRole("textbox", { name: "OpenShift version" });
+    await version.fill("4.18.22");
+    await expect(previewButton).toHaveAttribute("title", "New pin 1: OCP 4.18.22 is pinned already");
+    await version.fill(NEXT_VERSION);
+    await added.getByRole("combobox", { name: "Chart revision (targetRevision)" }).fill("2.45.0");
+    await expect(summary).toHaveText("2 pins · 1 changed, 1 removed, 1 new in this merge request");
+
+    const review = await preview(page);
+    await expect(review.getByTestId("plan-title")).toHaveText("[Wingman/Day2] Update addon observability/prometheus OCP-version pins");
+    for (const path of [`${NEXT_VERSION}/prometheus.yaml`, "4.18.22/prometheus.yaml", `${OLD_PIN}/prometheus.yaml`])
+      await expect(review).toContainText(`operators/prometheus/ocp-versions/${path}`);
+    await review.getByRole("button", { name: /Create MR/ }).click();
+    await expect(page.getByRole("region", { name: "Opened merge requests" })).toContainText("OCP-version pins");
+
+    const puts = addons.writes.filter((w) => w.path === "/api/day2/addons/observability/prometheus");
+    expect(puts.map((w) => [w.method, w.dryRun])).toEqual([
+      ["PUT", true],
+      ["PUT", false],
+    ]);
+    const ocpVersions = {
+      add: [{ version: NEXT_VERSION, target_revision: "2.45.0", values: {} }],
+      change: [{ version: "4.18.22", target_revision: "2.45.0" }],
+      remove: [OLD_PIN],
+    };
+    expect(puts[0].body).toEqual({ last_commit_id: "observability-catalog-1", ocp_versions: ocpVersions });
+    expect(puts[1].body).toEqual({
+      last_commit_id: "observability-catalog-1",
+      ocp_versions: ocpVersions,
+      confirm_changes: [],
+      expected_digest: "digest-v1-update-team-default-prometheus-",
+    });
+    // Nothing went through the pins' own writes.
+    expect(pins.writes).toHaveLength(0);
+  });
+
+  test("reads the pins when opened from the Addons list, and says them in one line collapsed", async ({ page }) => {
+    await go(page, "/addons");
+    await page.getByTestId("team-observability").getByRole("button", { name: /^prometheus/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Edit add-on" }).click();
+    const form = await editAddon(page);
+    const section = form.getByRole("region", { name: "OCP versions" });
+    const pin = section.getByRole("group", { name: "OCP 4.18.22" });
+    await expect(pin.getByRole("combobox", { name: "Chart revision (targetRevision)" })).toHaveValue("2.44.0");
+    await section.getByRole("button", { name: "OCP versions" }).click();
+    await expect(pin).toBeHidden();
+    await expect(section.getByTestId("edit-pins-summary")).toHaveText(`${OLD_PIN}: 2.43.0 · 4.18.22: 2.44.0`);
+  });
 });

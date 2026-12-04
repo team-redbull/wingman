@@ -323,9 +323,24 @@ own MR and Edit add-on's plan pins with the same code
 add-on moved out of `application.authoring` into `application.team_default`
 for it (ADR-0056).
 
+**The web.** Edit add-on has an **OCP versions** section (collapsible, open,
+one line saying the pins or what the edit does to them): each pin the add-on
+has, its revision and values editable in place (the pin dialogs' fields), a
+**Remove** per pin that **Undo** takes back before the submit, and **Add an
+OCP version** (New add-on's rows, offering the versions the team's
+destinations run and refusing one already pinned). The pins come from the
+add-on's read, `GET /teams/{team}/addons/{addon}`, fetched when the dialog
+opens from the Addons list and shared with the add-on's page (one query
+key). Only the pins that change are sent; the form says what is wrong with a
+pin before the preview, and the preview lists the pins' files as any other.
+No new page (one view per thing): the pins card stays the pins' own view.
+
 Verification: `tests/unit/application/test_team_default_pins.py` (add,
 change and remove in one MR with its files, guards, title, reach and notes;
 pins with the add-on's values; every refusal; nothing to change; stale reads;
 the fleet-default warning only with pins) and
-`tests/api/test_ocp_pins_api.py` (the same over HTTP, with its status codes).
-The pins' own writes keep their tests unchanged.
+`tests/api/test_ocp_pins_api.py` (the same over HTTP, with its status codes),
+`components/addons/ocp-pins/edit-model.test.ts` (the body and the form's
+refusals) and `e2e/tests/addon-ocp-pins.spec.ts` (the section: a revision
+edited, a pin removed and undone, a version added, one PUT; opened from the
+Addons list too). The pins' own writes keep their tests unchanged.

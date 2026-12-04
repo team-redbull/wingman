@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Boxes, Layers, Pencil, RefreshCw } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { FLEET_SCOPES, day2Api, day2Keys, keyFromParam, problemOf, syncSummary, teamAddonsHref } from "@/lib/day2";
+import { FLEET_SCOPES, keyFromParam, problemOf, syncSummary, teamAddonsHref } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { ignoreDifferencesText } from "@/lib/values";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,6 +21,7 @@ import { RepoFileView } from "@/components/addons/repo-file";
 import { OcpPinsCard } from "@/components/addons/ocp-pins/pins-card";
 import { ScopePanelCard, type AddonWrites } from "@/components/addons/scope-panel";
 import { ValuesLevels } from "@/components/addons/values-levels";
+import { useAddonDetail } from "@/components/addons/use-addon-detail";
 import type { AuthoringChange, CatalogEntry, AddonDetail, ScopePanel } from "@/types/day2";
 
 const VERB: Record<string, OpenedChanges["verb"]> = { "create-addon": "Create", "make-default": "Promote" };
@@ -172,11 +171,7 @@ export default function AddonPage() {
   const team = keyFromParam(params.team);
   const name = keyFromParam(params.addon);
   const [opened, setOpened] = useState<OpenedChanges | null>(null);
-  const query = useQuery<AddonDetail>({
-    queryKey: day2Keys.addonDetail(team, name),
-    queryFn: () => api.get<AddonDetail>(day2Api.addonDetail(team, name)),
-    staleTime: 30_000,
-  });
+  const query = useAddonDetail(team, name);
   const detail = query.data;
   const access = useAddonAccess(team, detail);
 

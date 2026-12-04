@@ -70,7 +70,7 @@ export const day2Api = {
   fleetDefaults: (team?: string) => `/api/day2/fleet-defaults${query({ team })}`,
   /** POST: a new add-on in the team's catalog. */
   createAddon: (team: string, dryRun = false) => `/api/day2/addons/${encodeURIComponent(team)}${dry(dryRun)}`,
-  /** PUT: Edit add-on, its deploy config and Sig values (the API's team default). */
+  /** PUT: Edit add-on, its deploy config, Sig values and OCP-version pins (the API's team default). */
   editAddon: (team: string, chart: string, dryRun = false) => `${addon(team, chart)}${dry(dryRun)}`,
   /** POST: make it a fleet default; PUT: edit that fleet default. */
   fleetDefault: (team: string, chart: string, scope: FleetScope, dryRun = false) =>
