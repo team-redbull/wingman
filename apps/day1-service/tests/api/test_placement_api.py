@@ -25,6 +25,7 @@ from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.api.v1.placement import parse_needs
 from wingman_day1.application.placement import added_text, file_needs, mador_of, preset_needs
 from wingman_day1.domain.errors import HubDeniedError
+from wingman_day1.domain.infra_env_pools import InfraEnvObservation
 from wingman_day1.domain.machines import BMH_LABEL, INFRA_ENV_LABEL, AgentObservation
 from wingman_day1.domain.mce_capacity import NodeObservation
 from wingman_day1.domain.servers import ServerRow
@@ -41,6 +42,8 @@ PLACEMENT = "/api/day1/placement"
 VERSION = "4.18.56"
 MASTER = NodeObservation("master-0", True, False, True, 250)
 DELL, HP = "dell-r660-site1-128c-1024gb-5tb", "hp-gen11-site1-64c"
+G12 = "g12-mtl-az1"
+"""An InfraEnv only A has, with no free Agent: a new cluster's nodes are servers herzi installs."""
 AGENTS = {
     A: [("s1", DELL), ("s2", DELL), ("s5", DELL), ("ghost", DELL), ("s6", HP), ("s7", HP)],
     B: [("s3", DELL), ("s4", DELL), ("s8", HP), ("s9", HP)],
@@ -81,7 +84,7 @@ def placement_hub(**more: Any) -> FakeHubApi:
             B: {"b-0": 20, "b-1": 30},
             C: {"c-0": 210},
         },
-        infra_envs={A: {"inventory": [DELL]}},
+        infra_envs={A: {"inventory": [DELL, HP, G12]}, B: {"inventory": [DELL, HP]}},
         agents={
             (mce, "inventory"): [free_agent(server, infra_env) for server, infra_env in agents]
             for mce, agents in AGENTS.items()
@@ -462,7 +465,8 @@ async def test_an_mce_that_fails_a_check_is_refused_with_its_reasons(
     assert refused.json()["detail"] == f"MCE {C} cannot take this cluster"
     assert refused.json()["details"]["problems"] == [
         "free_pods: 40 free pods; a new cluster needs 70.",
-        f"servers: {DELL}: 0 healthy free of 2 needed; {HP}: 0 healthy free of 2 needed.",
+        f"servers: {DELL}: 2 nodes; this MCE has no InfraEnv {DELL}; "
+        f"{HP}: 2 nodes; this MCE has no InfraEnv {HP}.",
     ]
 
 
@@ -630,59 +634,64 @@ async def test_the_needs_the_form_sends_are_checked_per_type(
         "not_in_server_scan": 1,
         "health_checked": True,
         "used": 0,
+        "missing": [],
         "status": "pass",
-        "detail": f"{DELL}: 2 healthy free of 2 needed (1 more free, not in server-scan)",
+        "detail": f"{DELL}: 2 nodes; 2 healthy spares here (1 more free, not in server-scan)",
     }
     assert servers_check(found[B])[0] == "pass"
     assert servers_check(found[C]) == (
         "fail",
-        f"{DELL}: 0 healthy free of 2 needed; {HP}: 0 healthy free of 2 needed.",
+        f"{DELL}: 2 nodes; this MCE has no InfraEnv {DELL}; "
+        f"{HP}: 2 nodes; this MCE has no InfraEnv {HP}.",
     )
+    assert found[C]["server_pools"][0]["missing"] == [DELL]
 
 
-async def test_a_type_short_on_one_mce_and_unknown_on_another_leaves_no_pick(
+async def test_more_nodes_than_spares_still_leaves_a_pick(
     placed: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:
-    """A: 2 healthy Dell, one free Agent not in server-scan; B: 2 Dell in all."""
+    """A: 2 healthy Dell spares, one free Agent not in server-scan; B: 2 Dell: both pass."""
     body = await get_placement(placed, auth(support.ALICE), version=VERSION, need=f"{DELL}:3")
     found = by_mce(body)
     assert servers_check(found[A]) == (
-        "unknown",
-        f"{DELL}: 2 healthy free of 3 needed (1 more free, not in server-scan).",
+        "pass",
+        f"{DELL}: 3 nodes; 2 healthy spares here (1 more free, not in server-scan).",
     )
-    assert servers_check(found[B]) == ("fail", f"{DELL}: 2 healthy free of 3 needed.")
-    assert body["pick"] is None
-    assert body["problems"] == ["No prod MCE at site1 passes every check."]
+    assert servers_check(found[B]) == ("pass", f"{DELL}: 3 nodes; 2 healthy spares here.")
+    assert body["pick"] in (A, B)
 
 
-async def test_a_type_short_on_the_pick_takes_it_out(
+async def test_an_infraenv_the_pick_lacks_takes_it_out(
     placed: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:
-    """Without needs B is the pick (owner 7 has none there); B has no third HP server."""
+    """Without needs B is the pick (owner 7 has none there); B has no InfraEnv g12-mtl-az1."""
     plain = await get_placement(placed, auth(support.ALICE), version=VERSION, owner="7")
     assert plain["pick"] == B
-    short = await get_placement(
-        placed, auth(support.ALICE), version=VERSION, owner="7", need=f"{HP}:3"
+    zoned = await get_placement(
+        placed, auth(support.ALICE), version=VERSION, owner="7", need=f"{G12}:3"
     )
-    assert servers_check(by_mce(short)[B]) == ("fail", f"{HP}: 2 healthy free of 3 needed.")
-    assert servers_check(by_mce(short)[A])[0] == "fail"
+    assert servers_check(by_mce(zoned)[B]) == (
+        "fail",
+        f"{G12}: 3 nodes; this MCE has no InfraEnv {G12}.",
+    )
+    assert servers_check(by_mce(zoned)[A]) == ("pass", f"{G12}: 3 nodes; 0 healthy spares here.")
+    assert zoned["pick"] == A
 
 
-async def test_create_checks_the_servers_its_own_nodepools_need(
+async def test_create_checks_the_infraenvs_its_own_nodepools_name(
     placed: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:
     variables = {**support.create_body()["variables"]}
-    variables["nodepools"] = support.nodepools(DELL, HP, replicas=3)
+    variables["nodepools"] = support.nodepools(G12, replicas=3)
     body = support.create_body(mce=B, variables=variables, placement={"pick": B})
     refused = await placed.post(
         "/api/day1/clusters/preview", json=body, headers=auth(support.ALICE)
     )
     assert (refused.status_code, refused.json()["code"]) == (422, "VALIDATION_ERROR")
-    assert refused.json()["detail"] == "No prod MCE at site1 can take this cluster"
-    assert (
-        f"{B}: servers: {DELL}: 2 healthy free of 3 needed; {HP}: 2 healthy free of 3 needed."
-        in (refused.json()["details"]["problems"])
-    )
+    assert refused.json()["detail"] == f"MCE {B} cannot take this cluster"
+    assert refused.json()["details"]["problems"] == [
+        f"servers: {G12}: 3 nodes; this MCE has no InfraEnv {G12}."
+    ]
 
 
 @pytest.mark.parametrize(
@@ -711,7 +720,7 @@ async def test_an_unknown_flavor_is_not_found(
     assert response.status_code == 404
 
 
-async def test_agents_the_token_may_not_list_make_the_servers_unknown(
+async def test_infraenvs_the_token_may_not_list_make_the_servers_unknown(
     support: Any,
     gitlab: InMemoryGitLab,
     identity: FakeIdentityProvider,
@@ -719,11 +728,13 @@ async def test_agents_the_token_may_not_list_make_the_servers_unknown(
     clock: Any,
     auth: Auth,
 ) -> None:
-    class NoAgents(FakeHubApi):
-        async def infra_env_agents(self, mce: str, **_: Any) -> list[AgentObservation]:
-            raise HubDeniedError(f"MCE {mce!r} hub API denied Wingman's token (403) on GET agents")
+    class NoInfraEnvs(FakeHubApi):
+        async def infra_envs(self, mce: str, **_: Any) -> list[InfraEnvObservation]:
+            raise HubDeniedError(
+                f"MCE {mce!r} hub API denied Wingman's token (403) on GET infraenvs"
+            )
 
-    hub = NoAgents(nodes={A: workers("a-0"), B: workers("b-0")})
+    hub = NoInfraEnvs(nodes={A: workers("a-0"), B: workers("b-0")})
     app = support.build_app(
         gitlab=gitlab,
         hub=hub,
@@ -737,11 +748,45 @@ async def test_agents_the_token_may_not_list_make_the_servers_unknown(
         body = await get_placement(client, auth(support.ALICE), version=VERSION, need=f"{DELL}:1")
     status, detail = servers_check(by_mce(body)[A])
     assert status == "unknown"
-    assert "Its token may not list Agents" in detail
+    assert "Its token may not list InfraEnvs" in detail
     assert body["pick"] is None
 
 
-async def test_without_server_scan_free_agents_count_as_they_are(
+async def test_agents_the_token_may_not_list_leave_only_the_spares_unknown(
+    support: Any,
+    gitlab: InMemoryGitLab,
+    identity: FakeIdentityProvider,
+    day2: FakeDay2Addons,
+    clock: Any,
+    auth: Auth,
+) -> None:
+    class NoAgents(FakeHubApi):
+        async def infra_env_agents(self, mce: str, **_: Any) -> list[AgentObservation]:
+            raise HubDeniedError(f"MCE {mce!r} hub API denied Wingman's token (403) on GET agents")
+
+    hub = NoAgents(
+        nodes={A: workers("a-0"), B: workers("b-0")},
+        infra_envs={A: {"inventory": [DELL]}, B: {"inventory": [DELL]}},
+    )
+    app = support.build_app(
+        gitlab=gitlab,
+        hub=hub,
+        identity=identity,
+        day2=day2,
+        clock=clock,
+        inventory=FakeServerInventory(fleet()),
+    )
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://day1.test") as client:
+        body = await get_placement(client, auth(support.ALICE), version=VERSION, need=f"{DELL}:1")
+    assert servers_check(by_mce(body)[A]) == (
+        "pass",
+        f"{DELL}: 1 node; its spares unknown: the MCE's Agents could not be read.",
+    )
+    assert body["pick"] is not None
+
+
+async def test_without_server_scan_the_spares_are_counted_as_they_are(
     support: Any,
     gitlab: InMemoryGitLab,
     identity: FakeIdentityProvider,
@@ -754,14 +799,14 @@ async def test_without_server_scan_free_agents_count_as_they_are(
     )
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://day1.test") as client:
-        body = await get_placement(client, auth(support.ALICE), version=VERSION, need=f"{DELL}:4")
+        body = await get_placement(client, auth(support.ALICE), version=VERSION, need=f"{DELL}:6")
     found = by_mce(body)
     assert found[A]["server_pools"][0]["health_checked"] is False
     assert servers_check(found[A]) == (
         "pass",
-        f"{DELL}: 4 free of 4 needed, their health not checked (server-scan is not configured).",
+        f"{DELL}: 6 nodes; 4 spares here, their health not checked (server-scan is not "
+        "configured).",
     )
-    assert body["pick"] == A
 
 
 async def test_an_empty_need_says_no_needs_and_skips_the_flavor(

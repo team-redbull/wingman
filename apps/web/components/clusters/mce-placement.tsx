@@ -55,8 +55,9 @@ export function PlacementRule({
           </span>
           <span className="mt-1 block">
             An MCE must host the version, have{" "}
-            {placement ? `at least ${placement.min_free_pods}` : "enough"} free pods on its workers and enough healthy
-            free servers for each nodepool&apos;s node type, zone by zone, and answer Wingman.
+            {placement ? `at least ${placement.min_free_pods}` : "enough"} free pods on its workers and the InfraEnv of
+            each nodepool&apos;s node type in each zone, and answer Wingman. Its free servers are spares, kept for
+            repairs: a new cluster&apos;s nodes are servers herzi installs.
           </span>
           <span className="mt-1 block">
             Among those: fewest clusters of this owner, then fewest clusters, then most usable spare servers. The owner
@@ -64,7 +65,7 @@ export function PlacementRule({
           </span>
           {needs.length > 0 && (
             <span className="mt-1 block [overflow-wrap:anywhere]" data-testid="placement-needs">
-              Servers counted for the nodepools: {needs.map((need) => `${need.replicas} × ${need.infra_env}`).join(", ")}.
+              The nodepools&apos; nodes: {needs.map((need) => `${need.replicas} × ${need.infra_env}`).join(", ")}.
             </span>
           )}
         </>
@@ -139,9 +140,9 @@ export function MCEPlacementPanel({
   const scanError = placement.server_scan_error;
   // At most one quiet line on what was not checked, or not known, for every MCE
   const note = !placement.live_reads
-    ? { testId: "placement-live-reads-off", text: "Free pods and servers not checked (live status off)." }
+    ? { testId: "placement-live-reads-off", text: "Free pods and InfraEnvs not checked (live status off)." }
     : placement.needs.length === 0
-    ? { testId: "placement-no-needs", text: "Servers not checked until a nodepool names its node type; the pick may change then." }
+    ? { testId: "placement-no-needs", text: "InfraEnvs not checked until a nodepool names its node type; the pick may change then." }
     : scanError
     ? { testId: "placement-server-scan", text: scanError }
     : null;
@@ -291,7 +292,7 @@ function CandidateRow({
   onChoose: (mce: string) => void;
   why: string | null;
   version: string | null;
-  /** `false`: the MCE was not read live; its free pods and servers are "not checked", not a problem. */
+  /** `false`: the MCE was not read live; its free pods and InfraEnvs are "not checked", not a problem. */
   liveReads: boolean;
   /** Why every MCE's spare servers are unknown, when they are. */
   scanError: string | null;

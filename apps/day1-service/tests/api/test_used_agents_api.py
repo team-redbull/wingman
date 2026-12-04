@@ -126,13 +126,13 @@ async def dell_on_a(client: httpx.AsyncClient, headers: dict[str, str]) -> dict[
 # ── Placement ────────────────────────────────────────────────────────────────
 
 
-async def test_placement_counts_herzis_used_agents_as_no_free_server(
+async def test_placement_counts_herzis_used_agents_as_no_spare(
     day1: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:
     dell = await dell_on_a(day1, auth(support.ALICE))
     assert (dell["free_agents"], dell["healthy"], dell["used"]) == (2, 2, 1)
     assert dell["detail"] == (
-        f"{DELL}: 2 healthy free of 2 needed; 1 used, left out (herzi removes it)"
+        f"{DELL}: 2 nodes; 2 healthy spares here; 1 used, left out (herzi removes it)"
     )
 
 

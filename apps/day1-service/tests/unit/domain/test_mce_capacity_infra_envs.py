@@ -1,4 +1,4 @@
-"""Free servers for nodepools drawing from several InfraEnvs (ADR-0064): none counted twice."""
+"""Server pools of nodepools drawing from several InfraEnvs (ADR-0064): all on the MCE."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from wingman_day1.domain.mce_capacity import (
     PoolSupply,
     Supply,
     infra_envs_in,
-    judged_together,
     pool_supply,
     server_pool,
     summed_needs,
@@ -57,74 +56,34 @@ def test_needs_of_the_same_infraenvs_are_summed_whatever_their_order() -> None:
     )
 
 
-def test_node_types_that_share_an_infraenv_are_judged_together() -> None:
-    needs = [(A, 1), (C, 2), (f"{A} + {B}", 3), ("other", 1)]
-    assert judged_together(needs) == [[(A, 1), (f"{A} + {B}", 3)], [(C, 2)], [("other", 1)]]
-    bridged = [(A, 1), (C, 1), (f"{A} + {C}", 1)]
-    assert judged_together(bridged) == [[(A, 1), (C, 1), (f"{A} + {C}", 1)]]
-
-
-def test_a_multi_infraenv_nodepool_counts_the_free_servers_of_all_its_infraenvs() -> None:
+def test_a_multi_infraenv_pool_shows_the_spares_of_all_its_infraenvs() -> None:
     found = agents(A, 2) + agents(B, 1)
-    (supply,) = pool_supply([(f"{A} + {B}", 3)], found, rows(found))
+    (supply,) = pool_supply([(f"{A} + {B}", 3)], found, rows(found), infra_envs=[A, B])
     assert supply == PoolSupply(f"{A} + {B}", 3, free_agents=3, healthy=3)
-    assert supply.status is Supply.ENOUGH
+    assert supply.status is Supply.PRESENT
     assert supply.infra_envs == (A, B)
-    assert supply.detail == f"{A} + {B}: 3 healthy free of 3 needed"
+    assert supply.detail == f"{A} + {B}: 3 nodes; 3 healthy spares here"
 
 
-def test_two_nodepools_that_share_an_infraenv_never_count_a_server_twice() -> None:
-    """Three free servers in A; one nodepool draws on A, the other on A and B (none free)."""
+def test_a_multi_infraenv_pool_needs_every_infraenv_on_the_mce() -> None:
+    (supply,) = pool_supply([(f"{A} + {B} + {C}", 2)], [], [], infra_envs=[B])
+    assert supply.missing == (A, C)
+    assert supply.status is Supply.MISSING
+    assert supply.detail.endswith(f"this MCE has no InfraEnv {A} or {C}")
+
+
+def test_pools_that_share_an_infraenv_are_each_their_own_row() -> None:
     found = agents(A, 3)
-    (supply,) = pool_supply([(A, 2), (f"{A} + {B}", 2)], found, rows(found))
-    assert (supply.infra_env, supply.needed, supply.free_agents) == (f"{A} + {B}", 4, 3)
-    assert supply.status is Supply.SHORT
-    alone = pool_supply([(A, 2)], found, rows(found)) + pool_supply(
-        [(f"{A} + {B}", 2)], found, rows(found)
-    )
-    assert all(s.status is Supply.ENOUGH for s in alone), "separately, each would pass"
+    pools = pool_supply([(A, 2), (f"{A} + {B}", 2)], found, rows(found), infra_envs=[A, B])
+    assert [(p.infra_env, p.needed, p.free_agents) for p in pools] == [
+        (A, 2, 3),
+        (f"{A} + {B}", 2, 3),
+    ]
+    assert all(p.status is Supply.PRESENT for p in pools), "spares never decide the check"
 
 
-def test_a_nodepool_that_draws_only_on_a_short_infraenv_is_short_however_many_the_other_has() -> (
-    None
-):
-    found = agents(A, 1) + agents(B, 5)
-    (supply,) = pool_supply([(A, 2), (f"{A} + {B}", 1)], found, rows(found))
-    assert (supply.free_agents, supply.needed) == (6, 3), "all of it would hold"
-    assert supply.status is Supply.SHORT
-    assert supply.within == PoolSupply(A, 2, free_agents=1, healthy=1)
-    assert supply.detail == (
-        f"{A} + {B}: 6 healthy free of 3 needed; of those, {A}: 1 healthy free of 2 needed"
-    )
-
-
-def test_every_part_is_checked_not_only_each_need_alone() -> None:
-    """A on A, B on A+B, C on B+C: A and B together need two from A and B, which have one."""
-    found = agents(A, 1) + agents(C, 5)
-    needs = [(A, 1), (f"{A} + {B}", 1), (f"{B} + {C}", 1)]
-    (supply,) = pool_supply(needs, found, rows(found))
-    assert supply.status is Supply.SHORT
-    assert supply.within is not None
-    assert (supply.within.infra_env, supply.within.needed) == (f"{A} + {B}", 2)
-
-
-def test_health_unknown_in_a_part_makes_the_row_unknown_not_short() -> None:
-    found = agents(A, 2) + agents(B, 3)
-    known = rows(found[:1]) + rows(found[2:])  # A's second server is not in server-scan
-    assert pool_supply([(f"{A} + {B}", 4)], found, known)[0].status is Supply.ENOUGH
-    (supply,) = pool_supply([(A, 2), (f"{A} + {B}", 2)], found, known)
-    assert supply.status is Supply.UNKNOWN
-    assert supply.within is not None and supply.within.infra_env == A
-
-
-def test_unread_agents_leave_a_shared_row_unknown() -> None:
-    (supply,) = pool_supply([(A, 1), (f"{A} + {B}", 1)], None, None)
-    assert supply == PoolSupply(f"{A} + {B}", 2, None, None)
-    assert supply.status is Supply.UNKNOWN
-
-
-def test_without_server_scan_the_free_agents_of_all_infraenvs_count() -> None:
+def test_without_server_scan_the_free_agents_of_all_infraenvs_are_spares() -> None:
     found = agents(A, 1) + agents(B, 1)
-    (supply,) = pool_supply([(f"{A} + {B}", 2)], found, None, server_scan=False)
+    (supply,) = pool_supply([(f"{A} + {B}", 2)], found, None, infra_envs=[A, B], server_scan=False)
     assert supply == PoolSupply(f"{A} + {B}", 2, 2, None, health_checked=False)
-    assert supply.status is Supply.ENOUGH
+    assert supply.status is Supply.PRESENT

@@ -218,21 +218,23 @@ async def test_the_demo_hubs_tell_the_placement_story() -> None:
     }
 
 
-async def test_the_demo_has_a_node_type_short_on_each_of_two_mces() -> None:
-    """Two Dell R650: -a has them, -b is one healthy short; two HP Gen12: the other way."""
+async def test_the_demos_node_types_are_on_some_mces_and_not_others() -> None:
+    """r760-mtl's zones only on -a (no spare: herzi installs them); -c has none of these."""
     hub = fake()
-    dell, hp = "dell-r650-site1-96c-768gb", "hp-gen12-site1-64c-512gb"
-    needs = [(dell, 2), (hp, 2)]
+    dell, hp, r760 = "dell-r650-site1-96c-768gb", "hp-gen12-site1-64c-512gb", "r760-mtl-az1"
+    needs = [(dell, 2), (hp, 2), (r760, 2)]
     supply = {}
     for mce in ("ocp4-prod-mce-site1-a", "ocp4-prod-mce-site1-b", "ocp4-prod-mce-site1-c"):
-        agents = await hub.infra_env_agents(mce, infra_envs=[dell, hp], namespace=None)
-        supply[mce] = [(t.infra_env, t.status) for t in pool_supply(needs, agents, rows())]
+        agents = await hub.infra_env_agents(mce, infra_envs=[dell, hp, r760], namespace=None)
+        names = [e.name for e in await hub.infra_envs(mce, namespace=None)]
+        pools = pool_supply(needs, agents, rows(), infra_envs=names)
+        supply[mce] = [(t.status, t.free_agents) for t in pools]
+    present, missing = Supply.PRESENT, Supply.MISSING
     assert supply == {
-        "ocp4-prod-mce-site1-a": [(dell, Supply.ENOUGH), (hp, Supply.SHORT)],
-        "ocp4-prod-mce-site1-b": [(dell, Supply.SHORT), (hp, Supply.ENOUGH)],
-        "ocp4-prod-mce-site1-c": [(dell, Supply.SHORT), (hp, Supply.SHORT)],
+        "ocp4-prod-mce-site1-a": [(present, 2), (present, 1), (present, 0)],
+        "ocp4-prod-mce-site1-b": [(present, 2), (present, 2), (missing, 0)],
+        "ocp4-prod-mce-site1-c": [(missing, 0), (missing, 0), (missing, 0)],
     }
-    assert dell in [e.name for e in await hub.infra_envs("ocp4-prod-mce-site1-b", namespace=None)]
 
 
 async def test_the_demo_has_infra_envs_labelled_by_the_naming_convention() -> None:
