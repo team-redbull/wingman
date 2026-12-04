@@ -272,3 +272,46 @@ Rule 8 holds for it too, more strictly: herzi's `main` and
 `feat/retire-used-servers` accept no `matchLabels` key but the InfraEnv's,
 so a zone selector blocks herzi's ordering for the whole InfraEnv until herzi
 accepts it (`docs/upgrade/3.73-to-3.74.md`).
+
+## Amendment (2026-12-04): herzi's label is `redbull.io/claimed`, which herzi's `main` ships
+
+herzi renamed its used-Agent label to the naming convention's
+`redbull.io/claimed` (2026-11-26, branch `feat/retire-used-servers`) and
+shipped it: herzi `main` since `668a1ee` (2026-12-03) labels every Agent
+bound to a tenant cluster `redbull.io/claimed: "true"` (`internal/kube`
+`LabelClaimed`), retires it once free, and accepts a NodePool whose selector
+is "only the InfraEnv label, optionally with the claimed exclusion"
+(`internal/pipeline/attribute.go`). The user (2026-12-04): every NodePool a
+create makes must already exclude Agents labelled claimed.
+
+1. **Wingman's herzi label is `redbull.io/claimed`** (`used_agents.HERZI_LABEL`):
+   with `DAY1_EXCLUDED_AGENT_LABELS` empty, placement's spares and Inventory
+   Management read it as used; `redbull.io/ever-installed` never shipped in
+   herzi and is no longer read.
+2. **The value to set is `["redbull.io/claimed"]`** (`day1.excludedAgentLabels`).
+   With one InfraEnv per zone (ADR-0072, ADR-0073's 2026-12-04 amendment)
+   each zone's NodePool then renders, through chart patch 0002, as exactly
+   what herzi accepts:
+
+   ```yaml
+   agentLabelSelector:
+     matchLabels:
+       infraenvs.agent-install.openshift.io: r760-mtl-az1
+     matchExpressions:
+     - key: redbull.io/claimed
+       operator: DoesNotExist
+   ```
+
+   (rendered 2026-12-04 from a create's preview through hostedclusters-setup
+   `1820ce0` with patches 0001 to 0003.)
+3. **It stays a deployment's setting, empty by default**: a create is refused
+   while the specs template does not write `excluded_agent_labels`
+   (`rendered_problems`), so a default would stop every create where the
+   template lacks the lines. Each deployment sets it with the chart patch and
+   the template lines (`docs/upgrade/3.75.0-to-3.75.1.md`).
+
+Verification: `test_used_agents.py` (`used_labels(())` is herzi's
+`redbull.io/claimed`), `test_used_agents_api.py`, the web's
+`lib/inventory/used.test.ts` and `herzi.test.ts`, and
+`tests/repo/test_hostedclusters_setup_patches.py` (the zone NodePool's
+`DoesNotExist` on `redbull.io/claimed`).

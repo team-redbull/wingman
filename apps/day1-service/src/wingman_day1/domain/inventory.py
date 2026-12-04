@@ -35,7 +35,7 @@ need a fix: what it reaches once every one is fixed and installed. A pool
 whose servers' names are unknown counts none ready or needing a fix.
 
 A **used** Agent (``used_agents``: it carries herzi's
-``redbull.io/ever-installed``, or the deployment's excluded labels, and is
+``redbull.io/claimed``, or the deployment's excluded labels, and is
 bound to nothing) is in server-scan's ``INSTALLED_TO_INVENTORY`` like an
 available one, but no NodePool that excludes the label takes it and herzi
 removes it from the MCE: it is counted apart, in its InfraEnv label's pool,

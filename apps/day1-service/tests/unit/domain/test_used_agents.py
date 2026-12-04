@@ -49,7 +49,7 @@ def row(name: str) -> ServerRow:
 
 
 def test_the_keys_are_the_excluded_labels_else_herzis() -> None:
-    assert used_labels(()) == (HERZI_LABEL,) == ("redbull.io/ever-installed",)
+    assert used_labels(()) == (HERZI_LABEL,) == ("redbull.io/claimed",)
     assert used_labels(("example.com/used", "example.com/old")) == (
         "example.com/used",
         "example.com/old",

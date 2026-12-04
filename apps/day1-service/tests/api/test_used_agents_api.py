@@ -1,6 +1,6 @@
 """herzi's used Agents over HTTP: placement leaves them out, Inventory shows them apart.
 
-site1-a's free Dell Agents are ``s1`` (fresh), ``s2`` (``redbull.io/ever-installed``,
+site1-a's free Dell Agents are ``s1`` (fresh), ``s2`` (``redbull.io/claimed``,
 herzi's label) and ``s3`` (``example.com/used``); ``s4`` carries herzi's label
 but an AgentMachine holds it. server-scan has a healthy spare row for each.
 herzi paused the Dell InfraEnv, and its block marker is set.

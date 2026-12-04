@@ -28,7 +28,7 @@ describe("herzi's marks on a pool", () => {
   });
 
   it("make a paused pool's used Agents wait in the used hint too", () => {
-    const labels = { keys: ["redbull.io/ever-installed"], source: "herzi" as const };
+    const labels = { keys: ["redbull.io/claimed"], source: "herzi" as const };
     expect(usedHint(labels, ["s1"], true)).toContain("herzi is paused on this pool, so it removes none of them");
     expect(usedHint(labels, ["s1"])).not.toContain("paused");
   });

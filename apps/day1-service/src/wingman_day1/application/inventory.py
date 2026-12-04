@@ -11,7 +11,7 @@ names unknown, and the MCE says why its own list is unknown.
 server-scan unreadable fails the read: the page is its numbers.
 
 Each MCE's used Agents (``domain/used_agents.py``: herzi's
-``redbull.io/ever-installed``, or the deployment's excluded labels) are read
+``redbull.io/claimed``, or the deployment's excluded labels) are read
 from its hub, only those labelled and held by no AgentMachine, for as long as
 the page refreshes; they are shown apart and never counted as available. Its
 agent nodepools that do not exclude those keys come from its cluster files:

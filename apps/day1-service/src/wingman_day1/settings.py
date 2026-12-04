@@ -164,7 +164,7 @@ class Day1Settings(BaseSettings):
 
     # ── Agent labels every NodePool excludes (ADR-0065) ──────────────────────
     # Comma-separated Agent label keys, empty by default: herzi's label for
-    # used Agents, redbull.io/ever-installed and nothing else. Every agent
+    # used Agents, redbull.io/claimed and nothing else. Every agent
     # nodepool Wingman creates excludes Agents that carry one
     # (excludeAgentLabels, a DoesNotExist each); an existing cluster takes them
     # through its own merge request. Needs a hostedclusters-setup chart that
