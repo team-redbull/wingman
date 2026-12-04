@@ -10,9 +10,12 @@ from hypothesis import strategies as st
 from wingman_core.domain.git import ChangeKind
 from wingman_day2.domain.errors import ChangeRefusedError
 from wingman_day2.domain.ocp_pins import (
+    PinChange,
+    PinEdits,
     PinSpec,
     check_ocp_version,
     check_pin,
+    check_pin_edits,
     check_pins,
     new_pin_files,
     pin_deploy_config,
@@ -97,3 +100,42 @@ def test_a_new_pin_writes_its_revision_and_only_values_it_has() -> None:
 def test_a_revision_reads_back_as_the_same_string(revision: str) -> None:
     # A branch named 3.3 must not reach Helm as the number 3.3.
     assert yaml.safe_load(pin_deploy_config(revision)) == {"targetRevision": revision}
+
+
+def test_an_edits_pins_are_checked_and_kept_oldest_first() -> None:
+    edits = check_pin_edits(
+        PinEdits(
+            add=(PinSpec(" 4.21.3 ", " 2.0.0 "), PinSpec("4.9.1", "main")),
+            change=(("4.20.9 ", PinChange(values={})),),
+            remove=("4.16.27", "4.10.0"),
+        )
+    )
+    assert [(p.version, p.target_revision) for p in edits.add] == [
+        ("4.9.1", "main"),
+        ("4.21.3", "2.0.0"),
+    ]
+    assert [v for v, _ in edits.change] == ["4.20.9"]
+    assert edits.remove == ("4.10.0", "4.16.27")
+    assert edits.versions == {
+        "4.9.1": False,
+        "4.10.0": True,
+        "4.16.27": True,
+        "4.20.9": False,
+        "4.21.3": False,
+    }
+    assert check_pin_edits(PinEdits()).versions == {}
+
+
+@pytest.mark.parametrize(
+    ("edits", "rule"),
+    [
+        (PinEdits(change=(("4.16", PinChange("main")),)), "ocp-version-invalid"),
+        (PinEdits(add=(PinSpec("4.16.27", None),)), "pin-revision-missing"),
+        (PinEdits(add=(PinSpec("4.16.27", "a"),), remove=(" 4.16.27",)), "pin-duplicate"),
+        (PinEdits(remove=("4.16.27", "4.16.27")), "pin-duplicate"),
+    ],
+)
+def test_an_edit_names_each_version_once_and_fully(edits: PinEdits, rule: str) -> None:
+    with pytest.raises(ChangeRefusedError) as raised:
+        check_pin_edits(edits)
+    assert rule_of(raised) == rule

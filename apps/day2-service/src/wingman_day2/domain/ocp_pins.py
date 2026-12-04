@@ -53,6 +53,21 @@ class PinChange:
     values: Mapping[str, object] | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class PinEdits:
+    """What one edit of an add-on does to its pins: new ones, changes by version, removals."""
+
+    add: tuple[PinSpec, ...] = ()
+    change: tuple[tuple[str, PinChange], ...] = ()
+    remove: tuple[str, ...] = ()
+
+    @property
+    def versions(self) -> dict[str, bool]:
+        """Every version the edit names, oldest first, and whether its pin goes."""
+        named = [*(p.version for p in self.add), *(v for v, _ in self.change), *self.remove]
+        return {v: v in self.remove for v in sorted(named, key=version_key)}
+
+
 def check_ocp_version(version: object) -> str:
     """``version`` as a pin's folder name, or the refusal of anything but a full version."""
     text = str(version).strip()
@@ -112,6 +127,30 @@ def check_pins(pins: Iterable[PinSpec]) -> tuple[PinSpec, ...]:
             details={"rule": "pin-duplicate", "versions": twice},
         )
     return tuple(sorted(checked, key=lambda p: version_key(p.version)))
+
+
+def check_pin_edits(edits: PinEdits) -> PinEdits:
+    """``edits`` checked, each list oldest version first; one version named twice is refused.
+
+    A version is one folder: it is added, changed or removed, never two of them
+    in one edit. What each change sets is checked against the pin it changes.
+    """
+    add = tuple(check_pin(pin) for pin in edits.add)
+    change = tuple((check_ocp_version(v), c) for v, c in edits.change)
+    remove = tuple(check_ocp_version(v) for v in edits.remove)
+    named = [*(p.version for p in add), *(v for v, _ in change), *remove]
+    twice = sorted((v for v, n in Counter(named).items() if n > 1), key=version_key)
+    if twice:
+        raise ChangeRefusedError(
+            f"OCP {twice[0]} is named twice: one ocp-versions/{twice[0]}/ folder is added, "
+            "changed or removed, once",
+            details={"rule": "pin-duplicate", "versions": twice},
+        )
+    return PinEdits(
+        add=tuple(sorted(add, key=lambda p: version_key(p.version))),
+        change=tuple(sorted(change, key=lambda c: version_key(c[0]))),
+        remove=tuple(sorted(remove, key=version_key)),
+    )
 
 
 def pin_deploy_config(revision: str) -> str:

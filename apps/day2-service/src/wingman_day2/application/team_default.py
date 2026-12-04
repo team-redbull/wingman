@@ -1,17 +1,21 @@
-"""Edit add-on: ``operators/<chart>/``, its deploy config and Sig values, in one MR (ADR-0043).
+"""Edit add-on: ``operators/<chart>/``, its config, Sig values and pins, in one MR (ADR-0043).
 
 The API calls it the team default (``PUT /api/day2/addons/{team}/{addon}``,
 the action ``update-default``); people call it the add-on, and its values the
 Sig values (ADR-0043's 2026-11-13 amendment). The deploy config
 ``operators/<chart>/<chart>.yaml`` is edited in place: only the keys that
 change are rewritten, comments and untouched lines kept
-(``domain.yaml_text``); ``values.yaml`` is replaced whole.
+(``domain.yaml_text``); ``values.yaml`` is replaced whole. The add-on's
+OCP-version pins (``ocp-versions/<version>/``) are added, changed and removed
+in the same MR (ADR-0043's 2026-12-04 amendment), planned, refused and noted
+as a pin's own MR plans them (``application.pin_plans``).
 
 Like every authoring write it is refused first for a team that has not given
 Wingman write access, checked as the platform would render it, measured on
 every app of the chart, confirmed against its preview's digest (ADR-0053),
-and guarded by the commit the add-on was read at (ADR-0006). A dry run plans
-everything and opens nothing.
+and guarded by the commit the add-on was read at (ADR-0006, ADR-0035: the
+repo's commit at that read, so it guards each pin's files too). A dry run
+plans everything and opens nothing.
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from typing import Final
 
 from wingman_core.domain.mr_conventions import Repo, ResourceType, Verb, mr_title
 from wingman_core.domain.users import User
-from wingman_day2.application.pin_plans import PinPlanner
+from wingman_day2.application.pin_plans import MANUAL_SYNC_NOTE, PinPlanner
 from wingman_day2.application.plan_writer import (
     Action,
     AuthoringPlan,
@@ -46,6 +50,7 @@ from wingman_day2.domain.deploy_config import (
 )
 from wingman_day2.domain.errors import ChangeRefusedError, UnknownChartError
 from wingman_day2.domain.findings import Rule
+from wingman_day2.domain.ocp_pins import PinEdits, check_pin_edits
 from wingman_day2.domain.sync_policy import SyncSettings, full_policy
 from wingman_day2.domain.yaml_text import dump_yaml, edit_mapping_text, same_value
 from wingman_day2.domain.yaml_values import parse_values
@@ -56,11 +61,12 @@ EDITABLE_KEYS: Final = (REPOURL, TARGET_REVISION, PATH, PROJECT_NAMESPACE, IGNOR
 
 @dataclass(frozen=True, slots=True)
 class TeamDefaultEdit:
-    """An edit of ``operators/<chart>/``: the keys it sets (``None`` removes), sync, values."""
+    """An edit of ``operators/<chart>/``: keys it sets (``None`` removes), sync, values, pins."""
 
     keys: Mapping[str, object | None] = field(default_factory=dict)
     sync: SyncSettings | None = None
     values: Mapping[str, object] | None = None
+    pins: PinEdits = field(default_factory=PinEdits)
     last_commit_id: str | None = None
 
 
@@ -138,7 +144,14 @@ class TeamDefaultService(PinPlanner):
         confirm_changes: Sequence[str] = (),
         expected_digest: str | None = None,
     ) -> AuthoringResult:
-        """Plan, and unless ``dry_run`` open, the MR editing ``operators/<chart>/``."""
+        """Plan, and unless ``dry_run`` open, the MR editing ``operators/<chart>/``.
+
+        Titled ``Update addon <team>/<chart> Sig values`` when the add-on's own
+        files change, ``... OCP-version pins`` when only pins do, and ``... Sig
+        values and OCP-version pins`` for both (ADR-0007: a title parses up to
+        the resource name). Nothing to change is refused only when neither the
+        add-on's files nor any pin would change.
+        """
         topology = await self._topology.load()
         state = topology.team(team)
         await self._access.require_write(state.team)
@@ -147,12 +160,15 @@ class TeamDefaultService(PinPlanner):
             raise UnknownChartError(
                 f"team {team} has no operators/{chart}/", details={"team": team, "chart": chart}
             )
+        pins = check_pin_edits(edit.pins)
         plan = AuthoringPlan(state, Action.UPDATE_DEFAULT, chart, None)
         new = await self._plan_deploy(plan, edit)
         if edit.values is not None:
             await self.plan_values(
                 plan, folder.child(layout.VALUES_FILE), edit.values, edit.last_commit_id
             )
+        addon = bool(plan.changes)
+        pinned = await self.plan_pin_edits(plan, pins, edit.last_commit_id)
         if not plan.changes:
             raise ChangeRefusedError(
                 f"nothing to change: operators/{chart}/ already holds this",
@@ -160,9 +176,14 @@ class TeamDefaultService(PinPlanner):
             )
         after = await self.validate(topology, plan)
         plan.reach = sorted({a.ref for a in after.apps if a.chart == chart}, key=lambda r: r.id)
-        plan.notes.append(_addon_note(plan, new, edit))
+        if pinned:
+            await self.warn_fleet_overrides(plan)
+        plan.notes += [_addon_note(plan, new, edit)] if addon else []
+        plan.notes += await self.pin_notes(plan, after, pinned)
+        plan.notes += [] if addon else [MANUAL_SYNC_NOTE]
+        what = [*(["Sig values"] if addon else []), *(["OCP-version pins"] if pinned else [])]
         plan.title = mr_title(
-            Repo.DAY2, Verb.UPDATE, ResourceType.ADDON, f"{team}/{chart}", "Sig values"
+            Repo.DAY2, Verb.UPDATE, ResourceType.ADDON, f"{team}/{chart}", " and ".join(what)
         )
         self.confirm(plan, confirm_changes, expected_digest, dry_run=dry_run)
         return await self.finish(plan, user, message, dry_run=dry_run)

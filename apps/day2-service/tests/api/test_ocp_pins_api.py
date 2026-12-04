@@ -189,3 +189,73 @@ async def test_a_new_addon_is_created_with_its_pins(
         "VALIDATION_ERROR",
     )
     assert refused["details"]["rule"] == "pin-duplicate"
+
+
+# ── in Edit add-on's merge request (ADR-0043's 2026-12-04 amendment) ────────
+
+EDIT = "/api/day2/addons/redbull/cluster-roles"
+
+
+async def test_edit_addon_adds_changes_and_removes_pins_in_its_one_mr(
+    jane: httpx.AsyncClient, gitlab: InMemoryGitLab
+) -> None:
+    old = "operators/cluster-roles/ocp-versions/4.16.27"
+    await by_hand(
+        gitlab,
+        FileChange.create(RepoPath(f"{FOLDER}/cluster-roles.yaml"), "targetRevision: 2.0.0\n"),
+        FileChange.create(RepoPath(f"{old}/cluster-roles.yaml"), "targetRevision: 2.0.0\n"),
+    )
+    detail = ok(await jane.get("/api/day2/teams/redbull/addons/cluster-roles"))
+    read_at = detail["catalog"]["last_commit_id"]
+    assert read_at and {p["last_commit_id"] for p in detail["ocp_versions"]} == {read_at}
+    body = {
+        "values": {"rbac": True},
+        "ocp_versions": {
+            "add": [{"version": "4.21.3", "target_revision": "2.0.0", "values": {"a": 1}}],
+            "change": [{"version": "4.20.9", "target_revision": "2.1.5-hotfix"}],
+            "remove": ["4.16.27"],
+        },
+        "last_commit_id": read_at,
+    }
+    plan = ok(await jane.put(EDIT, params={"dry_run": "true"}, json=body))
+    assert plan["title"] == (
+        "[Wingman/Day2] Update addon redbull/cluster-roles Sig values and OCP-version pins"
+    )
+    assert [(f["action"], f["path"]) for f in plan["files"]] == [
+        ("update", "operators/cluster-roles/values.yaml"),
+        ("create", "operators/cluster-roles/ocp-versions/4.21.3/cluster-roles.yaml"),
+        ("create", "operators/cluster-roles/ocp-versions/4.21.3/values.yaml"),
+        ("update", f"{FOLDER}/cluster-roles.yaml"),
+        ("delete", f"{old}/cluster-roles.yaml"),
+    ]
+    assert EYAL in plan["reach"] and len(plan["reach"]) == 5
+
+    change = await confirmed(jane, "PUT", EDIT, body)
+    assert set(change["labels"]) == {"wingman", "day2", "update-default"}
+    files = await branch_files(gitlab, change)
+    assert files[f"{FOLDER}/cluster-roles.yaml"] == "targetRevision: 2.1.5-hotfix\n"
+    assert f"{old}/cluster-roles.yaml" not in files
+
+
+async def test_edit_addons_pins_are_refused_as_a_pins_own_write_is(
+    jane: httpx.AsyncClient, gitlab: InMemoryGitLab
+) -> None:
+    await by_hand(
+        gitlab,
+        FileChange.create(RepoPath(f"{FOLDER}/cluster-roles.yaml"), "targetRevision: 2.0.0\n"),
+    )
+
+    async def put(pins: dict[str, Any]) -> httpx.Response:
+        return await jane.put(EDIT, params={"dry_run": "true"}, json={"ocp_versions": pins})
+
+    exists = await put({"add": [{"version": "4.20.9", "target_revision": "2.0.0"}]})
+    assert problem(exists, 409, "ALREADY_EXISTS")["details"]["rule"] == "pin-exists"
+    missing = await put({"remove": ["4.16.27"]})
+    assert problem(missing, 404, "NOT_FOUND")["details"]["rule"] == "pin-unknown"
+    twice = await put({"change": [{"version": "4.20.9"}], "remove": ["4.20.9"]})
+    assert problem(twice, 422, "VALIDATION_ERROR")["details"]["rule"] == "pin-duplicate"
+    same = await put({"change": [{"version": "4.20.9", "target_revision": "2.0.0"}]})
+    assert problem(same, 422, "VALIDATION_ERROR")["details"]["rule"] == "no-change"
+    # A typo'd field is a 422, not ignored; a new pin's revision is required.
+    problem(await put({"rename": []}), 422, "VALIDATION_ERROR")
+    problem(await put({"add": [{"version": "4.21.3"}]}), 422, "VALIDATION_ERROR")

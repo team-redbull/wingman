@@ -2,12 +2,14 @@
 
 A pin is ``operators/<chart>/ocp-versions/<version>/`` in the team repo
 (``domain.ocp_pins``). Every MR that writes pins plans them here, so each
-says and refuses the same: a pin's own MRs (``application.ocp_pins``), and a
-new add-on's create MR (:func:`plan_new_pins`). :class:`PinPlanner` adds a
-pin's files, sets its revision in place and replaces its values, or deletes
-its folder, each guarded by the commit the caller read (ADR-0006); a revision
-is checked against the chart repo the pin's or the add-on's deploy config
-names.
+says and refuses the same: a pin's own MRs (``application.ocp_pins``), a new
+add-on's create MR (:func:`plan_new_pins`), and Edit add-on's MR
+(``application.team_default``, ADR-0043's 2026-12-04 amendment), which adds,
+changes and removes several beside the add-on's own files
+(:meth:`PinPlanner.plan_pin_edits`). :class:`PinPlanner` adds a pin's files,
+sets its revision in place and replaces its values, or deletes its folder,
+each guarded by the commit the caller read (ADR-0006); a revision is checked
+against the chart repo the pin's or the add-on's deploy config names.
 
 Two things the platform does that the person must know (the footguns of
 ``gitops-day2-prod``'s ARCHITECTURE.md §4.4): a fleet default's deploy config
@@ -42,6 +44,7 @@ from wingman_day2.domain.errors import (
 from wingman_day2.domain.findings import Rule, warning
 from wingman_day2.domain.ocp_pins import (
     PinChange,
+    PinEdits,
     PinSpec,
     check_revision,
     check_values,
@@ -199,6 +202,29 @@ class PinPlanner(PlanWriter):
                     path, last_commit_id=last_commit_id or (file.last_commit_id if file else None)
                 )
             )
+
+    async def plan_pin_edits(
+        self, plan: AuthoringPlan, edits: PinEdits, last_commit_id: str | None
+    ) -> dict[str, bool]:
+        """Plan ``edits`` (checked): new pins, changes, then removals, each guarded.
+
+        Returns the versions whose files change, oldest first, and whether
+        each one's pin goes: a change that sets what the pin holds already
+        writes nothing.
+        """
+        for pin in edits.add:
+            await self.plan_pin_add(plan, pin)
+        for version, change in edits.change:
+            await self.plan_pin_change(plan, version, change, last_commit_id)
+        for version in edits.remove:
+            await self.plan_pin_remove(plan, version, last_commit_id)
+        return {
+            version: removed
+            for version, removed in edits.versions.items()
+            if any(
+                c.path.is_within(layout.ocp_version_dir(plan.chart, version)) for c in plan.changes
+            )
+        }
 
     async def warn_fleet_overrides(self, plan: AuthoringPlan) -> None:
         """Warn of each fleet default whose deploy config sets a revision over every pin."""

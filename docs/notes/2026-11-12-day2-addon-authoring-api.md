@@ -230,6 +230,11 @@ Every field is optional; an absent field is left as it is.
   "sync": {"auto_sync": true, "prune": false, "self_heal": true, "sync_options": ["CreateNamespace=true", "ServerSideApply=true"]},
   "ignore_differences": null,
   "values": {"replicas": 2},
+  "ocp_versions": {
+    "add": [{"version": "4.21.3", "target_revision": "3.3.0", "values": {}}],
+    "change": [{"version": "4.20.9", "target_revision": "3.2.6"}],
+    "remove": ["4.16.27"]
+  },
   "last_commit_id": "9f1c…",
   "message": null
 }
@@ -248,14 +253,31 @@ Every field is optional; an absent field is left as it is.
   `deploy-config-layout`, with the reason; edit that file by hand.
 - `values` replaces `operators/<addon>/values.yaml` (rewritten, as a
   cluster's values file is today).
-- `last_commit_id`: the entry's; a file changed since is `409 REVISION_CONFLICT`.
-- Nothing to change is 422 `no-change`.
+- `ocp_versions` (ADR-0043's 2026-12-04 amendment): the add-on's
+  OCP-version pins (§8) added, changed and removed **in the same MR**. Each
+  list is optional. `add` is a pin as `POST .../ocp-versions` takes it;
+  `change` names an existing pin's `version`, and its absent or `null`
+  `target_revision` and `values` are unchanged (`values: {}` deletes its
+  `values.yaml`), as `PUT .../ocp-versions/{version}`; `remove` deletes each
+  version's folder. Refused as each pin's own write is: `409 ALREADY_EXISTS`
+  (`pin-exists`), `404` (`pin-unknown`; 409 when deleted since the read),
+  422 `ocp-version-invalid`, `pin-revision-missing`, `pin-empty`,
+  `revision-unknown` (checked against the pin's or the add-on's chart repo
+  as the MR leaves it), and 422 `pin-duplicate` for a version named twice
+  across the three lists.
+- `last_commit_id`: the entry's, the commit the repo was read at; it guards
+  every file, the pins' too. A file changed since is `409 REVISION_CONFLICT`.
+- Nothing to change is 422 `no-change`: neither the add-on's files nor any
+  pin would change.
 
 The notes say which destinations the change reaches (every destination that
-gets the add-on and does not override the changed keys). Title:
+gets the add-on and does not override the changed keys), then each changed
+pin's notes as §8 gives them; a changed pin brings the
+`fleet-pin-overrides-ocp-versions` warning too. Title:
 `[Wingman/Day2] Update addon <team>/<addon> Sig values` (before 3.19.1:
-`... team default`; both still parse, ADR-0043's amendment). Label
-`update-default`.
+`... team default`; both still parse, ADR-0043's amendment), `... OCP-version
+pins` when only pins change, `... Sig values and OCP-version pins` for both.
+Label `update-default`.
 
 ## 5. Making an add-on a fleet default
 
