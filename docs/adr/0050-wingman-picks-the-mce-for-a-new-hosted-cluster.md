@@ -342,6 +342,8 @@ server of its type (`docs/ideas/kubevirt-seed-kv-readiness.md`, item 5).
   (`domain/used_agents.py`): `DAY1_EXCLUDED_AGENT_LABELS` when it is set,
   which is what the new cluster's NodePools will exclude; else herzi's
   label, `redbull.io/ever-installed` (the user's decision, ADR-0065's
+  amendment; **superseded 2026-12-04**: herzi's `main` `668a1ee` ships
+  `redbull.io/claimed`, Wingman's default since 3.75.1, ADR-0065's 2026-12-04
   amendment). With the setting empty no NodePool excludes the label yet, so
   the Agent provider could still bind such an Agent, but it is used
   hardware herzi is about to remove: picking an MCE on it would pick one on
@@ -433,3 +435,9 @@ Verification: `test_mce_capacity.py` and `test_mce_capacity_infra_envs.py`
 create naming one the chosen MCE lacks, unread InfraEnvs and Agents),
 `test_used_agents_api.py`, the dev fleet (`fakes/test_mce.py`), and the
 mocked Playwright `mce-placement.spec.ts`.
+
+**The words (2026-12-05, 3.78.0):** the free Agents this amendment calls
+spares are said **available servers** everywhere in the web ("r760-mtl-az1:
+3 nodes; 2 healthy available servers here", the ranking column
+**Available**); the API's names (`spares`, `spare`, `spare_detail`,
+`spare_servers`) are unchanged (ADR-0072's 2026-12-04 amendment).

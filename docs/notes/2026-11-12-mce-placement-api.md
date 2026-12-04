@@ -49,7 +49,7 @@ whose check is unknown is never picked either):
 |---|---|---|
 | `version` | the MCE hosts the version: it is in the MCE's list from the upgrade ladder (ADR-0034) | no version was asked for yet |
 | `free_pods` | at least `PLACEMENT_MIN_FREE_PODS` (default 70) free pods on its workers | the MCE could not be read |
-| `servers` | the MCE has every InfraEnv the nodepools name (2026-12-04: its free Agents are spares, kept for repairs, and never decide it) | the MCE's InfraEnvs could not be read |
+| `servers` | the MCE has every InfraEnv the nodepools name (2026-12-04: its free Agents, its available servers, never decide it) | the MCE's InfraEnvs could not be read |
 | `readable` | Wingman read the MCE's nodes and pods | never: it passes or fails |
 
 With live MCE reads off, `free_pods`, `servers` and `readable` are
@@ -78,8 +78,8 @@ nodes). The *needs* are, per server pool (InfraEnv), the replicas of the
 nodepools that use it, summed. For each, the MCE must have the InfraEnv:
 listed on its hub, or with Agents registered in it. A new cluster's nodes are
 servers herzi installs from server-scan, and the MCE's free Agents are its
-*spares*, kept to repair its clusters (the user, 2026-12-03), so they are
-said, never counted against the nodes. The spares are its Agents in that
+*available servers* (the user, 2026-12-03 and 2026-12-05; "spares" until
+3.78.0), so they are said, never counted against the nodes. They are its Agents in that
 InfraEnv (label `infraenvs.agent-install.openshift.io`) that the Agent
 provider would take: bound to no cluster, approved, connected and validated
 (the rule of the nodes view, ADR-0038), each joined to its server in
@@ -89,14 +89,15 @@ reachable, not stale, neither `CRITICAL` nor `UNKNOWN`, and not contested.
 
 | The MCE's InfraEnvs | The server pool |
 |---|---|
-| it has every one | passes: "r760-mtl-az1: 3 nodes; 2 healthy spares here" |
+| it has every one | passes: "r760-mtl-az1: 3 nodes; 2 healthy available servers here" |
 | it lacks one | fails: "r760-mtl-az1: 3 nodes; this MCE has no InfraEnv r760-mtl-az1" |
 | they could not be read | unknown |
 
-The spares' part of the sentence says what is known: "N spares here, their
-health not checked (server-scan is not configured)", "their health unknown
-without server-scan", "(1 more free, not in server-scan)", "its spares
-unknown: the MCE's Agents could not be read", and herzi's used Agents left out.
+The available servers' part of the sentence says what is known: "N available
+servers here, their health not checked (server-scan is not configured)", "their
+health unknown without server-scan", "(1 more free, not in server-scan)", "its
+available servers unknown: the MCE's Agents could not be read", and herzi's
+used Agents left out.
 
 The `servers` check fails when one server pool fails, is unknown when one is
 unknown and none fails, and passes when every one passes. With no nodepool
@@ -108,8 +109,8 @@ nodepool names a node type yet.").
 1. fewest clusters of this owner on the MCE (skipped when no owner is
    given);
 2. fewest clusters on the MCE;
-3. most usable spare servers; an MCE whose spare servers are unknown ranks
-   after every MCE whose count is known;
+3. most usable available servers (the API's `spare`); an MCE whose available
+   servers are unknown ranks after every MCE whose count is known;
 4. the MCE's name.
 
 The first is the pick. There is no reservation and no cap: two creates at
@@ -125,7 +126,7 @@ the same moment can get the same pick, and both are accepted.
 - *This owner's clusters*: those whose file (or open MR's file) has
   `owner.mador` equal to the owner. A file that does not parse counts as a
   cluster of no known owner. The mador is unique on its own.
-- *Spare servers* (server-scan's fleet rows, `GET /api/v1/servers/rows`,
+- *Available servers*, the API's `spare` (server-scan's fleet rows, `GET /api/v1/servers/rows`,
   cached as for the nodes view): rows with `openshift_state ==
   "INSTALLED_TO_INVENTORY"` and `mce_name` equal to the MCE (registered to
   the MCE, in no cluster; the MCE keeps them to repair a cluster). *Usable*:
@@ -179,7 +180,7 @@ get the pick, and again whenever a nodepool's InfraEnv or replicas change.
       "checks": [
         {"check": "version", "status": "pass", "detail": "Hosts OpenShift 4.18.56."},
         {"check": "free_pods", "status": "pass", "detail": "400 free pods; a new cluster needs 70."},
-        {"check": "servers", "status": "pass", "detail": "dell-r660-site1-128c-1024gb-5tb: 3 nodes; 4 healthy spares here; hp-gen11-site1-64c-512gb: 2 nodes; 2 healthy spares here."},
+        {"check": "servers", "status": "pass", "detail": "dell-r660-site1-128c-1024gb-5tb: 3 nodes; 4 healthy available servers here; hp-gen11-site1-64c-512gb: 2 nodes; 2 healthy available servers here."},
         {"check": "readable", "status": "pass", "detail": "Wingman read its nodes and pods."}
       ],
       "server_pools": [

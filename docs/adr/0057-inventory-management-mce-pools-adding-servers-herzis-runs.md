@@ -399,7 +399,9 @@ named install without labels); `tests/api/test_inventory_api.py`,
 herzi's plan to retire used servers (team-redbull/herzi, branch
 `docs/retire-used-servers-plan`, `578edf1`, its decisions approved; not on
 herzi's `main`, `0ef4d2a`, which labels nothing): herzi labels every Agent
-bound to a cluster `redbull.io/ever-installed` as it binds, and once such an
+bound to a cluster `redbull.io/ever-installed` (since 2026-12-04
+`redbull.io/claimed`, herzi `main` `668a1ee`, ADR-0065's 2026-12-04
+amendment) as it binds, and once such an
 Agent is free again (a scale-down, an uninstall, a deleted NodePool or
 cluster, a Replace rollout) it is *retiring*: never spare, and removed from
 the MCE through `remove-server-from-mce`. server-scan writes it as

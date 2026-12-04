@@ -4,6 +4,47 @@ Newest first. Each entry is the "Where to continue right now" section of
 `CLAUDE.md` as it stood when the next unit of work started. Together with
 `git log` and the ADRs each entry names, this is the record of the work.
 
+**2026-12-04 — 3.71.0 to 3.75.1: zones as the platform names them, flavors without replicas, placement by InfraEnv, herzi's claimed label.**
+- **The zone label only on new NodePools** (3.71.0, 3.72.0, ADR-0072's
+  2026-11-28 amendments): each zone's NodePool sets
+  `nodeLabels.topology.kubernetes.io/zone`; the InfraEnv grammar is the
+  convention's exactly (`^[a-z][0-9a-z]*-(mtl|kv[1-9][0-9]*)-az[1-9][0-9]*$`);
+  Sync never relabels an existing NodePool (the user: "the fix will be
+  create new Nodepool"); drift lists them as information.
+- **Node types without live status** (3.73.0): from the day1 repo,
+  `DAY1_DEFAULT_ZONES` (az1..az3) a floor, unconfirmed.
+- **The zone-label split** (3.74.0, ADR-0073, `DAY1_ZONE_LABEL_SPLIT` off):
+  an InfraEnv off the convention split by its Agents' zone labels. **The
+  team keeps an InfraEnv per zone** (2026-12-04): leave it off; its code
+  waits for the user's word to be removed.
+- **A flavor names the node type, never replicas** (3.75.0, ADR-0040's,
+  ADR-0062's, ADR-0072's 2026-12-03 amendments): the picker of the fleet's
+  node types (MCEs' and server-scan's server names); the create form's zone
+  rows (stepper, spares, a dot from server-scan's count, per site until
+  server-scan records zones).
+- **Placement asks for the InfraEnvs, never free Agents** (3.75.1, ADR-0050's
+  2026-12-04 amendment): the user's rule (site, env, version; the
+  inventory's servers are for repair). `server_pools` gain `missing`.
+- **herzi's label is `redbull.io/claimed`** (3.75.1, ADR-0065's 2026-12-04
+  amendment): herzi `main` `668a1ee` ships it and accepts the InfraEnv label
+  plus `redbull.io/claimed DoesNotExist`; a deployment sets
+  `day1.excludedAgentLabels: ["redbull.io/claimed"]` with chart patch 0002
+  and the template lines (`docs/upgrade/3.75.0-to-3.75.1.md`).
+
+**Next:**
+- The lab's `day1.excludedAgentLabels: ["redbull.io/claimed"]` (a
+  redbull-platform PR, on the user's OK) once its specs template writes it.
+- Removing the zone-label split, when the user confirms the team's choice.
+- Logical nodepools left for later (ADR-0072): Edit cluster changing a
+  logical nodepool's config in every zone at once, Scale per logical
+  nodepool, a NodePool for a zone an MCE gains later.
+- The team: server-scan's zone per server (ACI leaf, in progress);
+  add-server-to-mce labelling Agents by zone; the seed name; ADR-0069's
+  open questions.
+- Deferred by the user: operator versions like OperatorHub (branches
+  `roiblum/operator-channels`, `roiblum/operator-channels-web`, no PR).
+- Code organisation is paused (PR #4 and the create-page branch wait).
+
 **2026-11-27 — 3.67.0 to 3.70.0: the clusters list by MCE, the flavor editor, node types and logical nodepools.**
 - **Clusters by MCE** (3.67.0, ADR-0018's 2026-11-27 amendment): the
   clusters list has an MCE filter (a combobox grouped by site); `?site=` and

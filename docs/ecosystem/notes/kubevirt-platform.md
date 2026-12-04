@@ -202,7 +202,8 @@ which needs an amendment (§6 item 6). Owners still open: the chart (item 3), th
 (item 4), herzi's collection loop (item 5, proposed in herzi PR #1).
 
 For Wingman: `DAY1_EXCLUDED_AGENT_LABELS` (ADR-0065) is rule 2 written per cluster file. **The key
-is `redbull.io/ever-installed`**, the user's decision (2026-11-23, ADR-0065's amendment), on purpose
+was `redbull.io/ever-installed`** (since 2026-12-04 `redbull.io/claimed`, herzi `668a1ee`, Wingman
+3.75.1), the user's decision (2026-11-23, ADR-0065's amendment), on purpose
 unlike the convention and herzi PR #1 (draft), which say `redbull.io/claimed`. It is the plan on
 herzi's branch `docs/retire-used-servers-plan` (`578edf1`, 2026-11-19, no PR, its decisions marked
 approved), which lets a NodePool carry that one `DoesNotExist` and nothing else. The setting stays
@@ -308,7 +309,9 @@ migration for decommissioning (09).
   named as the zone's source, has no zone yet.
 - The used-Agent label: `redbull.io/claimed` (the convention, herzi PR #1) or
   `redbull.io/ever-installed` (herzi's `docs/retire-used-servers-plan`), §5. Decided since: the
-  user chose `redbull.io/ever-installed` (2026-11-23, ADR-0065's amendment).
+  user chose `redbull.io/ever-installed` (2026-11-23, ADR-0065's amendment); **since 2026-12-04
+  it is `redbull.io/claimed`**, as herzi's `main` `668a1ee` ships it (Wingman 3.75.1, ADR-0065's
+  2026-12-04 amendment).
 - `components.json` (11-22) says update-nodepool is "on branch feat/update-nodepool, not merged";
   it is merged and in production (the ecosystem README's workflows table, 2026-11-23). It says
   Wingman's add-servers and upgrades are "off by default", and has "No tenant role yet".
