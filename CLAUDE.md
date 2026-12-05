@@ -126,6 +126,9 @@ yet, in order:** (1) the architect's answers (`docs/ideas/architecture-fit.md`);
   needs an `emptyDir` (read-only roots; `docs/ops/images.md`).
 - **ty honours only `# type: ignore` or `# ty: ignore[rule]`**, never a
   mypy-style `# type: ignore[code]` (ADR-0008).
+- **vulture fails on a name nothing in Python reads**: a response field only
+  the web reads, an enum member only looked up by value. Add it to its group
+  in pyproject.toml's `[tool.vulture]`; delete what is truly unused.
 - **Next.js 16 / React 19 / Tailwind 4 / zod 4** differ from older docs. Read
   `apps/web/AGENTS.md` and `node_modules/next/dist/docs/` before frontend edits.
   `apps/web/proxy.ts` replaces middleware.

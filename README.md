@@ -710,7 +710,7 @@ A configuration a service refuses (ADR-0009) is logged at start-up, naming the v
 
 ### Code Style
 
-- **Python**: type hints everywhere; `ruff` and `ty` (ADR-0008) on the strict bar (`scripts/python-packages.sh`)
+- **Python**: type hints everywhere; `ruff`, `ty` (ADR-0008) and `vulture` (unused code) on the strict bar (`scripts/python-packages.sh`)
 - **TypeScript**: Use strict mode, prefer interfaces over types
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `test:`, `refactor:`), one unit of work each
 
@@ -730,7 +730,7 @@ A configuration a service refuses (ADR-0009) is logged at start-up, naming the v
 ### Testing Locally
 
 ```bash
-scripts/gate.sh python   # file sizes, ruff, ty, import-linter, pytest, pip-audit, deptry
+scripts/gate.sh python   # file sizes, ruff, ty, vulture, import-linter, pytest, pip-audit, deptry
 scripts/gate.sh web      # npm ci, npm audit, lint, typecheck, build
 scripts/gate.sh          # everything CI runs, in CI's order
 ```

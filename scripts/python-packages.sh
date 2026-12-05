@@ -5,7 +5,7 @@
 # nowhere else.
 # shellcheck disable=SC2034  # the arrays are read by the scripts that source this file
 
-# ruff check, ruff format --check and ty.
+# ruff check, ruff format --check, ty and vulture.
 STRICT=(packages/wingman-core apps/day1-service apps/day2-service tests/repo scripts/release.py scripts/npm-audit.py scripts/assert-junit.py scripts/check-file-size.py scripts/upstream_diff.py scripts/platform_chart.py scripts/dev)
 
 # deptry, per package, run from the package directory: "<dir>:<first-party import name>".

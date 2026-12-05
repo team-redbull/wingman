@@ -112,6 +112,7 @@ if [[ $scope == all || $scope == python ]]; then
   step "ruff check" uv run ruff check "${STRICT[@]}"
   step "ruff format --check" uv run ruff format --check "${STRICT[@]}"
   step "ty" uv run ty check "${STRICT[@]}"
+  step "vulture" uv run vulture "${STRICT[@]}"
   step "import-linter" uv run lint-imports
   step "pytest (coverage >= 90%)" uv run pytest --cov --cov-fail-under=90 -q
   step "pip-audit" uv run --with pip-audit==2.10.1 pip-audit --skip-editable --progress-spinner off

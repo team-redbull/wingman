@@ -21,19 +21,21 @@ ADR-0032). The pass:
    new version plus every checksum, from the release's checksum file or the
    API's asset digests (the script header has the command).
 3. **Vulnerable or unused.** `scripts/gate.sh python web` runs `pip-audit`,
-   `deptry` and the npm audit gate. Prefer deleting an unused dependency to
-   bumping it. A fixed advisory leaves `scripts/npm-audit-allowlist.txt` in the
-   same commit (the gate fails until it does).
+   `deptry`, `vulture` (unused Python code) and the npm audit gate. Prefer
+   deleting an unused dependency to bumping it. A fixed advisory leaves
+   `scripts/npm-audit-allowlist.txt` in the same commit (the gate fails until
+   it does).
 4. **Runtime deprecations.** Actions declare a Node runtime; GitHub removes
    old ones (server-scan had to replace a tagging action for that).
 5. **Base images.** `apps/web/Dockerfile` (and the service Dockerfiles) pin
    UBI 9.8 by tag and digest, and CPython by checksum; docs/ops/images.md has
    the commands to resolve a new digest and checksums. The chart's nginx
    (`image.nginx`, UBI `nginx-124`) too: docs/ops/images.md, "The nginx image".
-6. **ty and ruff** are pinned exactly in the root dev group; a ty bump moves
-   diagnostics (ADR-0008), so bump it in its own commit and read new errors as
-   ty changing. **hatchling** (root `build` group) follows the members'
-   build-system; after a bump, `uv lock && scripts/export-requirements.sh`.
+6. **ty, ruff and vulture** are pinned exactly in the root dev group; a ty
+   bump moves diagnostics (ADR-0008), so bump it in its own commit and read new
+   errors as ty changing; a vulture bump can move its findings the same way.
+   **hatchling** (root `build` group) follows the members' build-system; after
+   a bump, `uv lock && scripts/export-requirements.sh`.
 7. **Runner image.** Every job runs on `ubuntu-24.04`, not `ubuntu-latest`:
    when `ubuntu-latest` moved to 26.04, Playwright had no browser build for it
    and the E2E job failed. Move all jobs together, after checking Playwright
