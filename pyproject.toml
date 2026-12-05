@@ -21,6 +21,7 @@ dev = [
     "pytest-cov==6.0.0",
     "ruff==0.14.0",
     "ty==0.0.78",
+    "vulture==2.16",
 ]
 # The build backend every member's [build-system] names. Pinned here so
 # uv.lock covers it and scripts/export-requirements.sh exports it with hashes:
@@ -101,6 +102,47 @@ blanket-ignore-comment = "error"
 # Vendored verbatim from a team repo (day2's render_chain.py oracle); not ours to retype.
 [tool.ty.src]
 exclude = ["apps/day2-service/tests/oracle/render_chain.py"]
+
+# ── vulture ─────────────────────────────────────────────────────────────────
+# Unused code at vulture's default 60% confidence, over scripts/python-packages.sh's
+# STRICT paths. Vulture matches names, not types: what only a framework or a
+# file format reaches is named below, each group with its reason.
+[tool.vulture]
+# As ty's: vendored verbatim from a team repo.
+exclude = ["apps/day2-service/tests/oracle/render_chain.py"]
+ignore_decorators = [
+    # FastAPI calls routes and exception handlers (the tests' apps too), pydantic
+    # its validators, pytest its fixtures.
+    "@*router.get", "@*router.post", "@*router.put", "@*router.patch", "@*router.delete",
+    "@app.get", "@app.exception_handler",
+    "@field_validator", "@model_validator",
+    "@pytest.fixture",
+]
+ignore_names = [
+    # Read by name: `main:app` (PEP 562 module `__getattr__`), a test module's marks.
+    "__getattr__", "pytestmark",
+    # PyYAML passes it by keyword: the increase_indent override keeps the name.
+    "indentless",
+    # Enum members only looked up by value: a parsed policy, field type, GitLab
+    # access level or MR-title verb (an old Exclude MR still parses).
+    "FEWEST_PODS", "LEAST_REQUESTED", "LEAST_UTILIZED", "BOOLEAN", "MINIMAL", "PLANNER",
+    "EXCLUDE",
+    # Flavor-file keys (domain/specs.py, extra="forbid"): validated, never read
+    # by attribute; dropping one would refuse the files that carry it.
+    "apiVersion", "enum", "maximum", "overrideable", "nodepool_ratio",
+    # API model fields only (de)serialised: FastAPI writes them, the web reads
+    # them (apps/web/types), or the web sends them.
+    "access_role", "access_token", "addon_name", "anaf", "argocd_metadata", "argocd_note",
+    "authored_date", "available_versions", "avatar_url", "can_sync", "cluster_values",
+    "created_by", "default_workers", "deploy_config", "deploy_config_exists", "excludes",
+    "file_spec_version", "flavor_replicas", "from_", "from_version", "gitlab_author",
+    "health_checks_waived", "held_replicas", "immutable_paths", "known_sync_options",
+    "linked_spec", "load_error", "load_problems", "locked_by", "locked_replicas",
+    "max_workers", "merkaz", "naming_problems", "network_config", "nodepool_defaults",
+    "nodes_excluded", "noun", "ocp_version_pins", "override_shared_with", "parse_errors",
+    "read_only_reason", "scope_label", "short_sha", "sigs_group_path", "sigs_group_url",
+    "standby_workers", "team_values", "to_version", "token_type", "values_exists",
+]
 
 # ── import-linter: the layer rules (ADR-0001) ───────────────────────────────
 [tool.importlinter]

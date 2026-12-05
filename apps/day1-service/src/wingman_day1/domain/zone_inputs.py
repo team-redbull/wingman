@@ -69,11 +69,6 @@ def _zones(pool: Mapping[str, object]) -> list[object] | None:
     return list(cast("Sequence[object]", zones)) if isinstance(zones, (list, tuple)) else [zones]
 
 
-def is_logical(pool: Mapping[str, object]) -> bool:
-    """Whether a nodepool input is spread over zones."""
-    return ZONES_INPUT in pool
-
-
 def zone_infra_envs(pool: Mapping[str, object]) -> list[str] | None:
     """A logical nodepool's zones' InfraEnvs, in order; ``None`` for a physical one."""
     found = zone_entries(pool)

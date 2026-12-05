@@ -120,6 +120,13 @@ jobs:
           source scripts/python-packages.sh
           uv run ty check "${STRICT[@]}"
 
+      # Unused functions, classes, variables and imports; what only a framework
+      # reaches is named in pyproject.toml's [tool.vulture].
+      - name: vulture
+        run: |
+          source scripts/python-packages.sh
+          uv run vulture "${STRICT[@]}"
+
       - name: import-linter
         run: uv run lint-imports
 
