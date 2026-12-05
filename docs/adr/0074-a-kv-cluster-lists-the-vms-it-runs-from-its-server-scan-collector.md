@@ -173,3 +173,17 @@ so the other demos stay as they are.
 - `apps/web/lib/kv-vms.test.ts` and `apps/web/e2e/tests/kv-cluster-vms.spec.ts`:
   the grouping and the summary's words; the section on a KV cluster's Nodes
   tab, none on a tenant's, never for a viewer.
+
+## Amendment (2026-12-05): server-scan lists the node; the words say "available"
+
+- **server-scan 7.9.0 carries `vm_host` and `server_type` on `GET
+  /api/v1/servers` items** (team-redbull/server-scan PR #55, merged 2026-12-04),
+  so point 4's follow-up is done: each running VM shows its KV node with no
+  Wingman change. Verified on the lab on 2026-12-05: a KubeVirt collector run
+  once for `ocp4-prod-kv-site1-az1-a` listed its six VMs, and the running one
+  read "on <the lab's control-plane node>"; the test was undone afterwards.
+- **A VM in an MCE's inventory is said to be "available"**, not a "spare"
+  (the user's word, as for an InfraEnv's free Agents in ADR-0072's 2026-12-04
+  amendment): "Available in the inventory", "3 available in 2 MCEs'
+  inventories". The API's names (`place: spare`, `spares`) are unchanged.
+

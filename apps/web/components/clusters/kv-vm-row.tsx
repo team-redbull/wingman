@@ -22,7 +22,7 @@ function Meta({ parts }: { parts: (string | null)[] }) {
   return <p className="mt-0.5 text-xs text-muted-foreground break-words">{shown.join(" · ")}</p>;
 }
 
-/** One VM. `stateWords`: say server-scan's state on the right (spares and VMs not installed). */
+/** One VM. `stateWords`: say server-scan's state on the right (available VMs and VMs not installed). */
 export function KvVmRow({ vm, stateWords = false }: { vm: KvVm; stateWords?: boolean }) {
   return (
     <li data-testid={`kv-vm-${vm.name}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2.5">
