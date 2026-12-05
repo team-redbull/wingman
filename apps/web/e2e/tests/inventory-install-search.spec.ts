@@ -36,12 +36,19 @@ const MANY: Candidates = {
 const dialog = (page: Page) => page.getByTestId("add-servers-dialog");
 const listed = (page: Page) => dialog(page).getByTestId("candidate");
 
-async function openPicker(page: Page) {
+/** Opens Choose servers, then sets Max health to CRITICAL (unless `HEALTHY`), so every server is listed (HEALTHY hides the 2 that need a fix). */
+async function openPicker(page: Page, maxHealth: "HEALTHY" | "CRITICAL" = "CRITICAL") {
   const calls = await setUpInventory(page, { candidates: MANY });
   await go(page, "/inventory");
   await page.locator(`section[data-mce="${SITE1_A}"] tr[data-pool="${R650}"]`).getByRole("button", { name: `Install servers into ${R650}` }).click();
   await dialog(page).getByRole("tab", { name: "Choose servers" }).click();
+  await expect(listed(page)).toHaveCount(28);
+  await expect(dialog(page).getByTestId("candidates-hidden-by-health")).toHaveText("2 worse than HEALTHY are hidden: raise Max health to list them.");
+  if (maxHealth === "HEALTHY") return calls;
+  await dialog(page).getByTestId("max-health-trigger").click();
+  await page.getByRole("option", { name: /^CRITICAL/ }).click();
   await expect(listed(page)).toHaveCount(30);
+  await expect(dialog(page).getByTestId("candidates-hidden-by-health")).toHaveCount(0);
   return calls;
 }
 
@@ -97,7 +104,7 @@ test.describe("Choosing servers from a long list", () => {
   });
 
   test("never past the most one install takes, and Unpick all clears the choice", async ({ page }) => {
-    const calls = await openPicker(page);
+    const calls = await openPicker(page, "HEALTHY");
     await dialog(page).getByRole("checkbox", { name: `Install ${name(1)}` }).click();
     await dialog(page).getByRole("button", { name: "Pick the first 19 shown" }).click();
     await expect(dialog(page).getByRole("button", { name: "Install 20" })).toBeEnabled();

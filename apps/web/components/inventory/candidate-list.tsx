@@ -11,7 +11,7 @@ import {
 } from "@/lib/inventory/candidate-filter";
 import { hardwareLabel, unnamedReason } from "@/lib/inventory/pools";
 import { toggled } from "@/lib/inventory/start";
-import { accepts, groupCandidates, installable, pickable, type GroupInfo } from "@/lib/inventory/waiver";
+import { groupCandidates, hiddenAt, installable, listedAt, pickable, type GroupInfo } from "@/lib/inventory/waiver";
 import { cn } from "@/lib/utils";
 import type { Candidate, Candidates, MaxHealth } from "@/types/inventory";
 import { CandidateFilterBar, PickShown } from "./candidate-filters";
@@ -45,35 +45,40 @@ function ServerName({ candidate, prefix }: { candidate: Candidate; prefix: strin
   );
 }
 
-/** Why it cannot be checked although some tier takes it, or none does: `null` when it can be. */
-function blocked(candidate: Candidate, maxHealth: MaxHealth | undefined): { word: string; why: string } | null {
-  if (candidate.max_health === null) {
-    return { word: "fix first", why: "No max_health accepts it: it needs its fix before it can be installed." };
-  }
-  if (maxHealth !== undefined && !accepts(maxHealth, candidate.max_health)) {
-    return { word: `raise Max health`, why: `Worse than Max health ${maxHealth}: raise it to ${candidate.max_health} to check it.` };
-  }
-  return null;
-}
-
-/** Why a server needs a fix, from server-scan's row, and why it cannot be checked when it cannot. */
-function Problems({ candidate, maxHealth }: { candidate: Candidate; maxHealth?: MaxHealth }) {
+/** Why a server needs a fix, from server-scan's row; "fix first" when no level installs it. */
+function Problems({ candidate }: { candidate: Candidate }) {
   if (!candidate.offered || candidate.ready || candidate.health_problems.length === 0) return null;
   const problems = candidate.health_problems.join(" · ");
-  const block = blocked(candidate, maxHealth);
-  if (block === null) {
+  if (candidate.max_health !== null) {
     return (
       <span className="shrink-0 text-status-warning-fg" data-testid="candidate-problems">
         {problems}
       </span>
     );
   }
+  const why = "No max_health accepts it: it needs its fix before it can be installed.";
   return (
-    <Hint hint={block.why} label={`${problems}. ${block.why}`} testId="candidate-blocked">
+    <Hint hint={why} label={`${problems}. ${why}`} testId="candidate-no-tier">
       <span className="shrink-0 text-status-warning-fg" data-testid="candidate-problems">
-        {problems} · {block.word}
+        {problems} · fix first
       </span>
     </Hint>
+  );
+}
+
+/** What Max health keeps off the picker's list, said so a missing server is no mystery. */
+function HiddenByHealth({ found, maxHealth }: { found: Candidates; maxHealth: MaxHealth }) {
+  const { worse, fixFirst } = hiddenAt(found.candidates, maxHealth);
+  if (worse === 0 && fixFirst === 0) return null;
+  const parts = [
+    ...(worse > 0 ? [`${worse} worse than ${maxHealth} ${worse === 1 ? "is" : "are"} hidden: raise Max health to list ${worse === 1 ? "it" : "them"}`] : []),
+    ...(fixFirst > 0 ? [`${fixFirst} ${fixFirst === 1 ? "needs its" : "need their"} fix before any level installs ${fixFirst === 1 ? "it" : "them"}`] : []),
+  ];
+  return (
+    <p className="flex items-start gap-1 px-1 text-xs text-muted-foreground" data-testid="candidates-hidden-by-health">
+      <Info aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span>{parts.join(" · ")}.</span>
+    </p>
   );
 }
 
@@ -130,7 +135,7 @@ function CandidateRow({
       />
       <ServerName candidate={c} prefix={prefix} />
       <span className="hidden shrink-0 sm:inline">{hardwareLabel(c)}</span>
-      <Problems candidate={c} maxHealth={maxHealth} />
+      <Problems candidate={c} />
       <Why candidate={c} />
     </li>
   );
@@ -154,10 +159,11 @@ function Unfiltered({ found }: { found: Candidates }) {
  * offered (locked, in maintenance, contested; with why). They are the free
  * servers its InfraEnv's agentLabels name, or every free server, said so,
  * when those name none. With `selected`, a picker: a server that is not
- * offered cannot be picked, nor one no tier takes (a BMC unreachable, a health
- * unknown), nor one worse than the dialog's Max health (`maxHealth`); filters
- * narrow a long list, its shown servers picked at once (ADR-0057's 2026-11-25
- * and 2026-12-05 amendments).
+ * offered is listed with why and cannot be picked; the others are listed only
+ * within the dialog's Max health (`maxHealth`: a server worse than it, or one
+ * no level installs, is hidden and counted under the list); filters narrow a
+ * long list, its shown servers picked at once (ADR-0057's 2026-11-25 and
+ * 2026-12-05 amendments).
  */
 export function CandidateList({
   found,
@@ -206,8 +212,10 @@ function CandidatePicker({
   maxHealth: MaxHealth;
 }) {
   const [filter, setFilter] = useState<CandidateFilter>(NO_CANDIDATE_FILTER);
-  const facets = useMemo(() => candidateFacets(found.candidates), [found.candidates]);
-  const shown = filterCandidates(found.candidates, filter, selected);
+  // Max health filters first: what it hides is in no count, no facet and no "Pick the n shown"
+  const listed = useMemo(() => found.candidates.filter((c) => listedAt(c, maxHealth)), [found.candidates, maxHealth]);
+  const facets = useMemo(() => candidateFacets(listed), [listed]);
+  const shown = filterCandidates(listed, filter, selected);
   const filtering = isFiltering(filter);
   return (
     <div className="grid gap-2">
@@ -216,7 +224,7 @@ function CandidatePicker({
         filter={filter}
         onChange={setFilter}
         shown={shown.length}
-        total={found.candidates.length}
+        total={listed.length}
         filtering={filtering}
       />
       {shown.length === 0 ? (
@@ -235,6 +243,7 @@ function CandidatePicker({
           maxHealth={maxHealth}
         />
       )}
+      <HiddenByHealth found={found} maxHealth={maxHealth} />
       <PickShown chosen={selected} shown={shown} maxHealth={maxHealth} onSelected={onSelected} />
     </div>
   );

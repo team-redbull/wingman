@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate } from "@/types/inventory";
-import { groupCandidates, keptAt, maxHealthNote, needsFixChosen, pickable, totalSum, withMaxHealth } from "./waiver";
+import { groupCandidates, hiddenAt, keptAt, listedAt, maxHealthNote, needsFixChosen, pickable, totalSum, withMaxHealth } from "./waiver";
 
 const candidate = (name: string, overrides: Partial<Candidate> = {}): Candidate => ({
   id: `srv_${name}`, name, vendor: "dell", model: "PowerEdge R650", health: "HEALTHY", lock: null,
@@ -59,6 +59,15 @@ describe("max_health", () => {
     expect([pickable(unreachable("u"), "CRITICAL"), pickable(sick("s"), "CRITICAL"), pickable(locked("l"), "CRITICAL")]).toEqual([false, true, false]);
   });
 
+  it("filters Choose servers: ready always, a server that needs a fix within it, one not offered with why, none no level installs", () => {
+    const list = [candidate("a"), warning("w"), sick("s"), unreachable("u"), locked("l")];
+    expect(list.filter((c) => listedAt(c, "HEALTHY")).map((c) => c.name)).toEqual(["a", "l"]);
+    expect(list.filter((c) => listedAt(c, "WARNING")).map((c) => c.name)).toEqual(["a", "w", "l"]);
+    expect(list.filter((c) => listedAt(c, "CRITICAL")).map((c) => c.name)).toEqual(["a", "w", "s", "l"]);
+    expect(hiddenAt(list, "HEALTHY")).toEqual({ worse: 2, fixFirst: 1 });
+    expect(hiddenAt(list, "CRITICAL")).toEqual({ worse: 0, fixFirst: 1 });
+  });
+
   it("lowered, keeps only the chosen servers it still takes, and a name the list lacks", () => {
     const list = [candidate("a"), warning("w"), sick("s")];
     expect(keptAt(["s", "a", "w", "gone"], list, "WARNING")).toEqual(["a", "w", "gone"]);
@@ -69,7 +78,8 @@ describe("max_health", () => {
   it("says what it does on each tab", () => {
     expect(maxHealthNote("HEALTHY", "count")).toBe("Each run takes a HEALTHY server only.");
     expect(maxHealthNote("MAJOR", "count")).toContain("the best server it finds: HEALTHY, else WARNING, else MAJOR.");
-    expect(maxHealthNote("MAJOR", "named")).toContain("Servers down to MAJOR can be checked.");
+    expect(maxHealthNote("MAJOR", "named")).toContain("Servers down to MAJOR are listed.");
+    expect(maxHealthNote("HEALTHY", "named")).toBe("Only ready servers are listed: raise it to list those that need a fix.");
     expect(maxHealthNote("WARNING", "named")).toContain("the network must be HEALTHY and the BMC reachable");
   });
 });

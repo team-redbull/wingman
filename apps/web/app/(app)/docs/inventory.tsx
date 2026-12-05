@@ -125,13 +125,13 @@ export function InventorySection() {
         </Step>
         <Step n={3} title="Let the pool pick, or choose servers">
           <strong>Max health</strong> (HEALTHY by default) is the worst server-scan health the install accepts:
-          a pool pick takes the best server it finds down to it, and Choose servers lets you check the servers within
-          it. <strong>Let the pool pick</strong> takes a number (up to 20) and leaves the choice to the workflow.{" "}
+          a pool pick takes the best server it finds down to it, and Choose servers lists only the servers within it
+          (a line under the list counts those it hides). <strong>Let the pool pick</strong> takes a number (up to 20) and leaves the choice to the workflow.{" "}
           <strong>Choose servers</strong> lists the free servers named for the pool, or every free server when the
           pool&apos;s labels are unknown or lacking, saying so (up to 20 at once). A locked,
-          in-maintenance or contested server is listed with why and cannot be chosen, nor one whose BMC
-          server-scan cannot reach or whose health is unknown (<strong>fix first</strong>), nor one worse than Max
-          health (<strong>raise Max health</strong>). A long list has a
+          in-maintenance or contested server is listed with why and cannot be chosen; one whose BMC server-scan
+          cannot reach or whose health is unknown is not listed, as no level installs it (the pool&apos;s Needs fix
+          count shows it, <strong>fix first</strong>). A long list has a
           search (name, hardware or problem), Status and Hardware filters and <strong>Chosen only</strong>;{" "}
           <strong>Pick the n shown</strong> chooses every server the filters show that can be chosen.
         </Step>
@@ -146,8 +146,8 @@ export function InventorySection() {
           Set <strong>Max health</strong> to WARNING, MAJOR or CRITICAL (the workflow&apos;s{" "}
           <InlineCode>max_health</InlineCode>). With <strong>Let the pool pick</strong>, each run takes the best
           server it finds: HEALTHY first, then each worse tier down to the one chosen. With{" "}
-          <strong>Choose servers</strong>, a <strong>Needs fix</strong> server within it can be checked; lowering it
-          unchecks those it no longer takes. <strong>Install</strong> then asks first, in{" "}
+          <strong>Choose servers</strong>, the <strong>Needs fix</strong> servers within it are listed and can be
+          checked; lowering it hides and unchecks those it no longer takes. <strong>Install</strong> then asks first, in{" "}
           <strong>Install below HEALTHY?</strong>: it lists each chosen server that needs a fix with what server-scan
           shows wrong, says the level the request accepts, and that the workflow still refuses a network that is not
           HEALTHY, a BMC it cannot reach, and its safety refusals. Only <strong>Install, accepting</strong> the level

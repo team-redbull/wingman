@@ -761,12 +761,18 @@ worst among the servers confirmed" and its named-only rule):
   draw (`BELOW_HEALTHY_NEEDS_NAMES` is gone); the fake workflow's pool draw
   takes the best tier its `max_health` accepts and records one below
   HEALTHY, as the workflow does.
-- **Choose servers checks within it.** A Needs fix server can be checked
-  only when Max health accepts its tier (`pickable(candidate, maxHealth)`);
-  one worse says "raise Max health", with the level it needs in a tooltip.
-  Lowering Max health unchecks the servers it no longer takes (`keptAt`);
-  "Pick the n shown" picks only those within it. A server no tier takes
-  still says "fix first".
+- **Choose servers lists only what it takes** (the user, on the first
+  version that greyed servers out: "it's not actually filtering"; they chose
+  a filter). At HEALTHY only the ready servers are listed; each level adds
+  the Needs fix servers within it (`listedAt`). A server not offered (a lock,
+  maintenance, a contest) stays listed with why, as its health is not the
+  reason. A server no level installs (BMC unreachable, health unknown) is
+  never listed there; the pool row's Needs fix count still opens it, "fix
+  first". A line under the list counts what Max health hides ("1 worse than
+  HEALTHY is hidden: raise Max health to list it", `hiddenAt`). The counts,
+  the Status and Hardware filters and "Pick the n shown" work on what is
+  listed. Lowering Max health unchecks the servers it no longer takes
+  (`keptAt`).
 - **Below HEALTHY always asks first**, on either tab: "Install below
   HEALTHY?" lists the chosen servers that need a fix (none for a pool
   draw), says the level and, for a pool draw, the order the runs take
@@ -787,5 +793,6 @@ level, lowering it, the body for both tabs, each tab's note) and
 `candidate-filter.test.ts` (picking the shown within it);
 `apps/web/e2e/tests/inventory-ready.spec.ts` (the selector's default and
 note, a pool draw below HEALTHY confirmed and sent, a server worse than
-the level disabled until it is raised, lowering it unchecking, a named
-install at CRITICAL).
+the level hidden and counted until it is raised, one no level installs
+never listed, lowering it unchecking, a named install at CRITICAL) and
+`inventory-install-search.spec.ts` (HEALTHY hiding the two that need a fix).

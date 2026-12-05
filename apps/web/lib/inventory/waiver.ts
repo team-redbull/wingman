@@ -69,13 +69,29 @@ export function installable(candidate: Candidate): boolean {
 }
 
 /** Whether `maxHealth` accepts a server of `tier`: its own and every better one. */
-export function accepts(maxHealth: MaxHealth, tier: MaxHealth): boolean {
+function accepts(maxHealth: MaxHealth, tier: MaxHealth): boolean {
   return HEALTH_TIERS.indexOf(tier) <= HEALTH_TIERS.indexOf(maxHealth);
 }
 
 /** Whether it may be checked at the Max health chosen: installable, and its tier within it. */
 export function pickable(candidate: Candidate, maxHealth: MaxHealth): boolean {
   return installable(candidate) && candidate.max_health !== null && accepts(maxHealth, candidate.max_health);
+}
+
+/**
+ * Whether Choose servers lists it at `maxHealth`: a server not offered is
+ * listed with why (a lock, not its health); one that is, only when some level
+ * installs it and `maxHealth` accepts that level.
+ */
+export function listedAt(candidate: Candidate, maxHealth: MaxHealth): boolean {
+  return !candidate.offered || pickable(candidate, maxHealth);
+}
+
+/** What Max health keeps off the list: servers worse than it, and those no level installs (their fix first). */
+export function hiddenAt(candidates: readonly Candidate[], maxHealth: MaxHealth): { worse: number; fixFirst: number } {
+  const offered = candidates.filter((c) => c.offered && !pickable(c, maxHealth));
+  const fixFirst = offered.filter((c) => c.max_health === null).length;
+  return { worse: offered.length - fixFirst, fixFirst };
 }
 
 /** The chosen names a new Max health still takes, in order; a name the list lacks is kept (day1 judges it). */
@@ -106,12 +122,12 @@ export const bestFirst = (maxHealth: MaxHealth): string => HEALTH_TIERS.slice(0,
 /** What the chosen Max health does on the tab shown. */
 export function maxHealthNote(maxHealth: MaxHealth, mode: AddMode): string {
   if (maxHealth === "HEALTHY") {
-    return mode === "count" ? "Each run takes a HEALTHY server only." : "Only ready servers can be checked: raise it to install one that needs a fix.";
+    return mode === "count" ? "Each run takes a HEALTHY server only." : "Only ready servers are listed: raise it to list those that need a fix.";
   }
   const always = "At every level the network must be HEALTHY and the BMC reachable.";
   return mode === "count"
     ? `Each run takes the best server it finds: ${bestFirst(maxHealth)}. ${always}`
-    : `Servers down to ${maxHealth} can be checked. ${always}`;
+    : `Servers down to ${maxHealth} are listed. ${always}`;
 }
 
 /** What `max_health` never passes, at any tier: the workflow's own checks and its safety refusals. */
