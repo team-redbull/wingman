@@ -132,7 +132,8 @@ export function InventorySection() {
           in-maintenance or contested server is listed with why and cannot be chosen; one whose BMC server-scan
           cannot reach or whose health is unknown is not listed, as no level installs it (the pool&apos;s Needs fix
           count shows it, <strong>fix first</strong>). A long list has a
-          search (name, hardware or problem), Status and Hardware filters and <strong>Chosen only</strong>;{" "}
+          search (name, hardware or problem), <strong>Status</strong> and <strong>Hardware</strong> dropdowns (tick
+          several values; none is all) and <strong>Chosen only</strong>;{" "}
           <strong>Pick the n shown</strong> chooses every server the filters show that can be chosen.
         </Step>
         <Step n={4} title="Install">

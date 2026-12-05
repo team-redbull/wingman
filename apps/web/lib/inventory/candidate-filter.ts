@@ -13,18 +13,18 @@ import { CANDIDATE_GROUPS, candidateGroup, pickable, type CandidateGroup } from 
 export interface CandidateFilter {
   /** Words that must each appear in the name, the hardware, or why a server needs a fix or is not offered. */
   search: string;
-  /** `""`: every group. */
-  group: CandidateGroup | "";
-  /** A `hardwareLabel`; `""`: any hardware. */
-  hardware: string;
+  /** The groups to show, several at once; none: every group. */
+  groups: CandidateGroup[];
+  /** The `hardwareLabel`s to show, several at once; none: any hardware. */
+  hardware: string[];
   /** Only the servers chosen so far. */
   chosenOnly: boolean;
 }
 
-export const NO_CANDIDATE_FILTER: CandidateFilter = { search: "", group: "", hardware: "", chosenOnly: false };
+export const NO_CANDIDATE_FILTER: CandidateFilter = { search: "", groups: [], hardware: [], chosenOnly: false };
 
 export const isFiltering = (filter: CandidateFilter): boolean =>
-  filter.search.trim() !== "" || filter.group !== "" || filter.hardware !== "" || filter.chosenOnly;
+  filter.search.trim() !== "" || filter.groups.length > 0 || filter.hardware.length > 0 || filter.chosenOnly;
 
 export interface FacetCount<V extends string> {
   value: V;
@@ -70,8 +70,8 @@ export function filterCandidates(
   const terms = filter.search.toLowerCase().split(/\s+/).filter(Boolean);
   return candidates.filter(
     (c) =>
-      (filter.group === "" || candidateGroup(c) === filter.group) &&
-      (filter.hardware === "" || hardwareLabel(c) === filter.hardware) &&
+      (filter.groups.length === 0 || filter.groups.includes(candidateGroup(c))) &&
+      (filter.hardware.length === 0 || filter.hardware.includes(hardwareLabel(c))) &&
       (!filter.chosenOnly || chosen.includes(c.name)) &&
       matches(c, terms)
   );

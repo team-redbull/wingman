@@ -773,6 +773,13 @@ worst among the servers confirmed" and its named-only rule):
   the Status and Hardware filters and "Pick the n shown" work on what is
   listed. Lowering Max health unchecks the servers it no longer takes
   (`keptAt`).
+- **Status and Hardware are dropdowns** (the user, the same day: the pill
+  rows "I am not seeing it all in the screen ... better as a drop down /
+  check box"): `components/inventory/facet-dropdown.tsx`, one row with the
+  search, "Chosen only" and the count. Each lists its values with a checkbox
+  and a count, several at once (none ticked: all), and Clear; its trigger
+  says `All`, the one picked, or how many. This replaces the 2026-11-25
+  amendment's pills (one value each).
 - **Below HEALTHY always asks first**, on either tab: "Install below
   HEALTHY?" lists the chosen servers that need a fix (none for a pool
   draw), says the level and, for a pool draw, the order the runs take
@@ -795,4 +802,5 @@ level, lowering it, the body for both tabs, each tab's note) and
 note, a pool draw below HEALTHY confirmed and sent, a server worse than
 the level hidden and counted until it is raised, one no level installs
 never listed, lowering it unchecking, a named install at CRITICAL) and
-`inventory-install-search.spec.ts` (HEALTHY hiding the two that need a fix).
+`inventory-install-search.spec.ts` (HEALTHY hiding the two that need a fix,
+the Status and Hardware dropdowns with several values each).

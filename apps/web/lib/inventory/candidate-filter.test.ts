@@ -36,8 +36,11 @@ describe("the picker's filters", () => {
   });
 
   it("narrow by group, hardware and the chosen ones, together", () => {
-    expect(names(filterCandidates(SERVERS, filter({ group: "ready" }), []))).toEqual(["aa01", "bb04"]);
-    expect(names(filterCandidates(SERVERS, filter({ group: "ready", hardware: "dell PowerEdge R650" }), []))).toEqual(["aa01"]);
+    expect(names(filterCandidates(SERVERS, filter({ groups: ["ready"] }), []))).toEqual(["aa01", "bb04"]);
+    expect(names(filterCandidates(SERVERS, filter({ groups: ["ready"], hardware: ["dell PowerEdge R650"] }), []))).toEqual(["aa01"]);
+    // Several values of one facet: any of them
+    expect(names(filterCandidates(SERVERS, filter({ groups: ["ready", "not-offered"] }), []))).toEqual(["aa01", "aa03", "bb04"]);
+    expect(names(filterCandidates(SERVERS, filter({ hardware: ["dell PowerEdge R650", "hpe ProLiant DL380 Gen11"] }), []))).toEqual(["aa01", "aa02", "aa03", "bb04"]);
     expect(names(filterCandidates(SERVERS, filter({ chosenOnly: true }), ["ocp-r650-mtl-site1-aa02"]))).toEqual(["aa02"]);
   });
 
@@ -72,7 +75,7 @@ describe("picking the servers shown", () => {
   });
 
   it("counts the chosen servers the filters hide", () => {
-    const shown = filterCandidates(SERVERS, filter({ group: "ready" }), []);
+    const shown = filterCandidates(SERVERS, filter({ groups: ["ready"] }), []);
     expect(hiddenChosen(["ocp-r650-mtl-site1-aa01", "ocp-r650-mtl-site1-aa02"], shown)).toBe(1);
   });
 });

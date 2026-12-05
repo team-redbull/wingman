@@ -78,14 +78,26 @@ test.describe("Choosing servers from a long list", () => {
     await expect(listed(page)).toHaveCount(30);
   });
 
-  test("the status and hardware pills narrow together, each with its count", async ({ page }) => {
+  test("the status and hardware dropdowns narrow together, several values each, each with its count", async ({ page }) => {
     await openPicker(page);
-    await expect(dialog(page).getByTestId("candidate-group-filter-ready")).toContainText("26");
-    await dialog(page).getByTestId("candidate-group-filter-needs-fix").click();
+    const status = dialog(page).getByTestId("candidate-group-filter");
+    const hardware = dialog(page).getByTestId("candidate-hardware");
+    await expect(status).toHaveAccessibleName("Status: All");
+    await status.click();
+    await expect(page.getByTestId("candidate-group-filter-ready")).toContainText("26");
+    await page.getByTestId("candidate-group-filter-needs-fix").click();
     await expect(listed(page)).toHaveCount(2);
-    await dialog(page).getByTestId("candidate-group-filter-ready").click();
-    await dialog(page).getByTestId("candidate-hardware-hpe ProLiant DL380 Gen11").click();
+    await expect(page.getByTestId("candidate-group-filter-needs-fix")).toHaveAttribute("aria-checked", "true");
+    await page.getByTestId("candidate-group-filter-ready").click();
+    await expect(listed(page)).toHaveCount(28);
+    await page.keyboard.press("Escape");
+    await expect(status).toHaveAccessibleName("Status: 2 picked");
+    await hardware.click();
+    await page.getByTestId("candidate-hardware-hpe ProLiant DL380 Gen11").click();
     await expect(listed(page)).toHaveCount(6);
+    await page.keyboard.press("Escape");
+    await expect(hardware).toHaveAccessibleName("Hardware: hpe ProLiant DL380 Gen11");
+    await expect(dialog(page)).toBeVisible();
   });
 
   test("picking the shown servers takes only those that can be picked, then the chosen-only view shows them", async ({ page }) => {
@@ -99,7 +111,9 @@ test.describe("Choosing servers from a long list", () => {
     await dialog(page).getByTestId("candidate-chosen-only").click();
     await expect(listed(page)).toHaveCount(6);
     await dialog(page).getByTestId("candidate-chosen-only").click();
-    await dialog(page).getByTestId("candidate-group-filter-needs-fix").click();
+    await dialog(page).getByTestId("candidate-group-filter").click();
+    await page.getByTestId("candidate-group-filter-needs-fix").click();
+    await page.keyboard.press("Escape");
     await expect(dialog(page).getByTestId("candidate-hidden-chosen")).toHaveText("6 chosen servers are hidden by the filters");
   });
 
