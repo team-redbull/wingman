@@ -129,7 +129,7 @@ ignore_names = [
     "EXCLUDE",
     # Flavor-file keys (domain/specs.py, extra="forbid"): validated, never read
     # by attribute; dropping one would refuse the files that carry it.
-    "apiVersion", "maximum", "overrideable", "nodepool_ratio",
+    "apiVersion", "enum", "maximum", "overrideable", "nodepool_ratio",
     # API model fields only (de)serialised: FastAPI writes them, the web reads
     # them (apps/web/types), or the web sends them.
     "access_role", "access_token", "addon_name", "anaf", "argocd_metadata", "argocd_note",
