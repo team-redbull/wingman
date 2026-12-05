@@ -6,7 +6,7 @@
  * nothing is recounted here.
  */
 
-import type { Candidate } from "@/types/inventory";
+import type { Candidate, MaxHealth } from "@/types/inventory";
 import { hardwareLabel } from "./pools";
 import { CANDIDATE_GROUPS, candidateGroup, pickable, type CandidateGroup } from "./waiver";
 
@@ -77,20 +77,20 @@ export function filterCandidates(
   );
 }
 
-/** The shown servers that can be picked and are not yet, at most as many as `max` leaves room for. */
-function addableNames(chosen: readonly string[], shown: readonly Candidate[], max: number): string[] {
+/** The shown servers that can be picked at `maxHealth` and are not yet, at most as many as `max` leaves room for. */
+function addableNames(chosen: readonly string[], shown: readonly Candidate[], max: number, maxHealth: MaxHealth): string[] {
   const room = Math.max(0, max - chosen.length);
-  return shown.filter((c) => pickable(c) && !chosen.includes(c.name)).map((c) => c.name).slice(0, room);
+  return shown.filter((c) => pickable(c, maxHealth) && !chosen.includes(c.name)).map((c) => c.name).slice(0, room);
 }
 
 /** How many servers picking the shown ones adds. */
-export const addableCount = (chosen: readonly string[], shown: readonly Candidate[], max: number): number =>
-  addableNames(chosen, shown, max).length;
+export const addableCount = (chosen: readonly string[], shown: readonly Candidate[], max: number, maxHealth: MaxHealth): number =>
+  addableNames(chosen, shown, max, maxHealth).length;
 
-/** The chosen names, then the shown servers that can be picked, up to `max` in all. */
-export const withShown = (chosen: readonly string[], shown: readonly Candidate[], max: number): string[] => [
+/** The chosen names, then the shown servers that can be picked at `maxHealth`, up to `max` in all. */
+export const withShown = (chosen: readonly string[], shown: readonly Candidate[], max: number, maxHealth: MaxHealth): string[] => [
   ...chosen,
-  ...addableNames(chosen, shown, max),
+  ...addableNames(chosen, shown, max, maxHealth),
 ];
 
 /** How many chosen servers the filters hide. */

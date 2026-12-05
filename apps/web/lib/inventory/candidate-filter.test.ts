@@ -50,20 +50,25 @@ describe("the picker's filters", () => {
 });
 
 describe("picking the servers shown", () => {
-  it("adds the shown ones that can be picked, after those chosen, never a server that is not offered", () => {
-    expect(withShown(["x"], SERVERS, 20)).toEqual(["x", "ocp-r650-mtl-site1-aa01", "ocp-r650-mtl-site1-aa02", "ocp-r650-mtl-site1-bb04"]);
-    expect(addableCount(["ocp-r650-mtl-site1-aa01"], SERVERS, 20)).toBe(2);
+  it("adds the shown ones that can be picked at Max health, after those chosen, never a server that is not offered", () => {
+    expect(withShown(["x"], SERVERS, 20, "CRITICAL")).toEqual(["x", "ocp-r650-mtl-site1-aa01", "ocp-r650-mtl-site1-aa02", "ocp-r650-mtl-site1-bb04"]);
+    expect(addableCount(["ocp-r650-mtl-site1-aa01"], SERVERS, 20, "CRITICAL")).toBe(2);
+  });
+
+  it("leaves out a server worse than Max health", () => {
+    expect(withShown([], SERVERS, 20, "HEALTHY")).toEqual(["ocp-r650-mtl-site1-aa01", "ocp-r650-mtl-site1-bb04"]);
+    expect(addableCount([], SERVERS, 20, "MAJOR")).toBe(2);
   });
 
   it("never adds a server that needs a fix no tier takes (its BMC unreachable)", () => {
     const shown = [unreachable("ocp-r650-mtl-site1-cc05"), candidate("ocp-r650-mtl-site1-aa01")];
-    expect(withShown([], shown, 20)).toEqual(["ocp-r650-mtl-site1-aa01"]);
-    expect(addableCount([], shown, 20)).toBe(1);
+    expect(withShown([], shown, 20, "CRITICAL")).toEqual(["ocp-r650-mtl-site1-aa01"]);
+    expect(addableCount([], shown, 20, "CRITICAL")).toBe(1);
   });
 
   it("stops at the most one install takes", () => {
-    expect(withShown(["x", "y"], SERVERS, 3)).toEqual(["x", "y", "ocp-r650-mtl-site1-aa01"]);
-    expect(addableCount(["x", "y", "z"], SERVERS, 3)).toBe(0);
+    expect(withShown(["x", "y"], SERVERS, 3, "CRITICAL")).toEqual(["x", "y", "ocp-r650-mtl-site1-aa01"]);
+    expect(addableCount(["x", "y", "z"], SERVERS, 3, "CRITICAL")).toBe(0);
   });
 
   it("counts the chosen servers the filters hide", () => {

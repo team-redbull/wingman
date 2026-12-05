@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate } from "@/types/inventory";
-import { groupCandidates, needsFixChosen, pickable, totalSum, withMaxHealth, worstTier } from "./waiver";
+import { groupCandidates, keptAt, maxHealthNote, needsFixChosen, pickable, totalSum, withMaxHealth } from "./waiver";
 
 const candidate = (name: string, overrides: Partial<Candidate> = {}): Candidate => ({
   id: `srv_${name}`, name, vendor: "dell", model: "PowerEdge R650", health: "HEALTHY", lock: null,
@@ -42,21 +42,35 @@ describe("max_health", () => {
     expect(needsFixChosen(["s1"], undefined)).toEqual([]);
   });
 
-  it("is the worst tier among the servers confirmed, HEALTHY for none", () => {
-    expect(worstTier([warning("w"), sick("s")])).toBe("CRITICAL");
-    expect(worstTier([warning("w")])).toBe("WARNING");
-    expect(worstTier([])).toBe("HEALTHY");
+  it("is added below HEALTHY to a named install and a pool draw alike, never at HEALTHY", () => {
+    expect(withMaxHealth({ server_names: ["s1"] }, "MAJOR")).toEqual({ server_names: ["s1"], max_health: "MAJOR" });
+    expect(withMaxHealth({ count: 2 }, "CRITICAL")).toEqual({ count: 2, max_health: "CRITICAL" });
+    expect(withMaxHealth({ server_names: ["a"] }, "HEALTHY")).toEqual({ server_names: ["a"] });
+    expect(withMaxHealth({ count: 2 }, "HEALTHY")).toEqual({ count: 2 });
   });
 
-  it("is only ever added to a named install below HEALTHY, never to a pool draw", () => {
-    expect(withMaxHealth({ server_names: ["s1"] }, "MAJOR")).toEqual({ server_names: ["s1"], max_health: "MAJOR" });
-    expect(withMaxHealth({ server_names: ["a"] }, "HEALTHY")).toEqual({ server_names: ["a"] });
-    expect(withMaxHealth({ count: 2 }, "CRITICAL")).toEqual({ count: 2 });
+  it("lets a server be checked only when its tier is within it", () => {
+    expect([pickable(candidate("a"), "HEALTHY"), pickable(warning("w"), "HEALTHY"), pickable(warning("w"), "WARNING")]).toEqual([true, false, true]);
+    expect([pickable(sick("s"), "MAJOR"), pickable(sick("s"), "CRITICAL")]).toEqual([false, true]);
   });
 
   it("no tier takes a server whose BMC is unreachable: it needs a fix and cannot be picked", () => {
     expect(groupCandidates([unreachable("u")]).map((g) => g.group.group)).toEqual(["needs-fix"]);
-    expect([pickable(unreachable("u")), pickable(sick("s")), pickable(locked("l"))]).toEqual([false, true, false]);
+    expect([pickable(unreachable("u"), "CRITICAL"), pickable(sick("s"), "CRITICAL"), pickable(locked("l"), "CRITICAL")]).toEqual([false, true, false]);
+  });
+
+  it("lowered, keeps only the chosen servers it still takes, and a name the list lacks", () => {
+    const list = [candidate("a"), warning("w"), sick("s")];
+    expect(keptAt(["s", "a", "w", "gone"], list, "WARNING")).toEqual(["a", "w", "gone"]);
+    expect(keptAt(["s", "a"], list, "HEALTHY")).toEqual(["a"]);
+    expect(keptAt(["s"], undefined, "HEALTHY")).toEqual(["s"]);
+  });
+
+  it("says what it does on each tab", () => {
+    expect(maxHealthNote("HEALTHY", "count")).toBe("Each run takes a HEALTHY server only.");
+    expect(maxHealthNote("MAJOR", "count")).toContain("the best server it finds: HEALTHY, else WARNING, else MAJOR.");
+    expect(maxHealthNote("MAJOR", "named")).toContain("Servers down to MAJOR can be checked.");
+    expect(maxHealthNote("WARNING", "named")).toContain("the network must be HEALTHY and the BMC reachable");
   });
 });
 

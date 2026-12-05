@@ -14,7 +14,6 @@ from wingman_day1.application.inventory import (
     ShownRun,
 )
 from wingman_day1.domain.add_server import (
-    BELOW_HEALTHY_NEEDS_NAMES,
     MAX_SERVERS,
     AddServerRun,
     AddServerStart,
@@ -373,14 +372,12 @@ class AddServersIn(BaseModel):
     count: int | None = Field(default=None, ge=1, le=MAX_SERVERS)
     server_names: list[str] | None = Field(default=None, min_length=1, max_length=MAX_SERVERS)
     max_health: MaxHealth = MaxHealth.HEALTHY
-    """The worst server-scan tier ``server_names`` may have; below HEALTHY never on a pool draw."""
+    """The worst server-scan tier a server may have, for a pool draw or ``server_names``."""
 
     @model_validator(mode="after")
     def _exactly_one(self) -> Self:
         if (self.count is None) == (self.server_names is None):
             raise ValueError("give either count or server_names")
-        if self.max_health is not MaxHealth.HEALTHY and self.server_names is None:
-            raise ValueError(BELOW_HEALTHY_NEEDS_NAMES)
         if self.server_names is not None and not all(
             0 < len(name.strip()) <= 253 for name in self.server_names
         ):

@@ -9,7 +9,7 @@ import {
 import { MAX_SERVERS } from "@/lib/inventory/start";
 import { pickable } from "@/lib/inventory/waiver";
 import { cn } from "@/lib/utils";
-import type { Candidate } from "@/types/inventory";
+import type { Candidate, MaxHealth } from "@/types/inventory";
 
 /** A facet's pills, `All` first; none when the list holds one value only. */
 function Facet({
@@ -105,20 +105,22 @@ const ACTION = buttonVariants({ variant: "outline", size: "sm" });
 
 /**
  * Under the list: the chosen servers the filters hide, picking every server
- * shown that can be picked (up to the most one install takes), and unpicking
- * them all.
+ * shown that can be picked at the Max health chosen (up to the most one
+ * install takes), and unpicking them all.
  */
 export function PickShown({
   chosen,
   shown,
+  maxHealth,
   onSelected,
 }: {
   chosen: string[];
   shown: readonly Candidate[];
+  maxHealth: MaxHealth;
   onSelected: (names: string[]) => void;
 }) {
-  const adds = addableCount(chosen, shown, MAX_SERVERS);
-  const pickableCount = shown.filter((c) => pickable(c) && !chosen.includes(c.name)).length;
+  const adds = addableCount(chosen, shown, MAX_SERVERS, maxHealth);
+  const pickableCount = shown.filter((c) => pickable(c, maxHealth) && !chosen.includes(c.name)).length;
   const hidden = hiddenChosen(chosen, shown);
   const pickLabel = adds === 0 ? "Pick the shown" : adds < pickableCount ? `Pick the first ${adds} shown` : `Pick the ${adds} shown`;
   return (
@@ -128,7 +130,7 @@ export function PickShown({
           {hidden} chosen {hidden === 1 ? "server is" : "servers are"} hidden by the filters
         </p>
       )}
-      <button type="button" className={ACTION} disabled={adds === 0} onClick={() => onSelected(withShown(chosen, shown, MAX_SERVERS))}>
+      <button type="button" className={ACTION} disabled={adds === 0} onClick={() => onSelected(withShown(chosen, shown, MAX_SERVERS, maxHealth))}>
         {pickLabel}
       </button>
       <button type="button" className={ACTION} disabled={chosen.length === 0} onClick={() => onSelected([])}>

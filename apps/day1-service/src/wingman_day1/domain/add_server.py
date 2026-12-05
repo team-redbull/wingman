@@ -18,10 +18,10 @@ pool draw is herzi's or a person's, and nothing tells which.
 replaced the hidden ``allow_unhealthy`` with it, and answers that one 422):
 ``HEALTHY`` (the default, never sent), ``WARNING``, ``MAJOR`` or ``CRITICAL``,
 each accepting every better tier too. No tier passes a network that is not
-HEALTHY, a BMC server-scan cannot reach, or a safety refusal. The workflow
-takes it on a pool draw too; Wingman sends it only with server names, the
-servers a person saw and confirmed, and refuses it otherwise before anything
-is sent.
+HEALTHY, a BMC server-scan cannot reach, or a safety refusal. The person
+chooses it in the install dialog (its Max health selector, ADR-0057's second
+2026-12-05 amendment), for a pool draw (each run takes the best tier it
+finds, HEALTHY first) or named servers alike.
 """
 
 from __future__ import annotations
@@ -54,10 +54,6 @@ class MaxHealth(StrEnum):
 
 HEALTH_TIERS: Final = tuple(MaxHealth)
 """server-scan's tiers, best first: a ``max_health`` accepts its own and every one before it."""
-BELOW_HEALTHY_NEEDS_NAMES: Final = (
-    "max_health below HEALTHY goes only with server_names: Wingman accepts the health "
-    "of servers a person saw, never a pool draw's"
-)
 
 
 class Origin(StrEnum):
@@ -114,12 +110,7 @@ class AddServerRequest:
     count: int | None = None
     server_names: tuple[str, ...] = ()
     max_health: MaxHealth = MaxHealth.HEALTHY
-    """The worst tier ``server_names`` may have; below HEALTHY never on a pool draw."""
-
-    def __post_init__(self) -> None:
-        """A tier below HEALTHY names its servers."""
-        if self.max_health is not MaxHealth.HEALTHY and not self.server_names:
-            raise ValueError(BELOW_HEALTHY_NEEDS_NAMES)
+    """The worst server-scan tier a server of it may have: a pool draw's or a named one."""
 
     @property
     def size(self) -> int:

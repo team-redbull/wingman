@@ -9,7 +9,7 @@ import { ProblemList } from "@/components/common/problem-list";
 import { useAddServers, useCandidates } from "@/lib/api/inventory";
 import { chosenInfraEnv, poolIn, type InstallTarget } from "@/lib/inventory/install";
 import { addRequest, isSettled, refusalTitle, startSummary, type AddMode } from "@/lib/inventory/start";
-import { needsFixChosen, withMaxHealth, worstTier } from "@/lib/inventory/waiver";
+import { keptAt, needsFixChosen, withMaxHealth } from "@/lib/inventory/waiver";
 import type { Candidate, InventoryRun, MaxHealth, MceInventory } from "@/types/inventory";
 import { InstallServerChoice, InstallTruths } from "./install-server-choice";
 import { InstallTargetFields } from "./install-target-fields";
@@ -24,7 +24,7 @@ const HEADINGS: Record<Step, { title: string; description: string }> = {
   },
   confirm: {
     title: "Install below HEALTHY?",
-    description: "These servers are not HEALTHY in server-scan. The workflow installs them only when the request accepts their health tier (max_health).",
+    description: "The request accepts server-scan health below HEALTHY (the workflow's max_health). Nothing is sent until you confirm.",
   },
 };
 
@@ -41,10 +41,10 @@ function submitLabel(step: Step, pending: boolean, size: number, confirmNext: bo
  * add-server-to-mce workflow (ADR-0057 and its amendments), as the
  * orchestrator's own form does: pick the MCE and the pool (or type an
  * InfraEnv), then let the pool pick N or name them. It needs no live status:
- * the workflow first checks the MCE has the InfraEnv. Naming a server that
- * needs a fix leads to a confirmation step; only its confirm sends the
- * workflow's `max_health`, at the worst tier among them, and a pool draw
- * never does (ADR-0057's 2026-12-05 amendment). Sent once and
+ * the workflow first checks the MCE has the InfraEnv. Max health below
+ * HEALTHY, for a pool draw or named servers, leads to a confirmation step;
+ * only its confirm sends the workflow's `max_health` (ADR-0057's 2026-12-05
+ * amendments). Lowering Max health unchecks the servers it no longer takes. Sent once and
  * never retried; after an unanswered start it sends nothing more. Mount it
  * while open: its state is one start's. `initial` preselects a pool (its
  * row's Install).
@@ -66,10 +66,11 @@ export function InstallServersDialog({
   const [mode, setMode] = useState<AddMode>("count");
   const [count, setCount] = useState(1);
   const [names, setNames] = useState<string[]>([]);
+  const [maxHealth, setMaxHealth] = useState<MaxHealth>("HEALTHY");
   // The servers that need a fix as the person confirms them: a refresh of the list does not change what is confirmed
   const [confirming, setConfirming] = useState<Candidate[] | null>(null);
-  const step: Step = confirming ? "confirm" : "choose";
-  const tier = worstTier(confirming ?? []);
+  const step: Step = confirming !== null ? "confirm" : "choose";
+  const belowHealthy = maxHealth !== "HEALTHY";
   const add = useAddServers();
   const infraEnv = chosenInfraEnv(picked, typed);
   const pool = mce && infraEnv ? { mce, infraEnv } : null;
@@ -92,15 +93,19 @@ export function InstallServersDialog({
     setPicked(next);
     setNames([]);
   };
+  const chooseMaxHealth = (next: MaxHealth) => {
+    setMaxHealth(next);
+    setNames((chosen) => keptAt(chosen, candidates.data?.candidates, next));
+  };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit || pool === null || body === null) return;
-    if (confirming === null && fix.length > 0) {
+    if (confirming === null && belowHealthy) {
       setConfirming(fix);
       return;
     }
     add.mutate(
-      { ...pool, body: withMaxHealth(body, tier) },
+      { ...pool, body: withMaxHealth(body, maxHealth) },
       {
         onSuccess: (result) => {
           toast.success(startSummary(result), { description: `${pool.infraEnv} on ${pool.mce}` });
@@ -128,8 +133,8 @@ export function InstallServersDialog({
             <DialogTitle>{heading.title}</DialogTitle>
             <DialogDescription>{heading.description}</DialogDescription>
           </DialogHeader>
-          {confirming ? (
-            <InstallWaiverConfirm servers={confirming} total={names.length} tier={tier} />
+          {confirming !== null ? (
+            <InstallWaiverConfirm servers={confirming} total={size} tier={maxHealth} mode={mode} />
           ) : (
             <>
               <InstallTargetFields
@@ -151,9 +156,11 @@ export function InstallServersDialog({
                 mode={mode}
                 count={count}
                 names={names}
+                maxHealth={maxHealth}
                 onMode={setMode}
                 onCount={setCount}
                 onNames={setNames}
+                onMaxHealth={chooseMaxHealth}
                 disabled={pending}
               />
             </>
@@ -179,7 +186,7 @@ export function InstallServersDialog({
               className={buttonVariants({ variant: step === "confirm" ? "destructive" : "default" })}
             >
               {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              {submitLabel(step, pending, size, fix.length > 0, tier)}
+              {submitLabel(step, pending, size, belowHealthy, maxHealth)}
             </button>
           </DialogFooter>
         </form>

@@ -176,12 +176,15 @@ export interface InventoryRuns {
 export const HEALTH_TIERS = ["HEALTHY", "WARNING", "MAJOR", "CRITICAL"] as const;
 export type MaxHealth = (typeof HEALTH_TIERS)[number];
 
+/** A `max_health` below `HEALTHY`: the only ones a start sends (`HEALTHY` is the default). */
+export type BelowHealthy = Exclude<MaxHealth, "HEALTHY">;
+
 /**
- * Let the pool pick `count`, or install these servers. `max_health` (only
- * below `HEALTHY`, its default) accepts that server-scan tier for the named
- * servers only: a pool draw has no such field (day1 answers 422 to one).
+ * Let the pool pick `count`, or install these servers. `max_health` accepts
+ * that server-scan tier for either: a pool draw's runs take the best tier
+ * they find, named servers are taken when within it.
  */
-export type AddServersRequest = { count: number } | { server_names: string[]; max_health?: Exclude<MaxHealth, "HEALTHY"> };
+export type AddServersRequest = { count: number; max_health?: BelowHealthy } | { server_names: string[]; max_health?: BelowHealthy };
 
 export interface StartedRun {
   workflow_id: string;

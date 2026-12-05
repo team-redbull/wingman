@@ -9,7 +9,8 @@ NodePools that do not exclude its label); amended by ADR-0067 (2026-11-23: admin
 amended 2026-11-24 (no Server Scan area: Inventory names servers as text, ADR-0066); amended
 2026-11-24 (one MCE at a time: an MCE picker, several InfraEnvs picked and kept across MCEs, the
 pools filtered; the runs stay every MCE's); amended 2026-12-05 (3.78.2: `max_health` replaces
-`allow_unhealthy`, a named install accepts a server's tier, and no tier takes an unreachable BMC)
+`allow_unhealthy`, a named install accepts a server's tier, and no tier takes an unreachable BMC);
+amended 2026-12-05 (3.79.0: the install dialog's Max health selector, for a pool draw too)
 
 ## Context
 
@@ -739,3 +740,52 @@ and `candidate-filter.test.ts` (the worst tier, named-only, an unpickable
 server never picked); `apps/web/e2e/tests/inventory-ready.spec.ts` (the
 confirmation and what it sends, a "fix first" server disabled, the run's
 mark).
+
+## Amendment (2026-12-05, 3.79.0): Max health, a selector, for a pool draw too
+
+The user, the same day, on where `max_health` is chosen: "I want to be able
+to choose that. a selector is good." 3.78.2 chose it for the person (the
+worst tier among the servers confirmed) and never sent it on a pool draw.
+
+Decision (this replaces the first 2026-12-05 amendment's "the tier is the
+worst among the servers confirmed" and its named-only rule):
+
+- **One Max health selector in the install dialog**
+  (`components/inventory/max-health-select.tsx`), under the two tabs:
+  `HEALTHY` (the default), `WARNING`, `MAJOR`, `CRITICAL`, each explained,
+  and under it what the chosen level does on the tab shown (`maxHealthNote`).
+  It is kept across pools and tabs while the dialog is open.
+- **A pool draw takes it too.** `{count, max_health}` is sent as the
+  workflow takes it: each run takes the best tier it finds, HEALTHY first,
+  down to the level chosen. Day1 no longer refuses `max_health` on a pool
+  draw (`BELOW_HEALTHY_NEEDS_NAMES` is gone); the fake workflow's pool draw
+  takes the best tier its `max_health` accepts and records one below
+  HEALTHY, as the workflow does.
+- **Choose servers checks within it.** A Needs fix server can be checked
+  only when Max health accepts its tier (`pickable(candidate, maxHealth)`);
+  one worse says "raise Max health", with the level it needs in a tooltip.
+  Lowering Max health unchecks the servers it no longer takes (`keptAt`);
+  "Pick the n shown" picks only those within it. A server no tier takes
+  still says "fix first".
+- **Below HEALTHY always asks first**, on either tab: "Install below
+  HEALTHY?" lists the chosen servers that need a fix (none for a pool
+  draw), says the level and, for a pool draw, the order the runs take
+  tiers in, and what the workflow still refuses at any level. Only
+  "Install, accepting <level>" sends it.
+
+Consequences: an admin can now fill a pool from servers below HEALTHY
+without naming them; herzi's own pool draws are unchanged (they never send
+`max_health`). The orchestrator must be v0.1.110 or later for anything
+below HEALTHY, as for 3.78.2.
+
+Verification: `tests/api/test_inventory_waiver_api.py` (a pool draw at
+CRITICAL takes the ready server, then the CRITICAL one, recorded; at
+HEALTHY it never takes one that needs a fix),
+`tests/unit/infrastructure/workflows/test_add_server.py` (a pool draw sends
+`max_health`); `apps/web/lib/inventory/waiver.test.ts` (checking within the
+level, lowering it, the body for both tabs, each tab's note) and
+`candidate-filter.test.ts` (picking the shown within it);
+`apps/web/e2e/tests/inventory-ready.spec.ts` (the selector's default and
+note, a pool draw below HEALTHY confirmed and sent, a server worse than
+the level disabled until it is raised, lowering it unchecking, a named
+install at CRITICAL).

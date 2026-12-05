@@ -6,8 +6,9 @@ as the real adapter.
 
 A run walks a few sample phases on the injected clock. At its second phase
 it takes a server in the fake server-scan, as the workflow takes server-scan's
-lock: a pool draw the first ``AVAILABLE``, healthy, reachable, unlocked server
-out of maintenance that its InfraEnv's agentLabels name
+lock: a pool draw the first ``AVAILABLE``, reachable, unlocked server out of
+maintenance that its InfraEnv's agentLabels name, of the best tier its
+``max_health`` accepts (HEALTHY unless asked; a tier below is recorded)
 (``ocp-<flavor>-<size>-<site>-``; a label missing fails the run, as the
 workflow's ``InfraEnvAgentLabelsError``); a named install its server, and
 it fails as the workflow fails (locked, in maintenance, contested, not
@@ -32,6 +33,7 @@ from typing import Final
 from wingman_core.ports.clock import Clock, system_clock
 from wingman_day1.domain.add_server import (
     ADD_SERVER_WORKFLOW_PREFIX,
+    HEALTH_TIERS,
     MAX_SLOT,
     AddServerRequest,
     AddServerRun,
@@ -49,7 +51,6 @@ from wingman_day1.domain.errors import (
 from wingman_day1.domain.infra_env_pools import InfraEnvObservation, Pool
 from wingman_day1.domain.inventory import (
     AVAILABLE_STATE,
-    drawable,
     health_problems,
     install_tier,
     why_not,
@@ -167,7 +168,8 @@ class FakeAddServerWorkflow:
         now = self._clock()
         if request.count is not None:
             runs = [
-                self._pool_run(request.mce, request.infra_env, now) for _ in range(request.count)
+                self._pool_run(request.mce, request.infra_env, now, max_health=request.max_health)
+                for _ in range(request.count)
             ]
             if all(run is None for run in runs):
                 raise AddServerAlreadyRunningError(
@@ -196,7 +198,13 @@ class FakeAddServerWorkflow:
         return StartedRun(workflow_id, "started", server_name=name)
 
     def _pool_run(
-        self, mce: str, infra_env: str, at: datetime, *, herzi: bool = False
+        self,
+        mce: str,
+        infra_env: str,
+        at: datetime,
+        *,
+        herzi: bool = False,
+        max_health: MaxHealth = MaxHealth.HEALTHY,
     ) -> FakeRun | None:
         mce = canonical_mce(mce)
         prefix = f"{ADD_SERVER_WORKFLOW_PREFIX}{mce}_{infra_env}_"
@@ -204,7 +212,7 @@ class FakeAddServerWorkflow:
         slot = next((s for s in range(1, MAX_SLOT + 1) if f"{prefix}{s}" not in busy), None)
         if slot is None:
             return None
-        run = FakeRun(f"{prefix}{slot}", mce, infra_env, at, herzi=herzi)
+        run = FakeRun(f"{prefix}{slot}", mce, infra_env, at, herzi=herzi, max_health=max_health)
         self._add(run)
         return run
 
@@ -279,9 +287,7 @@ class FakeAddServerWorkflow:
                 f"ServerNotAvailableError: {run.server} is not healthy enough for max_health "
                 f"{run.max_health.value}: {sick} (fake)"
             )
-        if tier is not MaxHealth.HEALTHY:
-            accepted = f"overall {tier.value}, accepted by max_health {run.max_health.value}"
-            run.waived = (f"server-scan-health: {accepted}",)
+        _record(run, tier)
         return row
 
     def _drawn(self, run: FakeRun) -> ServerRow | str:
@@ -294,14 +300,18 @@ class FakeAddServerWorkflow:
                 f"InfraEnvAgentLabelsError: InfraEnv {run.infra_env} on MCE {run.mce} cannot "
                 f"name the servers of a pool draw: {problems}. Nothing was allocated (fake)"
             )
-        rows = self._inventory.snapshot()
-        drawn = (
-            r for r in rows if r.state == AVAILABLE_STATE and pool.names(r.name) and drawable(r)
-        )
-        found = next(drawn, None)
-        if found is None:
-            prefix = pool.server_prefix
-            return f"ServerNotAvailableError: no healthy free server named ^{prefix} (fake)"
+        fits = [
+            (tier, row)
+            for row in self._inventory.snapshot()
+            if row.state == AVAILABLE_STATE and pool.names(row.name) and why_not(row) is None
+            if (tier := install_tier(row)) is not None and run.max_health.accepts(tier)
+        ]
+        if not fits:
+            prefix, tier = pool.server_prefix, run.max_health.value
+            return f"ServerNotAvailableError: no free server named ^{prefix} within {tier} (fake)"
+        # The best tier first, as server-scan's allocation tries them
+        tier, found = min(fits, key=lambda fit: HEALTH_TIERS.index(fit[0]))
+        _record(run, tier)
         return found
 
     def _fail(self, run: FakeRun, at: datetime, error: str) -> None:
@@ -318,6 +328,13 @@ class FakeAddServerWorkflow:
                     row, state=SPARE_STATE, mce=run.mce, reserved_until=at + DONE_LOCK
                 )
             )
+
+
+def _record(run: FakeRun, tier: MaxHealth) -> None:
+    """A server below HEALTHY its ``max_health`` accepted, as the workflow records it."""
+    if tier is not MaxHealth.HEALTHY:
+        accepted = f"overall {tier.value}, accepted by max_health {run.max_health.value}"
+        run.waived = (f"server-scan-health: {accepted}",)
 
 
 def _start(run: FakeRun) -> datetime:

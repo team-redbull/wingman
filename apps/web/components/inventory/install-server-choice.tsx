@@ -7,8 +7,9 @@ import { Hint } from "@/components/common/hint";
 import { useCandidates } from "@/lib/api/inventory";
 import { unnamedReason } from "@/lib/inventory/pools";
 import { MAX_SERVERS, type AddMode } from "@/lib/inventory/start";
-import type { PoolCount } from "@/types/inventory";
+import type { MaxHealth, PoolCount } from "@/types/inventory";
 import { CandidateList } from "./candidate-list";
+import { MaxHealthSelect } from "./max-health-select";
 
 /** One true sentence, its detail in a tooltip. */
 function Truth({ icon: Icon, children, hint }: { icon: typeof Info; children: ReactNode; hint: string }) {
@@ -43,7 +44,7 @@ export function InstallTruths() {
 const inputClass =
   "w-20 rounded-md border bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** What a pool draw could pick here, and what it never picks, as server-scan counts them. */
+/** What a pool draw at HEALTHY could pick here, and what needs a fix, as server-scan counts them. */
 function PoolFree({ counts }: { counts: PoolCount }) {
   const fix = counts.needs_fix ?? 0;
   return (
@@ -52,7 +53,7 @@ function PoolFree({ counts }: { counts: PoolCount }) {
       {fix > 0 && (
         <span className="text-status-warning-fg">
           {" · "}
-          {fix} {fix === 1 ? "needs" : "need"} a fix: choose by name
+          {fix} {fix === 1 ? "needs" : "need"} a fix
         </span>
       )}
     </span>
@@ -73,9 +74,9 @@ function DrawRefused({ counts }: { counts: PoolCount | null }) {
 /**
  * Which servers: let the pool pick N, or name them from the pool's servers in
  * server-scan (a locked, maintenance or contested one cannot be picked, nor
- * one no tier takes; one that needs a fix can, and the dialog then asks to
- * accept its tier). `pool` is `null` until a pool is chosen; a pool draw is
- * never sent below HEALTHY.
+ * one no tier takes, nor one worse than Max health), and Max health, the
+ * worst tier either accepts (ADR-0057's second 2026-12-05 amendment). `pool`
+ * is `null` until a pool is chosen.
  */
 export function InstallServerChoice({
   pool,
@@ -84,9 +85,11 @@ export function InstallServerChoice({
   mode,
   count,
   names,
+  maxHealth,
   onMode,
   onCount,
   onNames,
+  onMaxHealth,
   disabled,
 }: {
   pool: { mce: string; infraEnv: string } | null;
@@ -97,9 +100,11 @@ export function InstallServerChoice({
   mode: AddMode;
   count: number;
   names: string[];
+  maxHealth: MaxHealth;
   onMode: (mode: AddMode) => void;
   onCount: (count: number) => void;
   onNames: (names: string[]) => void;
+  onMaxHealth: (tier: MaxHealth) => void;
   disabled: boolean;
 }) {
   const candidates = useCandidates(pool?.mce ?? "", pool?.infraEnv ?? "", { enabled: mode === "named" && pool !== null });
@@ -111,6 +116,7 @@ export function InstallServerChoice({
           <TabsTrigger value="named" disabled={disabled}>Choose servers</TabsTrigger>
         </TabsList>
       </Tabs>
+      <MaxHealthSelect value={maxHealth} onChange={onMaxHealth} mode={mode} disabled={disabled} />
       {mode === "count" && <DrawRefused counts={counts} />}
       {mode === "count" ? (
         <label className="flex items-center gap-3 text-sm">
@@ -139,6 +145,7 @@ export function InstallServerChoice({
             error={candidates.error}
             selected={names}
             onSelected={onNames}
+            maxHealth={maxHealth}
           />
           <p className="text-xs text-muted-foreground">
             {names.length} of {MAX_SERVERS} at most
