@@ -187,7 +187,7 @@ async def test_a_pools_candidates_show_the_lock_and_offer_no_locked_server(
     assert found[DONOR]["why_not"] == "in maintenance"
     assert set(found[FREE]) == {
         "id", "name", "vendor", "model", "health", "lock", "offered", "why_not", "ready",
-        "health_problems",
+        "health_problems", "max_health",
     }  # fmt: skip
 
 

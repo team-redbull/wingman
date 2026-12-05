@@ -13,7 +13,7 @@ const AVAILABLE_HINT = "Agents in this MCE's inventory and in no cluster (server
 const READY_HINT =
   "Free servers in server-scan named for this pool (ocp-<flavor>-<size>-<site>-…, from its InfraEnv's agentLabels) that a pool draw could pick today: healthy and reachable, unlocked, out of maintenance. The workflow still checks each one itself (its NICs' links, a live recheck), so a run may still refuse one. A dash: its agentLabels are unknown, or name no servers.";
 const NEEDS_FIX_HINT =
-  "Free servers named for this pool that a pool draw never picks: server-scan does not call them healthy, or cannot reach their BMC. An admin may install one by name, with the workflow's health checks waived, after confirming.";
+  "Free servers named for this pool that a pool draw never picks: server-scan does not call them healthy, or cannot reach their BMC. An admin may install one in WARNING, MAJOR or CRITICAL health by name, accepting its tier, after confirming; one whose BMC is unreachable or whose health is unknown waits for its fix.";
 const TOTAL_HINT =
   "Available + Ready + Needs fix: what this pool reaches once every free server named for it is fixed and installed. Locked, in-maintenance and contested servers are not counted.";
 

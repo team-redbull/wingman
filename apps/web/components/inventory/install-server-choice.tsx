@@ -72,9 +72,10 @@ function DrawRefused({ counts }: { counts: PoolCount | null }) {
 
 /**
  * Which servers: let the pool pick N, or name them from the pool's servers in
- * server-scan (a locked, maintenance or contested one cannot be picked; one
- * that needs a fix can, and the dialog then asks to waive its health checks).
- * `pool` is `null` until a pool is chosen; a pool draw never waives anything.
+ * server-scan (a locked, maintenance or contested one cannot be picked, nor
+ * one no tier takes; one that needs a fix can, and the dialog then asks to
+ * accept its tier). `pool` is `null` until a pool is chosen; a pool draw is
+ * never sent below HEALTHY.
  */
 export function InstallServerChoice({
   pool,
@@ -145,8 +146,8 @@ export function InstallServerChoice({
               <span className="text-status-warning-fg" data-testid="add-servers-needs-fix">
                 {" · "}
                 {needsFix === 1
-                  ? "1 needs a fix: you confirm its health checks are waived next"
-                  : `${needsFix} need a fix: you confirm their health checks are waived next`}
+                  ? "1 needs a fix: you confirm its health tier is accepted next"
+                  : `${needsFix} need a fix: you confirm their health tiers are accepted next`}
               </span>
             )}
           </p>

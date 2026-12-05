@@ -9,8 +9,8 @@ import { ProblemList } from "@/components/common/problem-list";
 import { useAddServers, useCandidates } from "@/lib/api/inventory";
 import { chosenInfraEnv, poolIn, type InstallTarget } from "@/lib/inventory/install";
 import { addRequest, isSettled, refusalTitle, startSummary, type AddMode } from "@/lib/inventory/start";
-import { needsFixChosen, withWaiver } from "@/lib/inventory/waiver";
-import type { Candidate, InventoryRun, MceInventory } from "@/types/inventory";
+import { needsFixChosen, withMaxHealth, worstTier } from "@/lib/inventory/waiver";
+import type { Candidate, InventoryRun, MaxHealth, MceInventory } from "@/types/inventory";
 import { InstallServerChoice, InstallTruths } from "./install-server-choice";
 import { InstallTargetFields } from "./install-target-fields";
 import { InstallWaiverConfirm } from "./install-waiver-confirm";
@@ -23,15 +23,15 @@ const HEADINGS: Record<Step, { title: string; description: string }> = {
     description: "Into an MCE's InfraEnv pool, through the platform's add-server-to-mce workflow.",
   },
   confirm: {
-    title: "Install with health checks waived?",
-    description: "These servers fail a health check in server-scan. The workflow installs them anyway only when asked.",
+    title: "Install below HEALTHY?",
+    description: "These servers are not HEALTHY in server-scan. The workflow installs them only when the request accepts their health tier (max_health).",
   },
 };
 
-/** The submit's words: `Install 2`, `Install 2…` when a confirmation comes next, the waiver's own on that step. */
-function submitLabel(step: Step, pending: boolean, size: number, confirmNext: boolean): string {
+/** The submit's words: `Install 2`, `Install 2…` when a confirmation comes next, the tier it accepts on that step. */
+function submitLabel(step: Step, pending: boolean, size: number, confirmNext: boolean, tier: MaxHealth): string {
   if (pending) return "Starting…";
-  if (step === "confirm") return "Install with checks waived";
+  if (step === "confirm") return `Install, accepting ${tier}`;
   const label = `Install ${size > 0 ? size : ""}`.trim();
   return confirmNext ? `${label}…` : label;
 }
@@ -43,7 +43,8 @@ function submitLabel(step: Step, pending: boolean, size: number, confirmNext: bo
  * InfraEnv), then let the pool pick N or name them. It needs no live status:
  * the workflow first checks the MCE has the InfraEnv. Naming a server that
  * needs a fix leads to a confirmation step; only its confirm sends the
- * workflow's `allow_unhealthy`, and a pool draw never does. Sent once and
+ * workflow's `max_health`, at the worst tier among them, and a pool draw
+ * never does (ADR-0057's 2026-12-05 amendment). Sent once and
  * never retried; after an unanswered start it sends nothing more. Mount it
  * while open: its state is one start's. `initial` preselects a pool (its
  * row's Install).
@@ -68,6 +69,7 @@ export function InstallServersDialog({
   // The servers that need a fix as the person confirms them: a refresh of the list does not change what is confirmed
   const [confirming, setConfirming] = useState<Candidate[] | null>(null);
   const step: Step = confirming ? "confirm" : "choose";
+  const tier = worstTier(confirming ?? []);
   const add = useAddServers();
   const infraEnv = chosenInfraEnv(picked, typed);
   const pool = mce && infraEnv ? { mce, infraEnv } : null;
@@ -98,7 +100,7 @@ export function InstallServersDialog({
       return;
     }
     add.mutate(
-      { ...pool, body: confirming ? withWaiver(body) : body },
+      { ...pool, body: withMaxHealth(body, tier) },
       {
         onSuccess: (result) => {
           toast.success(startSummary(result), { description: `${pool.infraEnv} on ${pool.mce}` });
@@ -127,7 +129,7 @@ export function InstallServersDialog({
             <DialogDescription>{heading.description}</DialogDescription>
           </DialogHeader>
           {confirming ? (
-            <InstallWaiverConfirm servers={confirming} total={names.length} />
+            <InstallWaiverConfirm servers={confirming} total={names.length} tier={tier} />
           ) : (
             <>
               <InstallTargetFields
@@ -177,7 +179,7 @@ export function InstallServersDialog({
               className={buttonVariants({ variant: step === "confirm" ? "destructive" : "default" })}
             >
               {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              {submitLabel(step, pending, size, fix.length > 0)}
+              {submitLabel(step, pending, size, fix.length > 0, tier)}
             </button>
           </DialogFooter>
         </form>

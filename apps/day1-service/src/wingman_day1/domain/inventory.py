@@ -26,10 +26,15 @@ are shown with why and not offered.
 The offered ones are **ready** or **need a fix** (ADR-0057's 3.38.0
 amendment). Ready: a pool draw could pick it, as the workflow asks
 server-scan (``HEALTHY`` and reachable). Needs a fix: server-scan's health
-is not ``HEALTHY``, or it cannot reach the BMC; a pool draw never picks it,
-and a named install takes it only with the workflow's ``allow_unhealthy``.
-Wingman reads only the row: the workflow also checks the NICs' links and
-rechecks the server live, so a ready server's run may still be refused.
+is not ``HEALTHY``, or it cannot reach the BMC; a pool draw never picks it.
+A named install takes one whose tier is ``WARNING``, ``MAJOR`` or
+``CRITICAL`` when the request's ``max_health`` accepts that tier
+(``install_tier``, ADR-0057's 2026-12-05 amendment); no tier takes a BMC
+server-scan cannot reach, or a health that is no tier (``UNKNOWN``), so
+those wait for their fix and day1 refuses them by name before anything is
+sent. Wingman reads only the row: the workflow also checks the NICs' links
+(its network category, which no tier waives) and rechecks the server live,
+so a run may still be refused.
 A pool's **total** is its available Agents, its ready servers and those that
 need a fix: what it reaches once every one is fixed and installed. A pool
 whose servers' names are unknown counts none ready or needing a fix.
@@ -50,6 +55,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
+from wingman_day1.domain.add_server import HEALTH_TIERS, MaxHealth
 from wingman_day1.domain.herzi_marks import HerziMarks
 from wingman_day1.domain.infra_env_pools import Pool
 from wingman_day1.domain.mce_capacity import SPARE_STATE, usable
@@ -63,6 +69,8 @@ DRAW_HEALTH: Final = "HEALTHY"
 """The only health a pool draw asks server-scan for."""
 UNREACHABLE: Final = "BMC unreachable"
 """server-scan cannot reach the server's BMC: the workflow's ``bmc-reachable`` check."""
+NO_TIER: Final = "no max_health accepts it: it needs its fix first"
+"""Why a named install cannot take a server whatever tier it asks."""
 FROM_MCE: Final = "mce"
 """The pools are the MCE's own InfraEnv list (live status), with their agentLabels."""
 FROM_DAY1: Final = "day1"
@@ -94,8 +102,8 @@ def why_not(row: ServerRow) -> str | None:
 def health_problems(row: ServerRow) -> tuple[str, ...]:
     """Why a pool draw would not pick this server, by its own condition in server-scan's row.
 
-    The health checks ``allow_unhealthy`` waives that the row shows: its health
-    tier (``health CRITICAL``) and its BMC's reachability. Empty: healthy.
+    What the row shows of the workflow's health checks: its health tier
+    (``health CRITICAL``) and its BMC's reachability. Empty: healthy.
     """
     problems: list[str] = []
     if row.health != DRAW_HEALTH:
@@ -103,6 +111,18 @@ def health_problems(row: ServerRow) -> tuple[str, ...]:
     if not row.reachable:
         problems.append(UNREACHABLE)
     return tuple(problems)
+
+
+def install_tier(row: ServerRow) -> MaxHealth | None:
+    """The ``max_health`` a named install of this server asks: its own tier.
+
+    ``None`` when no tier takes it: server-scan cannot reach its BMC, or its
+    health is no tier (``UNKNOWN``). The workflow refuses those at every
+    ``max_health``, as server-scan does.
+    """
+    if not row.reachable or row.health not in HEALTH_TIERS:
+        return None
+    return MaxHealth(row.health)
 
 
 def drawable(row: ServerRow) -> bool:
@@ -293,6 +313,11 @@ class Candidate:
         """Offered and healthy: a pool draw could pick it. Offered and not ready: it needs a fix."""
         return self.offered and not self.health_problems
 
+    @property
+    def max_health(self) -> MaxHealth | None:
+        """The tier a named install of it asks; ``None``: not offered, or no tier takes it."""
+        return install_tier(self.row) if self.offered else None
+
 
 def candidates(rows: Iterable[ServerRow], pool: Pool) -> list[Candidate]:
     """A pool's free servers: the ready ones, those that need a fix, the rest; then by name.
@@ -325,4 +350,6 @@ def named_refusals(names: Sequence[str], rows: Iterable[ServerRow]) -> list[str]
             problems.append(f"{row.name}: {row.state}, not AVAILABLE")
         elif (reason := why_not(row)) is not None:
             problems.append(f"{row.name}: {reason}")
+        elif install_tier(row) is None:
+            problems.append(f"{row.name}: {', '.join(health_problems(row))}, {NO_TIER}")
     return problems

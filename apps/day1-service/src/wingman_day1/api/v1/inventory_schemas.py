@@ -14,10 +14,11 @@ from wingman_day1.application.inventory import (
     ShownRun,
 )
 from wingman_day1.domain.add_server import (
+    BELOW_HEALTHY_NEEDS_NAMES,
     MAX_SERVERS,
-    WAIVER_NEEDS_NAMES,
     AddServerRun,
     AddServerStart,
+    MaxHealth,
     Origin,
     RunTarget,
     StartedRun,
@@ -271,6 +272,8 @@ class CandidateOut(BaseModel):
     """Offered and healthy: a pool draw could pick it. Offered and not ready: it needs a fix."""
     health_problems: list[str]
     """Why a pool draw would not pick it (``health CRITICAL``, ``BMC unreachable``)."""
+    max_health: MaxHealth | None
+    """The tier a named install of it asks; ``None``: none takes it, it needs its fix first."""
 
     @classmethod
     def of(cls, candidate: Candidate) -> CandidateOut:
@@ -287,6 +290,7 @@ class CandidateOut(BaseModel):
             why_not=candidate.why_not,
             ready=candidate.ready,
             health_problems=list(candidate.health_problems),
+            max_health=candidate.max_health,
         )
 
 
@@ -329,7 +333,8 @@ class InventoryRunOut(BaseModel):
     phase: str | None
     error: str | None
     health_checks_waived: list[str]
-    """The health checks the run waived (``allow_unhealthy``); empty for every other run."""
+    """The workflow's ``allowed_unhealthy``: the tier below HEALTHY its ``max_health`` accepted
+    (or what the retired ``allow_unhealthy`` waived); empty for every other run."""
 
     @classmethod
     def of(cls, shown: ShownRun) -> InventoryRunOut:
@@ -367,15 +372,15 @@ class AddServersIn(BaseModel):
 
     count: int | None = Field(default=None, ge=1, le=MAX_SERVERS)
     server_names: list[str] | None = Field(default=None, min_length=1, max_length=MAX_SERVERS)
-    allow_unhealthy: bool = False
-    """Waive the workflow's health checks for ``server_names``; never on a pool draw."""
+    max_health: MaxHealth = MaxHealth.HEALTHY
+    """The worst server-scan tier ``server_names`` may have; below HEALTHY never on a pool draw."""
 
     @model_validator(mode="after")
     def _exactly_one(self) -> Self:
         if (self.count is None) == (self.server_names is None):
             raise ValueError("give either count or server_names")
-        if self.allow_unhealthy and self.server_names is None:
-            raise ValueError(WAIVER_NEEDS_NAMES)
+        if self.max_health is not MaxHealth.HEALTHY and self.server_names is None:
+            raise ValueError(BELOW_HEALTHY_NEEDS_NAMES)
         if self.server_names is not None and not all(
             0 < len(name.strip()) <= 253 for name in self.server_names
         ):

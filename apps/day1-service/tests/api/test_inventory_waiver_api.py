@@ -1,13 +1,15 @@
-"""Ready and Needs fix, the totals, and installing with health checks waived (ADR-0057, 3.38.0).
+"""Ready and Needs fix, the totals, and installing below HEALTHY (ADR-0057, 3.38.0 and 2026-12-05).
 
 A pool's offered free servers are ready (a pool draw could pick them) or
 need a fix (unhealthy or unreachable in server-scan). A named install takes
-one that needs a fix only with the workflow's ``allow_unhealthy``, which
-day1 refuses on a pool draw before anything is sent.
+one that needs a fix only with the workflow's ``max_health`` at its tier,
+which day1 refuses on a pool draw before anything is sent; no tier takes a
+BMC server-scan cannot reach, so day1 refuses that one by name.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
@@ -19,6 +21,8 @@ from fastapi import FastAPI
 
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
+from wingman_day1.domain.add_server import MaxHealth
+from wingman_day1.domain.inventory import NO_TIER
 from wingman_day1.domain.names import HostedClusterNaming
 from wingman_day1.infrastructure.fakes.add_server import FakeAddServerWorkflow
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
@@ -44,7 +48,7 @@ FREE = f"{NAMES}-dlfake0811"
 LOCKED = f"{NAMES}-dlfake0812"
 DONOR = f"{NAMES}-dlfake0813"
 SICK = f"{NAMES}-dlfake0815"
-"""CRITICAL and unreachable in the fixture: it needs a fix."""
+"""CRITICAL with a reachable BMC in the fixture: it needs a fix; max_health CRITICAL takes it."""
 
 
 class MovingClock:
@@ -127,27 +131,38 @@ async def test_a_pools_servers_come_ready_first_then_needing_a_fix_with_why_then
         (DONOR, False, False),
     ]
     by_name = {c["name"]: c for c in found["candidates"]}
-    assert by_name[SICK]["health_problems"] == ["health CRITICAL", "BMC unreachable"]
+    assert by_name[SICK]["health_problems"] == ["health CRITICAL"]
     assert (by_name[SICK]["why_not"], by_name[FREE]["health_problems"]) == (None, [])
+    tiers = {name: c["max_health"] for name, c in by_name.items()}
+    assert tiers == {FREE: "HEALTHY", SICK: "CRITICAL", LOCKED: None, DONOR: None}
 
 
-# ── The waiver ───────────────────────────────────────────────────────────────
+# ── max_health ───────────────────────────────────────────────────────────────
 
 
-async def test_a_pool_draw_with_allow_unhealthy_is_422_and_the_workflow_is_never_called(
+async def test_a_pool_draw_below_healthy_is_422_and_the_workflow_is_never_called(
     fleet: httpx.AsyncClient, auth: Auth, support: Any, workflow: FakeAddServerWorkflow
 ) -> None:
     response = await fleet.post(
         f"{POOL}/add-servers",
-        json={"count": 1, "allow_unhealthy": True},
+        json={"count": 1, "max_health": "MAJOR"},
         headers=auth(support.ALICE),
     )
     assert (response.status_code, response.json()["code"]) == (422, "VALIDATION_ERROR")
-    assert "only for servers named in server_names" in response.text
+    assert "only with server_names" in response.text
     assert workflow.starts == []
 
 
-async def test_a_named_server_that_needs_a_fix_is_installed_with_its_checks_waived_when_asked(
+async def test_the_retired_allow_unhealthy_is_422(
+    fleet: httpx.AsyncClient, auth: Auth, support: Any, workflow: FakeAddServerWorkflow
+) -> None:
+    body = {"server_names": [SICK], "allow_unhealthy": True}
+    response = await fleet.post(f"{POOL}/add-servers", json=body, headers=auth(support.ALICE))
+    assert (response.status_code, response.json()["code"]) == (422, "VALIDATION_ERROR")
+    assert workflow.starts == []
+
+
+async def test_a_named_server_that_needs_a_fix_is_installed_at_its_tier_when_asked(
     fleet: httpx.AsyncClient,
     auth: Auth,
     support: Any,
@@ -159,54 +174,81 @@ async def test_a_named_server_that_needs_a_fix_is_installed_with_its_checks_waiv
     with caplog.at_level(logging.INFO, logger="wingman_day1.application.inventory"):
         response = await fleet.post(
             f"{POOL}/add-servers",
-            json={"server_names": [SICK], "allow_unhealthy": True},
+            json={"server_names": [SICK], "max_health": "CRITICAL"},
             headers=admin,
         )
     assert response.status_code == 202
     [sent] = workflow.starts
-    assert (sent.server_names, sent.allow_unhealthy, sent.count) == ((SICK,), True, None)
+    assert (sent.server_names, sent.max_health, sent.count) == ((SICK,), MaxHealth.CRITICAL, None)
     [started] = [r for r in caplog.records if getattr(r, "event", "") == "servers_add_started"]
     assert started.levelno == logging.WARNING
-    assert "with health checks waived" in started.getMessage()
+    assert "accepting health down to CRITICAL" in started.getMessage()
     assert "user=alice" in started.getMessage()
-    assert getattr(started, "allow_unhealthy", None) == "true"
+    assert getattr(started, "max_health", None) == "CRITICAL"
     moving.now += timedelta(seconds=1.5)  # past the phase at which the run takes its server
     [run] = (await fleet.get("/api/day1/inventory/runs", headers=admin)).json()["runs"]
     assert (run["status"], run["server_name"]) == ("running", SICK)
     assert run["health_checks_waived"] == [
-        "server-scan-health: overall CRITICAL",
-        "bmc-reachable: server-scan cannot reach its BMC",
+        "server-scan-health: overall CRITICAL, accepted by max_health CRITICAL"
     ]
 
 
-async def test_without_the_waiver_the_workflow_fails_the_named_run_on_its_health(
+@pytest.mark.parametrize("asked", [None, "MAJOR"])
+async def test_a_tier_the_request_does_not_accept_fails_the_named_run_on_its_health(
     fleet: httpx.AsyncClient,
     auth: Auth,
     support: Any,
     workflow: FakeAddServerWorkflow,
     moving: MovingClock,
+    asked: str | None,
 ) -> None:
     admin = auth(support.ALICE)
-    response = await fleet.post(f"{POOL}/add-servers", json={"server_names": [SICK]}, headers=admin)
+    body: dict[str, object] = {"server_names": [SICK]}
+    if asked is not None:
+        body["max_health"] = asked
+    response = await fleet.post(f"{POOL}/add-servers", json=body, headers=admin)
     assert response.status_code == 202, "day1 starts it: the workflow is the judge"
-    assert workflow.starts[0].allow_unhealthy is False
+    assert workflow.starts[0].max_health == MaxHealth(asked or "HEALTHY")
     moving.now += timedelta(seconds=1.5)
     [run] = (await fleet.get("/api/day1/inventory/runs", headers=admin)).json()["runs"]
     assert run["status"] == "failed"
-    assert "not healthy: health CRITICAL, BMC unreachable" in run["error"]
+    tier = asked or "HEALTHY"
+    assert f"not healthy enough for max_health {tier}: health CRITICAL" in run["error"]
     assert run["health_checks_waived"] == []
 
 
-async def test_a_waiver_never_passes_a_safety_refusal_and_needs_an_admin(
+async def test_a_server_whose_bmc_is_unreachable_is_refused_by_name_whatever_the_tier(
+    fleet: httpx.AsyncClient,
+    auth: Auth,
+    support: Any,
+    workflow: FakeAddServerWorkflow,
+    inventory: FakeServerInventory,
+) -> None:
+    sick = inventory.by_name(SICK)
+    assert sick is not None
+    inventory.replace(dataclasses.replace(sick, reachable=False))
+    found = (await fleet.get(f"{POOL}/candidates", headers=auth(support.ALICE))).json()
+    [listed] = [c for c in found["candidates"] if c["name"] == SICK]
+    assert (listed["offered"], listed["ready"], listed["max_health"]) == (True, False, None)
+    body = {"server_names": [SICK], "max_health": "CRITICAL"}
+    response = await fleet.post(f"{POOL}/add-servers", json=body, headers=auth(support.ALICE))
+    assert (response.status_code, response.json()["code"]) == (422, "VALIDATION_ERROR")
+    assert response.json()["details"]["problems"] == [
+        f"{SICK}: health CRITICAL, BMC unreachable, {NO_TIER}"
+    ]
+    assert workflow.starts == []
+
+
+async def test_max_health_never_passes_a_safety_refusal_and_needs_an_admin(
     fleet: httpx.AsyncClient, auth: Auth, support: Any, workflow: FakeAddServerWorkflow
 ) -> None:
-    body = {"server_names": [LOCKED], "allow_unhealthy": True}
+    body = {"server_names": [LOCKED], "max_health": "CRITICAL"}
     response = await fleet.post(f"{POOL}/add-servers", json=body, headers=auth(support.ALICE))
     assert (response.status_code, response.json()["code"]) == (422, "VALIDATION_ERROR")
     assert response.json()["details"]["problems"] == [
         f"{LOCKED}: locked by add-server-to-mce until 2026-11-13T18:00:00+00:00"
     ]
-    body = {"server_names": [SICK], "allow_unhealthy": True}
+    body = {"server_names": [SICK], "max_health": "CRITICAL"}
     response = await fleet.post(f"{POOL}/add-servers", json=body, headers=auth(support.VIEWER))
     assert (response.status_code, response.json()["code"]) == (403, "FORBIDDEN")
     assert workflow.starts == []

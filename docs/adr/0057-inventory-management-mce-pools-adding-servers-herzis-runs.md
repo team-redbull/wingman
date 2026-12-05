@@ -8,7 +8,8 @@ its InfraEnv's agentLabels); amended 2026-11-23 (3.55.0: herzi's used Agents apa
 NodePools that do not exclude its label); amended by ADR-0067 (2026-11-23: admins only, in the Infrastructure workspace);
 amended 2026-11-24 (no Server Scan area: Inventory names servers as text, ADR-0066); amended
 2026-11-24 (one MCE at a time: an MCE picker, several InfraEnvs picked and kept across MCEs, the
-pools filtered; the runs stay every MCE's)
+pools filtered; the runs stay every MCE's); amended 2026-12-05 (3.78.2: `max_health` replaces
+`allow_unhealthy`, a named install accepts a server's tier, and no tier takes an unreachable BMC)
 
 ## Context
 
@@ -662,3 +663,79 @@ combined, picking the shown never past 20 nor a server not offered, the
 chosen ones hidden) (Vitest); `apps/web/e2e/tests/inventory-install-search.spec.ts`
 (the dialog's width, the search and Escape, the pills together, "Pick the n
 shown" and "Chosen only", the 20 limit and Unpick all, the request sent).
+
+## Amendment (2026-12-05, 3.78.2): `max_health` replaces `allow_unhealthy`
+
+The platform's add-server-to-mce replaced its hidden `allow_unhealthy` with
+`max_health` (team-redbull/workflows `ca08150`, release-2026-11-29, first
+deployed as orchestrator v0.1.110; its CLAUDE.md §4, the operator,
+2026-11-26: "if i give him severity major it can install warning, major
+and healthy, first search for healthy, then warning and then major"). It
+answers `allow_unhealthy` with a 422 pointing at `max_health`, so since
+then every named install of a Needs fix server from Wingman was refused
+(found 2026-12-05; on the lab, orchestrator v0.1.111). Every other start
+was unaffected.
+
+`max_health` is a level, shown in the orchestrator's Swagger: `HEALTHY`
+(the default), `WARNING`, `MAJOR` or `CRITICAL`, each accepting its own
+tier and every better one, best first, for a pool draw and `server_names`
+alike. It accepts only the tier: a network category that is not `HEALTHY`
+(fewer than two link-up NICs), a BMC server-scan cannot reach, server-scan's
+live recheck and every safety refusal fail the run at any tier (the
+operator chose to lose `allow_unhealthy`'s network waiver). A server
+installed below HEALTHY is recorded in the run's `allowed_unhealthy`
+(`server-scan-health: overall MAJOR, accepted by max_health MAJOR`).
+
+Decision:
+
+- **Day1 sends `max_health`, never `allow_unhealthy`.** `POST
+  .../add-servers` takes `max_health` (`AddServerRequest.max_health`,
+  `MaxHealth`), sent to the orchestrator only below `HEALTHY`, so every
+  other start is what any orchestrator takes. Below HEALTHY it still goes
+  only with `server_names` (422 on a pool draw, before anything is sent):
+  Wingman accepts the health of servers a person saw and confirmed, never
+  a pool draw's, although the workflow now takes it there. `allow_unhealthy`
+  in day1's body is a 422 (an unknown field).
+- **The tier is the worst among the servers confirmed.** Each candidate
+  carries `max_health`, the tier a named install of it asks (its own;
+  `inventory.install_tier`), and the dialog sends the worst of those the
+  person confirmed (`worstTier`, `withMaxHealth`). The run then records the
+  tier the person saw, and a server whose health worsened since is refused
+  by the workflow rather than installed.
+- **No tier takes an unreachable BMC or a health that is no tier.** Such a
+  server still needs a fix and is counted so (Needs fix, the totals, the
+  create form's server-scan line: unchanged), but its `max_health` is
+  `null`: the picker shows it "fix first" and cannot pick it (nor does "Pick
+  the n shown"), and day1 refuses it by name (`named_refusals`, "no
+  max_health accepts it"). Wingman cannot see the network category (not in
+  server-scan's list), so a run may still fail on it.
+- **The words.** The confirmation is "Install below HEALTHY?", says the
+  request accepts health down to the tier for every server of it and what
+  the workflow still refuses at any tier, and its button is "Install,
+  accepting <tier>". A run with `allowed_unhealthy` is marked "below
+  HEALTHY" (was "checks waived"); runs recorded with `allow_unhealthy` read
+  the same way. The API's `health_checks_waived` keeps its name.
+- **The saved orchestrator spec** (`docs/ecosystem/notes/workflows-orchestrator-openapi.json`)
+  is refreshed from v0.1.111, and the adapter's test checks day1's body
+  against its `AddServerToMceRequest`, `max_health` included.
+
+Consequences: an orchestrator older than v0.1.110 (workflows
+release-2026-11-16, for one) refuses `max_health` as an unknown field, so
+with it a named install below HEALTHY is refused until the orchestrator is
+upgraded; every other start works ([3.78.1-to-3.78.2.md](../upgrade/3.78.1-to-3.78.2.md)).
+An unreachable BMC is no longer installable through Wingman at all (the
+workflow refuses it, and so does day1). Pool draws below HEALTHY, which
+the workflow now offers, are left for later.
+
+Verification: `tests/unit/domain/test_inventory_ready.py` (each tier, an
+unreachable BMC and `UNKNOWN` taking none, a tier accepting the better
+ones, named-only), `tests/api/test_inventory_waiver_api.py` (a pool draw
+below HEALTHY and `allow_unhealthy` are 422, a named install at its tier
+recorded, a tier the request does not accept failing the run, an unreachable
+BMC refused by name, a safety refusal at any tier),
+`tests/unit/infrastructure/workflows/test_add_server.py` (`max_health`
+sent only below HEALTHY, the saved spec takes it); `apps/web/lib/inventory/waiver.test.ts`
+and `candidate-filter.test.ts` (the worst tier, named-only, an unpickable
+server never picked); `apps/web/e2e/tests/inventory-ready.spec.ts` (the
+confirmation and what it sends, a "fix first" server disabled, the run's
+mark).

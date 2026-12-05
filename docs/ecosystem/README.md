@@ -196,7 +196,7 @@ All of these are registered in `workflow_domains/main_worker_init.py` and routed
 
 ### Orchestrator API cheat sheet
 
-The live spec is saved in [`notes/workflows-orchestrator-openapi.json`](notes/workflows-orchestrator-openapi.json): 26 operations and 38 schemas. `main` at `29ef001` adds `update-nodepool` (27), and some of the saved schemas are stale ([notes/team-repos-2026-11-23.md](notes/team-repos-2026-11-23.md) §3).
+The live spec is saved in [`notes/workflows-orchestrator-openapi.json`](notes/workflows-orchestrator-openapi.json): 27 operations and 41 schemas, as orchestrator v0.1.111 (workflows `2cd8e3c`) served it on 2026-12-05, `update-nodepool` and add-server's `max_health` included. The unit tests of each workflow adapter check the body day1 sends against it; refresh it from a running orchestrator's `/openapi.json` when a workflow's request changes.
 
 - **Start:** `POST /workflows/<domain>/<workflow>`
   - Returns 202 `{workflow_id, run_id}`, or a per-run report for bulk/`count` requests.

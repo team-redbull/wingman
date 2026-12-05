@@ -318,6 +318,10 @@ NOT_SETTINGS: Mapping[str, str] = {
     "MCE": "the create form's field label, on the docs page",
     "AVAILABLE": "server-scan's openshift_state of a server in no MCE (Inventory, ADR-0057)",
     "INSTALLED_TO_INVENTORY": "server-scan's openshift_state of an MCE's free Agent (ADR-0057)",
+    **dict.fromkeys(
+        ("HEALTHY", "WARNING", "MAJOR", "CRITICAL"),
+        "a server-scan health tier, add-server's max_health (domain.add_server.MaxHealth)",
+    ),
     "REDBULL_WRITE_TOKEN": "the organisation secret CI writes redbull-platform with (ADR-0070)",
     **dict.fromkeys(METHOD.strip("()").split("|"), "an HTTP method"),
 }

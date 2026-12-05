@@ -4,9 +4,16 @@ from __future__ import annotations
 
 import pytest
 
-from wingman_day1.domain.add_server import WAIVER_NEEDS_NAMES, AddServerRequest
+from wingman_day1.domain.add_server import BELOW_HEALTHY_NEEDS_NAMES, AddServerRequest, MaxHealth
 from wingman_day1.domain.infra_env_pools import InfraEnvObservation, Pool
-from wingman_day1.domain.inventory import candidates, health_problems, mce_inventory
+from wingman_day1.domain.inventory import (
+    NO_TIER,
+    candidates,
+    health_problems,
+    install_tier,
+    mce_inventory,
+    named_refusals,
+)
 from wingman_day1.domain.servers import ServerRow
 
 MCE = "ocp4-prod-mce-five-a"
@@ -122,14 +129,64 @@ def test_candidates_list_the_ready_then_those_that_need_a_fix_then_the_rest() ->
     ]
     sick = found[2]
     assert sick.health_problems == ("health CRITICAL", "BMC unreachable")
+    assert (sick.offered, sick.max_health) == (True, None), "it needs a fix, and no tier takes it"
 
 
-# ── The waiver needs names ───────────────────────────────────────────────────
+# ── max_health: the tier a named install asks (ADR-0057's 2026-12-05 amendment) ──
 
 
-def test_a_request_waives_health_checks_only_for_named_servers() -> None:
-    with pytest.raises(ValueError, match="only for servers named"):
-        AddServerRequest(MCE, R650, None, count=2, allow_unhealthy=True)
-    named = AddServerRequest(MCE, R650, None, server_names=("x",), allow_unhealthy=True)
-    assert named.allow_unhealthy
-    assert "pool draw" in WAIVER_NEEDS_NAMES
+@pytest.mark.parametrize(
+    ("fields", "tier"),
+    [
+        ({}, MaxHealth.HEALTHY),
+        ({"health": "WARNING"}, MaxHealth.WARNING),
+        ({"health": "MAJOR"}, MaxHealth.MAJOR),
+        ({"health": "CRITICAL"}, MaxHealth.CRITICAL),
+        ({"health": "UNKNOWN"}, None),
+        ({"reachable": False}, None),
+        ({"health": "MAJOR", "reachable": False}, None),
+    ],
+)
+def test_a_named_install_asks_the_servers_own_tier_and_none_takes_an_unreachable_bmc(
+    fields: dict[str, object], tier: MaxHealth | None
+) -> None:
+    assert install_tier(free("x", **fields)) == tier
+
+
+def test_a_candidate_offers_its_tier_only_when_it_is_offered() -> None:
+    found = candidates(
+        [free(f"{R650_NAMES}-a", health="MAJOR"), free(f"{R650_NAMES}-b", health="MAJOR",
+                                                       maintenance=True)],
+        pool(R650),
+    )  # fmt: skip
+    assert [(c.row.name[-1], c.max_health) for c in found] == [
+        ("a", MaxHealth.MAJOR),
+        ("b", None),
+    ]
+
+
+def test_a_server_no_tier_takes_is_refused_by_name_and_one_a_tier_takes_is_not() -> None:
+    rows = [free("gone", reachable=False), free("unread", health="UNKNOWN"),
+            free("sick", health="CRITICAL")]  # fmt: skip
+    assert named_refusals(["gone", "unread", "sick"], rows) == [
+        f"gone: BMC unreachable, {NO_TIER}",
+        f"unread: health UNKNOWN, {NO_TIER}",
+    ]
+
+
+def test_a_tier_accepts_itself_and_every_better_one() -> None:
+    assert [t for t in MaxHealth if MaxHealth.MAJOR.accepts(t)] == [
+        MaxHealth.HEALTHY,
+        MaxHealth.WARNING,
+        MaxHealth.MAJOR,
+    ]
+    assert not MaxHealth.HEALTHY.accepts(MaxHealth.WARNING)
+
+
+def test_a_request_asks_below_healthy_only_for_named_servers() -> None:
+    with pytest.raises(ValueError, match="only with server_names"):
+        AddServerRequest(MCE, R650, None, count=2, max_health=MaxHealth.WARNING)
+    named = AddServerRequest(MCE, R650, None, server_names=("x",), max_health=MaxHealth.CRITICAL)
+    assert named.max_health is MaxHealth.CRITICAL
+    assert AddServerRequest(MCE, R650, None, count=2).max_health is MaxHealth.HEALTHY
+    assert "pool draw" in BELOW_HEALTHY_NEEDS_NAMES

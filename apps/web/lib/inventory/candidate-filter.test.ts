@@ -7,10 +7,13 @@ import {
 
 const candidate = (name: string, overrides: Partial<Candidate> = {}): Candidate => ({
   id: `srv_${name}`, name, vendor: "dell", model: "PowerEdge R650", health: "HEALTHY", lock: null,
-  offered: true, why_not: null, ready: true, health_problems: [], ...overrides,
+  offered: true, why_not: null, ready: true, health_problems: [], max_health: "HEALTHY", ...overrides,
 });
-const sick = (name: string) => candidate(name, { health: "CRITICAL", ready: false, health_problems: ["health CRITICAL", "BMC unreachable"] });
-const locked = (name: string) => candidate(name, { offered: false, ready: false, why_not: "in maintenance" });
+const sick = (name: string) =>
+  candidate(name, { health: "CRITICAL", ready: false, health_problems: ["health CRITICAL"], max_health: "CRITICAL" });
+const unreachable = (name: string) =>
+  candidate(name, { health: "MAJOR", ready: false, health_problems: ["health MAJOR", "BMC unreachable"], max_health: null });
+const locked = (name: string) => candidate(name, { offered: false, ready: false, why_not: "in maintenance", max_health: null });
 const hp = (name: string) => candidate(name, { vendor: "hpe", model: "ProLiant DL380 Gen11" });
 
 const SERVERS = [candidate("ocp-r650-mtl-site1-aa01"), sick("ocp-r650-mtl-site1-aa02"), locked("ocp-r650-mtl-site1-aa03"), hp("ocp-r650-mtl-site1-bb04")];
@@ -25,7 +28,7 @@ describe("the picker's filters", () => {
 
   it("search each word in the name, the hardware and why a server needs a fix or is not offered, ignoring case", () => {
     expect(names(filterCandidates(SERVERS, filter({ search: "AA0" }), []))).toEqual(["aa01", "aa02", "aa03"]);
-    expect(names(filterCandidates(SERVERS, filter({ search: "bmc" }), []))).toEqual(["aa02"]);
+    expect(names(filterCandidates(SERVERS, filter({ search: "critical" }), []))).toEqual(["aa02"]);
     expect(names(filterCandidates(SERVERS, filter({ search: "maintenance" }), []))).toEqual(["aa03"]);
     expect(names(filterCandidates(SERVERS, filter({ search: "proliant  bb" }), []))).toEqual(["bb04"]);
     expect(names(filterCandidates(SERVERS, filter({ search: "proliant aa" }), []))).toEqual([]);
@@ -50,6 +53,12 @@ describe("picking the servers shown", () => {
   it("adds the shown ones that can be picked, after those chosen, never a server that is not offered", () => {
     expect(withShown(["x"], SERVERS, 20)).toEqual(["x", "ocp-r650-mtl-site1-aa01", "ocp-r650-mtl-site1-aa02", "ocp-r650-mtl-site1-bb04"]);
     expect(addableCount(["ocp-r650-mtl-site1-aa01"], SERVERS, 20)).toBe(2);
+  });
+
+  it("never adds a server that needs a fix no tier takes (its BMC unreachable)", () => {
+    const shown = [unreachable("ocp-r650-mtl-site1-cc05"), candidate("ocp-r650-mtl-site1-aa01")];
+    expect(withShown([], shown, 20)).toEqual(["ocp-r650-mtl-site1-aa01"]);
+    expect(addableCount([], shown, 20)).toBe(1);
   });
 
   it("stops at the most one install takes", () => {

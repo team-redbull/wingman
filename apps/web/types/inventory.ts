@@ -133,6 +133,8 @@ export interface Candidate {
   ready: boolean;
   /** Why a pool draw would not pick it, from server-scan's row (`health CRITICAL`, `BMC unreachable`). */
   health_problems: string[];
+  /** The tier a named install of it asks (its own); `null`: none takes it (not offered, a BMC unreachable, a health unknown). */
+  max_health: MaxHealth | null;
 }
 
 /** A pool's free servers: those its agentLabels name, or every free one (`server_prefix` `null`). */
@@ -160,7 +162,7 @@ export interface InventoryRun {
   /** The workflow's own word, passed through. */
   phase: string | null;
   error: string | null;
-  /** The health checks the run waived (`allow_unhealthy`), each `check: observed`. */
+  /** The workflow's `allowed_unhealthy`, each `check: observed`: the tier below HEALTHY its `max_health` accepted (or what the retired `allow_unhealthy` waived). */
   health_checks_waived: string[];
 }
 
@@ -170,12 +172,16 @@ export interface InventoryRuns {
 
 // ── POST .../add-servers ──────────────────────────────────────────────────────
 
+/** server-scan's health tiers, best first: the workflow's `max_health` accepts its own and every better one. */
+export const HEALTH_TIERS = ["HEALTHY", "WARNING", "MAJOR", "CRITICAL"] as const;
+export type MaxHealth = (typeof HEALTH_TIERS)[number];
+
 /**
- * Let the pool pick `count`, or install these servers. `allow_unhealthy` waives
- * the workflow's health checks for the named servers only: a pool draw has no
- * such field (day1 answers 422 to one).
+ * Let the pool pick `count`, or install these servers. `max_health` (only
+ * below `HEALTHY`, its default) accepts that server-scan tier for the named
+ * servers only: a pool draw has no such field (day1 answers 422 to one).
  */
-export type AddServersRequest = { count: number } | { server_names: string[]; allow_unhealthy?: true };
+export type AddServersRequest = { count: number } | { server_names: string[]; max_health?: Exclude<MaxHealth, "HEALTHY"> };
 
 export interface StartedRun {
   workflow_id: string;

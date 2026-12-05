@@ -13,7 +13,7 @@ import type { Candidate, Candidates } from "../../types/inventory";
 
 const server = (n: number, overrides: Partial<Candidate> = {}): Candidate => ({
   id: `srv_${n}`, name: `${R650_NAMES}fch${String(n).padStart(4, "0")}`, vendor: "dell", model: "PowerEdge R650",
-  health: "HEALTHY", lock: null, offered: true, why_not: null, ready: true, health_problems: [], ...overrides,
+  health: "HEALTHY", lock: null, offered: true, why_not: null, ready: true, health_problems: [], max_health: "HEALTHY", ...overrides,
 });
 const name = (n: number) => server(n).name;
 
@@ -26,10 +26,10 @@ const MANY: Candidates = {
   candidates: [
     ...Array.from({ length: 20 }, (_, i) => server(i + 1)),
     ...Array.from({ length: 6 }, (_, i) => server(i + 21, { vendor: "hpe", model: "ProLiant DL380 Gen11" })),
-    server(27, { health: "CRITICAL", ready: false, health_problems: ["health CRITICAL", "BMC unreachable"] }),
-    server(28, { health: "MAJOR", ready: false, health_problems: ["health MAJOR"] }),
-    server(29, { offered: false, ready: false, why_not: "in maintenance" }),
-    server(30, { offered: false, ready: false, why_not: "in maintenance" }),
+    server(27, { health: "CRITICAL", ready: false, health_problems: ["health CRITICAL"], max_health: "CRITICAL" }),
+    server(28, { health: "MAJOR", ready: false, health_problems: ["health MAJOR"], max_health: "MAJOR" }),
+    server(29, { offered: false, ready: false, why_not: "in maintenance", max_health: null }),
+    server(30, { offered: false, ready: false, why_not: "in maintenance", max_health: null }),
   ],
 };
 
@@ -61,7 +61,7 @@ test.describe("Choosing servers from a long list", () => {
     await expect(dialog(page).getByTestId("candidate-count")).toHaveText("10 of 30 servers");
     await search.fill("proliant");
     await expect(listed(page)).toHaveCount(6);
-    await search.fill("bmc");
+    await search.fill("critical");
     await expect(listed(page)).toHaveCount(1);
     await search.fill("nothing-like-this");
     await expect(dialog(page).getByTestId("candidates-none-shown")).toBeVisible();
