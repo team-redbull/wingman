@@ -69,8 +69,8 @@ async def add_servers(
     """Start add-server-to-mce: one run per server. Never retried; sent again, it installs more.
 
     Needs no live status: whether the InfraEnv is on the MCE is the workflow's first check.
-    ``max_health`` below HEALTHY accepts that server-scan tier for the named servers only
-    (422 on a pool draw).
+    ``max_health`` below HEALTHY accepts that server-scan tier, for a pool draw (best tier
+    first) or the named servers.
     """
     result = await service.add_servers(
         mce,

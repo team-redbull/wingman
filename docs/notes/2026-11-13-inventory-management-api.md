@@ -366,14 +366,13 @@ Read 2026-11-13 from team-redbull's public repositories.
 
 Body: `{"count": N}` (1-20, let the pool pick) or `{"server_names": [..]}`
 (1-20 distinct names from §2's offered candidates); exactly one. With
-`server_names`, `"max_health"` (since 3.78.2: `WARNING`, `MAJOR` or
-`CRITICAL`; `HEALTHY` is the default) is the worst server-scan tier any
-named server may have; never a network, BMC or safety refusal. The page
-sends the worst tier among the servers that need a fix, only after the
-person confirms them. On a pool draw a tier below HEALTHY is refused
-(`422`) before the workflow is called: Wingman accepts the health of
-servers a person saw, although the workflow would take it there too. The
-retired `allow_unhealthy` (3.38.0 to 3.78.1) is a `422` (an unknown field).
+either, `"max_health"` (since 3.78.2: `WARNING`, `MAJOR` or `CRITICAL`;
+`HEALTHY` is the default) is the worst server-scan tier accepted; never a
+network, BMC or safety refusal. A pool draw's runs each take the best tier
+they find, HEALTHY first (since 3.79.0; 3.78.2 refused it there); named
+servers are taken when within it. The page sends the dialog's **Max
+health**, only after the person confirms. The retired `allow_unhealthy`
+(3.38.0 to 3.78.1) is a `422` (an unknown field).
 
 Day1 checks that the MCE is a day1 MCE, the InfraEnv is a DNS label and
 every named server is offered (§2); it does not read the MCE (since 3.19.0:
@@ -407,7 +406,7 @@ start is never retried (ADR-0006).
 | 403 | `FORBIDDEN` | Not an admin |
 | 404 | `NOT_FOUND` | No such MCE in the day1 repo |
 | 409 | `ADD_SERVER_ALREADY_RUNNING` | The orchestrator's 409: a named server already installing, or every slot of the pool busy |
-| 422 | `VALIDATION_ERROR` | Neither or both of `count` and `server_names`; `max_health` below HEALTHY without `server_names`; `allow_unhealthy`; a named server no tier takes; the InfraEnv not a DNS label; a named server not offered (each in `details.problems`); the orchestrator's 422 |
+| 422 | `VALIDATION_ERROR` | Neither or both of `count` and `server_names`; `max_health` not one of the four tiers; `allow_unhealthy`; a named server no tier takes; the InfraEnv not a DNS label; a named server not offered (each in `details.problems`); the orchestrator's 422 |
 | 501 | `FEATURE_DISABLED` | `DAY1_ADD_SERVERS` off, or no orchestrator |
 | 502 | `DEPENDENCY_UNAVAILABLE` | Nothing was started: the orchestrator was not reached, or refused |
 | 504 | `AMBIGUOUS_WRITE` | Sent, no answer: some may have started. Look at the runs before sending again |
@@ -429,7 +428,8 @@ a few sample phases on the fake fleet, and a fake herzi starts a pool draw
 now and then on one short pool (`dev/fleet-fixtures/inventory.yaml`). A
 named run of a server that needs a fix fails unless the start's
 `max_health` accepts its tier, and then records that tier, as the workflow
-does.
+does; a pool draw takes the best tier its `max_health` accepts, HEALTHY
+first.
 
 ## 7. Metrics
 

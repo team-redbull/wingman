@@ -1,10 +1,10 @@
 """Ready and Needs fix, the totals, and installing below HEALTHY (ADR-0057, 3.38.0 and 2026-12-05).
 
 A pool's offered free servers are ready (a pool draw could pick them) or
-need a fix (unhealthy or unreachable in server-scan). A named install takes
-one that needs a fix only with the workflow's ``max_health`` at its tier,
-which day1 refuses on a pool draw before anything is sent; no tier takes a
-BMC server-scan cannot reach, so day1 refuses that one by name.
+need a fix (unhealthy or unreachable in server-scan). The workflow's
+``max_health`` accepts a tier below HEALTHY, for a named install or a pool
+draw (best tier first); no tier takes a BMC server-scan cannot reach, so
+day1 refuses that one by name.
 """
 
 from __future__ import annotations
@@ -140,17 +140,47 @@ async def test_a_pools_servers_come_ready_first_then_needing_a_fix_with_why_then
 # ── max_health ───────────────────────────────────────────────────────────────
 
 
-async def test_a_pool_draw_below_healthy_is_422_and_the_workflow_is_never_called(
-    fleet: httpx.AsyncClient, auth: Auth, support: Any, workflow: FakeAddServerWorkflow
+async def test_a_pool_draw_takes_a_healthy_server_first_then_one_its_max_health_accepts(
+    fleet: httpx.AsyncClient,
+    auth: Auth,
+    support: Any,
+    workflow: FakeAddServerWorkflow,
+    moving: MovingClock,
 ) -> None:
-    response = await fleet.post(
-        f"{POOL}/add-servers",
-        json={"count": 1, "max_health": "MAJOR"},
-        headers=auth(support.ALICE),
-    )
-    assert (response.status_code, response.json()["code"]) == (422, "VALIDATION_ERROR")
-    assert "only with server_names" in response.text
-    assert workflow.starts == []
+    admin = auth(support.ALICE)
+    body = {"count": 2, "max_health": "CRITICAL"}
+    response = await fleet.post(f"{POOL}/add-servers", json=body, headers=admin)
+    assert response.status_code == 202
+    [sent] = workflow.starts
+    assert (sent.count, sent.max_health) == (2, MaxHealth.CRITICAL)
+    moving.now += timedelta(seconds=1.5)  # past the phase at which each run takes its server
+    runs = (await fleet.get("/api/day1/inventory/runs", headers=admin)).json()["runs"]
+    taken = {run["server_name"]: run["health_checks_waived"] for run in runs}
+    assert taken == {
+        FREE: [],
+        SICK: ["server-scan-health: overall CRITICAL, accepted by max_health CRITICAL"],
+    }
+
+
+async def test_a_pool_draw_at_healthy_never_takes_a_server_that_needs_a_fix(
+    fleet: httpx.AsyncClient,
+    auth: Auth,
+    support: Any,
+    workflow: FakeAddServerWorkflow,
+    moving: MovingClock,
+) -> None:
+    admin = auth(support.ALICE)
+    response = await fleet.post(f"{POOL}/add-servers", json={"count": 2}, headers=admin)
+    assert response.status_code == 202
+    assert workflow.starts[0].max_health is MaxHealth.HEALTHY
+    moving.now += timedelta(seconds=1.5)
+    runs = (await fleet.get("/api/day1/inventory/runs", headers=admin)).json()["runs"]
+    assert sorted((r["status"], r["server_name"]) for r in runs) == [
+        ("failed", None),
+        ("running", FREE),
+    ]
+    [failed] = [r for r in runs if r["status"] == "failed"]
+    assert "within HEALTHY" in failed["error"]
 
 
 async def test_the_retired_allow_unhealthy_is_422(

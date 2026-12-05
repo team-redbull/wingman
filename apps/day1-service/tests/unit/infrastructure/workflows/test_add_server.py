@@ -125,7 +125,7 @@ async def test_names_are_always_sent_as_a_list_and_no_namespace_when_unset() -> 
     assert result.runs == (StartedRun(named, "already_running", server_name=SERVER),)
 
 
-async def test_a_named_start_sends_max_health_only_below_healthy() -> None:
+async def test_a_start_sends_max_health_only_below_healthy() -> None:
     """ADR-0057's 2026-12-05 amendment: HEALTHY, the default, is never sent."""
     workflow, requests = make(answer(202, BATCH))
     await workflow.start(
@@ -133,7 +133,9 @@ async def test_a_named_start_sends_max_health_only_below_healthy() -> None:
     )
     await workflow.start(BY_NAME)
     await workflow.start(BY_COUNT)
-    major, named, counted = (json.loads(r.content) for r in requests)
+    await workflow.start(AddServerRequest(MCE, POOL, None, count=2, max_health=MaxHealth.WARNING))
+    major, named, counted, drawn = (json.loads(r.content) for r in requests)
+    assert drawn == {"infra_env": POOL, "mce_cluster": MCE, "count": 2, "max_health": "WARNING"}
     assert major == {
         "infra_env": POOL,
         "mce_cluster": MCE,

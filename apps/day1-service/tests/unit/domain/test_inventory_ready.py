@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from wingman_day1.domain.add_server import BELOW_HEALTHY_NEEDS_NAMES, AddServerRequest, MaxHealth
+from wingman_day1.domain.add_server import AddServerRequest, MaxHealth
 from wingman_day1.domain.infra_env_pools import InfraEnvObservation, Pool
 from wingman_day1.domain.inventory import (
     NO_TIER,
@@ -183,10 +183,8 @@ def test_a_tier_accepts_itself_and_every_better_one() -> None:
     assert not MaxHealth.HEALTHY.accepts(MaxHealth.WARNING)
 
 
-def test_a_request_asks_below_healthy_only_for_named_servers() -> None:
-    with pytest.raises(ValueError, match="only with server_names"):
-        AddServerRequest(MCE, R650, None, count=2, max_health=MaxHealth.WARNING)
+def test_a_request_asks_below_healthy_for_a_pool_draw_or_named_servers() -> None:
+    drawn = AddServerRequest(MCE, R650, None, count=2, max_health=MaxHealth.WARNING)
     named = AddServerRequest(MCE, R650, None, server_names=("x",), max_health=MaxHealth.CRITICAL)
-    assert named.max_health is MaxHealth.CRITICAL
+    assert (drawn.max_health, named.max_health) == (MaxHealth.WARNING, MaxHealth.CRITICAL)
     assert AddServerRequest(MCE, R650, None, count=2).max_health is MaxHealth.HEALTHY
-    assert "pool draw" in BELOW_HEALTHY_NEEDS_NAMES

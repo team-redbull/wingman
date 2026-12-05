@@ -1,9 +1,9 @@
 /**
- * Inventory Management's Ready, Needs fix and Total, and installing a server
- * that needs a fix (mocked; ADR-0057's 3.38.0 and 2026-12-05 amendments,
- * docs/notes/2026-11-13-inventory-management-api.md). A pool draw never
- * sends the workflow's `max_health`; a named server that needs a fix is sent
- * with it, at the worst tier confirmed, only after the confirmation step, and
+ * Inventory Management's Ready, Needs fix and Total, and installing below
+ * HEALTHY (mocked; ADR-0057's 3.38.0 and 2026-12-05 amendments,
+ * docs/notes/2026-11-13-inventory-management-api.md). The dialog's Max health
+ * sets the workflow's `max_health`, for a pool draw or the servers that may be
+ * checked; below HEALTHY it is sent only after the confirmation step, and
  * Back sends nothing. One no tier takes (its BMC unreachable) cannot be chosen.
  */
 
@@ -16,9 +16,20 @@ const pool = (page: Page, infraEnv: string) => card(page, SITE1_A).locator(`tr[d
 const dialog = (page: Page) => page.getByTestId("add-servers-dialog");
 const tooltip = (page: Page) => page.locator("[data-slot=tooltip-content][data-open]");
 
-async function chooseServers(page: Page, ...names: string[]) {
+/** The level Max health shows (its trigger's value, without the arrow). */
+const maxHealthValue = (page: Page) => dialog(page).getByTestId("max-health-trigger").locator("[data-slot=select-value]");
+
+async function setMaxHealth(page: Page, tier: string) {
+  await dialog(page).getByTestId("max-health-trigger").click();
+  await page.getByRole("option", { name: new RegExp(`^${tier}`) }).click();
+  await expect(maxHealthValue(page)).toHaveText(tier);
+}
+
+/** Opens the pool's dialog on Choose servers, sets Max health (unless `null`), then checks the servers. */
+async function chooseServers(page: Page, maxHealth: string | null, ...names: string[]) {
   await pool(page, R650).getByRole("button", { name: `Install servers into ${R650}` }).click();
   await dialog(page).getByRole("tab", { name: "Choose servers" }).click();
+  if (maxHealth !== null) await setMaxHealth(page, maxHealth);
   for (const name of names) await dialog(page).getByRole("checkbox", { name: `Install ${name}` }).click();
 }
 
@@ -60,22 +71,73 @@ test.describe("Ready, Needs fix and Total", () => {
   });
 });
 
-test.describe("Installing a server that needs a fix", () => {
-  test("a pool draw never sends max_health", async ({ page }) => {
+test.describe("Installing below HEALTHY with Max health", () => {
+  test("a pool draw at HEALTHY, the default, sends no max_health and asks nothing more", async ({ page }) => {
     const calls = await setUpInventory(page);
     await go(page, "/inventory");
     await pool(page, R650).getByRole("button", { name: `Install servers into ${R650}` }).click();
-    await expect(page.getByTestId("add-servers-ready")).toHaveText("1 ready in server-scan · 1 needs a fix: choose by name");
+    await expect(page.getByTestId("add-servers-ready")).toHaveText("1 ready in server-scan · 1 needs a fix");
+    await expect(maxHealthValue(page)).toHaveText("HEALTHY");
+    await expect(dialog(page).getByTestId("max-health-note")).toHaveText("Each run takes a HEALTHY server only.");
     await dialog(page).getByRole("spinbutton", { name: "How many servers" }).fill("2");
     await dialog(page).getByRole("button", { name: "Install 2", exact: true }).click();
     await expect(dialog(page)).toHaveCount(0);
     expect(calls.starts).toEqual([{ count: 2 }]);
   });
 
+  test("a pool draw below HEALTHY says what each run takes, asks first, and sends max_health with the count", async ({ page }) => {
+    const calls = await setUpInventory(page);
+    await go(page, "/inventory");
+    await pool(page, R650).getByRole("button", { name: `Install servers into ${R650}` }).click();
+    await setMaxHealth(page, "MAJOR");
+    await expect(dialog(page).getByTestId("max-health-note")).toContainText("Each run takes the best server it finds: HEALTHY, else WARNING, else MAJOR.");
+    await dialog(page).getByRole("spinbutton", { name: "How many servers" }).fill("2");
+    await dialog(page).getByRole("button", { name: "Install 2…" }).click();
+    const confirm = page.getByTestId("waiver-confirm");
+    await expect(dialog(page).getByRole("heading", { name: "Install below HEALTHY?" })).toBeVisible();
+    await expect(confirm).toContainText("each of the 2 runs takes the best server it finds, HEALTHY, else WARNING, else MAJOR");
+    await expect(confirm.getByTestId("waiver-server")).toHaveCount(0);
+    expect(calls.starts).toEqual([]);
+    await dialog(page).getByRole("button", { name: "Install, accepting MAJOR" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(calls.starts).toEqual([{ count: 2, max_health: "MAJOR" }]);
+  });
+
+  test("Choose servers lists a server that needs a fix only once Max health reaches its tier, and says what it hides", async ({ page }) => {
+    await setUpInventory(page);
+    await go(page, "/inventory");
+    await chooseServers(page, null);
+    const sick = dialog(page).locator(`[data-server="${SICK}"]`);
+    const hidden = dialog(page).getByTestId("candidates-hidden-by-health");
+    await expect(sick).toHaveCount(0);
+    await expect(dialog(page).getByTestId("max-health-note")).toHaveText("Only ready servers are listed: raise it to list those that need a fix.");
+    await expect(hidden).toHaveText("1 worse than HEALTHY is hidden: raise Max health to list it.");
+    await setMaxHealth(page, "MAJOR");
+    await expect(sick).toHaveCount(0);
+    await setMaxHealth(page, "CRITICAL");
+    await expect(dialog(page).getByRole("checkbox", { name: `Install ${SICK}` })).toBeEnabled();
+    await expect(sick.getByTestId("candidate-problems")).toHaveText("health CRITICAL");
+    await expect(hidden).toHaveCount(0);
+    await expect(dialog(page).getByRole("checkbox", { name: `Install ${LOCKED}` })).toBeDisabled();
+  });
+
+  test("lowering Max health unchecks the servers it no longer takes", async ({ page }) => {
+    await setUpInventory(page);
+    await go(page, "/inventory");
+    await chooseServers(page, "CRITICAL", FREE, SICK);
+    await expect(dialog(page).getByRole("button", { name: "Install 2…" })).toBeEnabled();
+    await setMaxHealth(page, "HEALTHY");
+    await expect(dialog(page).locator(`[data-server="${SICK}"]`)).toHaveCount(0);
+    await expect(dialog(page).getByRole("checkbox", { name: `Install ${FREE}` })).toBeChecked();
+    await expect(dialog(page).getByRole("button", { name: "Install 1", exact: true })).toBeEnabled();
+    await setMaxHealth(page, "CRITICAL");
+    await expect(dialog(page).getByRole("checkbox", { name: `Install ${SICK}` })).not.toBeChecked();
+  });
+
   test("a ready server is installed at once, at HEALTHY (nothing more sent)", async ({ page }) => {
     const calls = await setUpInventory(page);
     await go(page, "/inventory");
-    await chooseServers(page, FREE);
+    await chooseServers(page, null, FREE);
     await dialog(page).getByRole("button", { name: "Install 1", exact: true }).click();
     await expect(dialog(page)).toHaveCount(0);
     expect(calls.starts).toEqual([{ server_names: [FREE] }]);
@@ -84,7 +146,7 @@ test.describe("Installing a server that needs a fix", () => {
   test("naming one asks first, says the tier it accepts and what is still refused, and sends max_health once confirmed", async ({ page }) => {
     const calls = await setUpInventory(page);
     await go(page, "/inventory");
-    await chooseServers(page, SICK);
+    await chooseServers(page, "CRITICAL", SICK);
     await expect(dialog(page).getByRole("checkbox", { name: `Install ${LOCKED}` })).toBeDisabled();
     await expect(page.getByTestId("add-servers-needs-fix")).toContainText("1 needs a fix: you confirm its health tier is accepted next");
     await dialog(page).getByRole("button", { name: "Install 1…" }).click();
@@ -99,20 +161,23 @@ test.describe("Installing a server that needs a fix", () => {
     expect(calls.starts).toEqual([{ server_names: [SICK], max_health: "CRITICAL" }]);
   });
 
-  test("a server no tier takes (its BMC unreachable) is listed as needing a fix and cannot be chosen", async ({ page }) => {
+  test("a server no level installs (its BMC unreachable) needs a fix, \"fix first\", and Choose servers never lists it", async ({ page }) => {
     const gone = { ...CANDIDATES.candidates[1], health_problems: ["health CRITICAL", "BMC unreachable"], max_health: null };
     await setUpInventory(page, { candidates: { ...CANDIDATES, candidates: [CANDIDATES.candidates[0], gone, ...CANDIDATES.candidates.slice(2)] } });
     await go(page, "/inventory");
+    await pool(page, R650).getByRole("button", { name: `1 needs a fix for ${R650}` }).click();
+    await expect(page.locator(`[data-server="${SICK}"]`).getByTestId("candidate-problems")).toHaveText("health CRITICAL · BMC unreachable · fix first");
     await pool(page, R650).getByRole("button", { name: `Install servers into ${R650}` }).click();
     await dialog(page).getByRole("tab", { name: "Choose servers" }).click();
-    await expect(dialog(page).getByRole("checkbox", { name: `Install ${SICK}` })).toBeDisabled();
-    await expect(page.locator(`[data-server="${SICK}"]`).getByTestId("candidate-problems")).toHaveText("health CRITICAL · BMC unreachable · fix first");
+    await setMaxHealth(page, "CRITICAL");
+    await expect(dialog(page).locator(`[data-server="${SICK}"]`)).toHaveCount(0);
+    await expect(dialog(page).getByTestId("candidates-hidden-by-health")).toHaveText("1 needs its fix before any level installs it.");
   });
 
   test("with a ready server beside it, the confirmation says the waiver covers both", async ({ page }) => {
     const calls = await setUpInventory(page);
     await go(page, "/inventory");
-    await chooseServers(page, FREE, SICK);
+    await chooseServers(page, "CRITICAL", FREE, SICK);
     await dialog(page).getByRole("button", { name: "Install 2…" }).click();
     await expect(page.getByTestId("waiver-confirm")).toContainText("all 2 servers of this request, the 1 ready too");
     await expect(page.getByTestId("waiver-server")).toHaveCount(1);
@@ -124,7 +189,7 @@ test.describe("Installing a server that needs a fix", () => {
   test("Back returns to the choice and Cancel closes: nothing is sent", async ({ page }) => {
     const calls = await setUpInventory(page);
     await go(page, "/inventory");
-    await chooseServers(page, SICK);
+    await chooseServers(page, "CRITICAL", SICK);
     await dialog(page).getByRole("button", { name: "Install 1…" }).click();
     await dialog(page).getByRole("button", { name: "Back" }).click();
     await expect(page.getByTestId("waiver-confirm")).toHaveCount(0);
@@ -142,7 +207,7 @@ test.describe("Installing a server that needs a fix", () => {
         }),
     });
     await go(page, "/inventory");
-    await chooseServers(page, SICK);
+    await chooseServers(page, "CRITICAL", SICK);
     await dialog(page).getByRole("button", { name: "Install 1…" }).click();
     await dialog(page).getByRole("button", { name: "Install, accepting CRITICAL" }).click();
     await expect(page.getByTestId("add-servers-error")).toContainText("max_health: extra inputs are not permitted");

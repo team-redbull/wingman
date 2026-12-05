@@ -125,11 +125,6 @@ def install_tier(row: ServerRow) -> MaxHealth | None:
     return MaxHealth(row.health)
 
 
-def drawable(row: ServerRow) -> bool:
-    """Whether a pool draw could pick this ``AVAILABLE`` server (ready): server-scan's view only."""
-    return why_not(row) is None and not health_problems(row)
-
-
 @dataclass(frozen=True, slots=True)
 class HardwareCount:
     """Available servers of one vendor and model."""

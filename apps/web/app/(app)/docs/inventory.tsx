@@ -124,12 +124,16 @@ export function InventorySection() {
           Pick the MCE and its InfraEnv, or type another InfraEnv name: the workflow first checks the MCE has it.
         </Step>
         <Step n={3} title="Let the pool pick, or choose servers">
-          <strong>Let the pool pick</strong> takes a number (up to 20) and leaves the choice to the workflow.{" "}
+          <strong>Max health</strong> (HEALTHY by default) is the worst server-scan health the install accepts:
+          a pool pick takes the best server it finds down to it, and Choose servers lists only the servers within it
+          (a line under the list counts those it hides). <strong>Let the pool pick</strong> takes a number (up to 20) and leaves the choice to the workflow.{" "}
           <strong>Choose servers</strong> lists the free servers named for the pool, or every free server when the
           pool&apos;s labels are unknown or lacking, saying so (up to 20 at once). A locked,
-          in-maintenance or contested server is listed with why and cannot be chosen, nor one whose BMC
-          server-scan cannot reach or whose health is unknown (<strong>fix first</strong>). A long list has a
-          search (name, hardware or problem), Status and Hardware filters and <strong>Chosen only</strong>;{" "}
+          in-maintenance or contested server is listed with why and cannot be chosen; one whose BMC server-scan
+          cannot reach or whose health is unknown is not listed, as no level installs it (the pool&apos;s Needs fix
+          count shows it, <strong>fix first</strong>). A long list has a
+          search (name, hardware or problem), <strong>Status</strong> and <strong>Hardware</strong> dropdowns (tick
+          several values; none is all) and <strong>Chosen only</strong>;{" "}
           <strong>Pick the n shown</strong> chooses every server the filters show that can be chosen.
         </Step>
         <Step n={4} title="Install">
@@ -139,15 +143,16 @@ export function InventorySection() {
         </Step>
       </div>
       <div className="space-y-3">
-        <Callout type="warning" title="Installing a server that needs a fix">
-          Under <strong>Choose servers</strong>, an admin may also check a <strong>Needs fix</strong> server in
-          WARNING, MAJOR or CRITICAL health. <strong>Install</strong> then asks first, in{" "}
-          <strong>Install below HEALTHY?</strong>: it lists each such server with what server-scan shows wrong, and
-          says the request accepts health down to the worst of their tiers (the workflow&apos;s{" "}
-          <InlineCode>max_health</InlineCode>) for every server of it, while the workflow still refuses a network
-          that is not HEALTHY, a BMC it cannot reach, and its safety refusals. Only{" "}
-          <strong>Install, accepting</strong> the tier sends it; Back and Cancel send nothing. A pool draw is never
-          sent below HEALTHY.
+        <Callout type="warning" title="Installing below HEALTHY">
+          Set <strong>Max health</strong> to WARNING, MAJOR or CRITICAL (the workflow&apos;s{" "}
+          <InlineCode>max_health</InlineCode>). With <strong>Let the pool pick</strong>, each run takes the best
+          server it finds: HEALTHY first, then each worse tier down to the one chosen. With{" "}
+          <strong>Choose servers</strong>, the <strong>Needs fix</strong> servers within it are listed and can be
+          checked; lowering it hides and unchecks those it no longer takes. <strong>Install</strong> then asks first, in{" "}
+          <strong>Install below HEALTHY?</strong>: it lists each chosen server that needs a fix with what server-scan
+          shows wrong, says the level the request accepts, and that the workflow still refuses a network that is not
+          HEALTHY, a BMC it cannot reach, and its safety refusals. Only <strong>Install, accepting</strong> the level
+          sends it; Back and Cancel send nothing.
         </Callout>
         <Callout type="info" title="When Install servers is greyed out">
           Installing needs <InlineCode>DAY1_ADD_SERVERS</InlineCode> on (the chart&apos;s{" "}

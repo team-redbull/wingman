@@ -1,6 +1,5 @@
 "use client";
 
-import { FilterPills } from "@/components/clusters/list/filter-pills";
 import { SearchBox } from "@/components/common/search-box";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -9,31 +8,14 @@ import {
 import { MAX_SERVERS } from "@/lib/inventory/start";
 import { pickable } from "@/lib/inventory/waiver";
 import { cn } from "@/lib/utils";
-import type { Candidate } from "@/types/inventory";
-
-/** A facet's pills, `All` first; none when the list holds one value only. */
-function Facet({
-  label,
-  facets,
-  value,
-  onChange,
-  testId,
-}: {
-  label: string;
-  facets: CandidateFacets["groups"] | CandidateFacets["hardware"];
-  value: string;
-  onChange: (next: string) => void;
-  testId: string;
-}) {
-  if (facets.length < 2) return null;
-  const pills = [{ value: "", label: "All" }, ...facets.map(({ value: v, label: l, count }) => ({ value: v, label: l, count }))];
-  return <FilterPills label={label} pills={pills} value={value} onChange={onChange} testId={testId} />;
-}
+import type { Candidate, MaxHealth } from "@/types/inventory";
+import { FacetDropdown } from "./facet-dropdown";
 
 /**
- * The picker's filters, above the list: a search on the name, the hardware
- * and why a server is held back; the chosen servers only; the group and the
- * hardware when the pool holds more than one; and how many show.
+ * The picker's filters, one row above the list: a search on the name, the
+ * hardware and why a server is held back; the group and the hardware as
+ * dropdowns, several values each, when the pool holds more than one; the
+ * chosen servers only; and how many show.
  */
 export function CandidateFilterBar({
   facets,
@@ -61,6 +43,20 @@ export function CandidateFilterBar({
           className="sm:max-w-xs sm:flex-1"
           testId="candidate-search"
         />
+        <FacetDropdown
+          label="Status"
+          facets={facets.groups}
+          value={filter.groups}
+          onChange={(groups) => onChange({ ...filter, groups })}
+          testId="candidate-group-filter"
+        />
+        <FacetDropdown
+          label="Hardware"
+          facets={facets.hardware}
+          value={filter.hardware}
+          onChange={(hardware) => onChange({ ...filter, hardware })}
+          testId="candidate-hardware"
+        />
         <button
           type="button"
           aria-pressed={filter.chosenOnly}
@@ -79,24 +75,6 @@ export function CandidateFilterBar({
           {filtering ? `${shown} of ${total} servers` : `${total} server${total === 1 ? "" : "s"}`}
         </p>
       </div>
-      {(facets.groups.length > 1 || facets.hardware.length > 1) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Facet
-            label="Status"
-            facets={facets.groups}
-            value={filter.group}
-            onChange={(group) => onChange({ ...filter, group: group as CandidateFilter["group"] })}
-            testId="candidate-group-filter"
-          />
-          <Facet
-            label="Hardware"
-            facets={facets.hardware}
-            value={filter.hardware}
-            onChange={(hardware) => onChange({ ...filter, hardware })}
-            testId="candidate-hardware"
-          />
-        </div>
-      )}
     </div>
   );
 }
@@ -105,20 +83,22 @@ const ACTION = buttonVariants({ variant: "outline", size: "sm" });
 
 /**
  * Under the list: the chosen servers the filters hide, picking every server
- * shown that can be picked (up to the most one install takes), and unpicking
- * them all.
+ * shown that can be picked at the Max health chosen (up to the most one
+ * install takes), and unpicking them all.
  */
 export function PickShown({
   chosen,
   shown,
+  maxHealth,
   onSelected,
 }: {
   chosen: string[];
   shown: readonly Candidate[];
+  maxHealth: MaxHealth;
   onSelected: (names: string[]) => void;
 }) {
-  const adds = addableCount(chosen, shown, MAX_SERVERS);
-  const pickableCount = shown.filter((c) => pickable(c) && !chosen.includes(c.name)).length;
+  const adds = addableCount(chosen, shown, MAX_SERVERS, maxHealth);
+  const pickableCount = shown.filter((c) => pickable(c, maxHealth) && !chosen.includes(c.name)).length;
   const hidden = hiddenChosen(chosen, shown);
   const pickLabel = adds === 0 ? "Pick the shown" : adds < pickableCount ? `Pick the first ${adds} shown` : `Pick the ${adds} shown`;
   return (
@@ -128,7 +108,7 @@ export function PickShown({
           {hidden} chosen {hidden === 1 ? "server is" : "servers are"} hidden by the filters
         </p>
       )}
-      <button type="button" className={ACTION} disabled={adds === 0} onClick={() => onSelected(withShown(chosen, shown, MAX_SERVERS))}>
+      <button type="button" className={ACTION} disabled={adds === 0} onClick={() => onSelected(withShown(chosen, shown, MAX_SERVERS, maxHealth))}>
         {pickLabel}
       </button>
       <button type="button" className={ACTION} disabled={chosen.length === 0} onClick={() => onSelected([])}>

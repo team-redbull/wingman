@@ -26,9 +26,9 @@ contested): the workflow does not match a named server to the pool. Whether
 the InfraEnv exists on the MCE is the workflow's first check
 (``validating-infraenv``), as on the orchestrator's own form. A start is
 never retried (ADR-0006) and is logged with who asked. ``max_health``
-below HEALTHY (the worst server-scan tier the run accepts, ADR-0057's
-2026-12-05 amendment) is refused without server names, before anything is
-sent, and a start that carries it is logged, at warning, with that tier.
+below HEALTHY (the worst server-scan tier a run accepts, chosen in the
+dialog; ADR-0057's 2026-12-05 amendments), for a pool draw or named
+servers, is logged at warning with that tier.
 """
 
 from __future__ import annotations
@@ -44,7 +44,6 @@ from wingman_day1.application.clusters import ClusterFile, ClusterService
 from wingman_day1.application.named_infra_envs import named_by_files
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.domain.add_server import (
-    BELOW_HEALTHY_NEEDS_NAMES,
     AddServerRequest,
     AddServerRun,
     AddServerStart,
@@ -276,8 +275,8 @@ class InventoryService:
     ) -> AddServerStart:
         """Start ``add-server-to-mce`` for ``count`` servers, or these. Never retried (ADR-0006).
 
-        ``max_health`` below HEALTHY accepts that server-scan tier for the named
-        servers, never a network, BMC or safety refusal; a pool draw may not carry it.
+        ``max_health`` below HEALTHY accepts that server-scan tier (a pool draw
+        takes the best it finds), never a network, BMC or safety refusal.
         """
         availability = self.add_availability
         if not availability.available or self._workflows is None:
@@ -285,8 +284,6 @@ class InventoryService:
         if (count is None) == (not server_names):
             raise InvalidInputError("give either count or server_names", ["count or server_names"])
         below_healthy = max_health is not MaxHealth.HEALTHY
-        if below_healthy and not server_names:
-            raise InvalidInputError(BELOW_HEALTHY_NEEDS_NAMES, ["max_health: needs server_names"])
         await self._require_pool(mce, infra_env)
         names = await self._offered(server_names) if server_names else ()
         request = AddServerRequest(
