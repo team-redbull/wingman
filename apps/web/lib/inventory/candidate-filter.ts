@@ -8,7 +8,7 @@
 
 import type { Candidate } from "@/types/inventory";
 import { hardwareLabel } from "./pools";
-import { CANDIDATE_GROUPS, candidateGroup, type CandidateGroup } from "./waiver";
+import { CANDIDATE_GROUPS, candidateGroup, pickable, type CandidateGroup } from "./waiver";
 
 export interface CandidateFilter {
   /** Words that must each appear in the name, the hardware, or why a server needs a fix or is not offered. */
@@ -80,7 +80,7 @@ export function filterCandidates(
 /** The shown servers that can be picked and are not yet, at most as many as `max` leaves room for. */
 function addableNames(chosen: readonly string[], shown: readonly Candidate[], max: number): string[] {
   const room = Math.max(0, max - chosen.length);
-  return shown.filter((c) => c.offered && !chosen.includes(c.name)).map((c) => c.name).slice(0, room);
+  return shown.filter((c) => pickable(c) && !chosen.includes(c.name)).map((c) => c.name).slice(0, room);
 }
 
 /** How many servers picking the shown ones adds. */

@@ -19,8 +19,9 @@ list: the workflow's first phase (`validating-infraenv`) does, as on the
 orchestrator's own "Install servers" form, so nothing here needs live
 status (ADR-0057's amendment). Since 3.38.0 a pool's free servers are
 split into **Ready** and **Needs fix**, with a **Total**, and a named
-install may waive the workflow's health checks (`allow_unhealthy`, §5)
-after the dialog's confirmation (ADR-0057's 3.38.0 amendment).
+install may accept a server's health tier below HEALTHY (`max_health`, §5;
+until 3.78.1 the retired `allow_unhealthy`) after the dialog's confirmation
+(ADR-0057's 3.38.0 and 2026-12-05 amendments).
 
 ## 0. Where the numbers come from
 
@@ -35,7 +36,7 @@ after the dialog's confirmation (ADR-0057's 3.38.0 amendment).
 | A server's InfraEnv | the pools above | the one pool whose `server_prefix` starts the server's name; when none or several do (one flavor and size in several zones), the InfraEnv of a live lock on this MCE; else none (`infra_env: null`, the page's "No single InfraEnv") |
 | Hardware | the rows | `vendor` and `model` |
 | **Ready** (since 3.38.0; was `drawable`, the page's Free) | the rows | `AVAILABLE` servers the pool's `server_prefix` names (`null` when it has none), unlocked, out of maintenance, not contested, `HEALTHY` and reachable: what a pool draw could pick today, by the rule the workflow asks server-scan with (`/servers/available?health=HEALTHY`). server-scan's view; the workflow decides (it also checks the network category, two link-up NICs and a live recheck, which the rows do not carry) |
-| **Needs fix** | the rows | the same, offered (unlocked, out of maintenance, not contested), but server-scan's health is not `HEALTHY` or the BMC is unreachable: a pool draw never picks it; a named install takes it only with `allow_unhealthy` (§5) |
+| **Needs fix** | the rows | the same, offered (unlocked, out of maintenance, not contested), but server-scan's health is not `HEALTHY` or the BMC is unreachable: a pool draw never picks it; a named install takes one in `WARNING`, `MAJOR` or `CRITICAL` health only with `max_health` at its tier (§5), and none whose BMC is unreachable or whose health is no tier |
 | **Total** | the counts above | available + ready + needs fix: what the pool reaches once every free server is fixed and installed. On the MCE, each free server named for any of its pools is counted once. Locked, in-maintenance and contested servers are not counted |
 
 An MCE that no row names is **unknown** (`known: false`), never zero.
@@ -244,8 +245,13 @@ server's full record belongs to the future Server Scan area.
 - `ready` (since 3.38.0): offered, `HEALTHY` and reachable, what a pool draw
   could pick. Offered and not ready: it **needs a fix**, and
   `health_problems` says why from the row (`health <tier>`,
-  `BMC unreachable`); a named install takes it only with `allow_unhealthy`
-  (§5), and fails in the workflow without it.
+  `BMC unreachable`); a named install takes it only with `max_health` at
+  its tier (§5), and fails in the workflow without it.
+- `max_health` (since 3.78.2): the tier a named install of it asks, its own
+  (`HEALTHY` for a ready one); `null` when not offered, or when no tier takes
+  it: server-scan cannot reach its BMC, or its health is no tier
+  (`UNKNOWN`). Day1 refuses such a server by name (`422`, "no max_health
+  accepts it"), and the page cannot pick it.
 - The ready ones first, then those that need a fix, then the ones not
   offered; by name in each.
 
@@ -289,14 +295,18 @@ Read 2026-11-13 from team-redbull's public repositories.
   (`ServerReservedError`). The workflow does not check a named server's
   name against the InfraEnv, and neither does day1 (since 3.54.0): the
   picker lists the servers the pool's labels name, when it knows them.
-- **Health** (read 2026-11-16, team-redbull/workflows `health_waiver.py`):
-  a named server `/servers/available` refuses is read once more and its
-  reasons sorted. Safety (unknown to server-scan, claimed, contested, in
-  maintenance, another run's lock) fails the run whatever was asked. Health
-  (its tier not `HEALTHY`, its network category not `HEALTHY`, the BMC
-  unreachable, the live recheck, a bond member whose link is not up) fails
-  it too, unless the start asked for `allow_unhealthy`: then each is waived
-  and recorded in the run's `allowed_unhealthy`.
+- **Health** (read 2026-12-05, team-redbull/workflows `health_waiver.py`
+  at `2cd8e3c`): a named server `/servers/available` refuses is read once
+  more and its reasons sorted. Safety (unknown to server-scan, claimed,
+  contested, in maintenance, another run's lock) fails the run whatever was
+  asked. Health fails it too: its tier when the request's `max_health` does
+  not accept it, its network category not `HEALTHY`, the BMC unreachable;
+  the last two at every tier. A tier below HEALTHY that `max_health`
+  accepts is recorded in the run's `allowed_unhealthy`
+  (`server-scan-health: overall MAJOR, accepted by max_health MAJOR`).
+  `max_health` replaced `allow_unhealthy` (which waived all of these) in
+  workflows release-2026-11-29-ca08150 (orchestrator v0.1.110); a newer
+  orchestrator answers `allow_unhealthy` 422.
 
 ## 4. `GET /api/day1/inventory/runs`: the add-server runs
 
@@ -337,9 +347,12 @@ Read 2026-11-13 from team-redbull's public repositories.
   pool draw's author cannot be told. Never guessed.
 - `phase` is the workflow's own word, passed through; Wingman keeps no list.
 - **`health_checks_waived`** (since 3.38.0): the run's `allowed_unhealthy`
-  (its progress's, else its result's), each `check: observed`
-  (`server-scan-health: overall CRITICAL (raid=CRITICAL)`); empty for a run
-  that waived nothing, and for an older entry of a reused id.
+  (its progress's, else its result's), each `check: observed`: the tier
+  below HEALTHY its `max_health` accepted
+  (`server-scan-health: overall MAJOR, accepted by max_health MAJOR`), or
+  what a run started with the retired `allow_unhealthy` waived; empty for
+  every other run, and for an older entry of a reused id. The page marks
+  such a run "below HEALTHY".
 - **`server_id`** is gone since the Server Scan area was removed (ADR-0066):
   it was server-scan's id for `server_name`, only for the link to the
   server's page in that area. A run names its server as the workflow does.
@@ -353,11 +366,14 @@ Read 2026-11-13 from team-redbull's public repositories.
 
 Body: `{"count": N}` (1-20, let the pool pick) or `{"server_names": [..]}`
 (1-20 distinct names from §2's offered candidates); exactly one. With
-`server_names`, `"allow_unhealthy": true` (since 3.38.0) waives the
-workflow's health checks for every named server, never its safety
-refusals; the page sends it only after the person confirms the servers
-that need a fix. On a pool draw it is refused (`422`) before the workflow
-is called, as the orchestrator refuses it.
+`server_names`, `"max_health"` (since 3.78.2: `WARNING`, `MAJOR` or
+`CRITICAL`; `HEALTHY` is the default) is the worst server-scan tier any
+named server may have; never a network, BMC or safety refusal. The page
+sends the worst tier among the servers that need a fix, only after the
+person confirms them. On a pool draw a tier below HEALTHY is refused
+(`422`) before the workflow is called: Wingman accepts the health of
+servers a person saw, although the workflow would take it there too. The
+retired `allow_unhealthy` (3.38.0 to 3.78.1) is a `422` (an unknown field).
 
 Day1 checks that the MCE is a day1 MCE, the InfraEnv is a DNS label and
 every named server is offered (§2); it does not read the MCE (since 3.19.0:
@@ -366,10 +382,11 @@ FAILED run naming it otherwise, as on the orchestrator's own form). Then it
 starts
 `POST <orchestrator>/workflows/server-lifecycle/add-server-to-mce` with
 `{infra_env, mce_cluster: <mce>, namespace?: MCE_INFRAENV_NAMESPACE,
-count | server_names, allow_unhealthy?}` (`allow_unhealthy` only when
-true), logs `servers_add_started` (who, MCE, InfraEnv, count or names,
-`allow_unhealthy=true` when asked, at warning and "with health checks
-waived", workflow ids), and answers:
+count | server_names, max_health?}` (`max_health` only below HEALTHY, so
+an orchestrator older than v0.1.110 still takes every other start), logs
+`servers_add_started` (who, MCE, InfraEnv, count or names, `max_health=<tier>`
+when below HEALTHY, then at warning and "accepting health down to <tier>",
+workflow ids), and answers:
 
 ```json
 {
@@ -390,7 +407,7 @@ start is never retried (ADR-0006).
 | 403 | `FORBIDDEN` | Not an admin |
 | 404 | `NOT_FOUND` | No such MCE in the day1 repo |
 | 409 | `ADD_SERVER_ALREADY_RUNNING` | The orchestrator's 409: a named server already installing, or every slot of the pool busy |
-| 422 | `VALIDATION_ERROR` | Neither or both of `count` and `server_names`; `allow_unhealthy` without `server_names`; the InfraEnv not a DNS label; a named server not offered (each in `details.problems`); the orchestrator's 422 |
+| 422 | `VALIDATION_ERROR` | Neither or both of `count` and `server_names`; `max_health` below HEALTHY without `server_names`; `allow_unhealthy`; a named server no tier takes; the InfraEnv not a DNS label; a named server not offered (each in `details.problems`); the orchestrator's 422 |
 | 501 | `FEATURE_DISABLED` | `DAY1_ADD_SERVERS` off, or no orchestrator |
 | 502 | `DEPENDENCY_UNAVAILABLE` | Nothing was started: the orchestrator was not reached, or refused |
 | 504 | `AMBIGUOUS_WRITE` | Sent, no answer: some may have started. Look at the runs before sending again |
@@ -410,8 +427,9 @@ InfraEnvs (ADR-0040).
 `DAY1_FAKE_FLEET=true` (development) fakes the add-server runs too: they walk
 a few sample phases on the fake fleet, and a fake herzi starts a pool draw
 now and then on one short pool (`dev/fleet-fixtures/inventory.yaml`). A
-named run of a server that needs a fix fails unless the start asked for
-`allow_unhealthy`, and then records the waived checks, as the workflow does.
+named run of a server that needs a fix fails unless the start's
+`max_health` accepts its tier, and then records that tier, as the workflow
+does.
 
 ## 7. Metrics
 

@@ -7,6 +7,7 @@ import {
   addableCount, hiddenChosen, withShown, type CandidateFacets, type CandidateFilter,
 } from "@/lib/inventory/candidate-filter";
 import { MAX_SERVERS } from "@/lib/inventory/start";
+import { pickable } from "@/lib/inventory/waiver";
 import { cn } from "@/lib/utils";
 import type { Candidate } from "@/types/inventory";
 
@@ -117,9 +118,9 @@ export function PickShown({
   onSelected: (names: string[]) => void;
 }) {
   const adds = addableCount(chosen, shown, MAX_SERVERS);
-  const pickable = shown.filter((c) => c.offered && !chosen.includes(c.name)).length;
+  const pickableCount = shown.filter((c) => pickable(c) && !chosen.includes(c.name)).length;
   const hidden = hiddenChosen(chosen, shown);
-  const pickLabel = adds === 0 ? "Pick the shown" : adds < pickable ? `Pick the first ${adds} shown` : `Pick the ${adds} shown`;
+  const pickLabel = adds === 0 ? "Pick the shown" : adds < pickableCount ? `Pick the first ${adds} shown` : `Pick the ${adds} shown`;
   return (
     <div className="flex flex-wrap items-center justify-end gap-2" data-testid="candidate-actions">
       {hidden > 0 && (

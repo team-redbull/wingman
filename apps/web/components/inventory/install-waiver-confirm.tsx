@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
-import { STILL_REFUSED, WAIVED } from "@/lib/inventory/waiver";
-import type { Candidate } from "@/types/inventory";
+import { STILL_REFUSED } from "@/lib/inventory/waiver";
+import type { Candidate, MaxHealth } from "@/types/inventory";
 
 function Line({ icon: Icon, tone, children }: { icon: typeof ShieldAlert; tone: string; children: ReactNode }) {
   return (
@@ -16,11 +16,12 @@ function Line({ icon: Icon, tone, children }: { icon: typeof ShieldAlert; tone: 
 
 /**
  * The step before a named install of servers that need a fix (ADR-0057's
- * 3.38.0 amendment): each such server with what server-scan shows wrong,
- * what the workflow then waives (for every server of the request) and what
- * it still refuses. Nothing is sent from here but by the dialog's confirm.
+ * 3.38.0 and 2026-12-05 amendments): each such server with what server-scan
+ * shows wrong, the tier the request then accepts (`max_health`, the worst of
+ * theirs, for every server of the request) and what the workflow still
+ * refuses. Nothing is sent from here but by the dialog's confirm.
  */
-export function InstallWaiverConfirm({ servers, total }: { servers: Candidate[]; total: number }) {
+export function InstallWaiverConfirm({ servers, total, tier }: { servers: Candidate[]; total: number; tier: MaxHealth }) {
   const others = total - servers.length;
   return (
     <div className="grid gap-3" data-testid="waiver-confirm">
@@ -34,15 +35,15 @@ export function InstallWaiverConfirm({ servers, total }: { servers: Candidate[];
       </ul>
       <ul className="space-y-2" aria-label="What it means">
         <Line icon={ShieldAlert} tone="text-status-warning-fg">
-          The workflow waives its health checks for{" "}
-          {others > 0 ? `all ${total} servers of this request, the ${others} ready too` : total === 1 ? "this server" : `these ${total} servers`}:{" "}
-          {WAIVED}.
+          The request accepts server-scan health down to <strong>{tier}</strong> (max_health) for{" "}
+          {others > 0 ? `all ${total} servers of this request, the ${others} ready too` : total === 1 ? "this server" : `these ${total} servers`}:
+          the workflow installs each one whose tier is {tier} or better.
         </Line>
         <Line icon={ShieldCheck} tone="text-muted-foreground">
-          Its safety checks still apply: it refuses {STILL_REFUSED}.
+          At any tier it still refuses {STILL_REFUSED}.
         </Line>
         <Line icon={TriangleAlert} tone="text-muted-foreground">
-          The server may join a NodePool with one NIC up or a storage fault. The run lists what it waived.
+          The server may join a NodePool with a storage or power fault. The run lists the tier it accepted.
         </Line>
       </ul>
     </div>

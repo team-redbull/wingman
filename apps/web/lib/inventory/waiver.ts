@@ -1,13 +1,15 @@
 /**
  * A pool's free servers, ready or needing a fix, and installing one that
- * needs a fix (ADR-0057's 3.38.0 amendment). The platform's add-server-to-mce
- * waives its health checks for named servers when asked (`allow_unhealthy`),
- * never its safety refusals and never on a pool draw. The dialog sends it
- * only once the person confirms; these are its pure parts. The numbers and
- * each server's group are day1's: nothing is recounted here.
+ * needs a fix (ADR-0057's 3.38.0 and 2026-12-05 amendments). The platform's
+ * add-server-to-mce takes a server below HEALTHY when the request's
+ * `max_health` accepts its tier; no tier passes a network that is not
+ * HEALTHY, a BMC server-scan cannot reach, or a safety refusal. The dialog
+ * sends it only for named servers, once the person confirms, at the worst
+ * tier among them; these are its pure parts. The numbers, each server's
+ * group and the tier it asks are day1's: nothing is recounted here.
  */
 
-import type { AddServersRequest, Candidate, PoolCount } from "@/types/inventory";
+import { HEALTH_TIERS, type AddServersRequest, type Candidate, type MaxHealth, type PoolCount } from "@/types/inventory";
 
 export type CandidateGroup = "ready" | "needs-fix" | "not-offered";
 
@@ -28,7 +30,7 @@ export const CANDIDATE_GROUPS: readonly GroupInfo[] = [
   {
     group: "needs-fix",
     label: "Needs fix",
-    hint: "server-scan does not call these healthy, or cannot reach their BMC: a pool draw never picks them. An admin may install one by name, with the workflow's health checks waived, after confirming.",
+    hint: "server-scan does not call these healthy, or cannot reach their BMC: a pool draw never picks them. An admin may install one in WARNING, MAJOR or CRITICAL health by name, accepting its tier, after confirming. One whose BMC is unreachable or whose health is unknown waits for its fix: no tier takes it.",
   },
   {
     group: "not-offered",
@@ -59,18 +61,25 @@ export function needsFixChosen(names: readonly string[], candidates: readonly Ca
   });
 }
 
-/** The body with the health waiver. Only a named install carries it: a pool draw is sent as it is. */
-export function withWaiver(body: AddServersRequest): AddServersRequest {
-  return "server_names" in body ? { server_names: body.server_names, allow_unhealthy: true } : body;
+/** Whether a named install may pick it: offered, and a tier takes it (day1's `max_health`). */
+export function pickable(candidate: Candidate): boolean {
+  return candidate.offered && candidate.max_health !== null;
 }
 
-/** The health checks the workflow waives for every server of the request, in its terms. */
-export const WAIVED =
-  "server-scan's health, its network (two link-up NICs), the BMC's reachability, server-scan's live recheck, and a bond member whose link is down";
+/** The `max_health` a named install of these servers asks: the worst of their tiers, `HEALTHY` for none. */
+export function worstTier(servers: readonly Candidate[]): MaxHealth {
+  const rank = Math.max(0, ...servers.map((s) => (s.max_health === null ? 0 : HEALTH_TIERS.indexOf(s.max_health))));
+  return HEALTH_TIERS[rank];
+}
 
-/** What the waiver never passes. */
+/** The body with `max_health`. Only a named install carries it, and only below HEALTHY: anything else is sent as it is. */
+export function withMaxHealth(body: AddServersRequest, tier: MaxHealth): AddServersRequest {
+  return "server_names" in body && tier !== "HEALTHY" ? { server_names: body.server_names, max_health: tier } : body;
+}
+
+/** What `max_health` never passes, at any tier: the workflow's own checks and its safety refusals. */
 export const STILL_REFUSED =
-  "a server a cluster claims, contested, in maintenance or locked by another run, and an InfraEnv the MCE lacks";
+  "a network that is not HEALTHY (fewer than two link-up NICs), a BMC server-scan cannot reach, a server server-scan's live recheck rejects, a server a cluster claims, contested, in maintenance or locked by another run, and an InfraEnv the MCE lacks";
 
 /** `2 available + 1 ready + 1 needs a fix`: the sum behind a total. */
 export function totalSum({ available, ready, needs_fix }: Pick<PoolCount, "available" | "ready" | "needs_fix">): string {

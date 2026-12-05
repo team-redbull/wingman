@@ -13,10 +13,15 @@ orchestrator adds ``ocp4-`` to the MCE. herzi only ever sends a count, and
 the orchestrator records no ``requested_by``: a named run is a person's, a
 pool draw is herzi's or a person's, and nothing tells which.
 
-``allow_unhealthy`` is the workflow's hidden waiver (ADR-0057's 3.38.0
-amendment): install the named servers although they fail a health check,
-never past a safety refusal. Only with server names: the orchestrator
-refuses it on a pool draw (422), and so does day1, before anything is sent.
+``max_health`` is the worst server-scan health tier a run accepts
+(ADR-0057's 2026-12-05 amendment; workflows release-2026-11-29-ca08150
+replaced the hidden ``allow_unhealthy`` with it, and answers that one 422):
+``HEALTHY`` (the default, never sent), ``WARNING``, ``MAJOR`` or ``CRITICAL``,
+each accepting every better tier too. No tier passes a network that is not
+HEALTHY, a BMC server-scan cannot reach, or a safety refusal. The workflow
+takes it on a pool draw too; Wingman sends it only with server names, the
+servers a person saw and confirmed, and refuses it otherwise before anything
+is sent.
 """
 
 from __future__ import annotations
@@ -32,9 +37,26 @@ MCE_PREFIX: Final = "ocp4-"
 MAX_SERVERS: Final = 20
 """The most servers one request may ask for, by count or by name (the orchestrator's limit)."""
 MAX_SLOT: Final = 100
-WAIVER_NEEDS_NAMES: Final = (
-    "allow_unhealthy waives health checks only for servers named in server_names: "
-    "a pool draw would take whichever unhealthy server came first"
+
+
+class MaxHealth(StrEnum):
+    """The worst server-scan health tier a run accepts, the workflow's ``max_health``."""
+
+    HEALTHY = "HEALTHY"
+    WARNING = "WARNING"
+    MAJOR = "MAJOR"
+    CRITICAL = "CRITICAL"
+
+    def accepts(self, tier: MaxHealth) -> bool:
+        """Whether this ``max_health`` takes a server of ``tier``: its own and every better one."""
+        return HEALTH_TIERS.index(tier) <= HEALTH_TIERS.index(self)
+
+
+HEALTH_TIERS: Final = tuple(MaxHealth)
+"""server-scan's tiers, best first: a ``max_health`` accepts its own and every one before it."""
+BELOW_HEALTHY_NEEDS_NAMES: Final = (
+    "max_health below HEALTHY goes only with server_names: Wingman accepts the health "
+    "of servers a person saw, never a pool draw's"
 )
 
 
@@ -91,13 +113,13 @@ class AddServerRequest:
     """The InfraEnv's namespace; ``None``: the orchestrator's default (``inventory``)."""
     count: int | None = None
     server_names: tuple[str, ...] = ()
-    allow_unhealthy: bool = False
-    """Waive the workflow's health checks for ``server_names`` (never on a pool draw)."""
+    max_health: MaxHealth = MaxHealth.HEALTHY
+    """The worst tier ``server_names`` may have; below HEALTHY never on a pool draw."""
 
     def __post_init__(self) -> None:
-        """A waiver names its servers: the workflow refuses it on a pool draw."""
-        if self.allow_unhealthy and not self.server_names:
-            raise ValueError(WAIVER_NEEDS_NAMES)
+        """A tier below HEALTHY names its servers."""
+        if self.max_health is not MaxHealth.HEALTHY and not self.server_names:
+            raise ValueError(BELOW_HEALTHY_NEEDS_NAMES)
 
     @property
     def size(self) -> int:
@@ -155,4 +177,5 @@ class AddServerRun:
     """The server the run took, once chosen."""
     error: str | None = None
     waived: tuple[str, ...] = ()
-    """The health checks the run waived (``allow_unhealthy``), each ``check: observed``."""
+    """The workflow's ``allowed_unhealthy``, each ``check: observed``: a tier below HEALTHY its
+    ``max_health`` accepted, or what a run started with the retired ``allow_unhealthy`` waived."""

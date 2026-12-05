@@ -19,8 +19,8 @@
 # - ocp-c200-mtl-site1-: three servers of a node type no MCE has an InfraEnv of
 #   yet: the flavor editor's picker lists c200-mtl from server-scan alone.
 # - ocp-r650-mtl-site1-: one a named install may pick (ready), one locked by
-#   another add-server run, one in maintenance (a donor), one CRITICAL and
-#   unreachable (needs a fix: installed only with the health checks waived).
+#   another add-server run, one in maintenance (a donor), one CRITICAL with a
+#   reachable BMC (needs a fix: installed by name only with max_health CRITICAL).
 # - ocp-g12-mtl-site1-: one in WARNING health (needs a fix).
 #
 # `phases` are a sample of the real workflow's steps, each `phase_seconds`
@@ -390,7 +390,7 @@ items:
     profile_template_name: R650-Standard
     last_seen_at: "2026-11-13T08:00:03Z"
     stale: false
-    reachable: false
+    reachable: true
     serial: DLFAKE0815
     bmc_host: 192.0.2.95
     macs: ["02:00:00:00:08:19", "02:00:00:00:08:1a"]

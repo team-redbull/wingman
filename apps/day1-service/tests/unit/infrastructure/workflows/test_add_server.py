@@ -19,7 +19,7 @@ from prometheus_client import CollectorRegistry
 
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_core.observability.metrics import WingmanMetrics
-from wingman_day1.domain.add_server import AddServerRequest, AddServerStart, StartedRun
+from wingman_day1.domain.add_server import AddServerRequest, AddServerStart, MaxHealth, StartedRun
 from wingman_day1.domain.errors import (
     AddServerAlreadyRunningError,
     AddServerRefusedError,
@@ -125,23 +125,25 @@ async def test_names_are_always_sent_as_a_list_and_no_namespace_when_unset() -> 
     assert result.runs == (StartedRun(named, "already_running", server_name=SERVER),)
 
 
-async def test_a_named_start_sends_allow_unhealthy_only_when_asked() -> None:
-    """ADR-0057's 3.38.0 amendment: the workflow's hidden waiver, never sent while false."""
+async def test_a_named_start_sends_max_health_only_below_healthy() -> None:
+    """ADR-0057's 2026-12-05 amendment: HEALTHY, the default, is never sent."""
     workflow, requests = make(answer(202, BATCH))
     await workflow.start(
-        AddServerRequest(MCE, POOL, None, server_names=(SERVER,), allow_unhealthy=True)
+        AddServerRequest(MCE, POOL, None, server_names=(SERVER,), max_health=MaxHealth.MAJOR)
     )
     await workflow.start(BY_NAME)
     await workflow.start(BY_COUNT)
-    waived, named, counted = (json.loads(r.content) for r in requests)
-    assert waived == {
+    major, named, counted = (json.loads(r.content) for r in requests)
+    assert major == {
         "infra_env": POOL,
         "mce_cluster": MCE,
         "server_names": [SERVER],
-        "allow_unhealthy": True,
+        "max_health": "MAJOR",
     }
-    assert "allow_unhealthy" not in named
-    assert "allow_unhealthy" not in counted
+    for body in (major, named, counted):
+        assert "allow_unhealthy" not in body
+    assert "max_health" not in named
+    assert "max_health" not in counted
 
 
 async def test_a_runs_waived_health_checks_are_read_from_its_progress_else_its_result() -> None:
@@ -291,10 +293,12 @@ def test_the_orchestrators_openapi_takes_the_body_day1_sends() -> None:
     operation = document["paths"][START_PATH]["post"]
     schema = document["components"]["schemas"]["AddServerToMceRequest"]
     assert schema["additionalProperties"] is False
-    assert {"infra_env", "mce_cluster", "namespace", "count", "server_names"} <= set(
+    # namespace is taken but out of Swagger (workflows' README, the operator 2026-11-09)
+    assert {"infra_env", "mce_cluster", "count", "server_names", "max_health"} <= set(
         schema["properties"]
     )
-    assert "allow_unhealthy" not in schema["properties"], "hidden on purpose (workflows §4)"
+    assert schema["properties"]["max_health"]["enum"] == [tier.value for tier in MaxHealth]
+    assert "allow_unhealthy" not in schema["properties"], "replaced by max_health 2026-11-26"
     assert "202" in operation["responses"]
     batch = document["components"]["schemas"]["AddServerToMceBatchResponse"]
     assert set(batch["required"]) == {"started", "already_running", "failed", "results"}

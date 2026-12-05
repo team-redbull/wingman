@@ -79,23 +79,23 @@ export const OVERVIEW: InventoryOverview = {
 
 const candidate = (name: string, overrides: Partial<Candidate> = {}): Candidate => ({
   id: `srv_${name.slice(-4)}`, name, vendor: "dell", model: "PowerEdge R650", health: "HEALTHY",
-  lock: null, offered: true, why_not: null, ready: true, health_problems: [], ...overrides,
+  lock: null, offered: true, why_not: null, ready: true, health_problems: [], max_health: "HEALTHY", ...overrides,
 });
 
-const CANDIDATES: Candidates = {
+export const CANDIDATES: Candidates = {
   mce: SITE1_A,
   infra_env: R650,
   server_prefix: R650_NAMES,
   label_problems: [],
   candidates: [
     candidate(FREE),
-    candidate(SICK, { health: "CRITICAL", ready: false, health_problems: ["health CRITICAL", "BMC unreachable"] }),
+    candidate(SICK, { health: "CRITICAL", ready: false, health_problems: ["health CRITICAL"], max_health: "CRITICAL" }),
     candidate(LOCKED, {
-      offered: false, ready: false,
+      offered: false, ready: false, max_health: null,
       why_not: "locked by add-server-to-mce until 2026-11-13T18:00:00+00:00",
       lock: { holder: "add-server-to-mce", mce: "ocp4-prod-mce-site1-b", infra_env: R650, expires_at: "2026-11-13T18:00:00+00:00" },
     }),
-    candidate(DONOR, { offered: false, ready: false, why_not: "in maintenance" }),
+    candidate(DONOR, { offered: false, ready: false, why_not: "in maintenance", max_health: null }),
   ],
 };
 

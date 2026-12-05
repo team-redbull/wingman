@@ -111,7 +111,7 @@ export function InventorySection() {
         herzi&apos;s and people&apos;s, whatever is picked above, newest first: when
         each started, who, its pool, its server, its status and its error, in the workflow&apos;s words. A run that named
         its server is a <strong>Person</strong>&apos;s; a pool draw is <strong>herzi or a person</strong>, since the
-        orchestrator does not record who. A run installed with its health checks waived says <strong>checks waived</strong>, with which in a tooltip.
+        orchestrator does not record who. A run that installed its server below HEALTHY on request says <strong>below HEALTHY</strong>, with the tier in a tooltip.
       </p>
 
       <h3 className="text-base font-semibold mb-3">Install servers</h3>
@@ -127,7 +127,8 @@ export function InventorySection() {
           <strong>Let the pool pick</strong> takes a number (up to 20) and leaves the choice to the workflow.{" "}
           <strong>Choose servers</strong> lists the free servers named for the pool, or every free server when the
           pool&apos;s labels are unknown or lacking, saying so (up to 20 at once). A locked,
-          in-maintenance or contested server is listed with why and cannot be chosen. A long list has a
+          in-maintenance or contested server is listed with why and cannot be chosen, nor one whose BMC
+          server-scan cannot reach or whose health is unknown (<strong>fix first</strong>). A long list has a
           search (name, hardware or problem), Status and Hardware filters and <strong>Chosen only</strong>;{" "}
           <strong>Pick the n shown</strong> chooses every server the filters show that can be chosen.
         </Step>
@@ -139,11 +140,14 @@ export function InventorySection() {
       </div>
       <div className="space-y-3">
         <Callout type="warning" title="Installing a server that needs a fix">
-          Under <strong>Choose servers</strong>, an admin may also check a <strong>Needs fix</strong> server.{" "}
-          <strong>Install</strong> then asks first, in <strong>Install with health checks waived?</strong>: it lists each
-          such server with what server-scan shows wrong, and says the workflow waives its health checks for every server
-          of the request while its safety checks still apply. Only <strong>Install with checks waived</strong> sends it;
-          Back and Cancel send nothing. A pool draw never waives a check.
+          Under <strong>Choose servers</strong>, an admin may also check a <strong>Needs fix</strong> server in
+          WARNING, MAJOR or CRITICAL health. <strong>Install</strong> then asks first, in{" "}
+          <strong>Install below HEALTHY?</strong>: it lists each such server with what server-scan shows wrong, and
+          says the request accepts health down to the worst of their tiers (the workflow&apos;s{" "}
+          <InlineCode>max_health</InlineCode>) for every server of it, while the workflow still refuses a network
+          that is not HEALTHY, a BMC it cannot reach, and its safety refusals. Only{" "}
+          <strong>Install, accepting</strong> the tier sends it; Back and Cancel send nothing. A pool draw is never
+          sent below HEALTHY.
         </Callout>
         <Callout type="info" title="When Install servers is greyed out">
           Installing needs <InlineCode>DAY1_ADD_SERVERS</InlineCode> on (the chart&apos;s{" "}

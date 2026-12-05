@@ -5,9 +5,10 @@ and reads them:
 
 - ``POST /workflows/server-lifecycle/add-server-to-mce`` with
   ``{"infra_env", "mce_cluster", "namespace"?, "count" | "server_names",
-  "allow_unhealthy"?}``; ``allow_unhealthy`` (the workflow's hidden health
-  waiver) only with ``server_names`` and only when true, as the workflow
-  leaves it out of its own payloads while false.
+  "max_health"?}``; ``max_health`` only below ``HEALTHY`` (its default), so a
+  start that asks for nothing more sends what every orchestrator takes. An
+  orchestrator older than workflows release-2026-11-29-ca08150 (v0.1.110)
+  answers it 422: it knew only the ``allow_unhealthy`` it replaced.
   Day1 always sends a count or a list, so the orchestrator answers ``202
   {"started", "already_running", "failed", "results": [{"workflow_id",
   "status", "server_name"?, "slot"?, "error"?}]}`` (a lone run's ``202
@@ -16,8 +17,9 @@ and reads them:
   Temporal refuses. Every other refusal is a FAILED run, never a 4xx here.
 - ``GET /workflows/runs?workflow_type=AddServerToMceWorkflow&limit=200``
   lists the fleet's newest runs; ``GET /workflows/runs/{id}`` is one run,
-  with ``progress.phase``, ``progress.server_name`` and the health checks it
-  waived, ``progress.allowed_unhealthy`` (or the result's; 404: no run).
+  with ``progress.phase``, ``progress.server_name`` and the tier below
+  HEALTHY it accepted, ``progress.allowed_unhealthy`` (or the result's; 404:
+  no run).
 
 A start is a write and is never retried (ADR-0006): sent twice, a pool draw
 installs twice. Refused before it was sent (no connection), it is
@@ -33,7 +35,13 @@ from typing import Final
 import httpx
 
 from wingman_core.observability.metrics import Dependency, WingmanMetrics
-from wingman_day1.domain.add_server import AddServerRequest, AddServerRun, AddServerStart, ListedRun
+from wingman_day1.domain.add_server import (
+    AddServerRequest,
+    AddServerRun,
+    AddServerStart,
+    ListedRun,
+    MaxHealth,
+)
 from wingman_day1.domain.errors import (
     AddServerAlreadyRunningError,
     AddServerRefusedError,
@@ -157,6 +165,6 @@ def start_body(request: AddServerRequest) -> dict[str, object]:
         body["count"] = request.count
     else:
         body["server_names"] = list(request.server_names)
-        if request.allow_unhealthy:
-            body["allow_unhealthy"] = True
+    if request.max_health is not MaxHealth.HEALTHY:
+        body["max_health"] = request.max_health.value
     return body

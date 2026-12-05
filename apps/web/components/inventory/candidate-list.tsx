@@ -11,7 +11,7 @@ import {
 } from "@/lib/inventory/candidate-filter";
 import { hardwareLabel, unnamedReason } from "@/lib/inventory/pools";
 import { toggled } from "@/lib/inventory/start";
-import { groupCandidates, type GroupInfo } from "@/lib/inventory/waiver";
+import { groupCandidates, pickable, type GroupInfo } from "@/lib/inventory/waiver";
 import { cn } from "@/lib/utils";
 import type { Candidate, Candidates } from "@/types/inventory";
 import { CandidateFilterBar, PickShown } from "./candidate-filters";
@@ -45,13 +45,24 @@ function ServerName({ candidate, prefix }: { candidate: Candidate; prefix: strin
   );
 }
 
-/** Why a server needs a fix, from server-scan's row: shown, as it decides what an install waives. */
+/** Why a server needs a fix, from server-scan's row: shown, as it decides the tier an install accepts. */
 function Problems({ candidate }: { candidate: Candidate }) {
   if (!candidate.offered || candidate.ready || candidate.health_problems.length === 0) return null;
+  const problems = candidate.health_problems.join(" · ");
+  if (candidate.max_health !== null) {
+    return (
+      <span className="shrink-0 text-status-warning-fg" data-testid="candidate-problems">
+        {problems}
+      </span>
+    );
+  }
+  const why = "No max_health accepts it: it needs its fix before it can be installed.";
   return (
-    <span className="shrink-0 text-status-warning-fg" data-testid="candidate-problems">
-      {candidate.health_problems.join(" · ")}
-    </span>
+    <Hint hint={why} label={`${problems}. ${why}`} testId="candidate-no-tier">
+      <span className="shrink-0 text-status-warning-fg" data-testid="candidate-problems">
+        {problems} · fix first
+      </span>
+    </Hint>
   );
 }
 
@@ -90,10 +101,11 @@ function CandidateRow({
       data-server={c.name}
       data-offered={c.offered}
       data-ready={c.ready}
-      className={cn("flex items-center gap-2.5 px-2.5 py-1.5 text-xs", !c.offered && "text-muted-foreground")}
+      data-pickable={pickable(c)}
+      className={cn("flex items-center gap-2.5 px-2.5 py-1.5 text-xs", !pickable(c) && "text-muted-foreground")}
     >
       {selected && onToggle && (
-        <Checkbox checked={picked} disabled={!c.offered} onCheckedChange={() => onToggle(c.name)} aria-label={`Install ${c.name}`} />
+        <Checkbox checked={picked} disabled={!pickable(c)} onCheckedChange={() => onToggle(c.name)} aria-label={`Install ${c.name}`} />
       )}
       <span
         role="img"
@@ -127,9 +139,10 @@ function Unfiltered({ found }: { found: Candidates }) {
  * offered (locked, in maintenance, contested; with why). They are the free
  * servers its InfraEnv's agentLabels name, or every free server, said so,
  * when those name none. With `selected`, a picker: a server that is not
- * offered cannot be picked, one that needs a fix can (the dialog then asks to
- * waive its health checks), and filters narrow a long list, its shown servers
- * picked at once (ADR-0057's 2026-11-25 amendment).
+ * offered cannot be picked, nor one no tier takes (a BMC unreachable, a health
+ * unknown); one that needs a fix can (the dialog then asks to accept its tier,
+ * `max_health`), and filters narrow a long list, its shown servers picked at
+ * once (ADR-0057's 2026-11-25 and 2026-12-05 amendments).
  */
 export function CandidateList({
   found,

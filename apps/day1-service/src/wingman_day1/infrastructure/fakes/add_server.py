@@ -11,8 +11,8 @@ out of maintenance that its InfraEnv's agentLabels name
 (``ocp-<flavor>-<size>-<site>-``; a label missing fails the run, as the
 workflow's ``InfraEnvAgentLabelsError``); a named install its server, and
 it fails as the workflow fails (locked, in maintenance, contested, not
-``AVAILABLE``, or unhealthy or unreachable unless the start asked for
-``allow_unhealthy``, which it then records as waived on the run). Done, the
+``AVAILABLE``, unreachable, or a tier the start's ``max_health`` does not
+accept; a tier below HEALTHY it accepts is recorded on the run). Done, the
 server is in the MCE's inventory. The phases are a sample for the demo,
 nothing more: day1 passes the real workflow's through.
 
@@ -37,6 +37,7 @@ from wingman_day1.domain.add_server import (
     AddServerRun,
     AddServerStart,
     ListedRun,
+    MaxHealth,
     StartedRun,
     canonical_mce,
 )
@@ -48,9 +49,9 @@ from wingman_day1.domain.errors import (
 from wingman_day1.domain.infra_env_pools import InfraEnvObservation, Pool
 from wingman_day1.domain.inventory import (
     AVAILABLE_STATE,
-    UNREACHABLE,
     drawable,
     health_problems,
+    install_tier,
     why_not,
 )
 from wingman_day1.domain.mce_capacity import SPARE_STATE
@@ -100,9 +101,9 @@ class FakeRun:
     herzi: bool = False
     taken: bool = False
     """Whether it has taken its server (server-scan's lock)."""
-    allow_unhealthy: bool = False
+    max_health: MaxHealth = MaxHealth.HEALTHY
     waived: tuple[str, ...] = ()
-    """The health checks waived for its server, in the workflow's ``check: observed`` form."""
+    """The tier below HEALTHY it accepted, in the workflow's ``check: observed`` form."""
 
 
 class FakeAddServerWorkflow:
@@ -189,7 +190,7 @@ class FakeAddServerWorkflow:
             return StartedRun(workflow_id, "already_running", server_name=name)
         run = FakeRun(
             workflow_id, mce, request.infra_env, now, server=name, named=True,
-            allow_unhealthy=request.allow_unhealthy,
+            max_health=request.max_health,
         )  # fmt: skip
         self._add(run)
         return StartedRun(workflow_id, "started", server_name=name)
@@ -271,11 +272,16 @@ class FakeAddServerWorkflow:
             return f"ServerReservedError: {run.server} is {reason} (fake)"
         if reason is not None:
             return f"ServerNotAvailableError: {run.server} is {reason} (fake)"
-        problems = health_problems(row)
-        if problems and not run.allow_unhealthy:
-            sick = ", ".join(problems)
-            return f"ServerNotAvailableError: {run.server} is not healthy: {sick} (fake)"
-        run.waived = tuple(_waiver(row, problem) for problem in problems)
+        tier = install_tier(row)
+        if tier is None or not run.max_health.accepts(tier):
+            sick = ", ".join(health_problems(row))
+            return (
+                f"ServerNotAvailableError: {run.server} is not healthy enough for max_health "
+                f"{run.max_health.value}: {sick} (fake)"
+            )
+        if tier is not MaxHealth.HEALTHY:
+            accepted = f"overall {tier.value}, accepted by max_health {run.max_health.value}"
+            run.waived = (f"server-scan-health: {accepted}",)
         return row
 
     def _drawn(self, run: FakeRun) -> ServerRow | str:
@@ -312,13 +318,6 @@ class FakeAddServerWorkflow:
                     row, state=SPARE_STATE, mce=run.mce, reserved_until=at + DONE_LOCK
                 )
             )
-
-
-def _waiver(row: ServerRow, problem: str) -> str:
-    """One waived check as the workflow records it (``allowed_unhealthy``)."""
-    if problem == UNREACHABLE:
-        return "bmc-reachable: server-scan cannot reach its BMC"
-    return f"server-scan-health: overall {row.health}"
 
 
 def _start(run: FakeRun) -> datetime:

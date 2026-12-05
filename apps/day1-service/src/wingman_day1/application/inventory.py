@@ -25,10 +25,10 @@ pool may offer (an ``AVAILABLE`` server, not locked, out of maintenance, not
 contested): the workflow does not match a named server to the pool. Whether
 the InfraEnv exists on the MCE is the workflow's first check
 (``validating-infraenv``), as on the orchestrator's own form. A start is
-never retried (ADR-0006) and is logged with who asked. ``allow_unhealthy``
-(the workflow's health waiver, ADR-0057's 3.38.0 amendment) is refused
-without server names, before anything is sent, and a start that carries it
-is logged as one with health checks waived.
+never retried (ADR-0006) and is logged with who asked. ``max_health``
+below HEALTHY (the worst server-scan tier the run accepts, ADR-0057's
+2026-12-05 amendment) is refused without server names, before anything is
+sent, and a start that carries it is logged, at warning, with that tier.
 """
 
 from __future__ import annotations
@@ -44,11 +44,12 @@ from wingman_day1.application.clusters import ClusterFile, ClusterService
 from wingman_day1.application.named_infra_envs import named_by_files
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.domain.add_server import (
-    WAIVER_NEEDS_NAMES,
+    BELOW_HEALTHY_NEEDS_NAMES,
     AddServerRequest,
     AddServerRun,
     AddServerStart,
     ListedRun,
+    MaxHealth,
     RunTarget,
     run_target,
 )
@@ -271,24 +272,25 @@ class InventoryService:
         count: int | None,
         server_names: Sequence[str],
         user: User,
-        allow_unhealthy: bool = False,
+        max_health: MaxHealth = MaxHealth.HEALTHY,
     ) -> AddServerStart:
         """Start ``add-server-to-mce`` for ``count`` servers, or these. Never retried (ADR-0006).
 
-        ``allow_unhealthy`` waives the workflow's health checks for the named
-        servers, never its safety refusals; a pool draw may not carry it.
+        ``max_health`` below HEALTHY accepts that server-scan tier for the named
+        servers, never a network, BMC or safety refusal; a pool draw may not carry it.
         """
         availability = self.add_availability
         if not availability.available or self._workflows is None:
             raise WorkflowsNotConfiguredError(availability.detail or ADD_SERVERS_OFF)
         if (count is None) == (not server_names):
             raise InvalidInputError("give either count or server_names", ["count or server_names"])
-        if allow_unhealthy and not server_names:
-            raise InvalidInputError(WAIVER_NEEDS_NAMES, ["allow_unhealthy: needs server_names"])
+        below_healthy = max_health is not MaxHealth.HEALTHY
+        if below_healthy and not server_names:
+            raise InvalidInputError(BELOW_HEALTHY_NEEDS_NAMES, ["max_health: needs server_names"])
         await self._require_pool(mce, infra_env)
         names = await self._offered(server_names) if server_names else ()
         request = AddServerRequest(
-            mce, infra_env, self._namespace, count, names, allow_unhealthy=allow_unhealthy
+            mce, infra_env, self._namespace, count, names, max_health=max_health
         )
         event = {
             "user": user.username,
@@ -296,9 +298,9 @@ class InventoryService:
             "infra_env": infra_env,
             "count": str(count) if count is not None else "",
             "server_names": ",".join(names),
-            "allow_unhealthy": "true" if allow_unhealthy else "",
+            "max_health": max_health.value if below_healthy else "",
         }
-        waived = " with health checks waived" if allow_unhealthy else ""
+        waived = f" accepting health down to {max_health.value}" if below_healthy else ""
         try:
             result = await self._workflows.start(request)
         except AmbiguousStartError:
@@ -311,7 +313,7 @@ class InventoryService:
             raise
         ids = ",".join(result.workflow_ids)
         logger.log(
-            logging.WARNING if allow_unhealthy else logging.INFO,
+            logging.WARNING if below_healthy else logging.INFO,
             "servers add started%s: %s",
             waived,
             _fields({**event, "workflow_ids": ids}),
