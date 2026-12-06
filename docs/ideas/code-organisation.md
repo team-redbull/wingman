@@ -4,7 +4,7 @@
 of main at 3.58.0). Step 1 is done (3.58.1); the others are planned, one or
 more refactor PRs each, in this order.
 
-ADR-0056 says where code goes and keeps files and functions small; 22 files
+ADR-0056 says where code goes and keeps files and functions small; 19 files
 are still in `scripts/file-size-baseline.txt`. The review found the larger
 risk elsewhere: one rule written five times, with two meanings (step 1
 found seven copies in all, and a third, deliberate meaning in day2). So the
@@ -27,7 +27,7 @@ How every step is done:
 | Step | What | Status |
 |---|---|---|
 | 1 | One version helper in core and one in the web | **Done** 2026-11-24 (3.58.1) |
-| 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | day1's part **done** 2026-11-24; the rest planned |
+| 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | day1's part **done** 2026-11-24, day2's 2026-12-06; the create page planned |
 | 3 | The other big pages into `components/`; the composition root into `composition/` | Planned |
 | 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | Planned |
 | 5 | The web's `types/` and `lib/` layout; one `useListState` hook | Planned |
@@ -82,7 +82,29 @@ to the platform. ADR-0023 and ADR-0034 are amended.
   `plan_writer.py` (776) split by use case (ADR-0056 Python rule 2).
   Begun 2026-12-04: Edit add-on moved to `team_default.py` and the pin
   planning to `pin_plans.py`, shared by the pin MRs and Edit add-on's
-  (`authoring.py` 674).
+  (`authoring.py` 674). **Done** 2026-12-06, two packages with a module
+  per use case:
+  - `application/changes/`: `service.ChangeService` (what the API calls);
+    `install`, `mces` (deploy on specific MCEs), `update` and `remove`;
+    `plan` (ChangePlan, ChangeResult, the checks every change passes) and
+    `opening` (its MR, and `open_team_mr`).
+  - `application/authoring/`: `service.AuthoringService`; `reads`,
+    `create`, `fleet_default` and `adoption`; `plan` (what an authoring MR
+    records), `writer.PlanWriter` and `describe` (its description), which
+    Edit add-on, the pins and a destination's values write through too.
+
+  Each `__init__.py` is the area's docstring only, and an importer names
+  the module that defines what it imports: `AuthoringService.create` uses
+  `pin_plans`, which builds on the writer, so a package that re-exported
+  its service would import itself half-way. A commit apart made the moved
+  code read as its steps (`install_on_mces`'s complexity exemption went),
+  and the helpers moved out have tests under
+  `tests/unit/application/{changes,authoring}/`. The three baseline
+  entries are gone. Behaviour stayed: every commit and merge request on
+  the fake GitLab, every API answer, every day2 error and every authoring
+  plan across day2's suite are the same before and after (only the
+  metrics' timings differ, as between two runs), and the oracle tests
+  pass unchanged.
 
 #### day1's infrastructure, one home per system (done 2026-11-24)
 
