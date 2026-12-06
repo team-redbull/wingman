@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Trash2, Edit2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { SpecDetail } from "@/types";
+import { ImportButton } from "./actions";
 
 /** The header's Delete: refused while clusters follow the flavor, with the reason on hover and for screen readers. */
 function DeleteButton({ blocked, pending, onClick }: { blocked: string | null; pending: boolean; onClick: () => void }) {
@@ -32,18 +32,25 @@ function DeleteButton({ blocked, pending, onClick }: { blocked: string | null; p
   );
 }
 
-export interface FlavorHeaderProps {
-  specName: string;
-  spec: SpecDetail | undefined;
-  /** An admin's actions, once the flavor loaded or failed to parse (it can still be deleted). */
-  showActions: boolean;
-  importAction: React.ReactNode;
+/** An admin's actions on the flavor: Edit and Add existing clusters once it loads, Delete even when it does not. */
+export interface FlavorActions {
+  /** The flavor loaded, so it can be edited. */
+  canEdit: boolean;
+  onImport: (() => void) | null;
+  /** Why Delete is off (`deleteBlockedReason`), or `null`. */
   deleteBlocked: string | null;
   deletePending: boolean;
   onDelete: () => void;
 }
 
-export function FlavorHeader({ specName, spec, showActions, importAction, deleteBlocked, deletePending, onDelete }: FlavorHeaderProps) {
+export interface FlavorHeaderProps {
+  specName: string;
+  description: string | undefined;
+  /** `null` for a viewer, and while the flavor loads. */
+  actions: FlavorActions | null;
+}
+
+export function FlavorHeader({ specName, description, actions }: FlavorHeaderProps) {
   return (
     <div className="flex items-center gap-3 flex-wrap">
       <Link href="/specs" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="All flavors">
@@ -57,14 +64,12 @@ export function FlavorHeader({ specName, spec, showActions, importAction, delete
         >
           {specName}
         </h1>
-        {spec?.metadata.description && (
-          <p className="text-sm text-muted-foreground mt-0.5">{spec.metadata.description}</p>
-        )}
+        {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
       </div>
-      {showActions && (
+      {actions && (
         <div className="flex items-center gap-2 shrink-0">
-          {importAction}
-          {spec && (
+          {actions.onImport && <ImportButton onClick={actions.onImport} />}
+          {actions.canEdit && (
             <Link
               href={`/specs/${encodeURIComponent(specName)}/edit`}
               className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -72,11 +77,7 @@ export function FlavorHeader({ specName, spec, showActions, importAction, delete
               <Edit2 className="h-3.5 w-3.5 mr-1.5" />Edit
             </Link>
           )}
-          <DeleteButton
-            blocked={deleteBlocked}
-            pending={deletePending}
-            onClick={onDelete}
-          />
+          <DeleteButton blocked={actions.deleteBlocked} pending={actions.deletePending} onClick={actions.onDelete} />
         </div>
       )}
     </div>
