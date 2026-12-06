@@ -1,4 +1,4 @@
-"""The platform services' adapters: part of the composition root (``main.py``).
+"""The platform services' adapters: part of the composition root.
 
 The workflows orchestrator (provision, uninstall and upgrade, ADR-0038,
 ADR-0042, ADR-0055) and server-scan, real or none; or, with ``DAY1_FAKE_FLEET``
@@ -8,7 +8,7 @@ never none: without the orchestrator (development and tests only, which
 HTTP adapter is built by its integration's ``compose``, its fake is the
 integration's ``infrastructure/fake.py`` seeded by ``infrastructure/fakes/fleet.py``;
 segments-manager's adapter is its integration's ``compose`` too.
-``main.build_adapters`` calls these; nothing else does.
+``adapters.build_adapters`` calls these; nothing else does.
 """
 
 from __future__ import annotations

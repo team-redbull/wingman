@@ -1,9 +1,9 @@
 """A KV cluster's VMs, part of the composition root (ADR-0074).
 
 The read goes through the one cached ``ServerInventory`` the Nodes tab,
-placement and Inventory Management share (``main.py`` builds it), so a page
+placement and Inventory Management share (``context.py`` builds it), so a page
 that polls reads each collector's VMs at most once per replica per
-``DAY1_CACHE_TTL_SECONDS``. Kept apart so ``main`` stays one screen of wiring
+``DAY1_CACHE_TTL_SECONDS``. Kept apart so ``context.py`` stays one screen of wiring
 per system.
 """
 

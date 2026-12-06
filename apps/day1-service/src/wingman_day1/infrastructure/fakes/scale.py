@@ -1,7 +1,7 @@
 """FakeScaleWorkflow: the update-nodepool workflow, in memory (ADR-0062).
 
 Tests seed it directly; with ``DAY1_FAKE_FLEET=true`` (development only) it
-reads a cluster's NodePools from its day1 file (``compose_scale``). It raises
+reads a cluster's NodePools from its day1 file (``composition.scale``). It raises
 the same domain errors as the real adapter: a second start while a run of
 the cluster runs, or while its upgrade runs, is ``ScaleAlreadyRunningError``.
 

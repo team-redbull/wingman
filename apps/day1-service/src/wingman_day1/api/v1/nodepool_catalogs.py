@@ -1,6 +1,6 @@
 """The routers of what a nodepool may name: machine configs (ADR-0027), tuning profiles (ADR-0061).
 
-Both read a folder of the day1 repo; ``main`` mounts them as one entry, so
+Both read a folder of the day1 repo; ``create_app`` mounts them as one entry, so
 another nodepool catalogue adds its router here, not to the composition root.
 """
 

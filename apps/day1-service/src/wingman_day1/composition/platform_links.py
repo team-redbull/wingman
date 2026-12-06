@@ -2,7 +2,7 @@
 
 segments-manager and server-scan are listed when day1 has them (their
 adapters: real, or the fake fleet's), each with its own UI's address. Kept
-apart so ``main`` stays one screen of wiring per system.
+apart so ``context.py`` stays one screen of wiring per system.
 """
 
 from __future__ import annotations

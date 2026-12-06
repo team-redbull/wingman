@@ -13,7 +13,7 @@ from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import system_clock
 from wingman_day1.api.deps import Day1Context
 from wingman_day1.application.scale import ScaleTarget
-from wingman_day1.compose_scale import Close, scale_service, scale_workflow
+from wingman_day1.composition.scale import Close, scale_service, scale_workflow
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.infrastructure.fakes.scale import FakeScaleWorkflow
 from wingman_day1.infrastructure.workflows.scale import HttpScaleWorkflow

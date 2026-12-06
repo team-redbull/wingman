@@ -1,8 +1,8 @@
 """segments-manager's part of the composition root (ADR-0039).
 
-``main`` builds the app; this builds what segments-manager feeds: the ledger
+The composition root builds the app; this builds what segments-manager feeds: the ledger
 (real, none, or the fake fleet's), its cache for a cluster's network check,
-and where its UI is for people. Kept apart so ``main`` stays one screen of
+and where its UI is for people. Kept apart so the composition root stays one screen of
 wiring per system.
 """
 

@@ -1,6 +1,6 @@
-"""Route dependencies: they only retrieve what ``main.py`` built (server-scan's pattern).
+"""Route dependencies: they only retrieve what the composition root built (server-scan's pattern).
 
-``main.create_app`` puts one :class:`Day1Context` on ``app.state.day1``; tests
+``composition.app.create_app`` puts one :class:`Day1Context` on ``app.state.day1``; tests
 build their own with fakes. Nothing here constructs a client.
 """
 
@@ -72,10 +72,10 @@ class Day1Context:
     """``None`` when neither ``SEGMENTS_MANAGER_UI_URL`` nor ``SEGMENTS_MANAGER_URL`` is set:
     a cluster carries no link to segments-manager."""
     placement: PlacementService | None = None
-    """Always built by ``main`` (ADR-0050: placement runs with live reads off too); a
+    """Always built by ``build_context`` (ADR-0050: placement runs with live reads off too); a
     context built without one answers 501."""
     quick_links: QuickLinksService | None = None
-    """The Quick Links page (ADR-0052); ``main`` always builds it."""
+    """The Quick Links page (ADR-0052); ``build_context`` always builds it."""
     upgrades: UpgradeService | None = None
     """``None`` when ``DAY1_UPGRADES`` is off: the upgrade routes answer 501 (ADR-0055)."""
     inventory: InventoryService | None = None
@@ -88,9 +88,9 @@ class Day1Context:
     platforms: tuple[Platform, ...] = ()
     """segments-manager's and server-scan's own UIs, the sidebar's links out (ADR-0067)."""
     kv_clusters: KvClusterService | None = None
-    """A new KV cluster on a seed (ADR-0069); ``main`` always builds it."""
+    """A new KV cluster on a seed (ADR-0069); ``build_context`` always builds it."""
     node_types: NodeTypeService | None = None
-    """Node types and zones, from a hub or the day1 repo (ADR-0072); ``main`` always builds it."""
+    """Node types and zones, from a hub or the day1 repo (ADR-0072); always built."""
     kv_vms: KvVmService | None = None
     """A KV cluster's VMs (ADR-0074); ``None`` when ``SERVER_SCAN_URL`` is empty: 501."""
 
@@ -141,7 +141,7 @@ PLACEMENT_NOT_AVAILABLE = "MCE placement is not set up in this deployment."
 
 
 def placement_service(context: Annotated[Day1Context, Depends(day1_context)]) -> PlacementService:
-    """The placement use case (``main`` always builds it; a bare context has none: 501)."""
+    """The placement use case (``build_context`` always builds it; a bare context has none: 501)."""
     if context.placement is None:
         raise FeatureDisabled(PLACEMENT_NOT_AVAILABLE)
     return context.placement
@@ -214,7 +214,7 @@ def inventory_service(
 def kv_cluster_service(
     context: Annotated[Day1Context, Depends(day1_context)],
 ) -> KvClusterService:
-    """The KV cluster create (``main`` always builds it; a bare context has none: 501)."""
+    """The KV cluster create (``build_context`` always builds it; a bare context has none: 501)."""
     if context.kv_clusters is None:
         raise FeatureDisabled("Creating a KV cluster is not set up in this deployment.")
     return context.kv_clusters
@@ -234,7 +234,7 @@ def kv_vm_service(context: Annotated[Day1Context, Depends(day1_context)]) -> KvV
 
 
 def node_type_service(context: Annotated[Day1Context, Depends(day1_context)]) -> NodeTypeService:
-    """Node types and zones (``main`` always builds it; a bare context has none: 501)."""
+    """Node types and zones (``build_context`` always builds it; a bare context has none: 501)."""
     if context.node_types is None:
         raise FeatureDisabled("Node types are not set up in this deployment.")
     return context.node_types

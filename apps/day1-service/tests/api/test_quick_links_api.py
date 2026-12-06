@@ -16,9 +16,10 @@ import pytest
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_core.settings import Environment, GitBackend, RuntimeSettings
+from wingman_day1.composition.adapters import Adapters
+from wingman_day1.composition.app import create_app
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
-from wingman_day1.main import Adapters, create_app
 
 Auth = Callable[[User], dict[str, str]]
 ARGOCD = "https://openshift-gitops-server-openshift-gitops.apps.{}.example.internal"

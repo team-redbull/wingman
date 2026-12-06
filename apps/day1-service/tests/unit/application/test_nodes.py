@@ -1,7 +1,7 @@
 """A cluster's nodes by NodePool and starting an uninstall, on the fakes (ADR-0038).
 
 Built with ``create_app`` on the fake MCE, fleet and orchestrator the
-fixtures describe, so the caches main.py puts in front of them are the ones
+fixtures describe, so the caches the composition root puts in front of them are the ones
 tested.
 """
 

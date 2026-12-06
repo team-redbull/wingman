@@ -1,4 +1,4 @@
-"""Every router of the day1 API, in the order ``main`` mounts them.
+"""Every router of the day1 API, in the order ``create_app`` mounts them.
 
 A new area adds its router here, not to the composition root; the nodepool
 catalogues are one entry (``nodepool_catalogs``).

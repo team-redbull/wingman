@@ -2,7 +2,7 @@
 
 The add-server-to-mce workflow's adapter (real, none, or the fake fleet's),
 and the page's use case: it reads server-scan through the one cached
-``ServerInventory`` the Nodes tab and placement share (``main.py`` builds it),
+``ServerInventory`` the Nodes tab and placement share (``context.py`` builds it),
 each MCE's InfraEnvs kept as long as the create form keeps them (else from
 its day1 cluster files), its used Agents for as long as the page refreshes,
 and the add-server runs through their own short cache.

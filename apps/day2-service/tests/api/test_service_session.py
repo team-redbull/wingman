@@ -1,7 +1,7 @@
 """Day1's flavor rollout asks day2 for install MRs as an admin service session (ADR-0044).
 
 Day1 issues the session itself, with the secret both services share and its
-own short TTL (``wingman_day1.main``), for ``system:wingman-rollout`` with
+own short TTL (``wingman_day1.composition.app``), for ``system:wingman-rollout`` with
 the admin role; day2 trusts the role in the token, so the bulk install
 needs no change. These tests pin that, and the title day1 reads back.
 """

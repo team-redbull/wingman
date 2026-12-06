@@ -37,7 +37,7 @@ the direction (domain → ports → application → infrastructure → api):
 | `infrastructure/` | Adapters for the ports, and their fakes; in day1 a system with more than one module is a sub-package (`hub/`, `day2/`: `adapter.py`, `parse.py`, `cached.py`; the orchestrator's `workflows/`: a `<workflow>.py` each, its `<workflow>_parse.py` where it has one, and what they share in `orchestrator.py` and `parse.py`), and every fake is in `fakes/` (ADR-0056) |
 | `api/` | FastAPI routers (`api/v1/`), the dependencies that hand them the use cases, error mapping |
 | `settings.py` | Every environment variable the service reads (ADR-0009) |
-| `main.py` | The composition root: the only place adapters are built and wired |
+| `main.py` (day2), `composition/` and `main.py` (day1) | The composition root: the only place adapters are built and wired. day1's is a package (ADR-0056 Python rule 4): `app.py` (`create_app`), `context.py` (`build_context`, the `Day1Context`), `adapters.py` (`Adapters`, `build_adapters`), and a module per system or feature (`hubs.py`, `inventory.py`, `scale.py`...); its `main.py` is only the app entry (`uvicorn wingman_day1.main:app`) |
 | `integrations/<system>/` (day1) | One external system: the same layers inside (`domain/`, `ports.py`, `application/`, `infrastructure/`, `api/`) and its part of the composition root, `compose.py` |
 
 A new external system gets a port, an adapter and a fake; a router never calls a client. In
@@ -51,7 +51,7 @@ day1 it gets a package of its own, `src/wingman_day1/integrations/<system>/` (AD
 | `application/` | Its use cases, if it has any of its own |
 | `infrastructure/` | `adapter.py` (the real one, through `infrastructure/http.py` and `observed.py`, so it is counted), `parse.py`, `cached.py`, and its fake: `fake.py`, or `fakes/` when it has several |
 | `api/` | Its routers and their `*_schemas.py`, if it has any, listed in day1's `api/v1/routers.py` |
-| `compose.py` | Builds its adapter, its cache and its use cases (with `DAY1_FAKE_FLEET`, over its fake); `main.py` and `platform_adapters.py` call it |
+| `compose.py` | Builds its adapter, its cache and its use cases (with `DAY1_FAKE_FLEET`, over its fake); day1's `composition/` calls it |
 
 Its tests go in `tests/integrations/<system>/` (`api/`, `unit/<layer>/`). Wingman's own
 features that use its data stay in day1's layers and import only its `domain` and `ports`;
@@ -197,8 +197,9 @@ variable is listed in the README's [Environment Variables](README.md#environment
    with the service's TTL (ADR-0011); a write clears what it changed. A read every page waits
    on can pass `stale=stale_for(ttl)` to be answered while it refreshes (ADR-0041). Measure a
    read path at production size with `scripts/dev/bench_day1_reads.py` (docs/ops/performance.md).
-2. **Wire it** in `main.py`: day1's `build_context` builds the `Day1Context`
-   (`api/deps.py`); day2's `Day2Services.build` (`application/services.py`) builds day2's.
+2. **Wire it** in the composition root: day1's `build_context` (`composition/context.py`)
+   builds the `Day1Context` (`api/deps.py`); day2's `Day2Services.build`
+   (`application/services.py`) builds day2's.
 3. **The router** goes in `api/v1/`. It takes the use cases from `Context` (day1, `api/deps.py`)
    or `Services` (day2, `api/v1/dependencies.py`), and the user from `CurrentUser` (reads) or
    `AdminUser` (writes; `wingman_core.web.auth`). For example, from day1's `api/v1/sites.py`:
@@ -210,7 +211,7 @@ variable is listed in the README's [Environment Variables](README.md#environment
        return await context.sites.mce_names(site)
    ```
 
-   A new router is registered in day1's `main.py` (`ROUTERS`) or in
+   A new router is registered in day1's `api/v1/routers.py` (`ROUTERS`) or in
    `wingman_day2/api/v1/__init__.py`.
 4. **Errors**: raise an `AppError` subclass (`wingman_core.web.errors`) or a domain error the
    service maps to one (day1's `api/errors.py`, day2's `api/v1/errors.py`); never FastAPI's
