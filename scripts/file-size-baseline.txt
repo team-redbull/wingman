@@ -17,7 +17,6 @@
   521  apps/day1-service/src/wingman_day1/domain/quick_links.py
   551  apps/day1-service/src/wingman_day1/domain/template.py
   518  apps/day1-service/src/wingman_day1/main.py
-  541  apps/web/app/(app)/addons/page.tsx
   603  apps/web/components/addons/authoring-flow.tsx
   721  apps/web/components/clusters/dynamic-variable-form.tsx
   529  apps/web/components/clusters/mce-placement.tsx
