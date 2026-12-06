@@ -20,8 +20,10 @@ from wingman_core.domain.mr_conventions import (
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
-from wingman_day2.application.authoring import UNSET, AuthoringResult, NewAddon
-from wingman_day2.application.changes import InstallSpec
+from wingman_day2.application.authoring.create import NewAddon
+from wingman_day2.application.authoring.fleet_default import UNSET
+from wingman_day2.application.authoring.plan import AuthoringResult
+from wingman_day2.application.changes.install import InstallSpec
 from wingman_day2.application.services import Day2Services
 from wingman_day2.application.team_default import TeamDefaultEdit
 from wingman_day2.domain.clusters import DefaultsScope

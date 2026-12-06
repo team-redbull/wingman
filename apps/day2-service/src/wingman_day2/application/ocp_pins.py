@@ -21,8 +21,8 @@ from dataclasses import dataclass
 
 from wingman_core.domain.mr_conventions import Repo, ResourceType, Verb, mr_title
 from wingman_core.domain.users import User
+from wingman_day2.application.authoring.plan import Action, AuthoringPlan, AuthoringResult
 from wingman_day2.application.pin_plans import MANUAL_SYNC_NOTE, PinPlanner, pin_reach
-from wingman_day2.application.plan_writer import Action, AuthoringPlan, AuthoringResult
 from wingman_day2.application.topology import Topology
 from wingman_day2.domain import layout
 from wingman_day2.domain.errors import ChangeRefusedError, UnknownChartError

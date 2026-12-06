@@ -26,7 +26,8 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 
 from wingman_core.domain.git import FileChange
-from wingman_day2.application.plan_writer import SCOPE_LABELS, AuthoringPlan, PlanWriter
+from wingman_day2.application.authoring.plan import SCOPE_LABELS, AuthoringPlan
+from wingman_day2.application.authoring.writer import PlanWriter
 from wingman_day2.domain import layout
 from wingman_day2.domain.clusters import ClusterRef, DefaultsScope
 from wingman_day2.domain.deploy_config import (

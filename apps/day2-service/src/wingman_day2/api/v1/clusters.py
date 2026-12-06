@@ -33,7 +33,7 @@ from wingman_day2.api.v1.clusters_schemas import (
 from wingman_day2.api.v1.dependencies import Services
 from wingman_day2.api.v1.schemas import findings
 from wingman_day2.api.v1.visible import view_of
-from wingman_day2.application.changes import InstallSpec
+from wingman_day2.application.changes.install import InstallSpec
 from wingman_day2.domain.clusters import ClusterKind
 from wingman_day2.domain.errors import ChangeRefusedError
 from wingman_day2.domain.versions import ocp_version

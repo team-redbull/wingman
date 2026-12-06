@@ -19,7 +19,7 @@ from wingman_core.domain.git import ChangeKind, FileChange, RepoPath
 from wingman_core.domain.mr_conventions import parse_mr_title
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
-from wingman_day2.application.authoring import AuthoringResult, Effect
+from wingman_day2.application.authoring.plan import AuthoringResult, Effect
 from wingman_day2.application.services import Day2Services
 from wingman_day2.application.team_default import TeamDefaultEdit
 from wingman_day2.domain.errors import (

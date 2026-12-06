@@ -9,9 +9,9 @@ from wingman_core.ports.gitlab import GitLabPort
 from wingman_day2.application.access import AccessService
 from wingman_day2.application.approvals import ApprovalService
 from wingman_day2.application.audit import AuditService
-from wingman_day2.application.authoring import AuthoringService
+from wingman_day2.application.authoring.service import AuthoringService
 from wingman_day2.application.catalog import CatalogService
-from wingman_day2.application.changes import ChangeService
+from wingman_day2.application.changes.service import ChangeService
 from wingman_day2.application.fleet_targets import FleetTargetService
 from wingman_day2.application.installed import InstalledService
 from wingman_day2.application.lints import LintService

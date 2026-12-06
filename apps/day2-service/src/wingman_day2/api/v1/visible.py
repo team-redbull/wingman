@@ -33,7 +33,7 @@ from wingman_day2.api.v1.authoring_schemas import FleetDefaultOut
 from wingman_day2.api.v1.operators_schemas import ExclusionsOut, OperatorOut
 from wingman_day2.api.v1.schemas import CatalogEntryOut, FindingOut
 from wingman_day2.application.audit import missing_commit
-from wingman_day2.application.authoring import SCOPE_LABELS
+from wingman_day2.application.authoring.plan import SCOPE_LABELS
 from wingman_day2.application.services import Day2Services
 from wingman_day2.application.topology import ClusterSummary, Topology, unknown_cluster
 from wingman_day2.domain.clusters import HUB_ID, ClusterRef

@@ -10,7 +10,7 @@ from wingman_core.domain.git import Commit
 from wingman_core.web.viewer import ADMIN_ONLY
 from wingman_day2.api.v1.schemas import FileChangeOut, FindingOut, MRDetailOut, _Input, findings
 from wingman_day2.application.catalog import ChartValues
-from wingman_day2.application.changes import ChangeResult
+from wingman_day2.application.changes.plan import ChangeResult
 from wingman_day2.application.installed import ClusterCharts, InstalledChart
 from wingman_day2.application.preview import ValuesPreview
 from wingman_day2.application.topology import ClusterSummary

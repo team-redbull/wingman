@@ -15,7 +15,8 @@ from wingman_core.domain.users import User
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day2.application.approvals import FileEdit
-from wingman_day2.application.changes import ChangeResult, InstallSpec
+from wingman_day2.application.changes.install import InstallSpec
+from wingman_day2.application.changes.plan import ChangeResult
 from wingman_day2.application.services import Day2Services
 from wingman_day2.domain.errors import ChangeRefusedError, UnknownTeamError
 
