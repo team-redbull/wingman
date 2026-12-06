@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, FileText } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, EmptyStateLink } from "@/components/common/empty-state";
 import { ProblemList } from "@/components/common/problem-list";
+import { plural } from "@/lib/utils";
 import type { SpecEntry } from "@/types";
 
 /** A flavor whose file does not parse: listed, never chosen. */
@@ -48,7 +49,7 @@ function SpecCard({ spec, onSelect }: { spec: SpecEntry; onSelect: (spec: SpecEn
             <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">{spec.metadata.description}</p>
           )}
           <p className="text-xs text-muted-foreground mt-1.5">
-            {spec.spec.day2.addons.length} addon{spec.spec.day2.addons.length !== 1 ? "s" : ""}
+            {plural(spec.spec.day2.addons.length, "addon")}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">

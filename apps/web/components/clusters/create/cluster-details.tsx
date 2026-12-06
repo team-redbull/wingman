@@ -7,6 +7,7 @@ import { ProblemList } from "@/components/common/problem-list";
 import { PLACEMENT_ENVS } from "@/lib/placement";
 import { cn } from "@/lib/utils";
 import type { Mce, SpecEntry } from "@/types";
+import { sitePlaceholder } from "./model";
 import { NameField } from "./name-field";
 import { PlacementField } from "./placement-field";
 import type { ClusterName } from "./use-cluster-name";
@@ -29,12 +30,7 @@ function SiteField({ where }: { where: ClusterWhere }) {
         value={site || null}
         onValueChange={where.chooseSite}
         disabled={sitesLoading || sites.length === 0}
-        placeholder={
-          sitesLoading ? "Loading sites…"
-            : sitesError ? "Sites could not be loaded"
-            : sites.length === 0 ? "No sites in the day1 repo"
-            : "Select site…"
-        }
+        placeholder={sitePlaceholder(sitesLoading, Boolean(sitesError), sites.length)}
         searchPlaceholder="Search sites…"
         emptyMessage="No site matches."
         data-testid="site-select"

@@ -3,17 +3,19 @@
 import { getValueAtPath } from "@/components/specs/configure-overrideable-dialog";
 import { cn } from "@/lib/utils";
 import type { OverrideableField, SpecAddon } from "@/types";
+import { addonKey } from "./model";
 import { OverrideField } from "./override-field";
 import type { AddonOverrides } from "./use-addon-overrides";
 
 /** One add-on of the flavor: its overrideable fields, or its full values as YAML. */
 function AddonCard({ addon, state }: { addon: SpecAddon; state: AddonOverrides }) {
   const { addonCatalog, addonOverrides, overrideModes, addonYamlText, toggleYamlMode } = state;
-  const addonKey = `${addon.team}/${addon.name}`;
+  const key = addonKey(addon);
   const catalogEntry = addonCatalog.find((a) => a.team === addon.team && a.name === addon.name);
   const fields = addon.overrideable ?? [];
-  const values = addonOverrides[addonKey] ?? {};
-  const isYamlMode = overrideModes[addonKey] === "yaml";
+  const values = addonOverrides[key] ?? {};
+  const isYamlMode = overrideModes[key] === "yaml";
+  const fieldId = (f: OverrideableField) => `override-field-${addon.team}-${addon.name}-${f.path.replace(/\./g, "-")}`;
   const valueOf = (f: OverrideableField) => getValueAtPath(values, f.path) ?? f.default ?? "";
   const isComplex = (f: OverrideableField) => f.type === "array" || f.type === "object" || Array.isArray(valueOf(f));
   const ordered = [...fields.filter((f) => !isComplex(f)), ...fields.filter(isComplex)];
@@ -37,7 +39,7 @@ function AddonCard({ addon, state }: { addon: SpecAddon; state: AddonOverrides }
           {(fields.length > 0 || catalogEntry) && (
             <button
               type="button"
-              onClick={() => toggleYamlMode(addonKey, !isYamlMode, catalogEntry?.default_values ?? {})}
+              onClick={() => toggleYamlMode(key, !isYamlMode, catalogEntry?.default_values ?? {})}
               className={cn(
                 "text-xs px-2 py-1 rounded border transition-colors",
                 isYamlMode
@@ -59,8 +61,8 @@ function AddonCard({ addon, state }: { addon: SpecAddon; state: AddonOverrides }
           <textarea
             data-testid={`override-yaml-${addon.team}-${addon.name}`}
             className="w-full rounded-lg border bg-zinc-950 text-zinc-200 px-3 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary/50 resize-y min-h-[200px]"
-            value={addonYamlText[addonKey] ?? ""}
-            onChange={(e) => state.setYamlText(addonKey, e.target.value)}
+            value={addonYamlText[key] ?? ""}
+            onChange={(e) => state.setYamlText(key, e.target.value)}
             spellCheck={false}
           />
         </div>
@@ -68,14 +70,14 @@ function AddonCard({ addon, state }: { addon: SpecAddon; state: AddonOverrides }
         <div className="p-4 space-y-4">
           {ordered.map((field) => (
             <div key={field.path} className="space-y-1.5">
-              <label htmlFor={`override-field-${addon.team}-${addon.name}-${field.path.replace(/\./g, "-")}`} className="text-xs font-medium text-muted-foreground uppercase tracking-wide break-all">
+              <label htmlFor={fieldId(field)} className="text-xs font-medium text-muted-foreground uppercase tracking-wide break-all">
                 {field.path}
               </label>
               <OverrideField
-                id={`override-field-${addon.team}-${addon.name}-${field.path.replace(/\./g, "-")}`}
+                id={fieldId(field)}
                 field={field}
                 value={valueOf(field)}
-                onChange={(val) => state.setField(addonKey, field.path, val)}
+                onChange={(val) => state.setField(key, field.path, val)}
               />
               {field.description && (
                 <p className="text-xs text-muted-foreground">{field.description}</p>
@@ -103,7 +105,7 @@ export function AddonsSection({ addons, state }: { addons: SpecAddon[]; state: A
         </p>
       </div>
       <div className="p-5 space-y-4">
-        {addons.map((addon) => <AddonCard key={`${addon.team}/${addon.name}`} addon={addon} state={state} />)}
+        {addons.map((addon) => <AddonCard key={addonKey(addon)} addon={addon} state={state} />)}
       </div>
     </div>
   );

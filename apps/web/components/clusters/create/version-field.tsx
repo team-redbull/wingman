@@ -5,15 +5,14 @@ import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { ProblemList } from "@/components/common/problem-list";
 import type { SpecEntry } from "@/types";
-import { versionPlaceholder } from "./model";
+import { versionPlaceholder, versionSource } from "./model";
 import type { ClusterWhere } from "./use-cluster-where";
 
 /** The releases the env's candidates host, together: only what some MCE there can run (ADR-0034, ADR-0050). */
 export function VersionField({ selectedSpec, where }: { selectedSpec: SpecEntry; where: ClusterWhere }) {
   const versionLabelId = useId();
   const {
-    site, env, versionsRead, versionsLoading, versionsError, versionOptions, ocpVersion, setOcpChoice,
-    presetVersion, presetNotOffered, chosenVersion, versionDefault,
+    site, env, versionsRead, versionsLoading, versionsError, versionOptions, ocpVersion, setOcpChoice, presetVersion, presetNotOffered,
   } = where;
   return (
     <div className="space-y-1.5 min-w-0">
@@ -54,11 +53,7 @@ export function VersionField({ selectedSpec, where }: { selectedSpec: SpecEntry;
         </p>
       )}
       <p className="text-[11px] text-muted-foreground" data-testid="ocp-version-source">
-        {chosenVersion === null && versionDefault
-          ? `Becomes the file's mastertag; ${versionDefault.source}.`
-          : env && site
-          ? `Becomes the file's mastertag. The releases the ${env} MCEs on ${site} can host, from the day1 repo's upgrade/ folder.`
-          : "Becomes the file's mastertag. Only releases some MCE of the site and environment can host are offered."}
+        {versionSource(where, site, env)}
       </p>
     </div>
   );

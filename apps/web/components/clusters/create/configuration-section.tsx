@@ -128,8 +128,10 @@ function ConfigurationCard({ selectedSpec, schema, form, mce, chartName, formErr
     problems: zoneProblems(formValues, nodeTypes), setPool: (index, pool) => setDynamicValues(withPool(formValues, index, pool)),
   };
 
-  const renderInput = ({ field, path, value, onChange, locked }: FieldInputContext) => {
-    const zoned = zoneCreateInput({ field, path, value, onChange, locked }, formValues, zones);
+  // The create form's own inputs; `undefined` leaves a field to the form
+  const renderInput = (input: FieldInputContext) => {
+    const { field, path, value, onChange, locked } = input;
+    const zoned = zoneCreateInput(input, formValues, zones);
     if (zoned !== undefined) return zoned;
     if (OWNER_INPUTS.includes(path) && !locked) {
       return <OwnerInput field={field} value={value} onChange={onChange} invalid={path in liveOwners} />;
@@ -138,8 +140,8 @@ function ConfigurationCard({ selectedSpec, schema, form, mce, chartName, formErr
     if (isTuningPath(path)) {
       return <TuningProfilesPicker names={tuningNames(value)} onChange={onChange} readOnly={locks.tuning !== null || locked} label={`Nodepool ${index + 1} tuning profiles`} testId={`nodepool-${index}-tuning`} />;
     }
-    if (isMirrorInput(path)) return mirrorCreateInput({ field, path, value, onChange, locked }, formValues);
-    const ownControl = nodepoolCreateInput({ field, path, value, onChange, locked }, formValues, nodeTypes, nodeTypesLoading);
+    if (isMirrorInput(path)) return mirrorCreateInput(input, formValues);
+    const ownControl = nodepoolCreateInput(input, formValues, nodeTypes, nodeTypesLoading);
     if (ownControl !== undefined) return ownControl;
     if (!isConfigsPath(path)) return undefined;
     return (

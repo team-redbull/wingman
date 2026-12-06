@@ -4,9 +4,9 @@ import type { ErrorCode } from "@/types/problem";
 import type { CreateClusterRequest, Placement, PlacementCandidate, SpecAddon, TemplateField } from "@/types";
 import type { FlavorLocks } from "./flavor-form";
 import {
-  collectOverrides, describeFailure, fieldProblemsOf, formProblems, joinWords, overriddenMce, placeFailure, placedSummary,
-  placementFor, placementMissing, reviewIdentity, startingOverrides, unchangedSince, versionChoice, versionPlaceholder,
-  whereProblems, yamlOverrides, yamlSeed, type WhereCheck,
+  addonKey, collectOverrides, describeFailure, emptyItemLike, fieldProblemsOf, formProblems, joinWords, overriddenMce, placeFailure,
+  placedSummary, placementFor, placementMissing, reviewIdentity, sitePlaceholder, startingOverrides, unchangedSince, versionChoice,
+  versionPlaceholder, versionSource, whereProblems, yamlOverrides, yamlSeed, yamlText, yamlValue, type WhereCheck,
 } from "./model";
 
 const problem = (status: number, code: ErrorCode, details: Record<string, unknown> = {}) =>
@@ -110,6 +110,24 @@ describe("where the cluster goes", () => {
     expect(overriddenMce("b", undefined)).toBeNull();
   });
 
+  it("says in the site list that the sites load, failed, or are none", () => {
+    expect(sitePlaceholder(true, false, 0)).toBe("Loading sites…");
+    expect(sitePlaceholder(false, true, 0)).toBe("Sites could not be loaded");
+    expect(sitePlaceholder(false, false, 0)).toBe("No sites in the day1 repo");
+    expect(sitePlaceholder(false, false, 2)).toBe("Select site…");
+  });
+
+  it("says under the version where it comes from: the flavor's preset, or the env's MCEs", () => {
+    const preset = { value: "4.18.22", source: "preset by spec web" };
+    expect(versionSource({ chosenVersion: null, versionDefault: preset }, "site1", "prod")).toBe("Becomes the file's mastertag; preset by spec web.");
+    expect(versionSource({ chosenVersion: "4.17.1", versionDefault: preset }, "site1", "prod")).toBe(
+      "Becomes the file's mastertag. The releases the prod MCEs on site1 can host, from the day1 repo's upgrade/ folder."
+    );
+    expect(versionSource({ chosenVersion: null, versionDefault: null }, "site1", "")).toBe(
+      "Becomes the file's mastertag. Only releases some MCE of the site and environment can host are offered."
+    );
+  });
+
   it("says in the version list what to choose first, or why there is nothing to choose", () => {
     expect(versionPlaceholder("", "", false, false, 0)).toBe("Choose a site first");
     expect(versionPlaceholder("site1", "", false, false, 0)).toBe("Choose prod or prep first");
@@ -197,6 +215,28 @@ describe("the add-on overrides", () => {
     expect(problems).toEqual(["sre/c: the values must be a YAML mapping"]);
     const broken = collectOverrides([addon("a")], { overrides: {}, modes: { "sre/a": "yaml" }, yamlText: { "sre/a": "a: [" } });
     expect(broken.problems[0]).toMatch(/^sre\/a: the values are not valid YAML \(/);
+  });
+
+  it("are keyed team/name", () => {
+    expect(addonKey(addon("logging"))).toBe("sre/logging");
+  });
+
+  it("keep an override field's typed YAML as text until it parses to the field's shape", () => {
+    expect(yamlText("a: [", ["x"])).toBe("a: [");
+    expect(yamlText(["x"], ["x"])).toBe("- x\n");
+    expect(yamlValue("- a\n- b\n", "array")).toEqual(["a", "b"]);
+    expect(yamlValue("a: 1\n", "array")).toBe("a: 1\n");
+    expect(yamlValue("a: 1\n", "object")).toEqual({ a: 1 });
+    expect(yamlValue("- a\n", "object")).toBe("- a\n");
+    expect(yamlValue("a: [", "object")).toBe("a: [");
+  });
+
+  it("add a list item shaped like the first, each key empty of its type", () => {
+    expect(emptyItemLike([{ name: "x", port: 80, tls: true, hosts: ["a"], extra: null }, "ignored"])).toEqual({
+      name: "", port: 0, tls: false, hosts: [], extra: "",
+    });
+    expect(emptyItemLike(["a"])).toBe("");
+    expect(emptyItemLike([])).toBe("");
   });
 
   it("seed the Full Values editor from the overrides, else the chart's defaults, and read it back as a mapping only", () => {

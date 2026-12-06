@@ -35,6 +35,9 @@ export const OWNER_DEBOUNCE_MS = 400;
 
 // ── Inline form errors ─────────────────────────────────────────────────────────
 
+/** Day1's problems placed at the form's fields, with the values the form sent. */
+export type SentProblems = PlacedProblems & { values: FormValues };
+
 /** A failed preview or create (the service's problem), or the form's own check. */
 export type FormError =
   | {
@@ -45,7 +48,7 @@ export type FormError =
       /** The spec changed under the form: offer to start again from the current one. */
       reloadSpec?: boolean;
       /** Day1's problems that are about a field of the form, shown there; the rest is listed here. */
-      placed?: PlacedProblems & { values: FormValues };
+      placed?: SentProblems;
     }
   | { kind: "form"; lines: string[] };
 
@@ -54,7 +57,7 @@ export type FormError =
  * with the form's values they were about: a field shows them only until it
  * changes. `null` when none is about a field.
  */
-export function placeFailure(error: unknown, schema: TemplateField[], values: FormValues): (PlacedProblems & { values: FormValues }) | null {
+export function placeFailure(error: unknown, schema: TemplateField[], values: FormValues): SentProblems | null {
   if (!isApiError(error, "VALIDATION_ERROR") || error.problems.length === 0) return null;
   const placed = placeProblems(error.problems, fieldPaths(schema, values));
   if (placed.placed === 0) return null;
@@ -65,38 +68,28 @@ export function placeFailure(error: unknown, schema: TemplateField[], values: Fo
 
 export function describeFailure(error: unknown, what: "preview" | "create"): FormError {
   const verb = what === "preview" ? "The cluster file could not be rendered" : "The merge request was not opened";
+  const server = (title: string, more: { hint?: string; reloadSpec?: boolean } = {}): FormError => ({ kind: "server", error, title, ...more });
   if (isApiError(error, "ALREADY_EXISTS")) {
-    return {
-      kind: "server",
-      error,
-      title: "This cluster name is taken",
+    return server("This cluster name is taken", {
       hint: "A cluster with this name exists, or an open MR already creates it. Pick another name.",
-    };
+    });
   }
   // The MCEs' numbers moved since the form showed them, so day1 now picks another (ADR-0050)
   const newPick = changedPick(error);
   if (newPick) {
-    return {
-      kind: "server",
-      error,
-      title: "Wingman's pick changed",
+    return server("Wingman's pick changed", {
       hint: `Wingman now picks ${newPick}: the MCEs' numbers changed since the form showed them. Check the MCE above, then review again.`,
-    };
+    });
   }
   if (isApiError(error, "REVISION_CONFLICT")) {
-    return {
-      kind: "server",
-      error,
-      title: "The flavor changed since you opened it",
+    return server("The flavor changed since you opened it", {
       hint: "Reload the flavors and fill the form again from the current version.",
       reloadSpec: true,
-    };
+    });
   }
-  if (isApiError(error, "VALIDATION_ERROR")) return { kind: "server", error, title: `${verb}: fix the following` };
-  if (isApiError(error, "NOT_FOUND")) {
-    return { kind: "server", error, title: verb, hint: "The site, MCE or flavor no longer exists in GitLab. Reload the page." };
-  }
-  return { kind: "server", error, title: writeErrorTitle(error, verb) };
+  if (isApiError(error, "VALIDATION_ERROR")) return server(`${verb}: fix the following`);
+  if (isApiError(error, "NOT_FOUND")) return server(verb, { hint: "The site, MCE or flavor no longer exists in GitLab. Reload the page." });
+  return server(writeErrorTitle(error, verb));
 }
 
 /** The lines under a failure whose problems went to their fields: the rest, and where the others are. */
@@ -110,15 +103,13 @@ export function placedSummary(placed: PlacedProblems): string[] {
 }
 
 /** Whether `path` still holds what was sent when day1 placed its problems. */
-export function unchangedSince(placed: (PlacedProblems & { values: FormValues }) | undefined, form: FormValues, path: string): boolean {
+export function unchangedSince(placed: SentProblems | undefined, form: FormValues, path: string): boolean {
   return placed !== undefined && JSON.stringify(lookup(form, path)) === JSON.stringify(lookup(placed.values, path));
 }
 
 /** Problems at their fields: day1's (while the field still holds what was sent), and the owners' as typed. */
 export function fieldProblemsOf(
-  placed: (PlacedProblems & { values: FormValues }) | undefined,
-  form: FormValues,
-  liveOwners: Record<string, string>
+  placed: SentProblems | undefined, form: FormValues, liveOwners: Record<string, string>
 ): Record<string, string[]> {
   const fieldProblems: Record<string, string[]> = {};
   for (const [path, lines] of Object.entries(placed?.byField ?? {})) if (unchangedSince(placed, form, path)) fieldProblems[path] = lines;
@@ -174,31 +165,43 @@ export function placementMissing(site: string, env: string, version: string): st
   ].filter((part): part is string => Boolean(part));
 }
 
+/** The site list's placeholder: loading, failed, none, or the prompt. */
+export function sitePlaceholder(loading: boolean, failed: boolean, sites: number): string {
+  if (loading) return "Loading sites…";
+  if (failed) return "Sites could not be loaded";
+  return sites === 0 ? "No sites in the day1 repo" : "Select site…";
+}
+
 /** The version list's placeholder: what must be chosen first, or why there is nothing to choose. */
 export function versionPlaceholder(site: string, env: string, loading: boolean, failed: boolean, offered: number): string {
-  return !site
-    ? "Choose a site first"
-    : !env
-    ? "Choose prod or prep first"
-    : loading
-    ? "Loading versions…"
-    : failed
-    ? "The versions could not be listed"
-    : offered === 0
-    ? `No ${env} MCE on ${site} hosts a version`
-    : "Select OpenShift version…";
+  if (!site) return "Choose a site first";
+  if (!env) return "Choose prod or prep first";
+  if (loading) return "Loading versions…";
+  if (failed) return "The versions could not be listed";
+  return offered === 0 ? `No ${env} MCE on ${site} hosts a version` : "Select OpenShift version…";
+}
+
+/** Under the version: what it becomes, and where the offered releases come from. */
+export function versionSource(choice: Pick<VersionChoice, "chosenVersion" | "versionDefault">, site: string, env: string): string {
+  if (choice.chosenVersion === null && choice.versionDefault) return `Becomes the file's mastertag; ${choice.versionDefault.source}.`;
+  return env && site
+    ? `Becomes the file's mastertag. The releases the ${env} MCEs on ${site} can host, from the day1 repo's upgrade/ folder.`
+    : "Becomes the file's mastertag. Only releases some MCE of the site and environment can host are offered.";
 }
 
 // ── Add-on overrides ──────────────────────────────────────────────────────────
 
 export type OverrideMode = "fields" | "yaml";
 
+/** An add-on's key in the overrides: `team/name`. */
+export const addonKey = (addon: { team: string; name: string }) => `${addon.team}/${addon.name}`;
+
 /** The overrides a flavor's add-ons start with: their declared defaults, keyed "team/name". */
 export function startingOverrides(addons: SpecAddon[]): Record<string, Record<string, unknown>> {
   const overrides: Record<string, Record<string, unknown>> = {};
   for (const addon of addons) {
     const defaults = defaultOverrides(addon.overrideable ?? []);
-    if (Object.keys(defaults).length > 0) overrides[`${addon.team}/${addon.name}`] = defaults;
+    if (Object.keys(defaults).length > 0) overrides[addonKey(addon)] = defaults;
   }
   return overrides;
 }
@@ -216,7 +219,7 @@ export function collectOverrides(
   const overrides: Record<string, Record<string, unknown>> = {};
   const problems: string[] = [];
   for (const addon of addons) {
-    const key = `${addon.team}/${addon.name}`;
+    const key = addonKey(addon);
     let values: Record<string, unknown>;
     if (modes[key] === "yaml") {
       try {
@@ -252,6 +255,34 @@ export function yamlOverrides(text: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/** What a YAML editor of an override field edits: a list or an object. */
+export type YamlShape = "array" | "object";
+
+/** An override field's YAML: the text being typed, else the value dumped. */
+export function yamlText(value: unknown, fallback: unknown): string {
+  return typeof value === "string" ? value : jsYaml.dump(fallback, { indent: 2, lineWidth: 120 });
+}
+
+/** Typed YAML as the field's value when it parses to the field's shape; else the text, kept as typed. */
+export function yamlValue(text: string, shape: YamlShape): unknown {
+  try {
+    const parsed = jsYaml.load(text);
+    const fits = shape === "array" ? Array.isArray(parsed) : Boolean(parsed) && typeof parsed === "object" && !Array.isArray(parsed);
+    return fits ? parsed : text;
+  } catch {
+    return text;
+  }
+}
+
+/** A list's new item, shaped like its first: the same keys, each empty of its type; else an empty text. */
+export function emptyItemLike(items: unknown[]): unknown {
+  const first = items[0];
+  if (typeof first !== "object" || first === null) return "";
+  const empty = (sample: unknown) =>
+    typeof sample === "number" ? 0 : typeof sample === "boolean" ? false : Array.isArray(sample) ? [] : "";
+  return Object.fromEntries(Object.entries(first).map(([key, sample]) => [key, empty(sample)]));
 }
 
 // ── The review's checks ───────────────────────────────────────────────────────

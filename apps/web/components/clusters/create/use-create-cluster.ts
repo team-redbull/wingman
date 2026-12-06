@@ -60,7 +60,9 @@ export function useCreateCluster() {
     setStep("vars");
   };
 
+  // Step 2's button: every check the form can make, then day1's preview of the file
   const handleReview = () => {
+    if (!selectedSpec) return;
     submit.setFormError(null);
     const reason = cleanReason(where.overrideReason);
     const { site, env, version } = where;
@@ -76,7 +78,7 @@ export function useCreateCluster() {
       schema, form: formValues, locks, nodeTypes, catalog: form.catalog,
       configsLoading: form.hasConfigs && form.catalogLoading,
     }));
-    const { overrides, problems: overrideProblems } = addons.collect(selectedSpec?.spec.day2.addons ?? []);
+    const { overrides, problems: overrideProblems } = addons.collect(selectedSpec.spec.day2.addons);
     problems.push(...overrideProblems);
     if (problems.length > 0) {
       submit.showError({ kind: "form", lines: problems });
@@ -86,8 +88,8 @@ export function useCreateCluster() {
       name: name.trimmedName,
       site,
       mce: placed.mce,
-      spec_name: selectedSpec!.metadata.name,
-      spec_version: selectedSpec!.metadata.version,
+      spec_name: selectedSpec.metadata.name,
+      spec_version: selectedSpec.metadata.version,
       // Locked values exactly as the flavor has them; config entries and owners as day1 reads them
       variables: { ...zonedRequest(requestVariables(formValues, locks), nodeTypes), openshift_release_version: version },
       ...(Object.keys(overrides).length > 0 ? { addon_overrides: overrides } : {}),
