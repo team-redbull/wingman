@@ -4,6 +4,7 @@ import { GitMerge, GitPullRequest, X, Edit2, Eye, UserX } from "lucide-react";
 import { RepoBadge } from "@/components/common/repo-badge";
 import { cn, formatDate } from "@/lib/utils";
 import type { MRDetail } from "@/types";
+import { stateTone } from "./model";
 
 /** One fact of the MR card, its label over its value; `clip` lets a long value truncate. */
 function Fact({ label, clip = false, ...value }: { label: string; clip?: boolean } & React.ComponentProps<"p">) {
@@ -15,43 +16,78 @@ function Fact({ label, clip = false, ...value }: { label: string; clip?: boolean
   );
 }
 
-export interface MRMetaCardProps {
-  mr: MRDetail;
-  /** An admin's actions on an open MR, hidden while its files are edited. */
-  showActions: boolean;
+/** The MR's state, repo, a conflict and its labels. */
+function Badges({ mr }: { mr: MRDetail }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", stateTone(mr.state))}>
+        {mr.state === "merged" ? <GitMerge className="h-3 w-3" /> : <GitPullRequest className="h-3 w-3" />}
+        {mr.state}
+      </span>
+      <RepoBadge repo={mr.repo} team={mr.team} className="px-2.5 py-1" />
+      {mr.has_conflicts === true && (
+        <span className="rounded-full px-2.5 py-1 text-xs font-semibold bg-status-error/10 text-status-error">
+          Conflicted
+        </span>
+      )}
+      {mr.labels.map((l) => (
+        <span key={l} className="rounded-full px-2 py-0.5 text-xs bg-muted text-muted-foreground">{l}</span>
+      ))}
+    </div>
+  );
+}
+
+interface ActionsProps {
   isOwnChange: boolean;
   onApprove: () => void;
   onEdit: () => void;
   onReject: () => void;
 }
 
-export function MRMetaCard({ mr, showActions, isOwnChange, onApprove, onEdit, onReject }: MRMetaCardProps) {
-  const stateColor = mr?.state === "merged"
-    ? "text-chart-5 bg-chart-5/10"
-    : mr?.state === "closed"
-    ? "text-status-error bg-status-error/10"
-    : "text-status-ready bg-status-ready/10";
+/** Approve (never the requester's own change), edit the files, reject. */
+function Actions({ isOwnChange, onApprove, onEdit, onReject }: ActionsProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-3 border-t">
+      <button
+        onClick={onApprove}
+        disabled={isOwnChange}
+        className="inline-flex items-center gap-1.5 rounded-lg bg-status-ready px-3 py-1.5 text-xs font-semibold text-white hover:bg-status-ready/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        <Eye className="h-3.5 w-3.5" />
+        Review & Approve
+      </button>
+      <button
+        onClick={onEdit}
+        className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted transition-colors"
+      >
+        <Edit2 className="h-3.5 w-3.5" />Edit Files
+      </button>
+      <button
+        onClick={onReject}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 text-destructive px-3 py-1.5 text-xs font-semibold hover:bg-destructive/10 transition-colors"
+      >
+        <X className="h-3.5 w-3.5" />Reject
+      </button>
+      {isOwnChange && (
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <UserX className="h-3.5 w-3.5" />You requested this change; another admin approves it.
+        </span>
+      )}
+    </div>
+  );
+}
 
+export interface MRMetaCardProps extends ActionsProps {
+  mr: MRDetail;
+  /** An admin's actions on an open MR, hidden while its files are edited. */
+  showActions: boolean;
+}
+
+/** The MR's badges, its five facts, its description, and an admin's actions. */
+export function MRMetaCard({ mr, showActions, ...actions }: MRMetaCardProps) {
   return (
     <div className="bg-card rounded-xl border shadow-sm p-5 space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", stateColor)}>
-          {mr.state === "merged"
-            ? <GitMerge className="h-3 w-3" />
-            : <GitPullRequest className="h-3 w-3" />}
-          {mr.state}
-        </span>
-        <RepoBadge repo={mr.repo} team={mr.team} className="px-2.5 py-1" />
-        {mr.has_conflicts === true && (
-          <span className="rounded-full px-2.5 py-1 text-xs font-semibold bg-status-error/10 text-status-error">
-            Conflicted
-          </span>
-        )}
-        {mr.labels.map((l) => (
-          <span key={l} className="rounded-full px-2 py-0.5 text-xs bg-muted text-muted-foreground">{l}</span>
-        ))}
-      </div>
-
+      <Badges mr={mr} />
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-sm">
         <Fact clip label="Author" className="font-medium truncate">{mr.author.username}</Fact>
         <Fact label={mr.merged_at ? "Merged" : "Created"} className="font-medium">{formatDate(mr.merged_at ?? mr.created_at)}</Fact>
@@ -59,40 +95,10 @@ export function MRMetaCard({ mr, showActions, isOwnChange, onApprove, onEdit, on
         <Fact clip label="Target branch" className="font-mono text-xs font-medium truncate">{mr.target_branch}</Fact>
         <Fact label="Head" className="font-mono text-xs font-medium" title={mr.sha}>{mr.sha.slice(0, 8)}</Fact>
       </div>
-
       {mr.description && (
         <p className="text-sm text-muted-foreground border-t pt-3 whitespace-pre-line break-words">{mr.description}</p>
       )}
-
-      {showActions && (
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t">
-          <button
-            onClick={onApprove}
-            disabled={isOwnChange}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-status-ready px-3 py-1.5 text-xs font-semibold text-white hover:bg-status-ready/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            Review & Approve
-          </button>
-          <button
-            onClick={onEdit}
-            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted transition-colors"
-          >
-            <Edit2 className="h-3.5 w-3.5" />Edit Files
-          </button>
-          <button
-            onClick={onReject}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 text-destructive px-3 py-1.5 text-xs font-semibold hover:bg-destructive/10 transition-colors"
-          >
-            <X className="h-3.5 w-3.5" />Reject
-          </button>
-          {isOwnChange && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <UserX className="h-3.5 w-3.5" />You requested this change; another admin approves it.
-            </span>
-          )}
-        </div>
-      )}
+      {showActions && <Actions {...actions} />}
     </div>
   );
 }

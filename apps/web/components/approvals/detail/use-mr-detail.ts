@@ -10,7 +10,11 @@ import { changedBy } from "@/lib/approval-changes";
 import { useApprovalRollout } from "@/components/specs/approval-rollout";
 import type { ApprovalDetail } from "@/types";
 
-/** A merge request's page: its read, its approve and reject, and the edit, the dialogs and the error open on it. */
+/**
+ * A merge request's page: its read, what merging a flavor MR opens, the
+ * approve and reject with their dialogs, the file editor, and the error an
+ * action left.
+ */
 export function useMRDetail(id: string) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -18,7 +22,7 @@ export function useMRDetail(id: string) {
   // The head shown when the approve dialog opened; kept after close for the exit animation.
   const [reviewedSha, setReviewedSha] = useState("");
   const [approveOpen, setApproveOpen] = useState(false);
-  const [rejectReviewOpen, setRejectReviewOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
 
   const ref = parseApprovalId(id);
@@ -27,7 +31,7 @@ export function useMRDetail(id: string) {
   // providers.tsx), then never in the background: an approval names the head
   // shown here, so the diff must not change under the reviewer. A branch that
   // moved since is a 409 and a reload.
-  const { data, isLoading, error, refetch } = useQuery<ApprovalDetail>({
+  const detail = useQuery<ApprovalDetail>({
     queryKey: day1Keys.approvals.detail(id),
     queryFn: () => day1Api.approvals.detail(ref!),
     enabled: ref !== null,
@@ -39,9 +43,9 @@ export function useMRDetail(id: string) {
   });
 
   // A flavor MR, still open: what merging it opens, one MR per cluster (ADR-0044)
-  const flavorMr = ref?.service === "day1" && ref.repo === "specs" && data?.mr.state === "opened";
-  const rollout = useApprovalRollout(id, ref?.iid ?? 0, data?.mr.sha, flavorMr);
-  const rolloutApplies = flavorMr && rollout.data?.applies === true;
+  const flavorMr = ref?.service === "day1" && ref.repo === "specs" && detail.data?.mr.state === "opened";
+  const rollout = useApprovalRollout(id, ref?.iid ?? 0, detail.data?.mr.sha, flavorMr);
+  const opens = flavorMr && rollout.data?.applies === true ? rollout.data : undefined;
 
   /** Refresh the lists, and once merged or closed what the MR touched; the caller sets or refetches this page's detail. */
   const afterChange = (closed = false) => {
@@ -50,10 +54,16 @@ export function useMRDetail(id: string) {
     if (closed && ref) for (const filters of changedBy(ref)) queryClient.invalidateQueries(filters);
   };
 
-  const approveMutation = useMutation({
+  /** An approve or reject that did not go through: its dialog closes and the page says why. */
+  const failed = (close: () => void) => (e: unknown) => {
+    close();
+    setActionError(e);
+  };
+
+  const approve = useMutation({
     mutationFn: (sha: string) => day1Api.approvals.approve(ref!, sha),
     onSuccess: (mr) => {
-      const flavor = rolloutApplies ? rollout.data?.spec_name : null;
+      const flavor = opens?.spec_name;
       toast.success(
         `!${mr.iid} approved and merged`,
         flavor
@@ -65,46 +75,42 @@ export function useMRDetail(id: string) {
       );
       setApproveOpen(false);
       afterChange(true);
-      refetch();
+      detail.refetch();
     },
-    onError: (e) => {
-      setApproveOpen(false);
-      setActionError(e);
-    },
+    onError: failed(() => setApproveOpen(false)),
   });
 
-  const rejectMutation = useMutation({
+  const reject = useMutation({
     mutationFn: () => day1Api.approvals.reject(ref!),
     onSuccess: (mr) => {
       toast.success(`!${mr.iid} rejected`);
-      setRejectReviewOpen(false);
+      setRejectOpen(false);
       afterChange(true);
-      refetch();
+      detail.refetch();
     },
-    onError: (e) => {
-      setRejectReviewOpen(false);
-      setActionError(e);
-    },
+    onError: failed(() => setRejectOpen(false)),
   });
 
-  const reload = async () => {
-    setActionError(null);
-    setEditing(false);
-    await refetch();
-  };
-
-  /** A commit the edit panel made: its answer is the new detail, shown without a read. */
-  const saved = (detail: ApprovalDetail) => {
-    queryClient.setQueryData(day1Keys.approvals.detail(id), detail);
-    setEditing(false);
-    afterChange();
-  };
-
   return {
-    ref, data, isLoading, error,
-    flavorMr, rollout, rolloutApplies,
-    editing, setEditing, reviewedSha, setReviewedSha,
-    approveOpen, setApproveOpen, rejectReviewOpen, setRejectReviewOpen, actionError, setActionError,
-    approveMutation, rejectMutation, reload, saved,
+    ref, detail, flavorMr, rollout, opens,
+    editing, approveOpen, setApproveOpen, rejectOpen, setRejectOpen, reviewedSha, actionError,
+    approve, reject,
+    /** Review the head shown now: the approve names it, whatever is pushed meanwhile. */
+    startApprove: (sha: string) => { setActionError(null); setReviewedSha(sha); setApproveOpen(true); },
+    startEdit: () => { setActionError(null); setEditing(true); },
+    stopEdit: () => setEditing(false),
+    startReject: () => { setActionError(null); setRejectOpen(true); },
+    /** After a 409: read the MR again, and review its new head. */
+    reload: async () => {
+      setActionError(null);
+      setEditing(false);
+      await detail.refetch();
+    },
+    /** A commit the edit panel made: its answer is the new detail, shown without a read. */
+    saved: (next: ApprovalDetail) => {
+      queryClient.setQueryData(day1Keys.approvals.detail(id), next);
+      setEditing(false);
+      afterChange();
+    },
   };
 }

@@ -6,19 +6,14 @@ import { YamlDiffViewer } from "@/components/common/yaml-diff-viewer";
 import { diffLabel } from "@/lib/diff";
 import { cn } from "@/lib/utils";
 import type { FileDiff } from "@/types";
+import { fileBadge } from "./model";
 
+/** One changed file: its path and badge, and its diff, open until folded. */
 export function FileDiffCard({ diff }: { diff: FileDiff }) {
   const [open, setOpen] = useState(true);
-
-  const badge = diff.new_file
-    ? { label: "new", cls: "bg-status-ready/10 text-status-ready-fg" }
-    : diff.deleted_file
-    ? { label: "deleted", cls: "bg-status-error/10 text-status-error" }
-    : diff.renamed_file
-    ? { label: "renamed", cls: "bg-status-warning/10 text-status-warning-fg" }
-    : null;
-
+  const badge = fileBadge(diff);
   const Icon = diff.new_file ? FilePlus : diff.deleted_file ? FileX : FileEdit;
+  const Chevron = open ? ChevronDown : ChevronRight;
   const filePath = diffLabel(diff);
 
   return (
@@ -34,19 +29,15 @@ export function FileDiffCard({ diff }: { diff: FileDiff }) {
             {badge.label}
           </span>
         )}
-        {open
-          ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-          : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-        }
+        <Chevron className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
       </button>
-      {open && diff.diff && (
+      {open && (diff.diff ? (
         <div className="border-t">
           <YamlDiffViewer diff={diff.diff} />
         </div>
-      )}
-      {open && !diff.diff && (
+      ) : (
         <p className="px-4 py-3 text-xs text-muted-foreground border-t italic">No diff content</p>
-      )}
+      ))}
     </div>
   );
 }
