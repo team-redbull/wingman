@@ -48,9 +48,9 @@ import { nodepoolCreateInput } from "@/components/clusters/nodepool-create-input
 import {
   CONFIGS, NODEPOOLS, fieldPaths, flavorLocks, flavorProblems, formEntries, isConfigsPath, lookup, newNodepool,
   ownerProblems, OWNER_INPUTS, placeProblems, presetPaths, requestVariables, ruleLockLabels, seedCreateForm, type PlacedProblems,
-} from "./flavor-form";
-import { envFromName, nameProblems, siteFromName } from "./naming";
-import { useNodeTypes, useServerSupply } from "./use-node-types";
+} from "@/components/clusters/create/flavor-form";
+import { envFromName, nameProblems, siteFromName } from "@/components/clusters/create/naming";
+import { useNodeTypes, useServerSupply } from "@/components/clusters/create/use-node-types";
 import { NodeTypesSource, zoneCreateInput, type ZoneContext } from "@/components/clusters/node-type-input";
 import { UncheckedInfraEnvs } from "@/components/clusters/unchecked-infra-envs";
 import { infraEnvsOf } from "@/lib/node-types";
@@ -58,7 +58,7 @@ import { withPool, withZoneInfraEnvs, zonedRequest, zoneInfraEnvs, zoneProblems 
 import { clusterNeeds } from "@/lib/zone-supply";
 import {
   chartClusterName, defaultOverrides, formatVariableName, labelForPath, missingRequired, pruneEmpty, setValueAtPath, summarizeValue,
-} from "./form-values";
+} from "@/components/clusters/create/form-values";
 
 const inputCls =
   "w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow";
