@@ -83,6 +83,7 @@ from wingman_day1.domain.sync_effects import (
     removals,
     sync_edits,
 )
+from wingman_day1.domain.tuning_profiles import TuningCatalog
 from wingman_day1.domain.tuning_profiles import edit_problems as tuning_edit_problems
 from wingman_day1.domain.value_drift import (
     ValueDrift,
@@ -214,13 +215,15 @@ class SyncService:
         catalog: MachineConfigCatalog,
         *,
         hardware: Mapping[int, str] | None = None,
+        tuning: TuningCatalog | None = None,
         addons: bool = True,
     ) -> SyncPlan:
         """``cluster`` moved to ``spec`` (any version of its flavor), with ``hardware`` choices.
 
         Raises ``UneditableFileError`` for a file Wingman cannot edit, and
         ``InvalidInputError`` for hardware choices that do not fit. With
-        ``addons=False``, day2 is not asked what is missing.
+        ``addons=False``, day2 is not asked what is missing. ``tuning`` is the
+        tuning catalog the caller already read (``None``: read it here).
         """
         hardware = hardware or {}
         name = spec.metadata.name
@@ -256,7 +259,7 @@ class SyncService:
         problems += tuning_edit_problems(
             values,
             values_or_refuse(content),
-            await self._machine_configs.tuning(),
+            tuning if tuning is not None else await self._machine_configs.tuning(),
             cluster_name=cluster_name,
         )
         found = await self._drift.against(cluster, spec, catalog) if addons else None

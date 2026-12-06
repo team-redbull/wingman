@@ -1,7 +1,7 @@
 # ADR-0044: A flavor's changes reach each cluster through its own MR, which the customer takes when ready; a cluster is measured against its own version
 
 Date: 2026-11-12
-Status: Accepted (supersedes in part ADR-0016, ADR-0036 and ADR-0037); amended by ADR-0062 (with `DAY1_SCALE_NODEPOOLS` on, a rollout's MR leaves drifted locked replicas out); amended 2026-11-25 (a sync and an import ask day2 as a rollout does, in the name of the person who asked); amended 2026-12-03 (a rollout's MR never sets replicas; each item's `held_replicas` is always empty)
+Status: Accepted (supersedes in part ADR-0016, ADR-0036 and ADR-0037); amended by ADR-0062 (with `DAY1_SCALE_NODEPOOLS` on, a rollout's MR leaves drifted locked replicas out); amended 2026-11-25 (a sync and an import ask day2 as a rollout does, in the name of the person who asked); amended 2026-12-03 (a rollout's MR never sets replicas; each item's `held_replicas` is always empty); amended 2026-12-06 (a cluster's plan is reused only while the flavor's content and the catalogs are the same)
 
 ## Context
 
@@ -281,3 +281,37 @@ for held replicas.
 
 Verified by `tests/api/test_replicas_ownership_api.py` (a rollout's MR with
 the cluster's own replicas, its item with none held).
+
+## Amendment (2026-12-06): a plan is reused only for what it was made from
+
+Found in review: the rollout kept each cluster's sync plan per cluster file,
+flavor name and version, and nothing cleared it but its size (10,000). The
+plan also depends on the flavor's **content**, on `mc-files/` (which names
+are network configs, ADR-0027) and on `tuning/` (ADR-0061), none of which
+the key held. So:
+
+- **A flavor edited in review kept the plan of the proposal.** The review
+  page previews the rollout as soon as it opens, which planned every
+  cluster from the proposed flavor. An admin may edit the flavor in review
+  without changing its version (the edit only has to parse); on approve,
+  the run found those plans and opened each cluster's MR with the content
+  and the description from before the edit, labelled with the version and
+  so indistinguishable from a right one for the customer reviewing it.
+- **A changed catalog kept stale reasons**: after a hardware template or a
+  tuning profile was added or removed, the rollout status and Reconcile
+  showed the old plans' reasons until the pod restarted.
+
+Now a plan is kept per cluster and flavor version with everything it was
+made from (the cluster file's text, the flavor, both catalogs) and reused
+only while each is **equal**, compared by value, never by a hash or the
+version alone (`application/rollout_plans.py`). The catalogs are read once
+per status, preview or run, and the plan is made against those same reads
+(`SyncService.plan(..., tuning=)`), so what is compared is what was used.
+An unchanged flavor and catalogs still plan each cluster once, whatever
+else moves in the day1 repo. MRs already opened from a plan made before an
+edit are not reopened: close one and run Reconcile, or sync the cluster.
+
+Verified by `tests/unit/application/test_rollouts.py`: a flavor edited at
+the same version after the preview opens its MR as edited; a hardware
+template and a tuning profile added later clear the reason at once; and a
+plan is made once while the flavor and catalogs stay the same.
