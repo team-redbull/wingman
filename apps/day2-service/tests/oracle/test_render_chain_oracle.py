@@ -298,7 +298,7 @@ SCENARIOS: dict[str, tuple[str, Callable[[Files], None], set[Rule], bool]] = {
         {Rule.EXCLUSIONS_HUB},
         True,
     ),
-    "env outside prod/prep/test": (
+    "env outside prod/prep/test/dev": (
         "redbull",
         _add(
             RB,
