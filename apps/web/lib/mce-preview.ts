@@ -9,7 +9,7 @@ import { isSeed } from "@/lib/workspaces";
 import type { Mce } from "@/types";
 
 /** The naming convention's lifecycles (`ocp4-<lifecycle>-mce-<site>-<id>`). */
-export const LIFECYCLES = ["prod", "prep", "test"] as const;
+export const LIFECYCLES = ["prod", "prep", "test", "dev"] as const;
 export type Lifecycle = (typeof LIFECYCLES)[number];
 
 /** Every MCE VM's size: `kv32`, 32 vCPU and 128 GiB (the platform's MCE VM). */

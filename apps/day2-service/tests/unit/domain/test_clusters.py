@@ -18,7 +18,7 @@ from wingman_day2.domain.errors import ChangeRefusedError, InvalidClusterIdError
 names = st.from_regex(r"[a-z0-9][a-z0-9-]{0,20}", fullmatch=True).filter(
     lambda n: n != "in-cluster"
 )
-envs = st.sampled_from(["prod", "prep", "test", "staging"])
+envs = st.sampled_from(["prod", "prep", "test", "dev", "staging"])
 
 
 @st.composite
@@ -114,8 +114,9 @@ def test_each_kind_maps_to_its_argo_and_fleet_scope(
     assert str(ref) == ref.id
 
 
-def test_only_prod_prep_and_test_are_allowed_envs() -> None:
+def test_only_prod_prep_test_and_dev_are_allowed_envs() -> None:
     assert ClusterRef.hosted("s", "prep", "m", "c").env_allowed
+    assert ClusterRef.hosted("s", "dev", "m", "c").env_allowed
     assert not ClusterRef.hosted("s", "staging", "m", "c").env_allowed
     assert ClusterRef.hub().env_allowed
 
@@ -126,6 +127,7 @@ def test_only_prod_prep_and_test_are_allowed_envs() -> None:
         ("ocp4-prod-herzi-site1", "prod"),
         ("ocp4-prep-mce-site1-a", "prep"),
         ("ocp4-test-x-site2", "test"),
+        ("ocp4-dev-demo-site2-a", "dev"),
         ("ocp4-mce-workflow-test", ""),
         ("ocp4-upgrade-demo", ""),
         ("ocp4-dok-site1", ""),

@@ -42,7 +42,7 @@ const SCOPE_TITLE: Record<FleetScope, string> = {
 /** The scopes whose envs and destinations get values of their own here (the hub is one destination). */
 const VALUES_SCOPES: readonly FleetScope[] = ["mces", "hosted-clusters", "upi"];
 
-const ENVS = ["prod", "prep", "test"] as const;
+const ENVS = ["prod", "prep", "test", "dev"] as const;
 
 function WriteButton({
   writes,
@@ -185,7 +185,7 @@ function DefaultDestinations({ detail, panel, writes }: { detail: AddonDetail; p
 }
 
 /**
- * One env's values of the default, prod, prep and test (`values-<env>.yaml`):
+ * One env's values of the default, prod, prep, test and dev (`values-<env>.yaml`):
  * below each destination's own values, above the default's.
  */
 function EnvOverrides({ detail, panel, writes }: { detail: AddonDetail; panel: ScopePanel; writes: AddonWrites }) {

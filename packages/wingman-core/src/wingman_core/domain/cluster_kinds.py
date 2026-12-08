@@ -34,7 +34,7 @@ import re
 from enum import StrEnum
 from typing import Final
 
-LIFECYCLES: Final = ("prod", "prep", "test")
+LIFECYCLES: Final = ("prod", "prep", "test", "dev")
 """The convention's ``<lc>``: the environment a cluster belongs to."""
 
 _LC = "|".join(LIFECYCLES)

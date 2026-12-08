@@ -1,7 +1,7 @@
 # ADR-0014: New cluster names follow ocp4-<env>-<name>-<site>[-<seq>]; existing ones are flagged, not hidden
 
 Date: 2026-11-07
-Status: Accepted; amended by ADR-0040 (a new cluster's `<seq>` is one letter, `a` to `z`) and on 2026-11-24 (a new name is at most 24 characters after `ocp4-`)
+Status: Accepted; amended by ADR-0040 (a new cluster's `<seq>` is one letter, `a` to `z`) on 2026-11-24 (a new name is at most 24 characters after `ocp4-`) and on 2026-12-08 (`dev` is a fourth env)
 
 ## Context
 
@@ -69,3 +69,25 @@ suggestion cuts a flavor's name until it fits: `agent-standard` gives
 an existing cluster's name is never refused for its length. If production's
 HostedClusters really are `ocp4-<cn>` and the workflows team raises its limit
 to 26, this constant follows it.
+
+## Amendment 2026-12-08: `dev` is a fourth env
+
+The team has a fourth environment, `dev`, with its own MCEs
+(`ocp4-dev-mce-<site>-<id>`) and clusters on them; the user,
+2026-12-08: "I need to create new section of dev". An env is now one of
+prod, prep, test or dev wherever Wingman reads or checks one: day1's names
+(`Env.DEV`, `domain/names.py`, so a `dev` MCE and its clusters follow the
+convention), the core's lifecycles (`cluster_kinds.LIFECYCLES`, ADR-0067),
+day2's `ALLOWED_ENVS` (the `sites/<site>/dev/` folders, a default's
+`values-dev.yaml`, an env's exclusions), the create form's name hint and the
+Create MCE preview. The same change goes to the platform's other lists: the
+naming convention (kubevirt-workflows `docs/naming-convention.md`), the
+workflows' provision-cluster day2 check, the hostedclusters-setup chart's
+`day2.env`, gitops-day2-prod's render check (`lint_sigs_tree`, which the
+day2 oracle test vendors: its copy carries the same change until it is
+refreshed) and redbull-brain's leak rule for real cluster names.
+
+Not changed: MCE placement still offers prod and prep only
+(`apps/web/lib/placement.ts`, ADR-0050), as it never offered test; a `dev`
+cluster is created by the platform's provision-cluster, as a `test` one is.
+Whether Create offers test and dev is the owner's decision.

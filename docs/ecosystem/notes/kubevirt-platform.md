@@ -146,7 +146,7 @@ what Wingman needs from them:
 | Node (VM or bare metal) | `ocp-<flavor>-<mtl\|kv<cpu>>-<site>-<serial\|mac>` | `ocp-c200-mtl-five-fch2145v1ab`, `ocp-c200-kv32-five-02a1b2c3d4e5` | A pool's servers are `ocp-<infraEnv>…` (`WM/apps/day1-service/src/wingman_day1/domain/inventory.py`, `named_for`) |
 | InfraEnv | `<flavor>-<mtl\|kv<cpu>>-<zone>` | `c200-mtl-az1`, `c200-kv32-az1` | Opaque names (only the prefix rule above) |
 
-- `lifecycle` is `prod`, `prep` or `test`; `id` is one letter `a` to `z`; `kv<cpu>` is the VM's
+- `lifecycle` is `prod`, `prep`, `test` or `dev` (dev since 2026-12-08, ADR-0014's amendment); `id` is one letter `a` to `z`; `kv<cpu>` is the VM's
   vCPU count; a node's last segment is a bare-metal serial or a VM's full 12-hex MAC (each KV
   cluster has its own MAC prefix, so a half MAC could repeat). Flavor variants: `n` (extra NIC),
   `d` (extra disk), `x` (to be defined). Everything lowercase.

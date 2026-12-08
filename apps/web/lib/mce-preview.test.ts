@@ -44,6 +44,7 @@ describe("the Create Customer MCE preview (ADR-0018's 2026-11-24 amendment)", ()
     expect(previewMceName(MCES, "site1", "test")).toBe("ocp4-test-mce-site1-d");
     expect(previewMceName(MCES, "site2", "prod")).toBe("ocp4-prod-mce-site2-b");
     expect(previewMceName(MCES, "site3", "prep")).toBe("ocp4-prep-mce-site3-a");
+    expect(previewMceName(MCES, "site2", "dev")).toBe("ocp4-dev-mce-site2-b");
   });
 
   it("has no name once a site's 26 letters are taken", () => {

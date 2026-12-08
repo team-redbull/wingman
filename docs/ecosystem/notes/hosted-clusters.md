@@ -306,7 +306,7 @@ sites/
 - To delete a cluster, delete the file. The appset removes the Application. The connected chart's PostDelete hook then releases the segment; the air-gap chart has no such hook.
 - New MCE: create the directory with a `values.yaml`. The hub Argo also needs a cluster secret named like the directory, and the MCE needs its own GitOps operator with repo credentials. These are manual steps.
 - Cluster names are unique across the repo, and workflows find files by name under any `sites/*/mces/*/hostedClusters/` (`$ECO/workflows/shared/models/cluster_upgrade.py`).
-- The day2 env convention comes from names like `ocp4-<env:prod|prep|test>-<name>-<site>`.
+- The day2 env convention comes from names like `ocp4-<env:prod|prep|test|dev>-<name>-<site>` (dev since 2026-12-08, ADR-0014's amendment).
 
 ### 3.4 CI chain on the branch (platform-config `.gitlab-ci.yml`; `$SE/gitops/platform-config/README.md`, `scripts/SCRIPTS.md`)
 On every push to a **non-main** branch (never on MR events, `[skip ci]` honoured):
