@@ -1,10 +1,11 @@
 # Code organisation, in five steps
 
 **Status:** decided 2026-11-24 (the user's sequence, from a read-only review
-of main at 3.58.0). Step 1 is done (3.58.1); the others are planned, one or
-more refactor PRs each, in this order.
+of main at 3.58.0). Step 1 is done (3.58.1), and so are step 2's day1 part
+and step 3's composition root; the rest is planned, one or more refactor PRs
+each, in this order.
 
-ADR-0056 says where code goes and keeps files and functions small; 15 files
+ADR-0056 says where code goes and keeps files and functions small; 14 files
 are still in `scripts/file-size-baseline.txt`. The review found the larger
 risk elsewhere: one rule written five times, with two meanings (step 1
 found seven copies in all, and a third, deliberate meaning in day2). So the
@@ -28,7 +29,7 @@ How every step is done:
 |---|---|---|
 | 1 | One version helper in core and one in the web | **Done** 2026-11-24 (3.58.1) |
 | 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | **Done**: day1's part 2026-11-24, day2's and the create page 2026-12-06 |
-| 3 | The other big pages into `components/`; the composition root into `composition/` | The pages' part **done** 2026-12-06; the composition root planned |
+| 3 | The other big pages into `components/`; the composition root into `composition/` | **Done**: the pages 2026-12-06, the composition root 2026-12-08 |
 | 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | Planned |
 | 5 | The web's `types/` and `lib/` layout; one `useListState` hook | Planned |
 
@@ -163,11 +164,75 @@ ADRs' Verification sections keep the names they were verified under.
   a file per tab, section and dialog, the state in its `use-*.ts`, the pure
   logic in a `model.ts` with unit tests. Each page moved as it was, then a
   commit apart made it clearer; the three baseline lines and their size
-  exemptions are gone. The composition root (next bullet) is another PR's.
+  exemptions are gone.
 - day1's composition root (`main.py`, 526) becomes a `composition/` package
   (ADR-0056 Python rule 4), and its context's fields stop being `Optional`:
   an adapter that is off is a null adapter, not `None` that every caller
-  checks.
+  checks. **Done** 2026-12-08, below.
+
+#### day1's composition root (done 2026-12-08)
+
+`main.py` is only the app entry (`uvicorn wingman_day1.main:app`, the image's
+command and the tests' import); the wiring is the package
+`wingman_day1/composition/`. The whole files moved with `git mv`; a commit
+apart then made the moved code clearer, and two more made nothing `None`
+that a route or a use case checks.
+
+| Was (lines) | Now (lines) |
+|---|---|
+| `main.py` (518, in the baseline) | `main.py` (26): the app entry; `composition/app.py` (117): `create_app`; `context.py` (283): `build_context`, a helper per part (the repos, the flavors' catalog, the logins); `adapters.py` (208): `Adapters`, `build_adapters`, a helper per system |
+| `platform_adapters.py` (149) | `composition/platform_adapters.py` (96): provision, uninstall, server-scan and the fake fleet; `composition/upgrades.py` (70): upgrades' workflow and use case, as `scale.py` has Scale's |
+| `compose_hubs.py` (98), `compose_inventory.py` (107), `compose_kv.py` (32), `compose_scale.py` (74), `compose_quick_links.py` (41), `compose_platforms.py` (26) | `composition/hubs.py` (107), `inventory.py` (110), `kv.py` (40), `scale.py` (79), `quick_links.py` (41), `platform_links.py` (26) |
+| `Close` written three times | `composition/closers.py` (8) |
+| `api/deps.py` (255): twelve `None` checks, each with its 501's text | `api/deps.py` (196): `Off`, and one guard, `on()` |
+
+An integration's `compose.py` stays in its integration (ADR-0001's
+2026-11-17 amendment), part of the root as before. Import-linter: no layer
+imports `composition` or `main`, a layers contract keeps `app` over
+`context` over `adapters` over each part's wiring (which import none of
+each other) over `closers`, and the root never imports `main`.
+
+**Nothing in the context is `None`.** Each of its fields is a use case,
+built always (placement, Quick Links, the KV create, node types), or, for a
+feature a deployment can turn off, the use case or `Off(why)`: live status
+and the Nodes tab (no MCE hub), upgrades, Scale, the excluded Agent labels,
+Inventory Management and a KV cluster's VMs (no server-scan), and the
+delete-cluster workflow, which does not exist yet (ADR-0033). The
+composition root, which turns the feature off, says why, in the words the
+routes answered before; the route's dependency is `on(context.<field>)`,
+which answers 501 `FEATURE_DISABLED` before the route reads the request, as
+the `None` check did (an anonymous call to a Scale route is still a 501, not
+a 401). The webhook's secret and segments-manager's UI address are strings,
+empty when unset.
+
+**Null adapters where the absence is only an answer.** Without OpenShift
+OAuth, `Adapters.identity` is `NullIdentityProvider`
+(`infrastructure/null.py`): no OAuth redirect, and every OAuth login refused
+with the words the login answered before; `AuthService` no longer checks.
+The delete-cluster workflow left `Adapters`: no adapter ever filled it.
+
+**What stays `None`, and why.** In `Adapters`, an absent MCE hub,
+server-scan, segments-manager, the uninstall and add-server workflows and
+day2's installs change what the use cases read, not only what they answer:
+placement reads Git and server-scan and says `live_reads: false` without a
+hub, the Nodes tab lists nodes and says why uninstall is not offered,
+Inventory Management reads InfraEnvs from the cluster files, a cluster's
+network is the file's alone, sync and rollouts say day2 was not asked. A
+null adapter there would have to tell each use case it is absent, which is
+`None` by another name. The upgrade and update-nodepool workflows are `None`
+when their switch is off, and the composition root reads that to make the
+use case `Off`.
+
+**Behaviour stayed.** Before any of it, `tests/api/test_features_off_api.py`
+recorded main's answers with every feature off (each route as anonymous,
+viewer and admin, a missing cluster and an empty body: the 501s and their
+problem bodies, the 404 webhook, the login without OAuth, the reads that fall
+back to the day1 repo), and it passes after every commit. A sweep of all 84
+routes as anonymous, viewer and admin in nine feature configurations (all
+off, the conftest's, no orchestrator, all on, the fake fleet built by
+`build_adapters`, ...) gave main's 2,268 answers after each commit; it found
+the one `None` check the move missed (the clusters list's upgrade hints,
+now `test_with_upgrades_off_no_cluster_offers_one`).
 
 ### 4. Typed day2 calls, `useCatalog`, files near their limit
 
