@@ -26,6 +26,7 @@ from wingman_day1.infrastructure.fakes.hub import FakeHubApi
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
 from wingman_day1.infrastructure.fakes.upgrade import FakeUpgradeWorkflow
 from wingman_day1.infrastructure.hub.adapter import HttpHubApi
+from wingman_day1.infrastructure.null import NullIdentityProvider
 from wingman_day1.infrastructure.openshift_oauth import OpenShiftOAuth
 from wingman_day1.infrastructure.workflows.add_server import HttpAddServerWorkflow
 from wingman_day1.infrastructure.workflows.provision import HttpProvisionWorkflow
@@ -81,7 +82,7 @@ async def test_the_fake_backend_is_seeded_with_every_fixture_project() -> None:
             project = await adapters.gitlab.get_project(fixture.path_with_namespace)
             assert project.default_branch == "main"
         assert adapters.hub is None
-        assert adapters.identity is None
+        assert isinstance(adapters.identity, NullIdentityProvider)
         assert (adapters.inventory, adapters.uninstall, adapters.ledger) == (None, None, None)
         assert isinstance(adapters.provision, FakeProvisionWorkflow), "no orchestrator here"
         assert len(adapters.closers) == 1, "only the day2 client holds a connection"

@@ -29,6 +29,7 @@ from wingman_day1.composition.upgrades import upgrade_workflow
 from wingman_day1.infrastructure.day2.adapter import HttpDay2Addons, HttpDay2Installs
 from wingman_day1.infrastructure.hub.access import load_mce_access
 from wingman_day1.infrastructure.hub.adapter import HttpHubApi
+from wingman_day1.infrastructure.null import NullIdentityProvider
 from wingman_day1.infrastructure.openshift_oauth import OpenShiftOAuth
 from wingman_day1.integrations.segments_manager import compose as segments_manager
 from wingman_day1.integrations.segments_manager.ports import SegmentLedger
@@ -57,8 +58,8 @@ class Adapters:
     """The provision-cluster workflow every create starts (ADR-0042)."""
     hub: HubApi | None = None
     """``None`` when ``CLUSTER_STATUS_ENABLED`` is off (the fake MCE with ``DAY1_FAKE_FLEET``)."""
-    identity: IdentityProvider | None = None
-    """``None`` when OpenShift OAuth is not configured (dev login only)."""
+    identity: IdentityProvider = field(default_factory=NullIdentityProvider)
+    """OpenShift OAuth; without it, the null adapter that refuses every OAuth login."""
     inventory: ServerInventory | None = None
     """server-scan; ``None`` when ``SERVER_SCAN_URL`` is empty (ADR-0038)."""
     uninstall: UninstallWorkflow | None = None
@@ -189,10 +190,10 @@ def _hub(settings: Day1Settings, *, metrics: WingmanMetrics, closers: list[Close
 
 def _identity(
     settings: Day1Settings, *, metrics: WingmanMetrics, closers: list[Close]
-) -> IdentityProvider | None:
-    """OpenShift OAuth when its API host and client are set; else dev login only."""
+) -> IdentityProvider:
+    """OpenShift OAuth when its API host and client are set; else none (dev login only)."""
     if not (settings.openshift_api_host and settings.openshift_oauth_client_id):
-        return None
+        return NullIdentityProvider()
     oauth = OpenShiftOAuth(
         oauth_host=settings.openshift_oauth_host,
         api_host=settings.openshift_api_host,

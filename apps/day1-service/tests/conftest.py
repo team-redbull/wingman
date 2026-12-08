@@ -36,6 +36,7 @@ from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.hub import FakeHubApi
 from wingman_day1.infrastructure.fakes.identity import FakeIdentityProvider
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
+from wingman_day1.infrastructure.null import NullIdentityProvider
 from wingman_day1.integrations.segments_manager.ports import SegmentLedger
 from wingman_day1.integrations.server_scan.ports import ServerInventory
 from wingman_day1.ports import (
@@ -239,7 +240,7 @@ def build_app(
             gitlab=gitlab,
             day2=day2,
             hub=hub,
-            identity=identity,
+            identity=identity or NullIdentityProvider(),
             inventory=inventory,
             uninstall=uninstall,
             ledger=ledger,

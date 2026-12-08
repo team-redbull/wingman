@@ -175,7 +175,10 @@ Only the composition root builds adapters: day2's `main.py`, and day1's
 contract of its own keeps in order; day1 never imports day2. A day1 feature
 that is off is `Off` in the routes' context, never `None`: the composition
 root says why, and the feature's routes answer 501 before they read the
-request. A new
+request. A port whose system is absent is a null adapter where the absence is
+only an answer (no OpenShift OAuth: `infrastructure/null.py`), and stays
+`None` in `Adapters` where the use cases read differently without it
+(placement, the Nodes tab, Inventory Management, a cluster's network). A new
 external system gets `integrations/<system>/` with a port, an adapter and a
 fake; a router never calls a client. Files and functions stay small
 (ADR-0056).
