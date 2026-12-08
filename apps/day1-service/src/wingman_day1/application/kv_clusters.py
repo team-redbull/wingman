@@ -251,7 +251,7 @@ class KvClusterService:
         """The next free ``ocp4-<lc>-kv-<site>-<zone>-<id>``; taken by files and open creates."""
         if naming.env is None:
             found.problems.append(
-                f"seed {naming.name}'s name gives no lifecycle (prod, prep or test) for the "
+                f"seed {naming.name}'s name gives no lifecycle (prod, prep, test or dev) for the "
                 "KV cluster's name"
             )
             return None

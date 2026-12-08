@@ -13,6 +13,10 @@ Removed: the module docstring (this one replaces it), ``argparse``/``sys``,
 :func:`snapshot` below, which sets the same globals, runs the same steps in
 the same order, and returns the snapshot instead of writing it. Do not edit
 the vendored part; refresh it from upstream instead.
+
+One local change, until the refresh: ``ENVS_ALLOWED`` adds ``dev``, as
+gitops-day2-prod's own change to this file does (ADR-0014's 2026-12-08
+amendment). Refreshing from a gitops-day2-prod commit that has it ends it.
 """
 
 import hashlib
@@ -37,7 +41,7 @@ SIGS_MARKER = "/sigs/"
 CONTROL_FILES = {"defaults/hosted-clusters/exclusions.yaml",
                  "defaults/mces/exclusions.yaml",
                  "defaults/upi/exclusions.yaml"}
-ENVS_ALLOWED = {"prod", "prep", "test"}
+ENVS_ALLOWED = {"prod", "prep", "test", "dev"}
 # A UPI cluster's optional version file, in its own sigs folder. A regex, not
 # a glob: fnmatch's '*' would cross '/'.
 UPI_VERSION_RE = re.compile(r"^sites/[^/]+/[^/]+/upi/[^/]+/version\.yaml$")

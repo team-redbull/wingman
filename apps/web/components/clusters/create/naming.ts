@@ -17,7 +17,7 @@ function escapeRegExp(value: string) {
 /** `ocp4-<env>-<name>-<site>[-<seq>]` for one site; group 1 is the env. */
 function clusterNamePattern(site: string) {
   return new RegExp(
-    `^ocp4-(prod|prep|test)-([a-z0-9](?:[-a-z0-9]*[a-z0-9])?)-${escapeRegExp(site)}(?:-([a-z0-9]+))?$`
+    `^ocp4-(prod|prep|test|dev)-([a-z0-9](?:[-a-z0-9]*[a-z0-9])?)-${escapeRegExp(site)}(?:-([a-z0-9]+))?$`
   );
 }
 

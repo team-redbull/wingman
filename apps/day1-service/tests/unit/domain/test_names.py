@@ -79,7 +79,14 @@ def test_names_that_are_not_dns_labels_are_reported(stem: str) -> None:
 
 
 def test_an_unknown_env_does_not_follow_the_convention() -> None:
-    assert not describe_cluster("ocp4-dev-x-site1", site="site1").follows_convention
+    assert not describe_cluster("ocp4-qa-x-site1", site="site1").follows_convention
+
+
+def test_dev_is_an_env_like_the_others() -> None:
+    """The platform's fourth environment (ADR-0014's 2026-12-08 amendment)."""
+    naming = describe_cluster("ocp4-dev-demo-site2-a", site="site2")
+    assert naming.follows_convention
+    assert (naming.env, naming.short_name, naming.sequence) == (Env.DEV, "demo", "a")
 
 
 def test_dns_label_problems_reports_length_and_characters() -> None:
@@ -96,6 +103,7 @@ def test_dns_label_problems_reports_length_and_characters() -> None:
         ("ocp4-prep-mce-site1-a", "site1", Env.PREP, "a"),
         ("ocp4-prep-mce-site2-a", "site2", Env.PREP, "a"),
         ("ocp4-test-mce-bat-yam-b", "bat-yam", Env.TEST, "b"),
+        ("ocp4-dev-mce-site2-a", "site2", Env.DEV, "a"),
     ],
 )
 def test_convention_mces_read_their_env_and_letter(

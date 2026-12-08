@@ -38,7 +38,7 @@ export function WorkspacesSection() {
       <p className="text-sm text-muted-foreground leading-relaxed mb-4">
         The platform&apos;s naming convention reserves <InlineCode>mce</InlineCode>, <InlineCode>seed</InlineCode> and{" "}
         <InlineCode>kv</InlineCode> as cluster flavors, so Wingman tells each folder and file of the day1 repo apart by its
-        name (<InlineCode>&lt;lc&gt;</InlineCode> is prod, prep or test):
+        name (<InlineCode>&lt;lc&gt;</InlineCode> is prod, prep, test or dev):
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
         {KINDS.map(({ title, desc }) => <TermCard key={title} title={title} desc={desc} />)}

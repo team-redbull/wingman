@@ -25,7 +25,7 @@ from wingman_core.domain.errors import InvalidRepoPathError
 from wingman_core.domain.git import RepoPath
 from wingman_day2.domain.errors import InvalidClusterIdError
 
-ALLOWED_ENVS: Final = frozenset({"prod", "prep", "test"})
+ALLOWED_ENVS: Final = frozenset({"prod", "prep", "test", "dev"})
 IN_CLUSTER: Final = "in-cluster"
 """Every Argo's name for its own cluster: the MCE hub on an MCE's Argo, prod-hub on prod-hub's."""
 HUB_NAME: Final = "prod-hub"

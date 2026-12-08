@@ -119,7 +119,7 @@ Set `$TOKEN` from the Secret without echoing it. **STOP** on anything but 200.
 
 For every project directly in `gitlab.day2SigsGroupPath` (each one is a
 team):
-- **Expected:** `sites/<site>/<env>/...` (env is `prod`, `prep` or `test`),
+- **Expected:** `sites/<site>/<env>/...` (env is `prod`, `prep`, `test` or `dev`),
   with `mces/<mce>/<cluster>/<chart>/` under it, plus `defaults/` and
   `operators/`.
 - **The old layout:** `mces/<mce>/<cluster>/<addon>` at the repo root.

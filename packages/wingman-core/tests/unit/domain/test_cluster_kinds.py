@@ -20,6 +20,7 @@ from wingman_core.domain.cluster_kinds import (
         "ocp4-test-seed-bat-yam-az3-b",  # a site with a dash
         "ocp4-seed-five-az1",  # what the deployed workflows look for
         "ocp4-prep-seed-five-a",  # workflows PR #26's redesign: still a seed by its word
+        "ocp4-dev-seed-five-az1-a",  # dev, the fourth lifecycle (ADR-0014's 2026-12-08 amendment)
         "ocp4-prod-mce-seed-five-a",  # the hub-shaped name the user expects (ADR-0067's amendment)
         "ocp4-test-mce-seed-bat-yam-b",  # the same, at a site with a dash
     ],
@@ -36,7 +37,7 @@ def test_a_folder_with_the_reserved_word_seed_is_a_seed(folder: str) -> None:
         "ocp4-prod-mce-seed-a",  # 'seed' is the site here: no <site>-<id> after it
         "ocp4-mce-seed-five-a",  # no lifecycle: not the hub-shaped seed
         "ocp4-prod-seedling-five-a",  # a word that starts with seed is not the word
-        "ocp4-dev-seed-five-az1-a",  # 'dev' is no lifecycle: not the convention's seed
+        "ocp4-qa-seed-five-az1-a",  # 'qa' is no lifecycle: not the convention's seed
         "seed-five-az1",
     ],
 )

@@ -91,7 +91,7 @@ Key properties (ARCHITECTURE.md §1.1, §2, §6):
 - **The folder is the registration.** No registry file, no marker file, no UI step: "creating a folder in your team's repo is how you
   deploy something". `.gitkeep` needed for an otherwise-empty cluster/MCE folder.
 - **Folder basename == Argo cluster name == day1 file name** (join key). App names use basenames only, so `git mv` = in-place update.
-- env/site never written in a file; read from the path (`path[1]`=site, `path[2]`=env). env ∈ {prod, prep, test}.
+- env/site never written in a file; read from the path (`path[1]`=site, `path[2]`=env). env ∈ {prod, prep, test, dev} (dev since 2026-12-08, ADR-0014's amendment).
 - Naming `ocp4-<env>-<name>-<site>[-<seq>]` (UPI exempt).
 - Platform layers `selfHeal: true, prune: false`; **no resources-finalizer** → deleting a folder deletes the Application CR and
   **orphans** workloads (keeps running). **Leaf apps are manual-sync by default** (unless the chart's own `syncPolicy` opts in;

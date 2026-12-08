@@ -34,4 +34,15 @@ describe("the naming convention while typing (ADR-0014)", () => {
     expect(envFromName("ocp4-prep-web-site1-a", "site1")).toBe("prep");
     expect(envFromName("ocp4-test-web-site1-a", "site1")).toBeNull();
   });
+
+  it("takes dev as a fourth env, on a dev MCE, though no cluster is placed in it (ADR-0014's 2026-12-08 amendment)", () => {
+    const devMce = mce({ name: "ocp4-dev-mce-site1-a", env: "dev" });
+    expect(nameProblems("ocp4-dev-demo-site1-a", "site1", devMce, undefined)).toEqual([]);
+    expect(nameProblems("ocp4-dev-demo-site1-a", "site1", undefined, [devMce])).toEqual([]);
+    expect(nameProblems("ocp4-dev-demo-site1-a", "site1", mce({}), undefined)).toEqual([
+      'Env "dev" does not match ocp4-prod-mce-site1-a (env "prod")',
+    ]);
+    expect(siteFromName("ocp4-dev-demo-site1-a", ["site1"])).toBe("site1");
+    expect(envFromName("ocp4-dev-demo-site1-a", "site1")).toBeNull();
+  });
 });

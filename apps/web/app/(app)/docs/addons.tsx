@@ -45,7 +45,7 @@ Cluster values  what a cluster gets where the add-on is used: create, a flavor, 
         </li>
         <li>
           Its <strong>Defaults &amp; overrides</strong> page has one panel per scope (hosted clusters, MCEs, the hub,
-          UPI clusters): make it a default there and edit that default; give one env (prod, prep or test) or one
+          UPI clusters): make it a default there and edit that default; give one env (prod, prep, test or dev) or one
           MCE, hosted cluster or UPI cluster its own values; and <strong>Deploy on specific MCEs</strong>, for an
           add-on wanted on some MCEs only. Which add-ons a hosted cluster has of its own comes from its flavor and
           the create form.

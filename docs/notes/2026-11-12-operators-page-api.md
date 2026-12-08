@@ -319,7 +319,7 @@ hub.
 ### `PUT /addons/{team}/{addon}/defaults/{scope}/envs/{env}/values`
 
 One env's `values-<env>.yaml` of an MCE, hosted-cluster or UPI default (env:
-`prod`, `prep` or `test`; 422 `env-unknown` otherwise, `override-scope` for
+`prod`, `prep`, `test` or `dev`, dev since 3.80.0; 422 `env-unknown` otherwise, `override-scope` for
 the hub). The body and the answer are those of the destination values write
 (`values: null` or `{}` deletes the file); the plan's `impact` lists every
 destination of that env it changes. The layer sits above the default's

@@ -3,7 +3,7 @@
 The team's conventions:
 
 - MCE folder:      ``ocp4-<env>-mce-<site>-<letter>``
-- cluster file:    ``ocp4-<env>-<name>-<site>[-<seq>].yaml``, env in {prod, prep, test}
+- cluster file:    ``ocp4-<env>-<name>-<site>[-<seq>].yaml``, env in {prod, prep, test, dev}
 - a new cluster's ``<seq>`` is one letter, ``a`` to ``z`` (ADR-0040)
 
 The site token may itself contain dashes (``site-a``, ``bat-yam``), so a site
@@ -50,6 +50,7 @@ class Env(StrEnum):
     PROD = "prod"
     PREP = "prep"
     TEST = "test"
+    DEV = "dev"
 
 
 _ENVS = "|".join(e.value for e in Env)
