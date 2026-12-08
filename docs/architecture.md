@@ -172,7 +172,10 @@ every integration's, and an independence contract that keeps the
 integrations from importing each other. `scripts/gate.sh python` runs it.
 Only the composition root builds adapters: day2's `main.py`, and day1's
 `composition/` package (with each integration's `compose.py`), whose layers a
-contract of its own keeps in order; day1 never imports day2. A new
+contract of its own keeps in order; day1 never imports day2. A day1 feature
+that is off is `Off` in the routes' context, never `None`: the composition
+root says why, and the feature's routes answer 501 before they read the
+request. A new
 external system gets `integrations/<system>/` with a port, an adapter and a
 fake; a router never calls a client. Files and functions stay small
 (ADR-0056).

@@ -35,7 +35,7 @@ def hub_with(
 
 def status_of(app: Any) -> StatusService:
     context: Day1Context = app.state.day1
-    assert context.status is not None
+    assert isinstance(context.status, StatusService)
     return context.status
 
 
@@ -45,7 +45,7 @@ async def test_production_reads_the_hosted_cluster_the_chart_names_after_the_fil
     # The chart names the HostedCluster ocp4-<clusterName> (the file stem) in
     # hcp-<clusterName>. 3.0.1 asked for openshift-<clusterName>, so every
     # status read was a 404 on every MCE.
-    assert context.status is not None
+    assert isinstance(context.status, StatusService)
     status = await context.status.status(HERZI, MCE)
     assert (status.hosted_cluster, status.namespace) == (
         "ocp4-prod-herzi-site1",
@@ -96,7 +96,7 @@ async def test_a_clustername_key_in_the_file_wins(
 
 
 async def test_a_cluster_not_merged_yet_derives_its_name(context: Day1Context) -> None:
-    assert context.status is not None
+    assert isinstance(context.status, StatusService)
     target = await context.status.hosted_cluster_of("ocp4-prod-new-site1", MCE)
     assert (target.name, target.namespace) == ("ocp4-prod-new-site1", "hcp-prod-new-site1")
 
@@ -184,7 +184,7 @@ async def test_unhealthy_conditions_become_problems(
 
 
 async def test_bulk_status_gives_every_cluster_an_entry(context: Day1Context) -> None:
-    assert context.status is not None
+    assert isinstance(context.status, StatusService)
     statuses = await context.status.statuses([(HERZI, MCE), ("ocp4-prod-hawk-site1", MCE)])
     assert set(statuses) == {HERZI, "ocp4-prod-hawk-site1"}
     assert statuses[HERZI].error is None
@@ -194,14 +194,14 @@ async def test_bulk_status_gives_every_cluster_an_entry(context: Day1Context) ->
 async def test_infraenvs_come_from_the_hub_and_an_unconfigured_mce_raises(
     context: Day1Context,
 ) -> None:
-    assert context.status is not None
+    assert isinstance(context.status, StatusService)
     assert await context.status.infra_envs(MCE) == ["dell-r660-site1-128c-1024gb-5tb"]
     with pytest.raises(HubNotConfiguredError):
         await context.status.infra_envs("ocp4-prod-mce-site9-a")
 
 
 async def test_watch_yields_a_status_then_waits_the_interval(context: Day1Context) -> None:
-    assert context.status is not None
+    assert isinstance(context.status, StatusService)
     waits: list[float] = []
 
     async def sleep(seconds: float) -> None:

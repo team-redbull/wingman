@@ -37,7 +37,7 @@ async def gitlab_webhook(
 ) -> dict[str, str]:
     """Clear what a push or an MR event in the day1 or specs project made stale."""
     secret = context.webhook_secret
-    if secret is None:
+    if not secret:
         raise NotFound("Not found.")
     if not x_gitlab_token or not hmac.compare_digest(x_gitlab_token.encode(), secret.encode()):
         raise Unauthorized("Invalid webhook token.")

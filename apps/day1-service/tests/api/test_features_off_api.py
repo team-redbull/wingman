@@ -24,6 +24,11 @@ from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.fleet import load_fleet
+from wingman_day1.infrastructure.fakes.upgrade import demo_upgrades
+from wingman_day1.infrastructure.fakes.upgrade_script import (
+    default_upgrade_file,
+    load_upgrade_script,
+)
 from wingman_day1.integrations.server_scan.infrastructure.fake import (
     FakeServerInventory,
     default_fleet_file,
@@ -229,3 +234,23 @@ async def test_without_the_platform_systems_reads_fall_back_to_the_day1_repo(
     assert (zones["source"], zones["unread"]) == ("day1", "status-off")
     detail = await call(app, "GET", "/api/day1/clusters/ocp4-prod-herzi-site1", admin)
     assert detail.json()["segments_manager"] is None
+
+
+async def test_with_upgrades_off_no_cluster_offers_one(
+    support: Any, gitlab: InMemoryGitLab, clock: Any, auth: Auth
+) -> None:
+    """The list reads the MCEs' newer releases only while upgrades are on (ADR-0055)."""
+    off = all_off(support, gitlab, clock)
+    listed = (await call(off, "GET", "/api/day1/clusters", auth(support.ALICE))).json()
+    assert {c["upgrade_available"] for c in listed} == {None}
+    on = all_off(
+        support,
+        support.seeded(clock),
+        clock,
+        upgrade=demo_upgrades(load_upgrade_script(default_upgrade_file()), clock=clock),
+        day1_upgrades=True,
+        workflows_api_url="http://workflows-orchestrator-api.test:8080",
+        server_scan_url="http://server-scan.test:8000",
+    )
+    offered = (await call(on, "GET", "/api/day1/clusters", auth(support.ALICE))).json()
+    assert {c["upgrade_available"] for c in offered} - {None}, "the contrast: some are offered"

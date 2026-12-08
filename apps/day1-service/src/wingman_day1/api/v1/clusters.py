@@ -16,7 +16,7 @@ from fastapi import APIRouter, Path, Query
 from fastapi.responses import PlainTextResponse
 
 from wingman_core.web.auth import AdminUser, CurrentUser
-from wingman_day1.api.deps import Context, DeleteWorkflow, Nodes
+from wingman_day1.api.deps import Context, DeleteWorkflow, Nodes, Off
 from wingman_day1.api.v1.cluster_network_schemas import ClusterNetworkOut
 from wingman_day1.api.v1.cluster_nodes_schemas import ClusterNodesOut, UninstallNodeIn
 from wingman_day1.api.v1.cluster_sync_schemas import SyncIn, SyncOut, SyncPreviewIn, SyncPreviewOut
@@ -107,7 +107,8 @@ async def list_clusters(context: Context, user: CurrentUser) -> list[ClusterStat
     are on, each says the newer release its MCE offers, if any.
     """
     clusters = seen(user, await context.clusters.clusters(), lambda c: c.ref)
-    hints = await upgrade_hints(context.sites, clusters) if context.upgrades is not None else {}
+    upgrades_on = not isinstance(context.upgrades, Off)
+    hints = await upgrade_hints(context.sites, clusters) if upgrades_on else {}
     listed = [ClusterStatusOut.of(c, upgrade_available=hints.get(c.ref)) for c in clusters]
     return await all_shown(context, user, listed)
 

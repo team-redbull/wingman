@@ -1,8 +1,8 @@
 """Upgrades' part of the composition root (ADR-0055).
 
 The upgrade-cluster workflow's adapter (real, none, or the fake fleet's) and
-the use case, both only while ``DAY1_UPGRADES`` is on: off, the upgrade routes
-answer 501 and nothing here is built. The fleet's runs are read through a
+the use case, both only while ``DAY1_UPGRADES`` is on: off, the use case is
+:class:`Off` and the upgrade routes answer 501. The fleet's runs are read through a
 short cache, a cluster's own run uncached: the page polls it while it runs.
 """
 
@@ -13,6 +13,7 @@ from typing import Final
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock
+from wingman_day1.api.deps import Off
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.upgrades import UpgradeService
 from wingman_day1.composition.closers import Close
@@ -23,6 +24,10 @@ from wingman_day1.settings import Day1Settings
 
 FLEET_RUNS_TTL_SECONDS: Final = 10.0
 """The longest the fleet's upgrade runs are kept: the clusters list reads them every 15 s."""
+UPGRADES_OFF: Final = (
+    "Upgrades are not turned on in this deployment (DAY1_UPGRADES=false): a cluster's "
+    "version changes by editing its file."
+)
 
 
 def upgrade_workflow(
@@ -55,10 +60,10 @@ def upgrade_service(
     workflow: UpgradeWorkflow | None,
     clusters: ClusterService,
     cache: TtlCache,
-) -> UpgradeService | None:
-    """The upgrade use case while ``DAY1_UPGRADES`` is on; ``None`` (the routes' 501) otherwise."""
+) -> UpgradeService | Off:
+    """The upgrade use case while ``DAY1_UPGRADES`` is on."""
     if not settings.day1_upgrades or workflow is None:
-        return None
+        return Off(UPGRADES_OFF)
     ttl = min(settings.day1_cache_ttl_seconds, FLEET_RUNS_TTL_SECONDS)
     return UpgradeService(
         workflow, clusters, cached=CachedUpgradeWorkflow(workflow, cache, ttl=ttl)

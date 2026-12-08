@@ -17,7 +17,7 @@ from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock, system_clock
 from wingman_core.ports.gitlab import GitLabPort
 from wingman_core.settings import AuthSettings, project_ref
-from wingman_day1.api.deps import Day1Context
+from wingman_day1.api.deps import Day1Context, Off
 from wingman_day1.application.agent_labels import AgentLabelsService
 from wingman_day1.application.approvals import ApprovalService, RepoKey
 from wingman_day1.application.audit import AuditService
@@ -61,6 +61,14 @@ HUB_TTL_SECONDS: Final = 10.0
 """The longest live status and the nodes view cache an MCE read (ADR-0041)."""
 PLACEMENT_TTL_SECONDS: Final = 5.0
 """The longest placement keeps an MCE's nodes and pods: read when a create asks (ADR-0050)."""
+DELETE_WORKFLOW_OFF: Final = (
+    "The delete-cluster workflow is not available yet. Until it exists, deleting a cluster "
+    "opens an MR that removes its file, and the cluster's network segment is not released."
+)
+"""ADR-0033: a contract and a panel; its adapter goes in ``Adapters`` once the workflow exists."""
+AGENT_LABELS_OFF: Final = (
+    "This deployment excludes no Agent labels: DAY1_EXCLUDED_AGENT_LABELS is empty (ADR-0065)."
+)
 
 
 def build_context(
@@ -177,17 +185,21 @@ def build_context(
         network=NetworkService(
             clusters, segments_manager.network_ledger(adapters.ledger, cache, ttl=ttl)
         ),
-        delete_workflow=adapters.delete_workflow,
+        delete_workflow=Off(DELETE_WORKFLOW_OFF),
         nodes=nodes,
         status=status,
-        webhook_secret=settings.gitlab_webhook_secret.get_secret_value() or None,
+        webhook_secret=settings.gitlab_webhook_secret.get_secret_value(),
         status_poll_seconds=settings.day1_status_poll_seconds,
-        segments_manager_ui_url=segments_manager.segments_manager_ui(settings) or None,
+        segments_manager_ui_url=segments_manager.segments_manager_ui(settings),
         placement=placement,
         quick_links=quick_links_service(settings, sites),
         upgrades=upgrade_service(settings, adapters.upgrade, clusters, cache),
         scale=scale_service(settings, adapters.scale, clusters),
-        agent_labels=AgentLabelsService(clusters, day1, owned.excluded_agent_labels),
+        agent_labels=(
+            AgentLabelsService(clusters, day1, owned.excluded_agent_labels)
+            if owned.excluded_agent_labels
+            else Off(AGENT_LABELS_OFF)
+        ),
         inventory=inventory_service(
             settings,
             sites,
@@ -207,7 +219,7 @@ def build_context(
             provision=adapters.provision,
             naming=naming,
             owned=owned,
-            hub_infra_envs=status.infra_envs if status is not None else None,
+            hub_infra_envs=None if isinstance(status, Off) else status.infra_envs,
         ),
         node_types=node_type_service(settings, sites, clusters, status, inventory),
         kv_vms=kv_vm_service(settings, clusters, day1, inventory, naming=naming),

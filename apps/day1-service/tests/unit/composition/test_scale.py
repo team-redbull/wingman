@@ -11,10 +11,10 @@ from pydantic import SecretStr
 from wingman_core.domain.users import Role, User
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import system_clock
-from wingman_day1.api.deps import Day1Context
-from wingman_day1.application.scale import ScaleTarget
+from wingman_day1.api.deps import Day1Context, Off
+from wingman_day1.application.scale import ScaleService, ScaleTarget
 from wingman_day1.composition.closers import Close
-from wingman_day1.composition.scale import scale_service, scale_workflow
+from wingman_day1.composition.scale import SCALE_OFF, scale_service, scale_workflow
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.infrastructure.fakes.scale import FakeScaleWorkflow
 from wingman_day1.infrastructure.workflows.scale import HttpScaleWorkflow
@@ -80,10 +80,10 @@ async def test_the_fake_fleets_runs_plan_from_the_day1_files(context: Day1Contex
     fake = scale_workflow(fleet, metrics=metrics(), clock=lambda: now[0], closers=[])
     assert isinstance(fake, FakeScaleWorkflow)
     service = scale_service(fleet, fake, context.clusters)
-    assert service is not None
-    assert scale_service(settings(), fake, context.clusters) is None
+    assert isinstance(service, ScaleService)
+    assert scale_service(settings(), fake, context.clusters) == Off(SCALE_OFF)
     turned_off = settings(day1_scale_nodepools=False, day1_fake_fleet=True)
-    assert scale_service(turned_off, fake, context.clusters) is None
+    assert scale_service(turned_off, fake, context.clusters) == Off(SCALE_OFF)
     admin = User(username="alice", role=Role.ADMIN)
     await service.start(LARK, ScaleTarget(4, nodepool=STORAGE), user=admin)
     assert (fake.started[0].mce_cluster, fake.started[0].cluster) == (LARK.mce, LARK.name)

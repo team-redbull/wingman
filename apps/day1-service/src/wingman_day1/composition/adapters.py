@@ -35,7 +35,6 @@ from wingman_day1.integrations.segments_manager.ports import SegmentLedger
 from wingman_day1.integrations.server_scan.ports import ServerInventory
 from wingman_day1.ports import (
     AddServerWorkflow,
-    ClusterDeleteWorkflow,
     Day2Addons,
     Day2Installs,
     HubApi,
@@ -60,8 +59,6 @@ class Adapters:
     """``None`` when ``CLUSTER_STATUS_ENABLED`` is off (the fake MCE with ``DAY1_FAKE_FLEET``)."""
     identity: IdentityProvider | None = None
     """``None`` when OpenShift OAuth is not configured (dev login only)."""
-    delete_workflow: ClusterDeleteWorkflow | None = None
-    """``None`` until the delete-cluster workflow exists (ADR-0033)."""
     inventory: ServerInventory | None = None
     """server-scan; ``None`` when ``SERVER_SCAN_URL`` is empty (ADR-0038)."""
     uninstall: UninstallWorkflow | None = None

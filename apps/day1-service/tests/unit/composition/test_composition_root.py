@@ -16,6 +16,7 @@ from wingman_core.observability.instrumented_gitlab import InstrumentedGitLab
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.settings import AuthSettings, Environment, GitBackend, RuntimeSettings
 from wingman_core.testing.fixtures import default_fixture_root, load_fixture_projects
+from wingman_day1.api.deps import Off
 from wingman_day1.composition.adapters import Adapters, build_adapters
 from wingman_day1.composition.app import create_app
 from wingman_day1.infrastructure.fakes.add_server import FakeAddServerWorkflow
@@ -229,15 +230,15 @@ async def test_the_fake_fleet_is_seeded_from_the_fleet_fixture(tmp_path: Path) -
 
 
 def test_the_nodes_view_needs_the_mce_hubs(app: FastAPI) -> None:
-    assert app.state.day1.nodes is not None, "the conftest app has a (fake) hub"
+    assert not isinstance(app.state.day1.nodes, Off), "the conftest app has a (fake) hub"
     off = create_app(
         settings=settings(),
         auth=AuthSettings(jwt_secret_key=SecretStr("j" * 40)),
         runtime=FAKE,
         adapters=in_memory(),
     )
-    assert off.state.day1.nodes is None
-    assert off.state.day1.upgrades is None, "upgrades are off by default (ADR-0055)"
+    assert isinstance(off.state.day1.nodes, Off)
+    assert isinstance(off.state.day1.upgrades, Off), "upgrades are off by default (ADR-0055)"
 
 
 def test_the_fake_fleet_refuses_to_start_outside_development() -> None:
