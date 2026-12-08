@@ -4,7 +4,7 @@
 of main at 3.58.0). Step 1 is done (3.58.1); the others are planned, one or
 more refactor PRs each, in this order.
 
-ADR-0056 says where code goes and keeps files and functions small; 18 files
+ADR-0056 says where code goes and keeps files and functions small; 15 files
 are still in `scripts/file-size-baseline.txt`. The review found the larger
 risk elsewhere: one rule written five times, with two meanings (step 1
 found seven copies in all, and a third, deliberate meaning in day2). So the
