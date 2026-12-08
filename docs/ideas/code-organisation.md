@@ -1,9 +1,8 @@
 # Code organisation, in five steps
 
 **Status:** decided 2026-11-24 (the user's sequence, from a read-only review
-of main at 3.58.0). Step 1 is done (3.58.1), and so are step 2's day1 part
-and step 3's composition root; the rest is planned, one or more refactor PRs
-each, in this order.
+of main at 3.58.0). Steps 1 to 3 are done (3.58.1 to 3.79.6); steps 4 and 5
+are planned, one or more refactor PRs each, in this order.
 
 ADR-0056 says where code goes and keeps files and functions small; 14 files
 are still in `scripts/file-size-baseline.txt`. The review found the larger
