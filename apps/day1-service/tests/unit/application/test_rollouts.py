@@ -11,9 +11,11 @@ reports ``cluster-roles`` installed on ``herzi`` only.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 import pytest
+import yaml
 from fastapi import FastAPI
 
 from wingman_core.domain.errors import AmbiguousWriteError, GitUnavailableError
@@ -63,11 +65,12 @@ async def release(
     version: str,
     *,
     adds: tuple[str, ...] = (),
+    edit: Callable[[str], str] = lambda text: text,
 ) -> None:
     """A new version of the flavor on the specs repo's main, as its merged MR leaves it."""
     pid = await support.project_id(gitlab, support.SPECS)
     current = (await gitlab.read_file(pid, RepoPath(SPEC_FILE), "main")).content
-    text = re.sub(r'version: "[^"]+"', f'version: "{version}"', current, count=1)
+    text = edit(re.sub(r'version: "[^"]+"', f'version: "{version}"', current, count=1))
     for name in adds:
         text += f"      - team: redbull\n        name: {name}\n        version: main\n"
         text += "        overrideable: []\n"
@@ -427,6 +430,116 @@ async def test_what_merging_a_new_version_opens_is_known_before_the_merge(
     assert (preview.version, preview.current_version, preview.adds_addons) == ("1.1.0", "1.0.0", ())
     # Nothing was opened
     assert await rollout_mrs(gitlab, support, state=None) == {}
+
+
+# ── A plan is reused only for what it was made from ─────────────────────────
+
+LOCKS = "      - nodepools[*].configs\n"
+RING = "            - name: nic-ring-buffer\n"
+
+
+def first_configs(gitlab: InMemoryGitLab, pid: int, branch: str) -> list[str]:
+    """The names in the first nodepool's configs of LARK's file on ``branch``."""
+    values = yaml.safe_load(gitlab.snapshot(pid, branch)[str(LARK.path)])
+    return [c["name"] for c in values["nodepool"][0]["configs"]]
+
+
+async def reasons_of(context: Day1Context, ref: ClusterRef) -> tuple[str, ...]:
+    (found,) = [c for c in (await context.rollouts.status(FLAVOR)).clusters if c.cluster.ref == ref]
+    return found.reasons
+
+
+async def test_a_plan_is_made_once_while_the_flavor_and_catalogs_stay_the_same(
+    context: Day1Context, support: Any, gitlab: InMemoryGitLab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await link(context, support, gitlab, LARK, "1.0.0")
+    await release(context, support, gitlab, "1.1.0")
+    made = 0
+    plan = context.sync.plan
+
+    async def counting(*args: Any, **kwargs: Any) -> Any:
+        nonlocal made
+        made += 1
+        return await plan(*args, **kwargs)
+
+    monkeypatch.setattr(context.sync, "plan", counting)
+    for _ in range(3):
+        await context.rollouts.status(FLAVOR)
+    # Another day1 commit that changes neither the cluster nor a catalog keeps it too
+    await support.push(gitlab, support.DAY1, branch="main", file="notes.md", content="x\n")
+    context.repos[RepoKey.DAY1].forget_files()
+    await context.rollouts.status(FLAVOR)
+    assert made == 1
+
+
+async def test_a_flavor_edited_in_review_at_the_same_version_rolls_out_as_edited(
+    context: Day1Context, support: Any, gitlab: InMemoryGitLab
+) -> None:
+    await link(context, support, gitlab, LARK, "1.0.0")
+    spec = await context.specs.get(FLAVOR)
+    proposed = spec.model_copy(
+        update={"metadata": spec.metadata.model_copy(update={"version": "1.1.0"})}
+    )
+    # The review page previews the MR as proposed: LARK keeps nic-ring-buffer
+    preview = await context.rollouts.preview(FLAVOR, proposed)
+    removed = [(r.nodepool.index, r.name) for r in preview.removes_configs[0].removals]
+    assert (0, "worker-kubeletconfig-reserved") in removed
+    assert (0, "nic-ring-buffer") not in removed
+    # The reviewer edits it in review, keeping v1.1.0, and approves
+    edited = "            - name: worker-kubeletconfig-reserved\n"
+    await release(context, support, gitlab, "1.1.0", edit=lambda text: text.replace(RING, edited))
+    await context.rollouts.run(FLAVOR, RolloutTrigger.MERGE)
+    lark = (await rollout_mrs(gitlab, support))[LARK.name]
+    pid = await support.project_id(gitlab, support.DAY1)
+    configs = first_configs(gitlab, pid, lark.source_branch)
+    # The MR carries the merged flavor, never the plan previewed before the edit
+    assert "worker-kubeletconfig-reserved" in configs
+    assert "nic-ring-buffer" not in configs
+    assert "nic-ring-buffer" in lark.description
+
+
+async def test_a_hardware_template_added_later_clears_the_rollout_reason_at_once(
+    context: Day1Context, support: Any, gitlab: InMemoryGitLab
+) -> None:
+    await link(context, support, gitlab, LARK, "1.0.0")
+    # LARK's first nodepool names an hpe network config before mc-files/ has the template
+    pid = await support.project_id(gitlab, support.DAY1)
+    text = (await gitlab.read_file(pid, LARK.path, "main")).content
+    hpe = text.replace("nm-conf-prod-lark-site1-dell\n", "nm-conf-prod-lark-site1-hpe\n", 1)
+    await support.push(gitlab, support.DAY1, branch="main", file=str(LARK.path), content=hpe)
+    await release(context, support, gitlab, "1.1.0")
+    assert "nodepool[0] has no network config" in (await reasons_of(context, LARK))[0]
+    template = "mc-files/templates/nm-conf-template-hpe.bu"
+    await support.push(gitlab, support.DAY1, branch="main", file=template, content="x\n")
+    context.repos[RepoKey.DAY1].forget_files()
+    # The same cluster file and version, a new catalog: planned again
+    assert await reasons_of(context, LARK) == ()
+
+
+async def test_a_tuning_profile_added_later_clears_the_rollout_reason_at_once(
+    context: Day1Context, support: Any, gitlab: InMemoryGitLab
+) -> None:
+    await link(context, support, gitlab, LARK, "1.0.0")
+    tuned = f"{RING}          tuning_config:\n            - tuned-brand-new\n"
+
+    def edit(text: str) -> str:
+        return text.replace(LOCKS, f"{LOCKS}      - nodepools[*].tuning_config\n").replace(
+            RING, tuned
+        )
+
+    await release(context, support, gitlab, "1.1.0", edit=edit)
+    assert any("tuned-brand-new" in r for r in await reasons_of(context, LARK))
+    pid = await support.project_id(gitlab, support.DAY1)
+    profile = (await gitlab.read_file(pid, RepoPath("tuning/tuned-readahead.yaml"), "main")).content
+    await support.push(
+        gitlab,
+        support.DAY1,
+        branch="main",
+        file="tuning/tuned-brand-new.yaml",
+        content=profile.replace("tuned-readahead", "tuned-brand-new"),
+    )
+    context.repos[RepoKey.DAY1].forget_files()
+    assert not any("tuned-brand-new" in r for r in await reasons_of(context, LARK))
 
 
 # ── A sync by hand ───────────────────────────────────────────────────────────

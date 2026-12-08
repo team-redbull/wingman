@@ -68,6 +68,7 @@ from wingman_day1.application.clusters import ClusterFile, ClusterService
 from wingman_day1.application.drift import DriftService
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.open_syncs import OpenSyncs, open_syncs, supersede
+from wingman_day1.application.rollout_plans import PlanCatalogs, RolloutPlans
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.sync import Rebooting, Removal, SyncPlan, SyncService, sync_summary
 from wingman_day1.domain.changes import ClusterAction, ClusterChange
@@ -75,7 +76,6 @@ from wingman_day1.domain.errors import (
     InvalidInputError,
     InvalidSpecError,
     ResourceNotFoundError,
-    UneditableFileError,
 )
 from wingman_day1.domain.machine_configs import MachineConfigCatalog
 from wingman_day1.domain.paths import ClusterRef
@@ -95,7 +95,6 @@ CLOSED_ROLLOUTS_LIMIT: Final = 2000
 """Closed rollout MRs read, newest first, to find the declined ones of the newest version."""
 RETRY_AFTER: Final = timedelta(minutes=5)
 """How long a failed cluster waits before a read-triggered run tries it again."""
-_PLAN_CACHE: Final = 10_000
 
 
 class RolloutState(StrEnum):
@@ -233,9 +232,7 @@ class RolloutService:
         """
         self._clusters = clusters
         self._specs = specs
-        self._sync = sync
         self._drift = drift
-        self._machine_configs = machine_configs
         self._day1 = day1
         self._writer = writer
         self._day2 = day2
@@ -246,7 +243,7 @@ class RolloutService:
         self._again: dict[str, tuple[RolloutTrigger, bool]] = {}
         self._runs: dict[str, RolloutRun] = {}
         self._failures: dict[tuple[str, str, ClusterRef], _Failure] = {}
-        self._plans: dict[tuple[ClusterRef, int, str, str], SyncPlan] = {}
+        self._plans = RolloutPlans(sync, machine_configs)
         self._scans: set[asyncio.Task[None]] = set()
 
     # ── Status ──────────────────────────────────────────────────────────────
@@ -278,7 +275,7 @@ class RolloutService:
             current = await self._specs.get(flavor)
         version = spec.metadata.version
         following = [c for c in await self._clusters.clusters() if _follows(c, flavor)]
-        catalog = await self._machine_configs.catalog()
+        catalogs = await self._plans.catalogs()
         on_version = 0
         decisions: list[ClusterDecision] = []
         rolls: list[ClusterRolls] = []
@@ -287,7 +284,7 @@ class RolloutService:
             if cluster.provenance.spec_version == version:
                 on_version += 1
                 continue
-            plan, reasons = await self._try_plan(cluster, spec, catalog)
+            plan, reasons = await self._plans.plan(cluster, spec, catalogs)
             if plan is None or plan.problems:
                 decisions.append(ClusterDecision(cluster.ref, reasons))
                 continue
@@ -489,18 +486,18 @@ class RolloutService:
             limit=CLOSED_ROLLOUTS_LIMIT,
         )
         declined = {mr.source_branch: mr for mr in closed}
-        catalog = await self._machine_configs.catalog()
+        catalogs = await self._plans.catalogs()
         clusters = [
-            await self._state(c, spec, catalog, syncs, declined.get(_branch(flavor, version, c)))
+            await self._state(c, spec, catalogs, syncs, declined.get(_branch(flavor, version, c)))
             for c in following
         ]
-        return _Snapshot(spec, catalog, syncs, tuple(clusters))
+        return _Snapshot(spec, catalogs.machine_configs, syncs, tuple(clusters))
 
     async def _state(
         self,
         cluster: ClusterFile,
         spec: ClusterSpec,
-        catalog: MachineConfigCatalog,
+        catalogs: PlanCatalogs,
         syncs: OpenSyncs,
         closed: MergeRequest | None,
     ) -> ClusterRollout:
@@ -512,7 +509,7 @@ class RolloutService:
             return ClusterRollout(cluster, RolloutState.MERGE_REQUEST_OPEN, open_mr)
         if closed is not None:
             return ClusterRollout(cluster, RolloutState.DECLINED, closed)
-        plan, reasons = await self._try_plan(cluster, spec, catalog)
+        plan, reasons = await self._plans.plan(cluster, spec, catalogs)
         if plan is None:
             return ClusterRollout(cluster, RolloutState.NEEDS_DECISION, reasons=reasons)
         if plan.problems:
@@ -523,25 +520,6 @@ class RolloutService:
                 cluster, RolloutState.FAILED, reasons=(failure.reason,), plan=plan
             )
         return ClusterRollout(cluster, RolloutState.PENDING, plan=plan)
-
-    async def _try_plan(
-        self, cluster: ClusterFile, spec: ClusterSpec, catalog: MachineConfigCatalog
-    ) -> tuple[SyncPlan | None, tuple[str, ...]]:
-        """The sync plan (cached per file content and version), or why there is none."""
-        key = (cluster.ref, hash(cluster.content), spec.metadata.name, spec.metadata.version)
-        if key in self._plans:
-            plan = self._plans[key]
-            return plan, plan.problems
-        try:
-            plan = await self._sync.plan(cluster, spec, catalog, addons=False)
-        except UneditableFileError as exc:
-            return None, tuple(f"{exc}: {p}" for p in exc.problems) or (str(exc),)
-        except InvalidInputError as exc:
-            return None, exc.problems or (str(exc),)
-        if len(self._plans) >= _PLAN_CACHE:
-            self._plans.clear()
-        self._plans[key] = plan
-        return plan, plan.problems
 
     async def _open_each(
         self, flavor: str, snapshot: _Snapshot, todo: Sequence[ClusterRollout]
