@@ -30,7 +30,8 @@ from wingman_day2.api.v1.authoring_schemas import (
 )
 from wingman_day2.api.v1.dependencies import Services
 from wingman_day2.api.v1.visible import view_of
-from wingman_day2.application.authoring import UNSET, AuthoringResult
+from wingman_day2.application.authoring.fleet_default import UNSET
+from wingman_day2.application.authoring.plan import AuthoringResult
 from wingman_day2.domain.clusters import DefaultsScope
 
 router = APIRouter(prefix="/api/day2", tags=["authoring"])

@@ -40,7 +40,8 @@ from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_core.infrastructure.snapshots import RepoSnapshots
 from wingman_core.testing.fixtures import default_fixture_root, load_fixture_projects
 from wingman_day2.application.apps import load_deploy
-from wingman_day2.application.authoring import AuthoringResult, NewAddon
+from wingman_day2.application.authoring.create import NewAddon
+from wingman_day2.application.authoring.plan import AuthoringResult
 from wingman_day2.application.services import Day2Services
 from wingman_day2.application.topology import Topology, TopologyService
 from wingman_day2.domain.clusters import DefaultsScope

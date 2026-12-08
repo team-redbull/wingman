@@ -17,18 +17,17 @@ from wingman_day2.api.v1.schemas import (
     _Input,
     findings,
 )
-from wingman_day2.application.authoring import (
+from wingman_day2.application.authoring.create import NewAddon
+from wingman_day2.application.authoring.plan import (
     SCOPE_LABELS,
-    AddonTemplate,
     Adoption,
     AuthoringPlan,
     AuthoringResult,
     DestinationImpact,
-    FleetDefault,
     KeyChange,
-    NewAddon,
 )
-from wingman_day2.application.changes import MceInstall, MceInstalls
+from wingman_day2.application.authoring.reads import AddonTemplate, FleetDefault
+from wingman_day2.application.changes.mces import MceInstall, MceInstalls
 from wingman_day2.application.team_default import TeamDefaultEdit
 from wingman_day2.domain.clusters import DefaultsScope
 from wingman_day2.domain.deploy_config import (
