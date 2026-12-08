@@ -9,19 +9,16 @@ uncached, as a cluster's upgrade run is: the page polls it while it runs.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
-
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.scale import ScaleService
+from wingman_day1.composition.closers import Close
 from wingman_day1.domain.cluster_file import load_values
 from wingman_day1.domain.scale import file_nodepools
 from wingman_day1.infrastructure.workflows.scale import HttpScaleWorkflow
 from wingman_day1.ports import ScaleWorkflow
 from wingman_day1.settings import Day1Settings
-
-Close = Callable[[], Awaitable[None]]
 
 
 def scale_workflow(

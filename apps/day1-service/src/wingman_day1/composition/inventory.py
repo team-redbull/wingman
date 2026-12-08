@@ -10,7 +10,6 @@ and the add-server runs through their own short cache.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
 from typing import Final
 
 from wingman_core.infrastructure.cache import TtlCache
@@ -19,6 +18,7 @@ from wingman_core.ports.clock import Clock
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.inventory import InventoryService
 from wingman_day1.application.sites import SiteCatalog
+from wingman_day1.composition.closers import Close
 from wingman_day1.infrastructure.hub.cached import CachedHubApi
 from wingman_day1.infrastructure.workflows.add_server import HttpAddServerWorkflow
 from wingman_day1.infrastructure.workflows.cached import CachedAddServerWorkflow
@@ -30,8 +30,6 @@ RUNS_TTL_SECONDS: Final = 10.0
 """The longest an add-server run's phase is kept: the page re-reads the runs every 10 s."""
 USED_AGENTS_TTL_SECONDS: Final = 30.0
 """The longest an MCE's used Agents are kept: the page re-reads its pools every 30 s."""
-
-Close = Callable[[], Awaitable[None]]
 
 
 def inventory_service(

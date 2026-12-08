@@ -1,4 +1,9 @@
-"""The use cases wired onto the adapters: the :class:`Day1Context` the routes read."""
+"""The use cases wired onto the adapters: the :class:`Day1Context` the routes read.
+
+Every read goes through the one ``TtlCache`` (ADR-0011); a platform system
+that several features read (server-scan, an MCE hub) gets one cache in front
+of it, so a page that polls asks it at most once per replica per TTL.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +15,7 @@ from wingman_core.infrastructure.session_tokens import SessionTokens
 from wingman_core.infrastructure.snapshots import RepoSnapshots
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock, system_clock
+from wingman_core.ports.gitlab import GitLabPort
 from wingman_core.settings import AuthSettings, project_ref
 from wingman_day1.api.deps import Day1Context
 from wingman_day1.application.agent_labels import AgentLabelsService
@@ -27,7 +33,6 @@ from wingman_day1.application.rollouts import RolloutService
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.sync import SyncService
-from wingman_day1.composition import platform_adapters as platform
 from wingman_day1.composition.adapters import Adapters
 from wingman_day1.composition.hubs import node_service, node_type_service, status_service
 from wingman_day1.composition.inventory import inventory_service
@@ -35,6 +40,7 @@ from wingman_day1.composition.kv import kv_vm_service
 from wingman_day1.composition.platform_links import platforms
 from wingman_day1.composition.quick_links import quick_links_service
 from wingman_day1.composition.scale import scale_service
+from wingman_day1.composition.upgrades import upgrade_service
 from wingman_day1.domain.names import HostedClusterNaming
 from wingman_day1.infrastructure.day2.cached import CachedDay2Addons
 from wingman_day1.infrastructure.hub.cached import CachedHubApi
@@ -57,11 +63,6 @@ PLACEMENT_TTL_SECONDS: Final = 5.0
 """The longest placement keeps an MCE's nodes and pods: read when a create asks (ADR-0050)."""
 
 
-def _cached_hub(hub: HubApi | None, cache: TtlCache, ttl: float) -> CachedHubApi | None:
-    """``hub``'s reads kept in ``cache`` for ``ttl`` seconds; ``None`` without live status."""
-    return CachedHubApi(hub, cache, ttl=ttl) if hub is not None else None
-
-
 def build_context(
     *,
     settings: Day1Settings,
@@ -69,63 +70,44 @@ def build_context(
     adapters: Adapters,
     session_tokens: SessionTokens,
     cache: TtlCache,
+    metrics: WingmanMetrics,
     clock: Clock = system_clock,
-    metrics: WingmanMetrics | None = None,
 ) -> Day1Context:
     """Wire the use cases onto the adapters."""
     ttl = settings.day1_cache_ttl_seconds
     gitlab = adapters.gitlab
-    snapshots = RepoSnapshots(gitlab, cache, ttl=ttl)
-    day1 = CachedRepository(
-        gitlab,
-        cache,
-        key=RepoKey.DAY1,
-        project=project_ref(settings.day1_gitlab_project_id),
-        ttl=ttl,
-        snapshots=snapshots,
-    )
-    specs_repo = CachedRepository(
-        gitlab,
-        cache,
-        key=RepoKey.SPECS,
-        project=project_ref(settings.specs_gitlab_project_id),
-        ttl=ttl,
-        snapshots=snapshots,
-    )
+    day1, specs_repo = _repositories(settings, gitlab, cache)
+    repos = {RepoKey.DAY1: day1, RepoKey.SPECS: specs_repo}
     naming = HostedClusterNaming(settings.day1_cluster_name_strip_prefix)
     owned = settings.workflow_keys()
-    site_catalog = SiteCatalog(day1)
+    sites = SiteCatalog(day1)
     machine_configs = MachineConfigService(day1, specs_repo)
-    spec_catalog = SpecCatalog(
-        specs_repo,
-        GitSpecChanges(
-            MergeRequestWriter(gitlab, specs_repo, repo=Repo.SPECS, label="specs", clock=clock),
-            specs_root=settings.specs_root_path,
-        ),
-        machine_configs,
-        specs_root=settings.specs_root_path,
-        infra_envs=owned.infra_envs,
+    specs = _spec_catalog(
+        settings, gitlab, specs_repo, machine_configs, infra_envs=owned.infra_envs, clock=clock
     )
     day1_writer = MergeRequestWriter(gitlab, day1, repo=Repo.DAY1, label="day1", clock=clock)
     provisioner = GitClusterProvisioner(day1_writer)
     rollout_writer = GitRolloutMergeRequests(gitlab, day1, day1_writer)
+    # server-scan behind one cache: the Nodes tab, placement, Inventory and the KV VMs share it
     inventory = server_scan.cached_inventory(adapters.inventory, cache, ttl=ttl)
-    # Placement always runs (ADR-0050): MCE reads kept for seconds, else Git and server-scan
+
+    # A cluster: placement always runs (ADR-0050), with MCE reads kept for seconds, else Git
+    # and server-scan; every create starts provision-cluster (ADR-0042)
     placement = PlacementService(
         day1,
-        site_catalog,
+        sites,
         _cached_hub(adapters.hub, cache, PLACEMENT_TTL_SECONDS),
         inventory=inventory,
         min_free_pods=settings.placement_min_free_pods,
-        specs=spec_catalog,
+        specs=specs,
         infraenv_namespace=settings.mce_infraenv_namespace or None,
-        record=metrics.observe_placement if metrics is not None else None,
+        record=metrics.observe_placement,
         used_agent_labels=owned.used_agent_labels,
     )
-    cluster_service = ClusterService(
+    clusters = ClusterService(
         day1,
-        site_catalog,
-        spec_catalog,
+        sites,
+        specs,
         provisioner,
         machine_configs,
         naming=naming,
@@ -133,34 +115,14 @@ def build_context(
         placement=placement,
         owned=owned,
     )
+
+    # A flavor's clusters: drift, sync, rollouts and imports, which ask day2 for add-ons
     drift = DriftService(
-        cluster_service,
-        spec_catalog,
-        CachedDay2Addons(adapters.day2, cache, ttl=ttl),
-        machine_configs,
-        day1,
-    )
-    repos = {RepoKey.DAY1: day1, RepoKey.SPECS: specs_repo}
-    # One cache of hub reads for live status and the nodes view, shared by every user (ADR-0041)
-    hub = _cached_hub(adapters.hub, cache, min(ttl, HUB_TTL_SECONDS))
-    # InfraEnvs rarely change: their list is kept longer than live status's reads (ADR-0040)
-    infra_env_hub = _cached_hub(adapters.hub, cache, settings.mce_infraenv_cache_seconds)
-    nodes = node_service(
-        settings,
-        hub,
-        cluster_service,
-        inventory=inventory,
-        uninstall=adapters.uninstall,
-        cache=cache,
-        ttl=ttl,
-    )
-    status = status_service(settings, hub, cluster_service, naming=naming, infra_envs=infra_env_hub)
-    network = NetworkService(
-        cluster_service, segments_manager.network_ledger(adapters.ledger, cache, ttl=ttl)
+        clusters, specs, CachedDay2Addons(adapters.day2, cache, ttl=ttl), machine_configs, day1
     )
     sync = SyncService(
-        cluster_service,
-        spec_catalog,
+        clusters,
+        specs,
         drift,
         machine_configs,
         provisioner,
@@ -170,8 +132,8 @@ def build_context(
         day2=adapters.day2_installs,
     )
     rollouts = RolloutService(
-        cluster_service,
-        spec_catalog,
+        clusters,
+        specs,
         sync,
         drift,
         machine_configs,
@@ -182,29 +144,39 @@ def build_context(
         clock=clock,
     )
     imports = ImportService(
-        cluster_service, spec_catalog, drift, machine_configs, provisioner, adapters.day2_installs
+        clusters, specs, drift, machine_configs, provisioner, adapters.day2_installs
     )
-    dev_secret = settings.dev_auth_secret.get_secret_value() if settings.dev_auth_enabled else None
+
+    # The MCE hubs: one cache of their reads for live status and the nodes view, shared by
+    # every user (ADR-0041); InfraEnvs rarely change, so their list is kept longer (ADR-0040)
+    hub = _cached_hub(adapters.hub, cache, min(ttl, HUB_TTL_SECONDS))
+    infra_envs = _cached_hub(adapters.hub, cache, settings.mce_infraenv_cache_seconds)
+    status = status_service(settings, hub, clusters, naming=naming, infra_envs=infra_envs)
+    nodes = node_service(
+        settings,
+        hub,
+        clusters,
+        inventory=inventory,
+        uninstall=adapters.uninstall,
+        cache=cache,
+        ttl=ttl,
+    )
     return Day1Context(
-        clusters=cluster_service,
-        sites=site_catalog,
-        specs=spec_catalog,
+        clusters=clusters,
+        sites=sites,
+        specs=specs,
         approvals=ApprovalService(gitlab, repos, owned=owned),
         audit=AuditService(repos),
         drift=drift,
         imports=imports,
         sync=sync,
         rollouts=rollouts,
-        auth=AuthService(
-            session_tokens,
-            identity=adapters.identity,
-            admin_groups=auth.admin_groups,
-            viewer_groups=auth.viewer_groups,
-            dev_secret=dev_secret,
-        ),
+        auth=_auth(settings, auth, adapters, session_tokens),
         repos=repos,
         machine_configs=machine_configs,
-        network=network,
+        network=NetworkService(
+            clusters, segments_manager.network_ledger(adapters.ledger, cache, ttl=ttl)
+        ),
         delete_workflow=adapters.delete_workflow,
         nodes=nodes,
         status=status,
@@ -212,14 +184,14 @@ def build_context(
         status_poll_seconds=settings.day1_status_poll_seconds,
         segments_manager_ui_url=segments_manager.segments_manager_ui(settings) or None,
         placement=placement,
-        quick_links=quick_links_service(settings, site_catalog),
-        upgrades=platform.upgrade_service(settings, adapters.upgrade, cluster_service, cache),
-        scale=scale_service(settings, adapters.scale, cluster_service),
-        agent_labels=AgentLabelsService(cluster_service, day1, owned.excluded_agent_labels),
+        quick_links=quick_links_service(settings, sites),
+        upgrades=upgrade_service(settings, adapters.upgrade, clusters, cache),
+        scale=scale_service(settings, adapters.scale, clusters),
+        agent_labels=AgentLabelsService(clusters, day1, owned.excluded_agent_labels),
         inventory=inventory_service(
             settings,
-            site_catalog,
-            cluster_service,
+            sites,
+            clusters,
             inventory=inventory,
             hub=adapters.hub,
             workflows=adapters.add_server,
@@ -228,15 +200,72 @@ def build_context(
         platforms=platforms(settings, ledger=adapters.ledger, inventory=adapters.inventory),
         kv_clusters=KvClusterService(
             day1,
-            cluster_service,
-            site_catalog,
-            spec_catalog,
+            clusters,
+            sites,
+            specs,
             machine_configs,
             provision=adapters.provision,
             naming=naming,
             owned=owned,
             hub_infra_envs=status.infra_envs if status is not None else None,
         ),
-        node_types=node_type_service(settings, site_catalog, cluster_service, status, inventory),
-        kv_vms=kv_vm_service(settings, cluster_service, day1, inventory, naming=naming),
+        node_types=node_type_service(settings, sites, clusters, status, inventory),
+        kv_vms=kv_vm_service(settings, clusters, day1, inventory, naming=naming),
     )
+
+
+def _repositories(
+    settings: Day1Settings, gitlab: GitLabPort, cache: TtlCache
+) -> tuple[CachedRepository, CachedRepository]:
+    """The day1 and specs repos, each read once per commit (ADR-0035)."""
+    ttl = settings.day1_cache_ttl_seconds
+    snapshots = RepoSnapshots(gitlab, cache, ttl=ttl)
+
+    def repository(key: RepoKey, project: str) -> CachedRepository:
+        return CachedRepository(
+            gitlab, cache, key=key, project=project_ref(project), ttl=ttl, snapshots=snapshots
+        )
+
+    return (
+        repository(RepoKey.DAY1, settings.day1_gitlab_project_id),
+        repository(RepoKey.SPECS, settings.specs_gitlab_project_id),
+    )
+
+
+def _spec_catalog(
+    settings: Day1Settings,
+    gitlab: GitLabPort,
+    specs_repo: CachedRepository,
+    machine_configs: MachineConfigService,
+    *,
+    infra_envs: bool,
+    clock: Clock,
+) -> SpecCatalog:
+    """The flavors, whose changes are merge requests into the specs repo."""
+    writer = MergeRequestWriter(gitlab, specs_repo, repo=Repo.SPECS, label="specs", clock=clock)
+    return SpecCatalog(
+        specs_repo,
+        GitSpecChanges(writer, specs_root=settings.specs_root_path),
+        machine_configs,
+        specs_root=settings.specs_root_path,
+        infra_envs=infra_envs,
+    )
+
+
+def _auth(
+    settings: Day1Settings, auth: AuthSettings, adapters: Adapters, tokens: SessionTokens
+) -> AuthService:
+    """Logins: OpenShift OAuth, and the dev login where it is on."""
+    dev_secret = settings.dev_auth_secret.get_secret_value() if settings.dev_auth_enabled else None
+    return AuthService(
+        tokens,
+        identity=adapters.identity,
+        admin_groups=auth.admin_groups,
+        viewer_groups=auth.viewer_groups,
+        dev_secret=dev_secret,
+    )
+
+
+def _cached_hub(hub: HubApi | None, cache: TtlCache, ttl: float) -> CachedHubApi | None:
+    """``hub``'s reads kept in ``cache`` for ``ttl`` seconds; ``None`` without live status."""
+    return CachedHubApi(hub, cache, ttl=ttl) if hub is not None else None

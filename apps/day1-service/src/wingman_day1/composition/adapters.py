@@ -22,8 +22,10 @@ from wingman_core.ports.clock import Clock, system_clock
 from wingman_core.ports.gitlab import GitLabPort
 from wingman_core.settings import GitBackend, GitLabSettings, RuntimeSettings
 from wingman_day1.composition import platform_adapters as platform
+from wingman_day1.composition.closers import Close
 from wingman_day1.composition.inventory import add_server_workflow
 from wingman_day1.composition.scale import scale_workflow
+from wingman_day1.composition.upgrades import upgrade_workflow
 from wingman_day1.infrastructure.day2.adapter import HttpDay2Addons, HttpDay2Installs
 from wingman_day1.infrastructure.hub.access import load_mce_access
 from wingman_day1.infrastructure.hub.adapter import HttpHubApi
@@ -74,7 +76,8 @@ class Adapters:
     """The upgrade-cluster workflow; ``None`` unless ``DAY1_UPGRADES`` (ADR-0055)."""
     scale: ScaleWorkflow | None = None
     """The update-nodepool workflow; ``None`` while Scale is off (ADR-0062)."""
-    closers: tuple[platform.Close, ...] = field(default=())
+    closers: tuple[Close, ...] = field(default=())
+    """What the app closes at shutdown: each adapter that holds a connection."""
 
 
 def build_adapters(
@@ -91,7 +94,46 @@ def build_adapters(
     ``service_token`` mints day1's own short-lived session towards day2; ``installs_token``
     the one it asks day2 to install add-ons with, as the user it asks for (ADR-0044).
     """
-    closers: list[platform.Close] = []
+    closers: list[Close] = []
+    gitlab = _gitlab(runtime, clock=clock, closers=closers)
+    day2, day2_installs = _day2(
+        settings,
+        service_token=service_token,
+        installs_token=installs_token,
+        metrics=metrics,
+        closers=closers,
+    )
+    hub = _hub(settings, metrics=metrics, closers=closers)
+    identity = _identity(settings, metrics=metrics, closers=closers)
+    fake_hub, inventory, uninstall = platform.fleet_adapters(
+        settings, metrics=metrics, clock=clock, closers=closers
+    )
+    ledger = segments_manager.segment_ledger(settings, metrics=metrics, closers=closers)
+    provision = platform.provision_workflow(settings, metrics=metrics, clock=clock, closers=closers)
+    upgrade = upgrade_workflow(settings, metrics=metrics, clock=clock, closers=closers)
+    scale = scale_workflow(settings, metrics=metrics, clock=clock, closers=closers)
+    add_server = add_server_workflow(
+        settings, inventory=inventory, metrics=metrics, clock=clock, closers=closers
+    )
+    return Adapters(
+        gitlab=InstrumentedGitLab(gitlab, metrics),
+        day2=day2,
+        provision=provision,
+        hub=fake_hub or hub,
+        identity=identity,
+        inventory=inventory,
+        uninstall=uninstall,
+        ledger=ledger,
+        day2_installs=day2_installs,
+        add_server=add_server,
+        upgrade=upgrade,
+        scale=scale,
+        closers=tuple(closers),
+    )
+
+
+def _gitlab(runtime: RuntimeSettings, *, clock: Clock, closers: list[Close]) -> GitLabPort:
+    """GitLab over HTTP; with ``WINGMAN_GIT_BACKEND=fake``, in memory and seeded."""
     if runtime.git_backend is GitBackend.FAKE:
         from wingman_core.testing.fixtures import (
             default_fixture_root,
@@ -100,72 +142,69 @@ def build_adapters(
         )
 
         fake = InMemoryGitLab(clock=clock)
-        root = runtime.fixtures_dir or default_fixture_root()
-        seed_fake(fake, load_fixture_projects(root))
-        inner: GitLabPort = fake
-    else:
-        adapter = GitLabHttpAdapter(build_client(GitLabSettings()))
-        closers.append(adapter.aclose)
-        inner = adapter
-    day2_url = str(settings.day2_service_url)
-    day2 = HttpDay2Addons(
-        base_url=day2_url,
+        seed_fake(fake, load_fixture_projects(runtime.fixtures_dir or default_fixture_root()))
+        return fake
+    adapter = GitLabHttpAdapter(build_client(GitLabSettings()))
+    closers.append(adapter.aclose)
+    return adapter
+
+
+def _day2(
+    settings: Day1Settings,
+    *,
+    service_token: Callable[[], str],
+    installs_token: Callable[[User], str] | None,
+    metrics: WingmanMetrics,
+    closers: list[Close],
+) -> tuple[Day2Addons, Day2Installs | None]:
+    """day2's reads as day1 itself, and its install MRs as the user who asks (none without)."""
+    url = str(settings.day2_service_url)
+    addons = HttpDay2Addons(
+        base_url=url,
         token=service_token,
         timeout_seconds=settings.day2_timeout_seconds,
         metrics=metrics,
     )
-    closers.append(day2.aclose)
-    day2_installs: Day2Installs | None = None
-    if installs_token is not None:
-        installs = HttpDay2Installs(base_url=day2_url, token=installs_token, metrics=metrics)
-        closers.append(installs.aclose)
-        day2_installs = installs
-    hub: HubApi | None = None
-    if settings.cluster_status_enabled and not settings.day1_fake_fleet:
-        access = load_mce_access(settings.mce_tokens_file)
-        hub_api = HttpHubApi(
-            tokens=access.tokens,
-            urls=access.urls,
-            domain=settings.mce_api_domain,
-            verify=settings.mce_tls_verify,
-            timeout_seconds=settings.mce_timeout_seconds,
-            metrics=metrics,
-        )
-        closers.append(hub_api.aclose)
-        hub = hub_api
-    identity: IdentityProvider | None = None
-    if settings.openshift_api_host and settings.openshift_oauth_client_id:
-        oauth = OpenShiftOAuth(
-            oauth_host=settings.openshift_oauth_host,
-            api_host=settings.openshift_api_host,
-            client_id=settings.openshift_oauth_client_id,
-            client_secret=settings.openshift_oauth_client_secret,
-            redirect_uri=settings.openshift_oauth_redirect_uri,
-            verify=settings.openshift_tls_verify,
-            timeout_seconds=settings.openshift_timeout_seconds,
-            metrics=metrics,
-        )
-        closers.append(oauth.aclose)
-        identity = oauth
-    fake_hub, inventory, uninstall = platform.fleet_adapters(
-        settings, metrics=metrics, clock=clock, closers=closers
+    closers.append(addons.aclose)
+    if installs_token is None:
+        return addons, None
+    installs = HttpDay2Installs(base_url=url, token=installs_token, metrics=metrics)
+    closers.append(installs.aclose)
+    return addons, installs
+
+
+def _hub(settings: Day1Settings, *, metrics: WingmanMetrics, closers: list[Close]) -> HubApi | None:
+    """The MCE hubs' API with ``CLUSTER_STATUS_ENABLED`` (the fake fleet brings its own)."""
+    if not settings.cluster_status_enabled or settings.day1_fake_fleet:
+        return None
+    access = load_mce_access(settings.mce_tokens_file)
+    hub = HttpHubApi(
+        tokens=access.tokens,
+        urls=access.urls,
+        domain=settings.mce_api_domain,
+        verify=settings.mce_tls_verify,
+        timeout_seconds=settings.mce_timeout_seconds,
+        metrics=metrics,
     )
-    return Adapters(
-        gitlab=InstrumentedGitLab(inner, metrics),
-        day2=day2,
-        hub=fake_hub or hub,
-        identity=identity,
-        inventory=inventory,
-        uninstall=uninstall,
-        ledger=segments_manager.segment_ledger(settings, metrics=metrics, closers=closers),
-        provision=platform.provision_workflow(
-            settings, metrics=metrics, clock=clock, closers=closers
-        ),
-        upgrade=platform.upgrade_workflow(settings, metrics=metrics, clock=clock, closers=closers),
-        scale=scale_workflow(settings, metrics=metrics, clock=clock, closers=closers),
-        add_server=add_server_workflow(
-            settings, inventory=inventory, metrics=metrics, clock=clock, closers=closers
-        ),
-        day2_installs=day2_installs,
-        closers=tuple(closers),
+    closers.append(hub.aclose)
+    return hub
+
+
+def _identity(
+    settings: Day1Settings, *, metrics: WingmanMetrics, closers: list[Close]
+) -> IdentityProvider | None:
+    """OpenShift OAuth when its API host and client are set; else dev login only."""
+    if not (settings.openshift_api_host and settings.openshift_oauth_client_id):
+        return None
+    oauth = OpenShiftOAuth(
+        oauth_host=settings.openshift_oauth_host,
+        api_host=settings.openshift_api_host,
+        client_id=settings.openshift_oauth_client_id,
+        client_secret=settings.openshift_oauth_client_secret,
+        redirect_uri=settings.openshift_oauth_redirect_uri,
+        verify=settings.openshift_tls_verify,
+        timeout_seconds=settings.openshift_timeout_seconds,
+        metrics=metrics,
     )
+    closers.append(oauth.aclose)
+    return oauth
