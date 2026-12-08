@@ -12,7 +12,7 @@ from wingman_core.domain.git import FileChange, RepoPath
 from wingman_day2.application.authoring.plan import Adoption, AuthoringPlan, key_changes
 from wingman_day2.application.authoring.writer import PlanWriter
 from wingman_day2.domain import layout
-from wingman_day2.domain.clusters import ALLOWED_ENVS
+from wingman_day2.domain.clusters import ALLOWED_ENVS, ClusterRef
 from wingman_day2.domain.errors import ChangeRefusedError
 from wingman_day2.domain.platform import AppSource, Destination, PlannedApp
 from wingman_day2.domain.yaml_values import parse_values
@@ -57,16 +57,7 @@ async def adopt(
         file = await writer.read(plan, path)
         text = file.content if file else ""
         if path == values_path and text.strip() not in ("", "{}"):
-            _, problem = parse_values(text, path=str(path))
-            blocked = (
-                problem.message
-                if problem is not None
-                else f"{tweak.name} would be the {ref.exclusion_key} env layer"
-                if ref.exclusion_key in ALLOWED_ENVS
-                else f"{tweak} exists already (another destination named {ref.exclusion_key})"
-                if base.is_file(tweak) or plan.pending(tweak) is not None
-                else None
-            )
+            blocked = _move_blocked(plan, ref, path, text, tweak)
             if blocked is not None:
                 raise ChangeRefusedError(
                     f"{path} cannot move into the default: {blocked}; move it by hand first",
@@ -92,3 +83,17 @@ async def adopt(
         *key_changes("values", values_before, values_after),
     ]
     return Adoption(ref, tuple(moved), tuple(deleted), gitkeep, tuple(changes))
+
+
+def _move_blocked(
+    plan: AuthoringPlan, ref: ClusterRef, path: RepoPath, text: str, tweak: RepoPath
+) -> str | None:
+    """Why ``path``'s values cannot become the default's ``tweak``, if they cannot."""
+    _, problem = parse_values(text, path=str(path))
+    if problem is not None:
+        return problem.message
+    if ref.exclusion_key in ALLOWED_ENVS:
+        return f"{tweak.name} would be the {ref.exclusion_key} env layer"
+    if plan.state.repo.tree.is_file(tweak) or plan.pending(tweak) is not None:
+        return f"{tweak} exists already (another destination named {ref.exclusion_key})"
+    return None

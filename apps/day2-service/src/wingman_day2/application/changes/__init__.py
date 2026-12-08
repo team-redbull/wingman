@@ -26,7 +26,7 @@ Every write is refused first for a team that has not given Wingman write
 access to its project (ADR-0043).
 
 One module per use case, each name imported from the module that defines it:
-``service.ChangeService`` is what the API calls; ``install``, ``mces`` and
-``update`` hold their use case's rules; ``plan`` is what every change shares
-(its plan, its checks, its result) and ``opening`` opens its MR.
+``service.ChangeService`` is what the API calls; ``install``, ``mces``,
+``update`` and ``remove`` hold their use case's rules; ``plan`` is what every
+change shares (its plan, its checks, its result) and ``opening`` opens its MR.
 """

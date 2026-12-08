@@ -57,7 +57,21 @@ def new_deploy_config(spec: NewAddon) -> dict[str, object]:
     return doc
 
 
-def existing_note(plan: AuthoringPlan) -> str | None:
+def catalog_note(plan: AuthoringPlan, sync: SyncSettings) -> str:
+    """What the merge puts in the team's catalog, and what it changes on clusters, if anything."""
+    project = plan.state.team.project.path_with_namespace
+    return (
+        f"After the merge, {plan.chart} is in {project}'s catalog (operators/{plan.chart}/), "
+        f"with {sync.words()}. "
+        + (
+            _existing_note(plan)
+            or "Nothing is deployed by the catalog itself: install it on a cluster from "
+            "Wingman, or make it a fleet default."
+        )
+    )
+
+
+def _existing_note(plan: AuthoringPlan) -> str | None:
     """The note on destinations that had the chart before and whose deploy config changes."""
     changed = [i for i in plan.impact if i.effect is Effect.CHANGED]
     if not changed:
