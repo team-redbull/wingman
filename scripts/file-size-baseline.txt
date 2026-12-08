@@ -19,7 +19,6 @@
   518  apps/day1-service/src/wingman_day1/main.py
   541  apps/web/app/(app)/addons/page.tsx
   626  apps/web/app/(app)/approvals/[id]/page.tsx
- 1674  apps/web/app/(app)/clusters/new/page.tsx
   666  apps/web/app/(app)/specs/[name]/page.tsx
   603  apps/web/components/addons/authoring-flow.tsx
   721  apps/web/components/clusters/dynamic-variable-form.tsx

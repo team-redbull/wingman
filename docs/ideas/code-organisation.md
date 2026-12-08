@@ -4,7 +4,7 @@
 of main at 3.58.0). Step 1 is done (3.58.1); the others are planned, one or
 more refactor PRs each, in this order.
 
-ADR-0056 says where code goes and keeps files and functions small; 19 files
+ADR-0056 says where code goes and keeps files and functions small; 18 files
 are still in `scripts/file-size-baseline.txt`. The review found the larger
 risk elsewhere: one rule written five times, with two meanings (step 1
 found seven copies in all, and a third, deliberate meaning in day2). So the
@@ -27,7 +27,7 @@ How every step is done:
 | Step | What | Status |
 |---|---|---|
 | 1 | One version helper in core and one in the web | **Done** 2026-11-24 (3.58.1) |
-| 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | day1's part **done** 2026-11-24, day2's 2026-12-06; the create page planned |
+| 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | **Done**: day1's part 2026-11-24, day2's and the create page 2026-12-06 |
 | 3 | The other big pages into `components/`; the composition root into `composition/` | Planned |
 | 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | Planned |
 | 5 | The web's `types/` and `lib/` layout; one `useListState` hook | Planned |
@@ -75,7 +75,20 @@ to the platform. ADR-0023 and ADR-0034 are amended.
   `components/clusters/create/`: a file per section and dialog, the form's
   state in `use-create-cluster.ts`, its pure logic in `model.ts` with unit
   tests; the route file only reads params and renders it (ADR-0056 web
-  rules 1, 3 and 4).
+  rules 1, 3 and 4). **Done** 2026-12-06: the route renders `CreateCluster`
+  (`create-cluster.tsx`, the steps and the actions). Step 1 is
+  `spec-step.tsx`; step 2 is `cluster-details.tsx` (site and env, with
+  `version-field.tsx`, `placement-field.tsx` and `name-field.tsx`),
+  `configuration-section.tsx` (the template's inputs, `owner-input.tsx`),
+  `addons-section.tsx` (`override-field.tsx`) and `form-problems.tsx`; the
+  review dialog is `create-review.tsx`. `use-create-cluster.ts` composes a
+  hook per part: `use-cluster-where.ts` (site, env, version, the admin's
+  MCE choice), `use-cluster-form.ts`, `use-mce-placement.ts`,
+  `use-cluster-name.ts`, `use-addon-overrides.ts` and `use-create-submit.ts`.
+  The pure logic is `model.ts` (the failures, the review's checks, the
+  overrides), beside `flavor-form.ts`, `form-values.ts`, `naming.ts` and
+  `use-node-types.ts`, moved as they were; each pure module has its
+  `*.test.ts`. The page's baseline line and its size exemption are gone.
 - Alongside, in day1: one home per external system, `infrastructure/<system>/`
   (ADR-0056 Python rule 3). **Done** 2026-11-24, below.
 - day2's `application/changes.py` (895), `authoring.py` (852) and
