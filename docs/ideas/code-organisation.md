@@ -28,7 +28,7 @@ How every step is done:
 |---|---|---|
 | 1 | One version helper in core and one in the web | **Done** 2026-11-24 (3.58.1) |
 | 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | **Done**: day1's part 2026-11-24, day2's and the create page 2026-12-06 |
-| 3 | The other big pages into `components/`; the composition root into `composition/` | Planned |
+| 3 | The other big pages into `components/`; the composition root into `composition/` | The pages' part **done** 2026-12-06; the composition root planned |
 | 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | Planned |
 | 5 | The web's `types/` and `lib/` layout; one `useListState` hook | Planned |
 
@@ -157,6 +157,13 @@ ADRs' Verification sections keep the names they were verified under.
 
 - `app/(app)/specs/[name]/page.tsx` (666), `approvals/[id]/page.tsx` (626)
   and `addons/page.tsx` (541) move into `components/`, as step 2 does.
+  **Done** 2026-12-06: each route only reads its parameter and renders
+  `components/specs/detail/` (a flavor's page), `components/approvals/detail/`
+  (a merge request's) or `components/addons/catalog/` (the add-on catalog),
+  a file per tab, section and dialog, the state in its `use-*.ts`, the pure
+  logic in a `model.ts` with unit tests. Each page moved as it was, then a
+  commit apart made it clearer; the three baseline lines and their size
+  exemptions are gone. The composition root (next bullet) is another PR's.
 - day1's composition root (`main.py`, 526) becomes a `composition/` package
   (ADR-0056 Python rule 4), and its context's fields stop being `Optional`:
   an adapter that is off is a null adapter, not `None` that every caller

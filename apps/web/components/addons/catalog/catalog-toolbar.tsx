@@ -2,7 +2,7 @@
 
 import { ChevronsUpDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Sort } from "./model";
+import { SORTS, type Sort } from "./model";
 
 export interface CatalogToolbarProps {
   search: string;
@@ -11,6 +11,7 @@ export interface CatalogToolbarProps {
   onSort: (sort: Sort) => void;
 }
 
+/** The search over charts and teams, and the sort. */
 export function CatalogToolbar({ search, onSearch, sort, onSort }: CatalogToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -27,21 +28,15 @@ export function CatalogToolbar({ search, onSearch, sort, onSort }: CatalogToolba
       <div className="flex items-center gap-1.5">
         <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
         <div className="flex items-center gap-0.5 rounded-lg border bg-muted/40 p-0.5">
-          {(
-            [
-              ["name-asc", "A→Z"],
-              ["name-desc", "Z→A"],
-              ["team-asc", "Team"],
-            ] as [Sort, string][]
-          ).map(([v, label]) => (
+          {SORTS.map(([value, label]) => (
             <button
-              key={v}
+              key={value}
               type="button"
-              onClick={() => onSort(v)}
-              aria-pressed={sort === v}
+              onClick={() => onSort(value)}
+              aria-pressed={sort === value}
               className={cn(
                 "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                sort === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                sort === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {label}

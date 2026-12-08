@@ -13,19 +13,20 @@ import type { AuthoringChange, CatalogEntry, FleetDefault } from "@/types/day2";
 import { ChartCard } from "./chart-card";
 import type { TeamWrites } from "./model";
 
+/** An admin's New add-on: off, with the reason, while the team is read-only. */
 function NewAddonButton({ team, writes }: { team: string; writes: TeamWrites }) {
   if (!writes.isAdmin) return null;
   const className = cn(buttonVariants({ size: "sm" }), "ml-auto h-7 gap-1.5");
+  const label = (
+    <>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New add-on
+    </>
+  );
   return writes.readOnlyReason ? (
-    <button type="button" disabled title={writes.readOnlyReason} className={className}>
-      <Plus className="h-3.5 w-3.5" aria-hidden />
-      New add-on
-    </button>
+    <button type="button" disabled title={writes.readOnlyReason} className={className}>{label}</button>
   ) : (
-    <IntentLink href={newAddonHref(team)} className={className} aria-label={`New add-on in ${team}`}>
-      <Plus className="h-3.5 w-3.5" aria-hidden />
-      New add-on
-    </IntentLink>
+    <IntentLink href={newAddonHref(team)} className={className} aria-label={`New add-on in ${team}`}>{label}</IntentLink>
   );
 }
 
@@ -38,13 +39,8 @@ export interface TeamSectionProps {
   onOpened: (change: AuthoringChange) => void;
 }
 
-export function TeamSection({
-  team,
-  entries,
-  fleetDefaults,
-  readOnly,
-  onOpened,
-}: TeamSectionProps) {
+/** A team's charts and fleet defaults, under a heading that folds them. */
+export function TeamSection({ team, entries, fleetDefaults, readOnly, onOpened }: TeamSectionProps) {
   const [expanded, setExpanded] = useState(true);
   const access = useAddonAccess(team);
   const writes: TeamWrites = { isAdmin: access.isAdmin, readOnlyReason: access.readOnlyReason, onOpened };
