@@ -1,7 +1,9 @@
-"""Route dependencies: they only retrieve what ``main.py`` built (server-scan's pattern).
+"""Route dependencies: they only retrieve what the composition root built (server-scan's pattern).
 
-``main.create_app`` puts one :class:`Day1Context` on ``app.state.day1``; tests
-build their own with fakes. Nothing here constructs a client.
+``composition.app.create_app`` puts one :class:`Day1Context` on ``app.state.day1``; tests
+build their own with fakes. Nothing here constructs a client. A feature this
+deployment runs without is :class:`Off` in the context, and its dependency
+answers the 501 before the route reads the request.
 """
 
 from __future__ import annotations
@@ -41,8 +43,20 @@ from wingman_day1.ports import ClusterDeleteWorkflow, RepoReads
 
 
 @dataclass(frozen=True, slots=True)
+class Off:
+    """A feature this deployment runs without, in its use case's place in the context.
+
+    Each route that needs it answers 501 ``FEATURE_DISABLED`` with ``why``
+    (ADR-0004) before it reads the request. The composition root, which turns
+    the feature off, says why: which setting, or what does not exist yet.
+    """
+
+    why: str
+
+
+@dataclass(frozen=True, slots=True)
 class Day1Context:
-    """Every use case the routes call, built once per app."""
+    """Every use case the routes call, built once per app; none is ``None``."""
 
     clusters: ClusterService
     sites: SiteCatalog
@@ -59,40 +73,38 @@ class Day1Context:
     machine_configs: MachineConfigService
     network: NetworkService
     """A cluster's network from its file; segments-manager adds the EPG when it is configured."""
-    status: StatusService | None = None
-    """``None`` when ``CLUSTER_STATUS_ENABLED`` is off: those routes answer 501."""
-    webhook_secret: str | None = None
-    """``None`` when ``GITLAB_WEBHOOK_SECRET`` is empty: the webhook route answers 404."""
-    status_poll_seconds: float = 30.0
-    delete_workflow: ClusterDeleteWorkflow | None = None
-    """``None`` until the delete-cluster workflow exists: its routes answer 501 (ADR-0033)."""
-    nodes: NodeService | None = None
-    """``None`` when live status (the MCE hubs) is off: the nodes routes answer 501."""
-    segments_manager_ui_url: str | None = None
-    """``None`` when neither ``SEGMENTS_MANAGER_UI_URL`` nor ``SEGMENTS_MANAGER_URL`` is set:
-    a cluster carries no link to segments-manager."""
-    placement: PlacementService | None = None
-    """Always built by ``main`` (ADR-0050: placement runs with live reads off too); a
-    context built without one answers 501."""
-    quick_links: QuickLinksService | None = None
-    """The Quick Links page (ADR-0052); ``main`` always builds it."""
-    upgrades: UpgradeService | None = None
-    """``None`` when ``DAY1_UPGRADES`` is off: the upgrade routes answer 501 (ADR-0055)."""
-    inventory: InventoryService | None = None
-    """Inventory Management (ADR-0057); ``None`` when ``SERVER_SCAN_URL`` is empty: 501."""
-    scale: ScaleService | None = None
-    """``None`` when Scale is off (``DAY1_SCALE_NODEPOOLS=false``, or no orchestrator): the
-    scale routes answer 501 (ADR-0062)."""
-    agent_labels: AgentLabelsService | None = None
-    """A cluster's excluded Agent labels MR (ADR-0065); without keys its routes answer 501."""
-    platforms: tuple[Platform, ...] = ()
+    placement: PlacementService
+    """MCE placement, which runs with live reads off too (ADR-0050)."""
+    quick_links: QuickLinksService
+    """The Quick Links page (ADR-0052)."""
+    kv_clusters: KvClusterService
+    """A new KV cluster on a seed (ADR-0069)."""
+    node_types: NodeTypeService
+    """Node types and zones, from a hub or the day1 repo (ADR-0072)."""
+    platforms: tuple[Platform, ...]
     """segments-manager's and server-scan's own UIs, the sidebar's links out (ADR-0067)."""
-    kv_clusters: KvClusterService | None = None
-    """A new KV cluster on a seed (ADR-0069); ``main`` always builds it."""
-    node_types: NodeTypeService | None = None
-    """Node types and zones, from a hub or the day1 repo (ADR-0072); ``main`` always builds it."""
-    kv_vms: KvVmService | None = None
-    """A KV cluster's VMs (ADR-0074); ``None`` when ``SERVER_SCAN_URL`` is empty: 501."""
+    status: StatusService | Off
+    """Live status; off with ``CLUSTER_STATUS_ENABLED=false`` (no MCE hub)."""
+    nodes: NodeService | Off
+    """A cluster's nodes, read from the MCE hubs: off with live status (ADR-0038)."""
+    delete_workflow: ClusterDeleteWorkflow | Off
+    """Off until the delete-cluster workflow exists (ADR-0033)."""
+    upgrades: UpgradeService | Off
+    """Off with ``DAY1_UPGRADES=false`` (ADR-0055)."""
+    scale: ScaleService | Off
+    """Off with ``DAY1_SCALE_NODEPOOLS=false``, or without an orchestrator (ADR-0062)."""
+    agent_labels: AgentLabelsService | Off
+    """A cluster's excluded Agent labels MR; off with no keys to exclude (ADR-0065)."""
+    inventory: InventoryService | Off
+    """Inventory Management; off without server-scan (``SERVER_SCAN_URL``, ADR-0057)."""
+    kv_vms: KvVmService | Off
+    """A KV cluster's VMs, from server-scan; off without it (ADR-0074)."""
+    webhook_secret: str
+    """``GITLAB_WEBHOOK_SECRET``; empty, the webhook route answers 404."""
+    segments_manager_ui_url: str
+    """Where a cluster links to segments-manager's UI; empty, it carries no link."""
+    status_poll_seconds: float
+    """How often the live status stream reads again."""
 
 
 def day1_context(request: Request) -> Day1Context:
@@ -100,148 +112,77 @@ def day1_context(request: Request) -> Day1Context:
     return request.app.state.day1
 
 
-def status_service(context: Annotated[Day1Context, Depends(day1_context)]) -> StatusService:
-    """The status use case, or 501 when live status is switched off."""
-    if context.status is None:
-        raise FeatureDisabled(
-            "Live cluster status is disabled in this deployment (CLUSTER_STATUS_ENABLED=false)."
-        )
-    return context.status
+Context = Annotated[Day1Context, Depends(day1_context)]
 
 
-DELETE_WORKFLOW_NOT_AVAILABLE = (
-    "The delete-cluster workflow is not available yet. Until it exists, deleting a cluster "
-    "opens an MR that removes its file, and the cluster's network segment is not released."
-)
+def on[T](feature: T | Off) -> T:
+    """``feature``'s use case, or its 501 when this deployment runs without it."""
+    if isinstance(feature, Off):
+        raise FeatureDisabled(feature.why)
+    return feature
 
 
-def delete_workflow(
-    context: Annotated[Day1Context, Depends(day1_context)],
-) -> ClusterDeleteWorkflow:
-    """The delete-cluster workflow, or 501 while it does not exist (ADR-0033)."""
-    if context.delete_workflow is None:
-        raise FeatureDisabled(DELETE_WORKFLOW_NOT_AVAILABLE)
-    return context.delete_workflow
+def status_service(context: Context) -> StatusService:
+    """Live status (ADR-0041)."""
+    return on(context.status)
 
 
-NODES_NOT_AVAILABLE = (
-    "Cluster nodes are not available in this deployment: they are read from the MCE, and "
-    "live cluster status is off (CLUSTER_STATUS_ENABLED=false)."
-)
+def delete_workflow(context: Context) -> ClusterDeleteWorkflow:
+    """The delete-cluster workflow (ADR-0033)."""
+    return on(context.delete_workflow)
 
 
-def node_service(context: Annotated[Day1Context, Depends(day1_context)]) -> NodeService:
-    """The cluster nodes use case, or 501 when the MCE hubs cannot be read (ADR-0038)."""
-    if context.nodes is None:
-        raise FeatureDisabled(NODES_NOT_AVAILABLE)
-    return context.nodes
+def node_service(context: Context) -> NodeService:
+    """A cluster's nodes (ADR-0038)."""
+    return on(context.nodes)
 
 
-PLACEMENT_NOT_AVAILABLE = "MCE placement is not set up in this deployment."
-
-
-def placement_service(context: Annotated[Day1Context, Depends(day1_context)]) -> PlacementService:
-    """The placement use case (``main`` always builds it; a bare context has none: 501)."""
-    if context.placement is None:
-        raise FeatureDisabled(PLACEMENT_NOT_AVAILABLE)
+def placement_service(context: Context) -> PlacementService:
+    """MCE placement (ADR-0050)."""
     return context.placement
 
 
-def quick_links_service(
-    context: Annotated[Day1Context, Depends(day1_context)],
-) -> QuickLinksService:
-    """The Quick Links use case (a context built without one has none: 501)."""
-    if context.quick_links is None:
-        raise FeatureDisabled("Quick Links is not set up in this deployment.")
+def quick_links_service(context: Context) -> QuickLinksService:
+    """Quick Links (ADR-0052)."""
     return context.quick_links
 
 
-UPGRADES_NOT_AVAILABLE = (
-    "Upgrades are not turned on in this deployment (DAY1_UPGRADES=false): a cluster's "
-    "version changes by editing its file."
-)
+def upgrade_service(context: Context) -> UpgradeService:
+    """Upgrades through the upgrade-cluster workflow (ADR-0055)."""
+    return on(context.upgrades)
 
 
-def upgrade_service(context: Annotated[Day1Context, Depends(day1_context)]) -> UpgradeService:
-    """The upgrade use case, or 501 when ``DAY1_UPGRADES`` is off (ADR-0055)."""
-    if context.upgrades is None:
-        raise FeatureDisabled(UPGRADES_NOT_AVAILABLE)
-    return context.upgrades
+def scale_service(context: Context) -> ScaleService:
+    """Scaling NodePools through the update-nodepool workflow (ADR-0062)."""
+    return on(context.scale)
 
 
-SCALE_NOT_AVAILABLE = (
-    "Scaling NodePools is off in this deployment (DAY1_SCALE_NODEPOOLS=false, or no "
-    "WORKFLOWS_API_URL): a NodePool's replicas change by editing its cluster file."
-)
+def agent_labels_service(context: Context) -> AgentLabelsService:
+    """A cluster's excluded Agent labels merge request (ADR-0065)."""
+    return on(context.agent_labels)
 
 
-def scale_service(context: Annotated[Day1Context, Depends(day1_context)]) -> ScaleService:
-    """The scale use case, or 501 when Scale is off (ADR-0062)."""
-    if context.scale is None:
-        raise FeatureDisabled(SCALE_NOT_AVAILABLE)
-    return context.scale
+def inventory_service(context: Context) -> InventoryService:
+    """Inventory Management (ADR-0057)."""
+    return on(context.inventory)
 
 
-AGENT_LABELS_NOT_SET = (
-    "This deployment excludes no Agent labels: DAY1_EXCLUDED_AGENT_LABELS is empty (ADR-0065)."
-)
-
-
-def agent_labels_service(
-    context: Annotated[Day1Context, Depends(day1_context)],
-) -> AgentLabelsService:
-    """A cluster's excluded Agent labels merge request, or 501 when the setting is empty."""
-    if context.agent_labels is None or not context.agent_labels.labels:
-        raise FeatureDisabled(AGENT_LABELS_NOT_SET)
-    return context.agent_labels
-
-
-INVENTORY_NOT_AVAILABLE = (
-    "Inventory Management is not set up in this deployment: it counts server-scan's servers, "
-    "and SERVER_SCAN_URL is empty."
-)
-
-
-def inventory_service(
-    context: Annotated[Day1Context, Depends(day1_context)],
-) -> InventoryService:
-    """Inventory Management's use case, or 501 when server-scan is not configured (ADR-0057)."""
-    if context.inventory is None:
-        raise FeatureDisabled(INVENTORY_NOT_AVAILABLE)
-    return context.inventory
-
-
-def kv_cluster_service(
-    context: Annotated[Day1Context, Depends(day1_context)],
-) -> KvClusterService:
-    """The KV cluster create (``main`` always builds it; a bare context has none: 501)."""
-    if context.kv_clusters is None:
-        raise FeatureDisabled("Creating a KV cluster is not set up in this deployment.")
+def kv_cluster_service(context: Context) -> KvClusterService:
+    """A new KV cluster on a seed (ADR-0069)."""
     return context.kv_clusters
 
 
-KV_VMS_NOT_AVAILABLE = (
-    "A KV cluster's VMs are not available in this deployment: they are read from server-scan, "
-    "and SERVER_SCAN_URL is empty."
-)
+def kv_vm_service(context: Context) -> KvVmService:
+    """A KV cluster's VMs (ADR-0074)."""
+    return on(context.kv_vms)
 
 
-def kv_vm_service(context: Annotated[Day1Context, Depends(day1_context)]) -> KvVmService:
-    """A KV cluster's VMs, or 501 when server-scan is not configured (ADR-0074)."""
-    if context.kv_vms is None:
-        raise FeatureDisabled(KV_VMS_NOT_AVAILABLE)
-    return context.kv_vms
-
-
-def node_type_service(context: Annotated[Day1Context, Depends(day1_context)]) -> NodeTypeService:
-    """Node types and zones (``main`` always builds it; a bare context has none: 501)."""
-    if context.node_types is None:
-        raise FeatureDisabled("Node types are not set up in this deployment.")
+def node_type_service(context: Context) -> NodeTypeService:
+    """Node types and zones (ADR-0072)."""
     return context.node_types
 
 
 AgentLabels = Annotated[AgentLabelsService, Depends(agent_labels_service)]
-Context = Annotated[Day1Context, Depends(day1_context)]
 DeleteWorkflow = Annotated[ClusterDeleteWorkflow, Depends(delete_workflow)]
 Inventory = Annotated[InventoryService, Depends(inventory_service)]
 KvClusters = Annotated[KvClusterService, Depends(kv_cluster_service)]

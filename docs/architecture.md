@@ -74,8 +74,8 @@ each under
 amendment); the other adapters are in `wingman_day1/infrastructure/`, a
 sub-package per system that has more than one module (`workflows/`, `hub/`,
 `day2/`), with every fake in `infrastructure/fakes/` (ADR-0056). All are
-built in the composition root (`main.py`, `platform_adapters.py`,
-`compose_*.py`, each integration's `compose.py`). Wingman needs GitLab,
+built in the composition root (the `composition/` package and each
+integration's `compose.py`). Wingman needs GitLab,
 OpenShift OAuth and the workflows orchestrator, where every create starts
 provision-cluster (ADR-0042); every other platform system's switch is off by
 default.
@@ -170,8 +170,15 @@ feature in `components/<area>/` and `lib/`.
 (`[tool.importlinter]`): forbidden contracts for each layer, of day1's and of
 every integration's, and an independence contract that keeps the
 integrations from importing each other. `scripts/gate.sh python` runs it.
-Only `main.py` (and day1's `platform_adapters.py`, `compose_*.py` and each
-integration's `compose.py`) builds adapters; day1 never imports day2. A new
+Only the composition root builds adapters: day2's `main.py`, and day1's
+`composition/` package (with each integration's `compose.py`), whose layers a
+contract of its own keeps in order; day1 never imports day2. A day1 feature
+that is off is `Off` in the routes' context, never `None`: the composition
+root says why, and the feature's routes answer 501 before they read the
+request. A port whose system is absent is a null adapter where the absence is
+only an answer (no OpenShift OAuth: `infrastructure/null.py`), and stays
+`None` in `Adapters` where the use cases read differently without it
+(placement, the Nodes tab, Inventory Management, a cluster's network). A new
 external system gets `integrations/<system>/` with a port, an adapter and a
 fake; a router never calls a client. Files and functions stay small
 (ADR-0056).

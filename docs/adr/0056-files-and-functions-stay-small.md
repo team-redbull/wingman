@@ -2,8 +2,9 @@
 
 Date: 2026-11-13
 Status: Accepted; amended 2026-11-17 (an external system's area is one folder per side:
-`apps/web/features/<area>/` and `wingman_day1/integrations/<system>/`), and 2026-11-23 (the
-web's two areas were removed, and `apps/web/features/` with them)
+`apps/web/features/<area>/` and `wingman_day1/integrations/<system>/`), 2026-11-23 (the
+web's two areas were removed, and `apps/web/features/` with them), and 2026-12-08 (day1's
+composition root is the `composition/` package; `main.py` is only the app entry)
 
 ## Context
 
@@ -203,3 +204,20 @@ ago" is `lib/inventory/runs.ts`. Should Wingman ever rebuild a system's UI
 again, the 2026-11-17 amendment above says where it goes. day1's
 `integrations/<system>/` stays: it holds the adapters Wingman's own features
 read through.
+
+## Amendment (2026-12-08): day1's composition root is a package
+
+Python rule 4 allowed `main.py` plus a `composition/` package; day1 now has
+the package and `main.py` keeps only the app entry
+(`uvicorn wingman_day1.main:app`). `composition/app.py` builds the app,
+`context.py` the routes' `Day1Context`, `adapters.py` the ports, and a module
+per system or feature does its part (`hubs.py`, `inventory.py`, `scale.py`,
+`upgrades.py`...); an integration's `compose.py` stays in its integration.
+A layers contract keeps that order, and no other layer imports the package
+or `main`. With it the context lost its `None`s: a feature that is off is
+`Off(why)` in its use case's place, and its routes still answer 501 before
+they read the request; a port whose absence is only an answer is a null
+adapter (`infrastructure/null.py`). The step, and what stays `None` and why,
+is in [code-organisation.md](../ideas/code-organisation.md), step 3. ADR-0001's
+"one composition root (`main.py`)" reads, for day1, as this package. `main.py`
+left the size baseline (518 lines then, 26 now); nothing was added to it.

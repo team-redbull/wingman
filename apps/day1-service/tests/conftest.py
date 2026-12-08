@@ -26,6 +26,8 @@ from wingman_core.infrastructure.session_tokens import SessionTokens
 from wingman_core.settings import AuthSettings, Environment, GitBackend, RuntimeSettings
 from wingman_core.testing.fixtures import default_fixture_root, load_fixture_projects, seed_fake
 from wingman_day1.api.deps import Day1Context
+from wingman_day1.composition.adapters import Adapters
+from wingman_day1.composition.app import create_app
 from wingman_day1.domain.addons import InstalledAddon
 from wingman_day1.domain.auth import Identity
 from wingman_day1.domain.mce_capacity import NodeObservation
@@ -34,9 +36,9 @@ from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.hub import FakeHubApi
 from wingman_day1.infrastructure.fakes.identity import FakeIdentityProvider
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
+from wingman_day1.infrastructure.null import NullIdentityProvider
 from wingman_day1.integrations.segments_manager.ports import SegmentLedger
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.main import Adapters, create_app
 from wingman_day1.ports import (
     AddServerWorkflow,
     HubApi,
@@ -238,7 +240,7 @@ def build_app(
             gitlab=gitlab,
             day2=day2,
             hub=hub,
-            identity=identity,
+            identity=identity or NullIdentityProvider(),
             inventory=inventory,
             uninstall=uninstall,
             ledger=ledger,

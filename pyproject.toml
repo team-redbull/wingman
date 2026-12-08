@@ -189,12 +189,13 @@ forbidden_modules = [
     "fastapi", "starlette", "httpx",
 ]
 
-# ── day1 (same layers as core; only wingman_day1.main composes adapters) ─────
+# ── day1 (same layers as core; only wingman_day1.composition composes adapters) ─
 # An external system's code is a package under wingman_day1.integrations with the
 # same layers inside (ADR-0001's 2026-11-17 amendment). Wingman's own domain may
 # import an integration's domain, its ports and use cases also its ports; nothing
-# outside the composition root (main, platform_adapters, compose_*, an
-# integration's compose) imports an integration's adapters, routers or compose.
+# outside the composition root (the composition package, an integration's
+# compose) imports an integration's adapters, routers or compose, and no layer
+# imports the composition root or the app entry (main).
 
 [[tool.importlinter.contracts]]
 name = "day1 domain is pure: no I/O libraries and no outer layers"
@@ -202,7 +203,8 @@ type = "forbidden"
 source_modules = ["wingman_day1.domain"]
 forbidden_modules = [
     "wingman_day1.ports", "wingman_day1.application", "wingman_day1.infrastructure",
-    "wingman_day1.api", "wingman_day1.main", "wingman_day1.settings",
+    "wingman_day1.api", "wingman_day1.main", "wingman_day1.composition",
+    "wingman_day1.settings",
     "wingman_day1.integrations.*.ports", "wingman_day1.integrations.*.application",
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose",
@@ -217,7 +219,8 @@ type = "forbidden"
 source_modules = ["wingman_day1.ports"]
 forbidden_modules = [
     "wingman_day1.application", "wingman_day1.infrastructure", "wingman_day1.api",
-    "wingman_day1.main", "wingman_day1.integrations.*.application",
+    "wingman_day1.main", "wingman_day1.composition",
+    "wingman_day1.integrations.*.application",
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose", "wingman_core.infrastructure", "wingman_core.web",
     "fastapi", "starlette", "httpx",
@@ -229,7 +232,8 @@ type = "forbidden"
 source_modules = ["wingman_day1.application"]
 forbidden_modules = [
     "wingman_day1.infrastructure", "wingman_day1.api", "wingman_day1.main",
-    "wingman_day1.settings", "wingman_day1.integrations.*.application",
+    "wingman_day1.composition", "wingman_day1.settings",
+    "wingman_day1.integrations.*.application",
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose", "wingman_core.infrastructure",
     "wingman_core.observability", "wingman_core.web", "fastapi", "starlette", "httpx",
@@ -242,6 +246,7 @@ source_modules = ["wingman_day1.infrastructure"]
 # An integration's infrastructure is allowed: the fake fleet reuses server-scan's fake and parser.
 forbidden_modules = [
     "wingman_day1.application", "wingman_day1.api", "wingman_day1.main",
+    "wingman_day1.composition",
     "wingman_day1.integrations.*.application", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose", "wingman_core.web", "fastapi", "starlette",
 ]
@@ -255,12 +260,33 @@ type = "layers"
 containers = ["wingman_day1.infrastructure"]
 layers = ["fakes", "workflows | hub | day2"]
 
+# The composition root (ADR-0056 Python rule 4): the app over the context over the adapters,
+# then each system's or feature's own wiring, which import none of the others, and what
+# they share (closers). The app entry (main) imports the app; nothing in the root imports main.
+[[tool.importlinter.contracts]]
+name = "day1's composition root: the app, the context, the adapters, then each part's wiring"
+type = "layers"
+containers = ["wingman_day1.composition"]
+layers = [
+    "app",
+    "context",
+    "adapters",
+    "hubs | inventory | kv | platform_adapters | platform_links | quick_links | scale | upgrades",
+    "closers",
+]
+
+[[tool.importlinter.contracts]]
+name = "day1's composition root does not import the app entry"
+type = "forbidden"
+source_modules = ["wingman_day1.composition"]
+forbidden_modules = ["wingman_day1.main"]
+
 [[tool.importlinter.contracts]]
 name = "day1 API reaches adapters only through the composition root"
 type = "forbidden"
 source_modules = ["wingman_day1.api"]
 forbidden_modules = [
-    "wingman_day1.infrastructure", "wingman_day1.main",
+    "wingman_day1.infrastructure", "wingman_day1.main", "wingman_day1.composition",
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.compose",
     "wingman_core.infrastructure", "httpx",
 ]
@@ -277,7 +303,7 @@ forbidden_modules = [
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose",
     "wingman_day1.ports", "wingman_day1.application", "wingman_day1.infrastructure",
-    "wingman_day1.api", "wingman_day1.main", "wingman_day1.platform_adapters",
+    "wingman_day1.api", "wingman_day1.main", "wingman_day1.composition",
     "wingman_day1.settings",
     "wingman_core.ports", "wingman_core.application", "wingman_core.infrastructure",
     "wingman_core.observability", "wingman_core.web", "wingman_core.testing",
@@ -292,7 +318,7 @@ forbidden_modules = [
     "wingman_day1.integrations.*.application", "wingman_day1.integrations.*.infrastructure",
     "wingman_day1.integrations.*.api", "wingman_day1.integrations.*.compose",
     "wingman_day1.application", "wingman_day1.infrastructure", "wingman_day1.api",
-    "wingman_day1.main", "wingman_day1.platform_adapters", "wingman_day1.settings",
+    "wingman_day1.main", "wingman_day1.composition", "wingman_day1.settings",
     "wingman_core.infrastructure", "wingman_core.web", "fastapi", "starlette", "httpx",
 ]
 
@@ -304,7 +330,7 @@ forbidden_modules = [
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose",
     "wingman_day1.infrastructure", "wingman_day1.api", "wingman_day1.main",
-    "wingman_day1.platform_adapters", "wingman_day1.settings",
+    "wingman_day1.composition", "wingman_day1.settings",
     "wingman_core.infrastructure", "wingman_core.observability", "wingman_core.web",
     "fastapi", "starlette", "httpx",
 ]
@@ -317,7 +343,7 @@ forbidden_modules = [
     "wingman_day1.integrations.*.application", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose",
     "wingman_day1.application", "wingman_day1.api", "wingman_day1.main",
-    "wingman_day1.platform_adapters", "wingman_core.web", "fastapi", "starlette",
+    "wingman_day1.composition", "wingman_core.web", "fastapi", "starlette",
 ]
 
 [[tool.importlinter.contracts]]
@@ -326,7 +352,7 @@ type = "forbidden"
 source_modules = ["wingman_day1.integrations.*.api"]
 forbidden_modules = [
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.compose",
-    "wingman_day1.infrastructure", "wingman_day1.main", "wingman_day1.platform_adapters",
+    "wingman_day1.infrastructure", "wingman_day1.main", "wingman_day1.composition",
     "wingman_core.infrastructure", "httpx",
 ]
 # As day1's API: core's auth dependency verifies tokens with an adapter.

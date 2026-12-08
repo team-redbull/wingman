@@ -1,8 +1,8 @@
 """Quick Links' part of the composition root (ADR-0052).
 
-``main`` builds the app; this builds the launcher's use case: the generated
+``app.py`` builds the app; this builds the launcher's use case: the generated
 cards from the settings' URL templates, and the links file (with the fake
-fleet and no file, the demo's). Kept apart so ``main`` stays one screen of
+fleet and no file, the demo's). Kept apart so ``context.py`` stays one screen of
 wiring per system.
 """
 

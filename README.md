@@ -87,8 +87,10 @@ wingman/
 │   │   │   │                      #   server_scan/ and segments_manager/, each with domain/,
 │   │   │   │                      #   ports.py, application/, infrastructure/, api/, compose.py
 │   │   │   ├── settings.py        # Every variable day1 reads
-│   │   │   └── main.py            # The composition root, with platform_adapters.py, compose_*.py
-│   │   │                          #   and each integration's compose.py
+│   │   │   ├── composition/       # The composition root: create_app, build_context,
+│   │   │   │                      #   build_adapters, a module per system or feature
+│   │   │   │                      #   (and each integration's compose.py)
+│   │   │   └── main.py            # The app entry: uvicorn wingman_day1.main:app
 │   │   └── tests/                 # unit/, api/, and integrations/<system>/
 │   │
 │   └── day2-service/              # Charts on destinations (port 8002): the same layout,

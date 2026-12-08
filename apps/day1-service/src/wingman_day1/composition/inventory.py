@@ -2,7 +2,7 @@
 
 The add-server-to-mce workflow's adapter (real, none, or the fake fleet's),
 and the page's use case: it reads server-scan through the one cached
-``ServerInventory`` the Nodes tab and placement share (``main.py`` builds it),
+``ServerInventory`` the Nodes tab and placement share (``context.py`` builds it),
 each MCE's InfraEnvs kept as long as the create form keeps them (else from
 its day1 cluster files), its used Agents for as long as the page refreshes,
 and the add-server runs through their own short cache.
@@ -10,15 +10,16 @@ and the add-server runs through their own short cache.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
 from typing import Final
 
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock
+from wingman_day1.api.deps import Off
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.inventory import InventoryService
 from wingman_day1.application.sites import SiteCatalog
+from wingman_day1.composition.closers import Close
 from wingman_day1.infrastructure.hub.cached import CachedHubApi
 from wingman_day1.infrastructure.workflows.add_server import HttpAddServerWorkflow
 from wingman_day1.infrastructure.workflows.cached import CachedAddServerWorkflow
@@ -30,8 +31,10 @@ RUNS_TTL_SECONDS: Final = 10.0
 """The longest an add-server run's phase is kept: the page re-reads the runs every 10 s."""
 USED_AGENTS_TTL_SECONDS: Final = 30.0
 """The longest an MCE's used Agents are kept: the page re-reads its pools every 30 s."""
-
-Close = Callable[[], Awaitable[None]]
+INVENTORY_OFF: Final = (
+    "Inventory Management is not set up in this deployment: it counts server-scan's servers, "
+    "and SERVER_SCAN_URL is empty."
+)
 
 
 def inventory_service(
@@ -43,13 +46,13 @@ def inventory_service(
     hub: HubApi | None,
     workflows: AddServerWorkflow | None,
     cache: TtlCache,
-) -> InventoryService | None:
-    """The page over the shared caches; ``None`` without server-scan (its routes answer 501).
+) -> InventoryService | Off:
+    """The page over the shared caches; off without server-scan.
 
     ``hub`` is the MCE hubs' uncached reads (``None``: live status off).
     """
     if inventory is None:
-        return None
+        return Off(INVENTORY_OFF)
     infra_envs = agents = None
     if hub is not None:
         infra_envs = CachedHubApi(hub, cache, ttl=settings.mce_infraenv_cache_seconds)

@@ -2,26 +2,31 @@
 
 The update-nodepool workflow's adapter (real, none, or the fake fleet's) and
 the use case, both only while Scale is on (``Day1Settings.scale_nodepools``:
-``DAY1_SCALE_NODEPOOLS``, true by default, and an orchestrator): off, the scale
-routes answer 501 and nothing here is built. A cluster's run is read
+``DAY1_SCALE_NODEPOOLS``, true by default, and an orchestrator): off, the use
+case is :class:`Off` and the scale routes answer 501. A cluster's run is read
 uncached, as a cluster's upgrade run is: the page polls it while it runs.
 """
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from typing import Final
 
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock
+from wingman_day1.api.deps import Off
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.scale import ScaleService
+from wingman_day1.composition.closers import Close
 from wingman_day1.domain.cluster_file import load_values
 from wingman_day1.domain.scale import file_nodepools
 from wingman_day1.infrastructure.workflows.scale import HttpScaleWorkflow
 from wingman_day1.ports import ScaleWorkflow
 from wingman_day1.settings import Day1Settings
 
-Close = Callable[[], Awaitable[None]]
+SCALE_OFF: Final = (
+    "Scaling NodePools is off in this deployment (DAY1_SCALE_NODEPOOLS=false, or no "
+    "WORKFLOWS_API_URL): a NodePool's replicas change by editing its cluster file."
+)
 
 
 def scale_workflow(
@@ -48,13 +53,13 @@ def scale_service(
     settings: Day1Settings,
     workflow: ScaleWorkflow | None,
     clusters: ClusterService,
-) -> ScaleService | None:
-    """The scale use case while Scale is on; else ``None`` (the routes' 501).
+) -> ScaleService | Off:
+    """The scale use case while Scale is on.
 
     The fake fleet's workflow reads each cluster's NodePools and policies from its day1 file.
     """
     if not settings.scale_nodepools or workflow is None:
-        return None
+        return Off(SCALE_OFF)
     if settings.day1_fake_fleet:
         from wingman_day1.infrastructure.fakes.scale import FakePool, FakeScaleWorkflow
 

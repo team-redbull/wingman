@@ -50,7 +50,7 @@ from pydantic import SecretStr
 import wingman_core.web.errors as problem_types
 from wingman_core.settings import AuthSettings, Environment, GitBackend, RuntimeSettings
 from wingman_core.web.errors import AppError, ErrorCode
-from wingman_day1.main import create_app as create_day1
+from wingman_day1.composition.app import create_app as create_day1
 from wingman_day1.settings import Day1Settings
 from wingman_day2.main import create_app as create_day2
 from wingman_day2.settings import Config, Day2Settings
@@ -311,7 +311,7 @@ NOT_SETTINGS: Mapping[str, str] = {
     "SHA": "the shell variable the build instructions set",
     "SHA256SUMS": "python-build-standalone's checksum file",
     "HEAD": "Git's",
-    "ROUTERS": "day1's router tuple in main.py",
+    "ROUTERS": "day1's router tuple in api/v1/routers.py",
     "FROM": "a Dockerfile instruction",
     "CMD": "a Dockerfile instruction",
     "PYTHONDONTWRITEBYTECODE": "Python's own, set by the service images (docs/ops/images.md)",

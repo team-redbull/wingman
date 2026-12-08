@@ -55,12 +55,16 @@ class AuthService:
         self,
         issuer: SessionIssuer,
         *,
-        identity: IdentityProvider | None,
+        identity: IdentityProvider,
         admin_groups: Sequence[str],
         viewer_groups: Sequence[str],
         dev_secret: str | None,
     ) -> None:
-        """``identity`` is ``None`` when OAuth is not configured; ``dev_secret`` when dev is off."""
+        """``dev_secret`` is ``None`` when dev login is off.
+
+        Without OpenShift OAuth, ``identity`` is the null adapter: no OAuth redirect, and
+        every OAuth login refused (``IdentityError``).
+        """
         self._issuer = issuer
         self._identity = identity
         self._admin_groups = tuple(admin_groups)
@@ -74,16 +78,14 @@ class AuthService:
 
     async def config(self) -> LoginConfig:
         """Where to log in. With dev login on, there is no OAuth redirect."""
-        if self.dev_enabled or self._identity is None:
-            return LoginConfig(authorize_url="", dev_auth_enabled=self.dev_enabled)
+        if self.dev_enabled:
+            return LoginConfig(authorize_url="", dev_auth_enabled=True)
         return LoginConfig(
             authorize_url=await self._identity.authorize_url(), dev_auth_enabled=False
         )
 
     async def oauth_login(self, code: str) -> Session:
         """Exchange an OAuth code; the person's groups decide their role."""
-        if self._identity is None:
-            raise IdentityError("OpenShift OAuth is not configured in this deployment")
         identity = await self._identity.identify(code)
         role = resolve_role(
             identity.groups, admin_groups=self._admin_groups, viewer_groups=self._viewer_groups
