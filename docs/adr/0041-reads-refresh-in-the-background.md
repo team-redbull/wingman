@@ -262,3 +262,18 @@ Pinned by `test_cache.py` (a reader names a longer bound) and day2
 versions answer at once while a team repo's head is read first, and past
 the 10 minutes the chart repo is read first too; an unreachable GitLab keeps
 the versions for the 10 minutes, then fails the list.
+
+**Measured** with `scripts/dev/bench_day2_reads.py --latency 0.2` (the
+fixtures' four team repos and five chart repos, 0.2 s a GitLab call, time
+scaled down; `--before` turns this amendment off). Each page has a cache of
+its own, so none warms another's reads:
+
+| Page | Within the minute | After a quiet minute, day2 used in the last 30 minutes | Nobody for 30 minutes, chart details within 10 minutes | Past the 10 minutes |
+|---|---|---|---|---|
+| The add-ons page (`/addons`, `/fleet-defaults`, `/teams`) | 0.03 s | 1.03 s, 21 calls → 0.03 s | 1.03 s → 0.83 s | 1.04 s, unchanged |
+| An add-on's page | 0.02 s | 1.23 s, 10 calls → 0.04 s | 1.23 s → 0.83 s | 1.24 s, unchanged |
+| Edit add-on, Save: the preview | 0.02 s | 0.82 s, 8 calls → 0.04 s | 0.82 s, unchanged (no chart lookup) | 0.82 s, unchanged |
+| Edit add-on, Save: opening the MR | 0.41 s | 0.41 s, unchanged (the write) | 0.41 s | 0.41 s |
+
+A new pod's first load (1.3 to 1.7 s) is unchanged: the warm-up pays it as
+the pod starts.

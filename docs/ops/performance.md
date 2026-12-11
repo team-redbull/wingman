@@ -109,3 +109,15 @@ uv run python scripts/dev/bench_day1_reads.py --clusters 300 --latency 0.2
 It prints each case a person meets: cold, warm, after the TTL, the first
 and next load after a merge, 20 people at once, and live status for 20 open
 pages. Each line has its time, its size and its GitLab calls.
+
+`scripts/dev/bench_day2_reads.py` does the same for day2's add-on pages:
+the add-ons page, an add-on's page, and Edit add-on's Save (its preview and
+the MR it opens), each cold, within the minute, after a quiet minute with
+and without someone using day2, and past a chart repo's 10 minutes. Its
+time runs 7.5 times faster, so a run takes about a minute; `--before` turns
+ADR-0041's 2026-12-11 amendment off, for comparison:
+
+```bash
+uv run python scripts/dev/bench_day2_reads.py --latency 0.2
+uv run python scripts/dev/bench_day2_reads.py --latency 0.2 --before
+```
