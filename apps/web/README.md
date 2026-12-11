@@ -152,10 +152,14 @@ components/
 ├── layout/             # The app shell, the sidebars (their shared parts and icon rail), user menu, providers
 ├── clusters/           # Cluster facts, drift, live status, the template-driven form
 ├── addons/             # A destination's charts (values editor, cards, bulk install), the authoring flow (sync options, dry-run plans, confirmations), and an add-on's scope panels (per-destination values, deploy on specific MCEs)
+├── approvals/          # The review list (list/) and a merge request's page (detail/)
+├── audit/              # The audit log: its tabs, filter bar, commit and MR rows, their diffs
 └── specs/              # Spec-specific components
 
 hooks/
-└── use-bulk-status.ts  # Live status of every listed cluster in one request
+├── use-bulk-status.ts  # Live status of every listed cluster in one request
+├── use-list-state.ts   # A list page's filters, paging and sort (the rules: lib/list-state.ts)
+└── use-both-services.ts # One list read from day1 and day2 (Approvals, the audit log)
 
 stores/
 └── auth-store.ts       # The signed-in user and role (zustand)
@@ -168,6 +172,9 @@ lib/
 ├── mr-toast.ts         # The "MR opened" toast, with a link to its review page
 ├── day2.ts             # Day2 paths, query keys, layer roles, problems
 ├── live-status.ts      # Live HostedCluster status (501 FEATURE_DISABLED = status is off)
+├── list-state.ts       # A list's filters, paging and sort as a reducer; the search rule
+├── scale/              # Scale (ADR-0062): its reads and start, the change, the confirmation, who leaves
+├── upgrade/            # Upgrades (ADR-0055): a run's model, the dismissed panel, the list's upgrades
 ├── values.ts           # Helm values as data: leaves, paths, YAML
 ├── utils.ts            # Utility functions
 └── diff.ts             # Diff computation utilities
@@ -175,7 +182,7 @@ lib/
 types/
 ├── index.ts            # Shared types (auth, MRs, audit) and re-exports
 ├── problem.ts          # RFC 9457 problem bodies and error codes
-├── day1/               # day1 service shapes, a file per section (clusters, specs, drift, nodes…)
+├── day1/               # day1 service shapes, a file per section (clusters, specs, drift, nodes, inventory, scale, upgrade…)
 └── day2/               # The day2 service's bodies, a file per section (from its Pydantic schemas)
 ```
 
@@ -197,6 +204,11 @@ types/
   is a `ProblemList` (`components/common/problem-list.tsx`) given the error itself, so it shows
   the problem's detail, every broken rule and the request id: never `error.message` in a
   string, and never an empty list or a missing section.
+- **A list page's filters and paging** are `useListState` (`hooks/use-list-state.ts`), as on
+  Approvals, the audit log and Clusters: a filter or a page size changed goes back to the first
+  page, Clear sets every filter back (not the page size or the sort), a new sort column sorts
+  ascending from the first page and the same one flips. A filter kept in the URL (the clusters
+  list's `?site=`, `?mce=`, `?upgrade=`) stays the page's own, which calls `setPage(1)` itself.
 - **A link that repeats down a list** (a row, a card, a destination, a team's New add-on) is an
   `IntentLink` (`components/common/intent-link.tsx`), not a bare `Link`: it prefetches its route
   once the pointer, focus or a touch reaches it, never because it rendered. A bare `Link`

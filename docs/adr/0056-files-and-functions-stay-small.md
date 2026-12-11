@@ -238,3 +238,18 @@ typed by its body. The add-on catalog's six reads are one query,
 entry. `lib/day2.ts` keeps day2's pure helpers (addressing, the pages' links,
 layer roles, findings, problems, team access, sync options). The step is in
 [code-organisation.md](../ideas/code-organisation.md), step 4.
+
+## Amendment (2026-12-11): the web's lib/ by area, and one list state
+
+Web rule 4 puts a helper two areas use in `lib/<topic>.ts`; an area with
+several such modules now has a folder, `lib/<area>/`, its modules named for
+their part (`lib/scale/queries.ts`, `model.ts`, `confirm.ts`...; before
+them `lib/inventory/` and `lib/overview/`), and `lib/upgrade/`. Web rule 5
+holds without exception: every day1 type is in `types/day1/`, re-exported by
+the barrel, and imported from `@/types` (Inventory's were imported from
+`@/types/inventory`). A list page keeps its filters, paging and sort in
+`useListState` (`hooks/use-list-state.ts`, its rules in `lib/list-state.ts`),
+not in `useState` calls of its own; a filter it keeps in the URL stays its
+own. The step is [code-organisation.md](../ideas/code-organisation.md)'s fifth;
+Approvals and the audit log left their routes on the way, and with them two
+size exemptions.

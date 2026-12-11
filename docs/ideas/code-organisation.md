@@ -1,9 +1,8 @@
 # Code organisation, in five steps
 
 **Status:** decided 2026-11-24 (the user's sequence, from a read-only review
-of main at 3.58.0). Steps 1 to 3 are done (3.58.1 to 3.79.6), and step 4's
-web part (3.80.3) and Python half (3.80.4); step 5 is planned, one or more
-refactor PRs, in this order.
+of main at 3.58.0). All five steps are done: 1 to 3 in 3.58.1 to 3.79.6,
+step 4 in 3.80.3 (the web) and 3.80.4 (Python), step 5 in 3.80.5.
 
 ADR-0056 says where code goes and keeps files and functions small; 5 files
 are still in `scripts/file-size-baseline.txt`, one of them Python (day1's
@@ -32,7 +31,7 @@ How every step is done:
 | 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | **Done**: day1's part 2026-11-24, day2's and the create page 2026-12-06 |
 | 3 | The other big pages into `components/`; the composition root into `composition/` | **Done**: the pages 2026-12-06, the composition root 2026-12-08 |
 | 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | **Done** 2026-12-11: the web part (3.80.3), the Python half (3.80.4) |
-| 5 | The web's `types/` and `lib/` layout; one `useListState` hook | Planned |
+| 5 | The web's `types/` and `lib/` layout; one `useListState` hook | **Done** 2026-12-11 (3.80.5) |
 
 ### 1. The version helper (done, 3.58.1)
 
@@ -387,6 +386,71 @@ are the same by AST, and the script's `--help` is too.
   `scale-*.ts`), `lib/upgrade/`.
 - One `useListState` hook for the filters and paging (and Clusters' sort)
   that Approvals, Audit and Clusters each keep their own way.
+
+**Done** 2026-12-11, below.
+
+#### The web's layout and its list pages (done 2026-12-11)
+
+Each move was `git mv` with only import paths changed, a commit per group;
+the hook came with its tests, and each page adopted it in a commit of its
+own. Approvals and the audit log then left their routes as they were, and a
+commit each made them read clearer.
+
+| Was (lines) | Now (lines) |
+|---|---|
+| `types/inventory.ts` (203), `scale.ts` (140), `upgrade.ts` (190), `quick-links.ts` (50), `platforms.ts` (20) | `types/day1/inventory.ts`, `scale.ts`, `upgrade.ts`, `quick-links.ts`, `platforms.ts` (the same lines), re-exported by `types/day1/index.ts` (26 → 31); `types/index.ts` 116 → 112 |
+| `lib/scale.ts` (109), `scale-change.ts` (107), `scale-confirm.ts` (63), `scale-leave.ts` (77), `scale-model.ts` (174), `scale-servers.ts` (48), and four tests | `lib/scale/queries.ts`, `change.ts`, `confirm.ts`, `leave.ts`, `model.ts`, `servers.ts` (the same lines), the tests beside them |
+| `lib/upgrade.ts` (134), `upgrade-dismiss.ts` (42), `fleet-upgrades.ts` (108), and two tests | `lib/upgrade/run.ts`, `dismiss.ts`, `fleet.ts` (the same lines), the tests beside them |
+| Each list's own state: Approvals 4 `useState`s, Audit 5, Clusters 5 in the page and 3 in `use-list-filters.ts` | `hooks/use-list-state.ts` (22) over `lib/list-state.ts` (144, with `list-state.test.ts`) |
+| `app/(app)/approvals/page.tsx` (244, a size exemption) | the route (8) renders `components/approvals/list/approvals-list.tsx` (120): `approval-row.tsx` (72), `approvals-filters.tsx` (52), `model.ts` (25, with `model.test.ts`) |
+| `app/(app)/audit/page.tsx` (482, a size and a complexity exemption) | the route (8) renders `components/audit/audit-log.tsx` (108): `audit-tabs.tsx` (45), `audit-filters.tsx` (78), `audit-entries.tsx` (40), `commit-row.tsx` (61), `mr-row.tsx` (85), `row-diffs.tsx` (84), `model.ts` (40, with `model.test.ts`) |
+| Two queries per list, written out in Approvals and twice in the audit log | `hooks/use-both-services.ts` (43): one list from day1 and day2, merged newest first |
+| `app/(app)/clusters/page.tsx` (214), `components/clusters/list/use-list-filters.ts` (187), `model.ts` (112) | 208, 182, 125 |
+
+- **Types.** Inventory's were imported from `@/types/inventory`, outside
+  the barrel; they are re-exported like the rest and imported from
+  `@/types` (ADR-0056 web rule 5).
+- **`useListState`** holds a list's filters (each one's value at the start
+  is Clear's), its page, its page size and, for Clusters, its sort, in one
+  reducer. A filter or page size changed goes back to the first page; Clear
+  sets every filter back and goes to the first page, keeping the page size
+  and the sort; a new sort column sorts ascending from the first page, the
+  same one flips and keeps the page. What a page keeps outside it stays
+  the page's: the clusters list's site, MCE and Upgrades filters in the URL
+  (`list-url.ts`, the same `?site=&mce=` and `?upgrade=`), which call
+  `setPage(1)` and count in its own Clear and "filtered"; the audit log's
+  tab; Clusters' grouping. Vitest runs without a DOM (no testing library,
+  ADR-0003), so `lib/list-state.test.ts` tests the reducer and the object
+  the page reads, each call a render; the hook only keeps them in
+  `useReducer`.
+- **The search rule** every list page has (blanks search nothing, else the
+  lowercased words, blanks kept) is `searchQuery` and `holdsQuery`; the
+  filters of Approvals and the audit log are pure functions in their
+  `model.ts`, with tests.
+- **The two exemptions are gone**: Approvals and the audit log moved out of
+  their routes (ADR-0056 web rule 1), then into a file per part. The size
+  baseline lists no file this step touched.
+- **Behaviour stayed.** Vitest (511 tests, 482 before) and the mocked
+  Playwright suite pass unchanged. A probe kept out of the repo drove
+  Approvals (45 merge requests), the audit log (46 commits, 45 merge
+  requests) and Clusters (47 clusters, upgrades on) through 62 steps:
+  paging, the page size, each filter, Clear, the tabs, each sort column
+  both ways, grouping, the site, MCE and Upgrades filters, a deep link with
+  another query parameter. At each step it recorded the URL, the page's
+  text, every button's words, class and state, and the inputs' values:
+  origin/main, the branch once the three pages had adopted the hook, after
+  each readability commit and at its head gave the same 62 records.
+
+Proposed, not done (the groups are less clear-cut): `lib/` areas for the
+node types and zones (`node-types.ts`, `node-type-choices.ts`,
+`fleet-node-types.ts`, `zone-form.ts`, `zone-labels.ts`, `zone-supply.ts`,
+`logical-pools.ts`, `nodepool-names.ts` and the `zone-label-split` test
+across them, ADR-0071 and ADR-0072), the KV clusters (`kv-clusters.ts`,
+`kv-vms.ts`), approvals (`approvals.ts`, `approval-changes.ts`,
+`mr-toast.ts`) and add-ons (`addon-installs.ts`, `addon-transfer.ts`); and
+one filter bar for Approvals and the audit log, whose search, repo pills
+and Clear are the same markup, with the clusters list's `FilterPills`
+(that adds `aria-pressed`, so it changes the markup).
 
 ## Waits for the user
 
