@@ -5,13 +5,11 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, Layers, Package, PackageCheck, RefreshCw, Users } from "lucide-react";
-import { api } from "@/lib/api-client";
+import { day2Api, day2Keys } from "@/lib/api/day2";
 import { useCatalog } from "@/lib/api/day2/use-catalog";
 import {
   candidatesOf,
   chartsHref,
-  day2Api,
-  day2Keys,
   isDestinationId,
   keyFromParam,
   problemOf,
@@ -154,14 +152,14 @@ function ClusterCharts() {
 
   // Both resolve a bare name; asked together so neither waits for the other.
   const charts = useQuery<DestinationCharts>({
-    queryKey: day2Keys.charts(key, mce),
-    queryFn: () => api.get<DestinationCharts>(day2Api.charts(key, mce)),
+    queryKey: day2Keys.destinations.charts(key, mce),
+    queryFn: () => day2Api.destinations.charts(key, mce),
     staleTime: 30_000,
     retry: retryUnlessRefused,
   });
   const destination = useQuery<Destination>({
-    queryKey: [...day2Keys.destinations, "one", key, mce ?? ""],
-    queryFn: () => api.get<Destination>(day2Api.destination(key, mce)),
+    queryKey: day2Keys.destinations.one(key, mce),
+    queryFn: () => day2Api.destinations.one(key, mce),
     staleTime: 60_000,
     retry: retryUnlessRefused,
   });
@@ -172,15 +170,15 @@ function ClusterCharts() {
   // The reason beside a team's heading, once the list has answered (no flash while it loads).
   const reasonOf = (team: string) => (canWrite && !teams.isPending ? accessOf(team).reason : null);
   const gitlabInfo = useQuery<GitLabInfo>({
-    queryKey: day2Keys.gitlabInfo,
-    queryFn: () => api.get<GitLabInfo>(day2Api.gitlabInfo),
+    queryKey: day2Keys.catalog.gitlabInfo,
+    queryFn: () => day2Api.catalog.gitlabInfo(),
     staleTime: 300_000,
   });
   // An ambiguous bare name: the candidates come with the 422, or from the destination list.
   const ambiguous = Boolean(charts.error) && !isDestinationId(key);
   const all = useQuery<Destination[]>({
-    queryKey: day2Keys.destinations,
-    queryFn: () => api.get<Destination[]>(day2Api.destinations),
+    queryKey: day2Keys.destinations.list,
+    queryFn: () => day2Api.destinations.list(),
     enabled: ambiguous,
     staleTime: 60_000,
   });

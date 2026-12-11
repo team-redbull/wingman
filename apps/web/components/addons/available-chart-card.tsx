@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Package, Plus } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { day2Api } from "@/lib/day2";
+import { day2Api } from "@/lib/api/day2";
 import { cn } from "@/lib/utils";
 import { toYaml, type Values } from "@/lib/values";
 import { buttonVariants } from "@/components/ui/button";
@@ -19,7 +18,7 @@ import { VersionField } from "@/components/addons/version-field";
 import { useValuesPreview } from "@/components/addons/use-values-preview";
 import type { DestinationRef } from "@/components/addons/installed-chart-card";
 import type { OpenedChanges } from "@/components/addons/change-result";
-import type { AddonTemplate, CatalogEntry, ChangeResult, InstallBody, ValuesPreview } from "@/types/day2";
+import type { AddonTemplate, CatalogEntry, InstallBody, ValuesPreview } from "@/types/day2";
 
 const EMPTY: Values = {};
 
@@ -198,7 +197,7 @@ export function AvailableChartCard({
 
   const install = useMutation({
     mutationFn: () =>
-      api.post<ChangeResult>(day2Api.chart(destination.id, entry.team, entry.name), {
+      day2Api.destinations.install(destination.id, entry.team, entry.name, {
         ...installBody(choice),
         ...(message.trim() ? { message: message.trim() } : {}),
       } satisfies InstallBody),

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronDown, ExternalLink, Layers, MoreVertical, Package, Pin, Trash2, Unplug } from "lucide-react";
 import { toast } from "sonner";
-import { api } from "@/lib/api-client";
-import { day2Api, isRevisionConflict, addonHref, problemOf } from "@/lib/day2";
+import { day2Api } from "@/lib/api/day2";
+import { isRevisionConflict, addonHref, problemOf } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { sameValues, toYaml, type Values } from "@/lib/values";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -21,7 +21,7 @@ import { FilePreview, MessageField, WriteError, type PlannedFile } from "@/compo
 import { VersionField, inheritedRevision } from "@/components/addons/version-field";
 import { useValuesPreview } from "@/components/addons/use-values-preview";
 import type { OpenedChanges } from "@/components/addons/change-result";
-import type { CatalogEntry, ChangeResult, InstalledChart, UpdateBody } from "@/types/day2";
+import type { CatalogEntry, InstalledChart, UpdateBody } from "@/types/day2";
 
 export interface DestinationRef {
   id: string;
@@ -176,7 +176,7 @@ export function InstalledChartCard({
         ...(versionChanged ? { version: chosenVersion, emergency_pin: version !== inherited } : {}),
         ...(message.trim() ? { message: message.trim() } : {}),
       };
-      return api.put<ChangeResult>(day2Api.chart(destination.id, chart.team, chart.name), body);
+      return day2Api.destinations.update(destination.id, chart.team, chart.name, body);
     },
     onMutate: () => setWriteError(null),
     onSuccess: (mr) => {
@@ -190,7 +190,7 @@ export function InstalledChartCard({
 
   const remove = useMutation({
     mutationFn: () =>
-      api.del<ChangeResult>(day2Api.remove(destination.id, chart.team, chart.name, session.commitId)),
+      day2Api.destinations.remove(destination.id, chart.team, chart.name, session.commitId),
     onMutate: () => setWriteError(null),
     onSuccess: (mr) => {
       onOpened({ verb: "Remove", results: [mr], failed: [] });

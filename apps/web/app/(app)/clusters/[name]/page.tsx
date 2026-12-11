@@ -5,8 +5,9 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Edit2, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { api, errorMessages, isApiError } from "@/lib/api-client";
+import { errorMessages, isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
+import { day2Api, day2Keys } from "@/lib/api/day2";
 import { catalogQuery } from "@/lib/api/day2/use-catalog";
 import { useMounted } from "@/hooks/use-mounted";
 import { useIsAdmin } from "@/stores/auth-store";
@@ -32,12 +33,11 @@ import { ClusterFileEditor } from "@/components/clusters/cluster-file-editor";
 import { computeFullFileDiff } from "@/lib/diff";
 import { clusterQuery } from "@/lib/clusters";
 import { offersNodesTab, requestedTab, shownTab } from "@/lib/cluster-tabs";
-import { day2Api, day2Keys } from "@/lib/day2";
 import { useClusterLiveStatus } from "@/lib/live-status";
 import { toastMrOpened } from "@/lib/mr-toast";
 import { writeErrorTitle } from "@/lib/write-errors";
 import type {
-  AddonDrift, ChangeResult, ClusterDetail, ClusterDrift, DestinationCharts,
+  AddonDrift, ChangeResult, ClusterDetail, ClusterDrift,
   ModifyClusterRequest,
 } from "@/types";
 
@@ -104,8 +104,8 @@ function ClusterDetailContent() {
   // the entry its charts page reads, and what a drift fix writes against.
   const chartsQuery = useMemo(
     () => ({
-      queryKey: day2Keys.charts(name, mce),
-      queryFn: () => api.get<DestinationCharts>(day2Api.charts(name, mce)),
+      queryKey: day2Keys.destinations.charts(name, mce),
+      queryFn: () => day2Api.destinations.charts(name, mce),
       staleTime: 30_000,
     }),
     [name, mce]
@@ -135,8 +135,8 @@ function ClusterDetailContent() {
   });
 
   const day2History = useQuery<CommitEntry[]>({
-    queryKey: day2Keys.history(name, mce),
-    queryFn: () => api.get(day2Api.history(name, mce)),
+    queryKey: day2Keys.destinations.history(name, mce),
+    queryFn: () => day2Api.destinations.history(name, mce),
     enabled: Boolean(cluster) && activeTab === "history",
     staleTime: 60_000,
   });
@@ -153,8 +153,7 @@ function ClusterDetailContent() {
    */
   const fixAddon = async (entry: AddonDrift): Promise<ChangeResult> => {
     const charts = await queryClient.fetchQuery(chartsQuery);
-    const path = day2Api.chart(charts.id, entry.team, entry.addon_name);
-    return api.post<ChangeResult>(path, { override_values: entry.override_values });
+    return day2Api.destinations.install(charts.id, entry.team, entry.addon_name, { override_values: entry.override_values });
   };
 
   const addonFixMutation = useMutation({

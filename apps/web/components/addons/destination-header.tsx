@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpCircle, CheckCircle2, Info } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { KIND_LABEL, chartsHref, day2Api, day2Keys } from "@/lib/day2";
+import { day2Api, day2Keys } from "@/lib/api/day2";
+import { KIND_LABEL, chartsHref } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IntentLink } from "@/components/common/intent-link";
@@ -90,8 +90,8 @@ export function UpgradeCheckPanel({ clusterId, from }: { clusterId: string; from
   const [input, setInput] = useState("");
   const [to, setTo] = useState("");
   const check = useQuery<UpgradeCheck>({
-    queryKey: day2Keys.upgradeCheck(clusterId, to),
-    queryFn: () => api.get<UpgradeCheck>(day2Api.upgradeCheck(clusterId, to)),
+    queryKey: day2Keys.destinations.upgradeCheck(clusterId, to),
+    queryFn: () => day2Api.destinations.upgradeCheck(clusterId, to),
     enabled: Boolean(to),
     staleTime: 30_000,
   });
