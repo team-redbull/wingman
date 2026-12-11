@@ -6,7 +6,7 @@ import pytest
 
 from wingman_core.domain.git import FileDiff, RepoPath
 from wingman_day1.api.v1.placement import parse_needs
-from wingman_day1.application.placement import added_text, file_needs, mador_of, preset_needs
+from wingman_day1.application.placement_inputs import added_text, file_needs, mador_of, preset_needs
 
 DELL, HP = "dell-r660-site1-128c-1024gb-5tb", "hp-gen11-site1-64c"
 
