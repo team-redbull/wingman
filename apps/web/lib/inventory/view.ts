@@ -9,7 +9,7 @@
  * the same ones, and a change of MCE keeps them.
  */
 
-import type { MceInventory } from "@/types/inventory";
+import type { MceInventory } from "@/types";
 import { firstWithPools } from "./pools";
 
 const MCE_PARAM = "mce";

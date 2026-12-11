@@ -4,7 +4,7 @@ import { useId } from "react";
 import { HardDriveDownload } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Availability } from "@/types/inventory";
+import type { Availability } from "@/types";
 
 /**
  * The page's Install servers, for admins (a viewer gets nothing: day1 refuses

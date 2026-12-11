@@ -11,7 +11,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { go } from "../fixtures/api-handlers";
 import { OVERVIEW, SITE1_A, SITE1_B, SITE1_C, UNLABELLED, setUpInventory } from "../fixtures/inventory";
-import type { InventoryOverview, MceInventory, PoolCount } from "../../types/inventory";
+import type { InventoryOverview, MceInventory, PoolCount } from "../../types";
 
 const FLAVORS = ["c200", "g12", "r760"];
 const SIZES = ["mtl", "kv32"];

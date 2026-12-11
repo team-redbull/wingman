@@ -14,7 +14,7 @@ import type {
   Candidates,
   InventoryOverview,
   InventoryRuns,
-} from "@/types/inventory";
+} from "@/types";
 
 /** The pools are re-read every 30 seconds, the runs every 10, while the page is open. */
 const POOLS_REFRESH_MS = 30_000;

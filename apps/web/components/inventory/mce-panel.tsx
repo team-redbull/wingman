@@ -15,7 +15,7 @@ import {
   withinFacets,
   type PoolFilter,
 } from "@/lib/inventory/pool-filter";
-import type { MceInventory, UsedLabels } from "@/types/inventory";
+import type { MceInventory, UsedLabels } from "@/types";
 import { InfraEnvPicker } from "./infra-env-picker";
 import { Counts, McePicker, PoolsFromDay1 } from "./mce-summary";
 import { PickedInfraEnvs } from "./picked-infra-envs";

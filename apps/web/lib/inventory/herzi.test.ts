@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HerziMarks } from "@/types/inventory";
+import type { HerziMarks } from "@/types";
 import { herziNote } from "./herzi";
 import { usedHint } from "./used";
 

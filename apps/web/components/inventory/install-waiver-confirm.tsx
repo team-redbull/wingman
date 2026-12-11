@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { AddMode } from "@/lib/inventory/start";
 import { STILL_REFUSED, bestFirst } from "@/lib/inventory/waiver";
-import type { Candidate, MaxHealth } from "@/types/inventory";
+import type { Candidate, MaxHealth } from "@/types";
 
 function Line({ icon: Icon, tone, children }: { icon: typeof ShieldAlert; tone: string; children: ReactNode }) {
   return (

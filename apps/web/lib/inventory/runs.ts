@@ -4,7 +4,7 @@
  * guessed; phases are the workflow's own words, only made readable.
  */
 
-import type { InventoryRun, RunOrigin } from "@/types/inventory";
+import type { InventoryRun, RunOrigin } from "@/types";
 
 export type RunTone = "running" | "completed" | "failed" | "other";
 

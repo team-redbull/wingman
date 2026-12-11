@@ -3,7 +3,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AddMode } from "@/lib/inventory/start";
 import { MAX_HEALTH_CHOICES, maxHealthNote } from "@/lib/inventory/waiver";
-import type { MaxHealth } from "@/types/inventory";
+import type { MaxHealth } from "@/types";
 
 /**
  * The install's Max health (ADR-0057's second 2026-12-05 amendment): the

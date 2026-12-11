@@ -7,7 +7,7 @@ import { Hint } from "@/components/common/hint";
 import { useCandidates } from "@/lib/api/inventory";
 import { unnamedReason } from "@/lib/inventory/pools";
 import { MAX_SERVERS, type AddMode } from "@/lib/inventory/start";
-import type { MaxHealth, PoolCount } from "@/types/inventory";
+import type { MaxHealth, PoolCount } from "@/types";
 import { CandidateList } from "./candidate-list";
 import { MaxHealthSelect } from "./max-health-select";
 

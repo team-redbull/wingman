@@ -1,4 +1,4 @@
-import type { HeldReplicas } from "../scale";
+import type { HeldReplicas } from "./scale";
 import type { MergeRequestLink } from "./drift";
 
 // ── A flavor's rollout: one MR per cluster (ADR-0044) ───────────────────────

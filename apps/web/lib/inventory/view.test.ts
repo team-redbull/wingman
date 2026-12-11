@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MceInventory } from "@/types/inventory";
+import type { MceInventory } from "@/types";
 import {
   cleanNames,
   inventoryHref,

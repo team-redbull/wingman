@@ -4,7 +4,7 @@
  * the marks with the InfraEnv list it already has; this is their words.
  */
 
-import type { HerziMarks } from "@/types/inventory";
+import type { HerziMarks } from "@/types";
 
 export interface HerziNote {
   /** The badge: the first mark that applies. */

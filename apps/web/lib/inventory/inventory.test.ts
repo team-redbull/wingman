@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api-client";
-import type { ErrorCode } from "@/types";
-import type { InventoryRun, MceInventory } from "@/types/inventory";
+import type { ErrorCode, InventoryRun, MceInventory } from "@/types";
 import { firstWithPools, hardwareLabel, totalAvailable, unnamedReason } from "./pools";
 import { originLabel, readablePhase, runSubject, runTone, runningCount, startedAgo } from "./runs";
 import { MAX_SERVERS, addRequest, isSettled, refusalTitle, startSummary, toggled } from "./start";

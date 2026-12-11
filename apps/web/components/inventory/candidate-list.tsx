@@ -13,7 +13,7 @@ import { hardwareLabel, unnamedReason } from "@/lib/inventory/pools";
 import { toggled } from "@/lib/inventory/start";
 import { groupCandidates, hiddenAt, installable, listedAt, pickable, type GroupInfo } from "@/lib/inventory/waiver";
 import { cn } from "@/lib/utils";
-import type { Candidate, Candidates, MaxHealth } from "@/types/inventory";
+import type { Candidate, Candidates, MaxHealth } from "@/types";
 import { CandidateFilterBar, PickShown } from "./candidate-filters";
 
 const HEALTH_TONE: Record<string, string> = {

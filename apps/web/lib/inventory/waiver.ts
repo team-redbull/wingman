@@ -11,7 +11,7 @@
  */
 
 import type { AddMode } from "./start";
-import { HEALTH_TIERS, type AddServersRequest, type Candidate, type MaxHealth, type PoolCount } from "@/types/inventory";
+import { HEALTH_TIERS, type AddServersRequest, type Candidate, type MaxHealth, type PoolCount } from "@/types";
 
 export type CandidateGroup = "ready" | "needs-fix" | "not-offered";
 

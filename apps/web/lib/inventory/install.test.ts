@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { InventoryRun, MceInventory, PoolCount } from "@/types/inventory";
+import type { InventoryRun, MceInventory, PoolCount } from "@/types";
 import {
   OTHER_INFRA_ENV,
   chosenInfraEnv,

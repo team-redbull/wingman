@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Candidate } from "@/types/inventory";
+import type { Candidate } from "@/types";
 import {
   NO_CANDIDATE_FILTER, addableCount, candidateFacets, filterCandidates, hiddenChosen, isFiltering, withShown,
   type CandidateFilter,

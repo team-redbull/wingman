@@ -10,7 +10,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { go } from "../fixtures/api-handlers";
 import { HERZI_LABEL, OVERVIEW, R650, SITE1_A, SITE1_B, setUpInventory } from "../fixtures/inventory";
-import type { InventoryOverview, MceInventory } from "../../types/inventory";
+import type { InventoryOverview, MceInventory } from "../../types";
 
 const card = (page: Page, mce: string) => page.locator(`section[data-mce="${mce}"]`);
 const tooltip = (page: Page) => page.locator("[data-slot=tooltip-content][data-open]");

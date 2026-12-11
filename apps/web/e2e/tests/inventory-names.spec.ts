@@ -12,7 +12,7 @@ import { go } from "../fixtures/api-handlers";
 import {
   FREE, R650_NAMES, SITE1_A, SITE1_B, SITE1_B_POOL, UNLABELLED, UNLABELLED_PROBLEMS, setUpInventory,
 } from "../fixtures/inventory";
-import type { Candidates } from "../../types/inventory";
+import type { Candidates } from "../../types";
 
 const card = (page: Page, mce: string) => page.locator(`section[data-mce="${mce}"]`);
 const pool = (page: Page, mce: string, infraEnv: string) => card(page, mce).locator(`tr[data-pool="${infraEnv}"]`);

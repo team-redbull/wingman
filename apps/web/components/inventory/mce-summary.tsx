@@ -5,7 +5,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Hint } from "@/components/common/hint";
 import { mceOptions } from "@/lib/inventory/install";
 import { totalSum } from "@/lib/inventory/waiver";
-import type { MceInventory, UsedLabels } from "@/types/inventory";
+import type { MceInventory, UsedLabels } from "@/types";
 import { UsedCount } from "./used-agents";
 
 /**

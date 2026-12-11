@@ -1,5 +1,5 @@
 import type { MRDetail } from "../index";
-import type { HeldReplicas } from "../scale";
+import type { HeldReplicas } from "./scale";
 import type { AddonInstalls } from "./addon-installs";
 import type { AddonDrift, NodepoolRef, ValueDrift, VersionDifference } from "./drift";
 

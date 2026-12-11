@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Hint } from "@/components/common/hint";
 import { originHint, originLabel, readablePhase, runSubject, runTone, startedAgo, type RunTone } from "@/lib/inventory/runs";
 import { cn } from "@/lib/utils";
-import type { InventoryRun } from "@/types/inventory";
+import type { InventoryRun } from "@/types";
 import { DIVIDER, HEADER_CELL, STICKY_HEAD } from "./table-style";
 
 const TONE: Record<RunTone, string> = {

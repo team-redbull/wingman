@@ -9,7 +9,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { go } from "../fixtures/api-handlers";
 import { R650, R650_NAMES, SITE1_A, setUpInventory } from "../fixtures/inventory";
-import type { Candidate, Candidates } from "../../types/inventory";
+import type { Candidate, Candidates } from "../../types";
 
 const server = (n: number, overrides: Partial<Candidate> = {}): Candidate => ({
   id: `srv_${n}`, name: `${R650_NAMES}fch${String(n).padStart(4, "0")}`, vendor: "dell", model: "PowerEdge R650",

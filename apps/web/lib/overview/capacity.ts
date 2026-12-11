@@ -4,7 +4,7 @@
  * source's; this only orders them and works out the shares.
  */
 
-import type { MceInventory, PoolCount } from "@/types/inventory";
+import type { MceInventory, PoolCount } from "@/types";
 import { percent } from "./clusters";
 
 export interface PoolFree {

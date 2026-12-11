@@ -9,7 +9,7 @@ import { herziNote } from "@/lib/inventory/herzi";
 import { hardwareLabel, unnamedReason } from "@/lib/inventory/pools";
 import { cn } from "@/lib/utils";
 import type { InstallTarget } from "@/lib/inventory/install";
-import type { PoolCount, UsedLabels } from "@/types/inventory";
+import type { PoolCount, UsedLabels } from "@/types";
 import { CandidateList } from "./candidate-list";
 import { UsedCount } from "./used-agents";
 

@@ -5,8 +5,7 @@
  */
 
 import { isApiError } from "@/lib/api-client";
-import type { ErrorCode } from "@/types";
-import type { AddServersRequest, AddServersResult } from "@/types/inventory";
+import type { AddServersRequest, AddServersResult, ErrorCode } from "@/types";
 
 /** The orchestrator's limit, by count or by name. */
 export const MAX_SERVERS = 20;

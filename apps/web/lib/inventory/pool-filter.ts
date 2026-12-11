@@ -6,7 +6,7 @@
  */
 
 import { parseInfraEnvName } from "@/lib/node-types";
-import type { PoolCount } from "@/types/inventory";
+import type { PoolCount } from "@/types";
 
 /** The parts of a name the table filters by. */
 export type Facet = "zone" | "size";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Candidate } from "@/types/inventory";
+import type { Candidate } from "@/types";
 import { groupCandidates, hiddenAt, keptAt, listedAt, maxHealthNote, needsFixChosen, pickable, totalSum, withMaxHealth } from "./waiver";
 
 const candidate = (name: string, overrides: Partial<Candidate> = {}): Candidate => ({
