@@ -2,7 +2,7 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 import type { AuthoringPlan } from "@/types/day2";
-import { acknowledgementsOf, nameIn } from "./model";
+import { acknowledgementsOf, namesIn } from "./model";
 
 /** The checkboxes that stand between a plan and its MR: one for the orphans, one for the changed apps. */
 export function Confirmations({
@@ -20,11 +20,7 @@ export function Confirmations({
 }) {
   const ack = acknowledgementsOf(plan);
   if (ack.removed.length === 0 && ack.changed.length === 0) return null;
-  // A name two destinations share is given as their ids, so the user sees which is which.
-  const names = (ids: string[]) => {
-    const given = ids.map((id) => nameIn(plan, id));
-    return ids.map((id, i) => (given.indexOf(given[i]) !== given.lastIndexOf(given[i]) ? id : given[i])).join(", ");
-  };
+  const names = (ids: string[]) => namesIn(plan, ids);
   return (
     <div className="space-y-2" data-testid="plan-confirmations">
       {ack.removed.length > 0 && (

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { ArrowLeft, ExternalLink, RefreshCw } from "lucide-react";
-import { candidatesOf, problemOf } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,6 +12,7 @@ import { BulkInstallBar, BulkInstallDialog } from "@/components/addons/bulk-inst
 import { ChangeResultPanel } from "@/components/addons/change-result";
 import { AvailableSection } from "./available-section";
 import { InstalledSection } from "./installed-section";
+import { candidatesFor } from "./model";
 import { CandidatePicker, ChartsSkeleton } from "./parts";
 import { useDestinationCharts, type DestinationChartsState } from "./use-destination-charts";
 
@@ -69,9 +69,7 @@ function ChartsHeader({ state }: { state: DestinationChartsState }) {
 function ChartsBody({ state }: { state: DestinationChartsState }) {
   const { key, mce, charts, all, data, ref, catalog, home } = state;
   if (charts.error) {
-    const problem = problemOf(charts.error);
-    const fromList = (all.data ?? []).filter((d) => d.name === key && (!mce || d.mce === mce)).map((d) => d.id);
-    const candidates = candidatesOf(problem).length > 0 ? candidatesOf(problem) : fromList;
+    const candidates = candidatesFor(charts.error, all.data, key, mce);
     return candidates.length > 1 ? (
       <CandidatePicker name={key} candidates={candidates} />
     ) : (

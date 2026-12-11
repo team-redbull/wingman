@@ -19,6 +19,13 @@ export function nameIn(plan: AuthoringPlan, id: string): string {
   return plan.impact?.find((i) => i.cluster === id)?.name ?? plan.adopted.find((a) => a.cluster === id)?.name ?? id;
 }
 
+/** Destinations by name, as a list to read; a name two of them share is given as their ids, so the user sees which is which. */
+export function namesIn(plan: AuthoringPlan, ids: string[]): string {
+  const given = ids.map((id) => nameIn(plan, id));
+  const shared = (name: string) => given.indexOf(name) !== given.lastIndexOf(name);
+  return ids.map((id, i) => (shared(given[i]) ? id : given[i])).join(", ");
+}
+
 /** What the user has to acknowledge before the MR opens: the orphans, and every other app that changes. */
 export interface Acknowledgements {
   /** Ids whose Application goes (impact `removed`). */

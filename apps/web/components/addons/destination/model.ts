@@ -1,6 +1,7 @@
 /** The pure logic of a destination's charts page. */
 
-import { isDestinationId, problemOf } from "@/lib/day2";
+import { candidatesOf, isDestinationId, problemOf } from "@/lib/day2";
+import type { Destination } from "@/types/day2";
 
 /** Don't retry what the service refused (404 unknown, 422 ambiguous); retry the rest once. */
 export function retryUnlessRefused(failures: number, error: unknown): boolean {
@@ -23,4 +24,14 @@ export function groupByTeam<T extends { team: string }>(items: T[]): [string, T[
 export function homeOf(kind: string | undefined, key: string): { href: string; label: string } {
   const known = kind ?? (key === "hub" ? "hub" : isDestinationId(key) ? key.split(":")[0] : "hosted");
   return known === "hosted" ? { href: "/clusters", label: "Back to clusters" } : { href: "/addons", label: "Back to add-ons" };
+}
+
+/**
+ * The destinations a refused bare name could mean: the ids its 422 lists, or
+ * else those the destination list has by that name (on `mce`, when given).
+ */
+export function candidatesFor(error: unknown, all: Destination[] | undefined, key: string, mce: string | undefined): string[] {
+  const listed = candidatesOf(problemOf(error));
+  if (listed.length > 0) return listed;
+  return (all ?? []).filter((d) => d.name === key && (!mce || d.mce === mce)).map((d) => d.id);
 }

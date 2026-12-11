@@ -51,10 +51,6 @@ export function useDestinationCharts(key: string) {
   });
   const catalog = useCatalog();
   const teams = useTeams();
-  // Fail closed (ADR-0053): no writes until the teams list says so.
-  const accessOf = (team: string) => teamAccess(teams.data, team);
-  // The reason beside a team's heading, once the list has answered (no flash while it loads).
-  const reasonOf = (team: string) => (canWrite && !teams.isPending ? accessOf(team).reason : null);
   const gitlabInfo = useQuery<GitLabInfo>({
     queryKey: day2Keys.catalog.gitlabInfo,
     queryFn: () => day2Api.catalog.gitlabInfo(),
@@ -79,6 +75,10 @@ export function useDestinationCharts(key: string) {
   // The service refuses writes to a destination whose env it cannot place (rule env-unknown).
   const writable = Boolean(data) && (data?.kind === "hub" || Boolean(data?.env));
   const canWrite = isAdmin && writable;
+  // Fail closed (ADR-0053): no writes until the teams list says so.
+  const accessOf = (team: string) => teamAccess(teams.data, team);
+  // The reason beside a team's heading, once the list has answered (no flash while it loads).
+  const reasonOf = (team: string) => (canWrite && !teams.isPending ? accessOf(team).reason : null);
   const ref: DestinationRef | null = data ? { id: data.id, name: data.cluster, kind: data.kind } : null;
   const selectable = available.filter((e) => accessOf(e.team).writable);
   const selectedEntries = available.filter((e) => selected.has(chartKey(e)));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { groupByTeam, homeOf, retryUnlessRefused } from "./model";
+import type { Destination } from "@/types/day2";
+import { candidatesFor, groupByTeam, homeOf, retryUnlessRefused } from "./model";
 
 describe("retryUnlessRefused", () => {
   it("never retries what the service refused", () => {
@@ -43,5 +44,23 @@ describe("homeOf", () => {
     expect(homeOf(undefined, "mce:site1:prod:mce-a")).toEqual(addons);
     expect(homeOf(undefined, "hosted:site1:prod:mce-a:ocp4-prod-a-site1")).toEqual(clusters);
     expect(homeOf(undefined, "ocp4-prod-a-site1")).toEqual(clusters);
+  });
+});
+
+describe("candidatesFor", () => {
+  const dest = (id: string, name: string, mce: string): Destination =>
+    ({ id, name, mce, kind: "hosted", site: "site1", env: "prod", ocp_version: null, argo: null, teams: [], in_day1: true, warnings: [] });
+  const all = [dest("hosted:a", "web", "mce-a"), dest("hosted:b", "web", "mce-b"), dest("hosted:c", "db", "mce-a")];
+
+  it("takes the ids the 422 lists", () => {
+    const error = { status: 422, code: "AMBIGUOUS_DESTINATION", detail: "web names 2", details: { candidates: ["hosted:x", "hosted:y"] } };
+    expect(candidatesFor(error, all, "web", undefined)).toEqual(["hosted:x", "hosted:y"]);
+  });
+
+  it("else the destinations of that name, on the MCE when one narrows it", () => {
+    const error = { status: 404, detail: "unknown" };
+    expect(candidatesFor(error, all, "web", undefined)).toEqual(["hosted:a", "hosted:b"]);
+    expect(candidatesFor(error, all, "web", "mce-b")).toEqual(["hosted:b"]);
+    expect(candidatesFor(error, undefined, "web", undefined)).toEqual([]);
   });
 });
