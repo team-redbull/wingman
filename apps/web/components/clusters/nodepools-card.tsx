@@ -3,7 +3,8 @@
 import { Fragment, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PoolLiveState, PoolNodesInline, matchPool } from "@/components/clusters/pool-nodes-inline";
+import { PoolLiveState, PoolNodesInline } from "@/components/clusters/pool-nodes-inline";
+import { infraEnvOf, matchPool } from "@/components/clusters/nodepool-rows";
 import { entryZone, groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
 import { placedLabel } from "@/lib/node-types";
 import { renderedName } from "@/lib/nodepool-names";
@@ -25,15 +26,6 @@ export interface NodePoolsNodes {
 type PoolRow =
   | { key: string; kind: "file"; index: number; np: ClusterValues["nodepools"][number]; poolName: string | null; pool: NodePoolNodes | null }
   | { key: string; kind: "mce"; pool: NodePoolNodes };
-
-/** The InfraEnv a NodePool draws on, from its selector in words (`…infraenvs.agent-install.openshift.io=<name>`). */
-function infraEnvOf(pool: NodePoolNodes): string | null {
-  const selector = pool.agent_selector;
-  if (!selector) return null;
-  // One InfraEnv's label, or a NodePool that draws from several (ADR-0064): `... in (a, b)`
-  const match = /infraenvs\.agent-install\.openshift\.io(?:=([^,\s]+)| in \(([^)]+)\))/.exec(selector);
-  return match ? (match[1] ?? match[2]) : null;
-}
 
 /** The InfraEnvs a file's nodepool also draws from (ADR-0064); nothing when it draws from its own only. */
 function AlsoDrawsFromLine({ names, testId }: { names: string[] | undefined; testId: string }) {
