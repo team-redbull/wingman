@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import OrderedDict
+from functools import partial
 from typing import Final, Protocol
 
 from wingman_core.domain.errors import GitError, InvalidRequestError, NotFoundError
@@ -190,18 +191,35 @@ class RepoSnapshots:
         Past the TTL the known head is answered while one read refreshes it
         (ADR-0041), so a page does not wait on GitLab each time the TTL ends.
         """
-
-        async def fetch() -> str | None:
-            try:
-                commit_id = (await self._gitlab.get_branch(project_id, branch)).commit_id
-            except NotFoundError:
-                return None
-            self._prefetch(project_id, commit_id)
-            return commit_id
-
         return await self._cache.get_or_fetch(
-            self._head_key(project_id, branch), fetch, ttl=self._ttl, stale=stale_for(self._ttl)
+            self._head_key(project_id, branch),
+            partial(self._read_head, project_id, branch),
+            ttl=self._ttl,
+            stale=stale_for(self._ttl),
         )
+
+    async def refresh(self, project_id: int, branch: str) -> RepoFiles | None:
+        """Check where ``branch`` points now, before the TTL is over; read a new head's files.
+
+        For the keep-warm round (ADR-0041's 2026-12-11 amendment): readers get
+        the known head until the check ends, and the next one finds the files
+        of a new head already read.
+        """
+        commit_id = await self._cache.refresh(
+            self._head_key(project_id, branch),
+            partial(self._read_head, project_id, branch),
+            ttl=self._ttl,
+            stale=stale_for(self._ttl),
+        )
+        return None if commit_id is None else await self.at(project_id, commit_id)
+
+    async def _read_head(self, project_id: int, branch: str) -> str | None:
+        try:
+            commit_id = (await self._gitlab.get_branch(project_id, branch)).commit_id
+        except NotFoundError:
+            return None
+        self._prefetch(project_id, commit_id)
+        return commit_id
 
     async def files(self, project_id: int, branch: str) -> RepoFiles | None:
         """Every file at ``branch``'s head, ``None`` if the branch does not exist."""

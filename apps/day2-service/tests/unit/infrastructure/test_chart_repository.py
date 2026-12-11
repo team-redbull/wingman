@@ -2,7 +2,8 @@
 
 The add-on list looks up every chart repo's project and branches. Before,
 those lookups had a plain TTL, so the first list after each TTL waited on
-GitLab for all of them.
+GitLab for all of them. Since the 2026-12-11 amendment the keep-warm round
+reads again the chart repos pages looked up.
 """
 
 from __future__ import annotations
@@ -14,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from wingman_core.domain.errors import GitUnavailableError
-from wingman_core.domain.git import Branch, RepoPath
+from wingman_core.domain.errors import GitError, GitUnavailableError, PermissionDeniedError
+from wingman_core.domain.git import Branch, Project, RepoPath
 from wingman_core.infrastructure.cache import MAX_AGE, TtlCache
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_core.infrastructure.snapshots import RepoSnapshots
@@ -98,24 +99,44 @@ def ttl_cache(seconds: Seconds) -> TtlCache:
 
 
 @pytest.fixture
-def chart_repos(gitlab: InMemoryGitLab, ttl_cache: TtlCache) -> GitLabChartRepository:
-    return GitLabChartRepository(gitlab, ttl_cache, base_url=FAKE_GITLAB_URL, ttl=TTL)
+def chart_repos(
+    gitlab: InMemoryGitLab, ttl_cache: TtlCache, seconds: Seconds
+) -> GitLabChartRepository:
+    return GitLabChartRepository(
+        gitlab, ttl_cache, base_url=FAKE_GITLAB_URL, ttl=TTL, clock=seconds
+    )
+
+
+@pytest.fixture
+def repo_snapshots(gitlab: InMemoryGitLab, ttl_cache: TtlCache) -> RepoSnapshots:
+    return RepoSnapshots(gitlab, ttl_cache, ttl=TTL)
+
+
+@pytest.fixture
+def team_repos(
+    gitlab: InMemoryGitLab, ttl_cache: TtlCache, repo_snapshots: RepoSnapshots
+) -> GitLabSigsRepository:
+    return GitLabSigsRepository(
+        gitlab, ttl_cache, repo_snapshots, group="sigs", branch="main", ttl=TTL
+    )
 
 
 @pytest.fixture
 def day2(
-    gitlab: InMemoryGitLab, ttl_cache: TtlCache, chart_repos: GitLabChartRepository, clock: Any
+    gitlab: InMemoryGitLab,
+    ttl_cache: TtlCache,
+    repo_snapshots: RepoSnapshots,
+    chart_repos: GitLabChartRepository,
+    team_repos: GitLabSigsRepository,
+    clock: Any,
 ) -> Day2Services:
-    snapshots = RepoSnapshots(gitlab, ttl_cache, ttl=TTL)
     return Day2Services.build(
         gitlab=gitlab,
-        sigs=GitLabSigsRepository(
-            gitlab, ttl_cache, snapshots, group="sigs", branch="main", ttl=TTL
-        ),
+        sigs=team_repos,
         day1=GitLabDay1Repository(
             gitlab,
             ttl_cache,
-            snapshots,
+            repo_snapshots,
             project="gitops-day1/platform-config",
             branch="main",
             ttl=TTL,
@@ -223,6 +244,43 @@ async def test_an_unreachable_gitlab_keeps_the_lookup_for_the_minute_then_fails_
     seconds.now += MAX_AGE
     with pytest.raises(GitUnavailableError):
         await day2.catalog.entries()
+
+
+async def test_the_round_reads_again_the_chart_repos_pages_looked_up(
+    chart_repos: GitLabChartRepository, gitlab: InMemoryGitLab, gate: Gate, seconds: Seconds
+) -> None:
+    project = await chart_repos.resolve(ROLES)
+    assert project is not None
+    assert "3.0.0" not in await chart_repos.branches(project)
+    gitlab.create_project_branch(project.id, "3.0.0", {"values.yaml": "a: 1\n"})
+    gate.calls.clear()
+    await chart_repos.refresh(looked_up_within=1800)  # within the TTL: read again all the same
+    assert gate.calls == Counter(get_project=1, list_branches=1)
+    gate.close()
+    assert "3.0.0" in await asyncio.wait_for(chart_repos.branches(project), timeout=1)
+    gate.open()
+
+    seconds.now += 1801  # no page looked it up in the window: the round leaves it
+    gate.calls.clear()
+    await chart_repos.refresh(looked_up_within=1800)
+    assert gate.calls == Counter()
+
+
+async def test_the_round_leaves_a_chart_repo_gitlab_refuses_and_fails_on_an_unreachable_one(
+    chart_repos: GitLabChartRepository, gitlab: InMemoryGitLab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert await chart_repos.resolve(ROLES) is not None
+    refusal: GitError = PermissionDeniedError("403 on GET /projects/redbull%2Fhelm-charts")
+
+    async def refused(path: str) -> Project:
+        raise refusal
+
+    monkeypatch.setattr(gitlab, "get_project", refused)
+    await chart_repos.refresh(looked_up_within=1800)  # that chart's page says so; no failure
+    refusal = GitUnavailableError("GitLab unreachable on GET /projects: ConnectError")
+    with pytest.raises(GitUnavailableError):
+        await chart_repos.refresh(looked_up_within=1800)
+    assert await chart_repos.resolve(ROLES) is not None  # the held answer is kept
 
 
 @pytest.mark.parametrize(

@@ -293,3 +293,97 @@ def test_stale_time_keeps_every_answer_within_a_minute() -> None:
     assert stale_for(15) == 45
     assert stale_for(60) == 0
     assert stale_for(90) == 0
+
+
+async def test_refresh_reads_again_before_the_ttl_while_readers_get_the_held_value() -> None:
+    """The keep-warm round: a value read again early; nobody waits for it meanwhile."""
+    clock = Clock()
+    cache = TtlCache(clock=clock)
+    calls = 0
+    release = asyncio.Event()
+
+    async def fetch() -> int:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            await release.wait()
+        return calls
+
+    assert await cache.get_or_fetch("k", fetch, ttl=10) == 1
+    clock.now = 5.0  # within the TTL: a read would not fetch
+    refreshing = asyncio.create_task(cache.refresh("k", fetch, ttl=10))
+    await asyncio.sleep(0)
+    assert await asyncio.wait_for(cache.get_or_fetch("k", fetch, ttl=10), 1) == 1
+    release.set()
+    assert await refreshing == 2
+    clock.now = 14.0  # kept for a full TTL from the refresh
+    assert await cache.get_or_fetch("k", fetch, ttl=10) == 2
+    assert calls == 2
+
+
+async def test_refresh_joins_a_fetch_already_running() -> None:
+    clock = Clock()
+    cache = TtlCache(clock=clock)
+    calls = 0
+    release = asyncio.Event()
+
+    async def fetch() -> int:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            await release.wait()
+        return calls
+
+    assert await cache.get_or_fetch("k", fetch, ttl=10, stale=20) == 1
+    clock.now = 15.0
+    assert await cache.get_or_fetch("k", fetch, ttl=10, stale=20) == 1  # starts refresh 2
+    refreshing = asyncio.create_task(cache.refresh("k", fetch, ttl=10, stale=20))
+    await asyncio.sleep(0)
+    release.set()
+    assert await refreshing == 2
+    assert calls == 2
+
+
+async def test_a_failed_refresh_raises_and_keeps_the_held_value() -> None:
+    clock = Clock()
+    cache = TtlCache(clock=clock)
+    fail = False
+
+    async def fetch() -> str:
+        if fail:
+            raise RuntimeError("GitLab down")
+        return "v"
+
+    assert await cache.get_or_fetch("k", fetch, ttl=10, stale=20) == "v"
+    fail = True
+    with pytest.raises(RuntimeError, match="GitLab down"):
+        await cache.refresh("k", fetch, ttl=10, stale=20)
+    clock.now = 15.0
+    assert await cache.get_or_fetch("k", fetch, ttl=10, stale=20) == "v"
+    clock.now = 30.0
+    with pytest.raises(RuntimeError, match="GitLab down"):
+        await cache.get_or_fetch("k", fetch, ttl=10, stale=20)
+
+
+async def test_a_refresh_across_a_write_is_not_kept() -> None:
+    """A write's invalidation wins over a keep-warm round that read GitLab before it."""
+    cache = TtlCache(clock=Clock())
+    calls = 0
+    release = asyncio.Event()
+
+    async def fetch() -> int:
+        nonlocal calls
+        calls += 1
+        mine = calls
+        if mine == 2:
+            await release.wait()  # the round read GitLab before the write
+        return mine
+
+    assert await cache.get_or_fetch("k", fetch, ttl=10) == 1
+    refreshing = asyncio.create_task(cache.refresh("k", fetch, ttl=10))
+    await asyncio.sleep(0)
+    cache.invalidate("k")  # the write lands while the round still runs
+    assert await asyncio.wait_for(cache.get_or_fetch("k", fetch, ttl=10), 1) == 3
+    release.set()
+    assert await refreshing == 2  # the round gets its answer, but it is not kept
+    assert await cache.get_or_fetch("k", fetch, ttl=10) == 3

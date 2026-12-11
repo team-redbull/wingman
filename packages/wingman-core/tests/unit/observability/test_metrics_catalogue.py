@@ -21,6 +21,7 @@ from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_core.observability.instrumented_gitlab import InstrumentedGitLab
 from wingman_core.observability.metrics import (
     OTHER,
+    KeepWarmOutcome,
     Outcome,
     PlacementDecision,
     RolloutOutcome,
@@ -43,6 +44,7 @@ EXPECTED = {
     "wingman_placement_decisions": ("counter", {"decision"}),
     "wingman_rollout_runs": ("counter", {"trigger"}),
     "wingman_rollout_merge_requests": ("counter", {"outcome"}),
+    "wingman_keep_warm_rounds": ("counter", {"outcome"}),
 }
 
 
@@ -113,11 +115,23 @@ def test_every_rollout_series_exists_at_zero_and_counts() -> None:
     assert sample(metrics, "wingman_rollout_merge_requests_total", outcome="failed") == 0.0
 
 
-def test_the_docs_list_every_rollout_label_value() -> None:
+def test_keep_warm_rounds_exist_at_zero_and_count_each_outcome() -> None:
+    metrics = make_metrics()
+    for outcome in KeepWarmOutcome:
+        assert sample(metrics, "wingman_keep_warm_rounds_total", outcome=outcome) == 0.0
+    metrics.observe_keep_warm(True)
+    metrics.observe_keep_warm(True)
+    metrics.observe_keep_warm(False)
+    assert sample(metrics, "wingman_keep_warm_rounds_total", outcome="ok") == 2.0
+    assert sample(metrics, "wingman_keep_warm_rounds_total", outcome="failed") == 1.0
+
+
+def test_the_docs_list_every_rollout_and_keep_warm_label_value() -> None:
     text = DOCS.read_text(encoding="utf-8")
     for name, values in (
         ("wingman_rollout_runs_total", RolloutTrigger),
         ("wingman_rollout_merge_requests_total", RolloutOutcome),
+        ("wingman_keep_warm_rounds_total", KeepWarmOutcome),
     ):
         [row] = [line for line in text.splitlines() if line.startswith(f"| `{name}` |")]
         meaning = row.split(" | ")[-1]

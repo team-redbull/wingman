@@ -198,7 +198,10 @@ fake; a router never calls a client. Files and functions stay small
 - **Answered from cache while one fetch refreshes it** (ADR-0041). Past its
   TTL a value is still answered while one background fetch replaces it, never
   older than a minute; a write's invalidation removes it at once. A new
-  replica warms its cache at start-up.
+  replica warms its cache at start-up, and day2 keeps it warm while it is
+  used: every 45 s, if a logged-in request arrived in the last 30 minutes, it
+  reads again the team list, each repo's head and access, and the chart repos
+  pages looked up (ADR-0041's 2026-12-11 amendment); idle, it calls nothing.
 - **The cache is per replica** (`TtlCache`, ADR-0011). Wingman's own writes
   clear what they change; day1's GitLab webhook (`POST /api/webhooks/gitlab`,
   `GITLAB_WEBHOOK_SECRET`) clears what a change made in GitLab touched.

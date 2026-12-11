@@ -233,3 +233,28 @@ def test_tree_of_lists_files_and_the_directories_they_imply() -> None:
     ]
     assert tree_of(paths, RepoPath("nope"), recursive=True) is None
     assert tree_of(frozenset(), RepoPath.root(), recursive=True) is None
+
+
+async def test_refresh_checks_the_head_before_the_ttl_and_reads_a_moved_heads_files(
+    gitlab: Counting, clock: Clock
+) -> None:
+    """The keep-warm round: the next reader finds the new head's files already read."""
+    project = gitlab.create_project("g/p", FILES)
+    reader = snapshots(gitlab, clock)
+    before = await reader.files(project.id, "main")
+    assert await reader.refresh(project.id, "main") is before  # unchanged: no archive again
+    assert gitlab.calls == Counter(get_branch=2, read_archive=1)
+    await change(gitlab, project.id, "README.md", "# new\n")
+    refreshed = await reader.refresh(project.id, "main")
+    assert refreshed is not None and before is not None
+    assert refreshed.commit_id != before.commit_id
+    assert gitlab.calls == Counter(get_branch=3, read_archive=2)
+    assert await reader.files(project.id, "main") is refreshed  # within the TTL: no call
+    assert gitlab.calls == Counter(get_branch=3, read_archive=2)
+
+
+async def test_refresh_of_a_branch_that_does_not_exist_is_none(
+    gitlab: Counting, clock: Clock
+) -> None:
+    project = gitlab.create_project("g/p", FILES)
+    assert await snapshots(gitlab, clock).refresh(project.id, "no-such-branch") is None
