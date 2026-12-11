@@ -6,8 +6,11 @@ import { newestFirst } from "@/lib/utils";
 
 type Service = "day1" | "day2";
 
-/** One list of the audit log from both services: day1 serves the day1 and specs repos, day2 every team repo. */
-export interface AuditSource<T> {
+/**
+ * One list read from both services, as Approvals and the audit log show it:
+ * day1 serves the day1 and specs repos, day2 every team repo.
+ */
+export interface BothServices<T> {
   /** Both services' items, newest first; each says which repo it is from. */
   all: T[];
   loading: boolean;
@@ -18,14 +21,15 @@ export interface AuditSource<T> {
   unknown: boolean;
 }
 
-/** The commits or the merge requests of both services (`dateOf` is a module-level function: the merge is memoized on it). */
-export function useAuditSource<T>(
+/** `read` from day1 and day2, cached under `key` for `staleTime` (`dateOf` is a module-level function: the merge is memoized on it). */
+export function useBothServices<T>(
   key: (service: Service) => QueryKey,
   read: (service: Service) => Promise<T[]>,
-  dateOf: (item: T) => string
-): AuditSource<T> {
-  const day1 = useQuery<T[]>({ queryKey: key("day1"), queryFn: () => read("day1"), staleTime: 30_000 });
-  const day2 = useQuery<T[]>({ queryKey: key("day2"), queryFn: () => read("day2"), staleTime: 30_000 });
+  dateOf: (item: T) => string,
+  staleTime: number
+): BothServices<T> {
+  const day1 = useQuery<T[]>({ queryKey: key("day1"), queryFn: () => read("day1"), staleTime });
+  const day2 = useQuery<T[]>({ queryKey: key("day2"), queryFn: () => read("day2"), staleTime });
   const all = useMemo(() => newestFirst([day1.data, day2.data], dateOf), [day1.data, day2.data, dateOf]);
   const loading = day1.isLoading || day2.isLoading;
   return {

@@ -6,6 +6,7 @@ import { EmptyState, NoMatches } from "@/components/common/empty-state";
 import { Pagination } from "@/components/common/pagination";
 import { ProblemList } from "@/components/common/problem-list";
 import { RefreshButton } from "@/components/common/refresh-button";
+import { useBothServices } from "@/hooks/use-both-services";
 import { useListState } from "@/hooks/use-list-state";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { mrKey } from "@/lib/approvals";
@@ -16,8 +17,8 @@ import { AuditTabs } from "./audit-tabs";
 import { CommitRow } from "./commit-row";
 import { commitsMatching, mrsMatching, UNFILTERED, type AuditTab } from "./model";
 import { MRRow } from "./mr-row";
-import { useAuditSource } from "./use-audit-source";
 
+const STALE_MS = 30_000;
 const commitDate = (c: CommitRecord) => c.authored_date;
 const mrDate = (mr: MRDetail) => mr.created_at;
 
@@ -29,8 +30,8 @@ const mrDate = (mr: MRDetail) => mr.created_at;
 export function AuditLog() {
   const [tab, setTab] = useState<AuditTab>("commits");
   const list = useListState({ filters: UNFILTERED });
-  const commits = useAuditSource(day1Keys.audit.commits, day1Api.audit.commits, commitDate);
-  const mrs = useAuditSource(day1Keys.audit.mergeRequests, day1Api.audit.mergeRequests, mrDate);
+  const commits = useBothServices(day1Keys.audit.commits, day1Api.audit.commits, commitDate, STALE_MS);
+  const mrs = useBothServices(day1Keys.audit.mergeRequests, day1Api.audit.mergeRequests, mrDate, STALE_MS);
 
   const filteredCommits = useMemo(() => commitsMatching(commits.all, list.filters), [commits.all, list.filters]);
   const filteredMrs = useMemo(() => mrsMatching(mrs.all, list.filters), [mrs.all, list.filters]);
