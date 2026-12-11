@@ -8,7 +8,6 @@
  * keep working (ADR-0020). `?mce=` narrows a bare name.
  */
 
-import type { InvalidateQueryFilters } from "@tanstack/react-query";
 import { AMBIGUOUS_WRITE_HINT, isAmbiguousWrite } from "@/lib/write-errors";
 import type { CatalogEntry, DestinationKind, Finding, FleetScope, LayerRole, SyncSettings, Team } from "@/types/day2";
 
@@ -26,15 +25,16 @@ export function isDestinationId(key: string): boolean {
   return key === "hub" || key.includes(":");
 }
 
-function query(params: Record<string, string | undefined>): string {
+/** `?k=v&...` of the parameters that have a value; `""` when none has. */
+export function searchString(params: Record<string, string | undefined>): string {
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v) search.set(k, v);
   const s = search.toString();
   return s ? `?${s}` : "";
 }
 
-/** `mce` only narrows a bare name; with an id it is noise. */
-function narrow(key: string, mce?: string): string | undefined {
+/** The `mce` a bare name is narrowed by; with an id it is noise (undefined). */
+export function bareNameMce(key: string, mce?: string): string | undefined {
   return mce && !isDestinationId(key) ? mce : undefined;
 }
 
@@ -42,32 +42,32 @@ const cluster = (key: string) => `/api/day2/clusters/${encodeURIComponent(key)}`
 const addon = (team: string, chart: string) =>
   `/api/day2/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}`;
 /** `?dry_run=true`: every check, nothing opened, the plan back (ADR-0043). */
-const dry = (dryRun: boolean) => query({ dry_run: dryRun ? "true" : undefined });
+const dry = (dryRun: boolean) => searchString({ dry_run: dryRun ? "true" : undefined });
 
 export const day2Api = {
   catalog: "/api/day2/addons",
   /** The chart's own `values.yaml` at a chart repo branch (`HEAD` when omitted). */
   chartDefaults: (team: string, chart: string, version?: string) =>
-    `/api/day2/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}/values${query({ version })}`,
+    `/api/day2/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}/values${searchString({ version })}`,
   gitlabInfo: "/api/day2/gitlab-info",
   mergePreview: "/api/day2/merge-preview",
   destinations: "/api/day2/clusters",
-  lints: (team?: string) => `/api/day2/lints${query({ team })}`,
-  destination: (key: string, mce?: string) => `${cluster(key)}${query({ mce: narrow(key, mce) })}`,
-  charts: (key: string, mce?: string) => `${cluster(key)}/addons${query({ mce: narrow(key, mce) })}`,
+  lints: (team?: string) => `/api/day2/lints${searchString({ team })}`,
+  destination: (key: string, mce?: string) => `${cluster(key)}${searchString({ mce: bareNameMce(key, mce) })}`,
+  charts: (key: string, mce?: string) => `${cluster(key)}/addons${searchString({ mce: bareNameMce(key, mce) })}`,
   chart: (id: string, team: string, chart: string, version?: string) =>
-    `${cluster(id)}/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}${query({ version })}`,
+    `${cluster(id)}/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}${searchString({ version })}`,
   remove: (id: string, team: string, chart: string, lastCommitId?: string | null) =>
-    `${cluster(id)}/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}${query({
+    `${cluster(id)}/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}${searchString({
       last_commit_id: lastCommitId ?? undefined,
     })}`,
   bulk: (id: string) => `${cluster(id)}/addons/bulk`,
-  history: (key: string, mce?: string) => `${cluster(key)}/history${query({ mce: narrow(key, mce) })}`,
-  upgradeCheck: (id: string, to: string) => `${cluster(id)}/upgrade-check${query({ to })}`,
+  history: (key: string, mce?: string) => `${cluster(key)}/history${searchString({ mce: bareNameMce(key, mce) })}`,
+  upgradeCheck: (id: string, to: string) => `${cluster(id)}/upgrade-check${searchString({ to })}`,
   teams: "/api/day2/teams",
   /** What the New add-on form of a team starts from. */
   addonTemplate: (team: string) => `/api/day2/teams/${encodeURIComponent(team)}/addon-template`,
-  fleetDefaults: (team?: string) => `/api/day2/fleet-defaults${query({ team })}`,
+  fleetDefaults: (team?: string) => `/api/day2/fleet-defaults${searchString({ team })}`,
   /** POST: a new add-on in the team's catalog. */
   createAddon: (team: string, dryRun = false) => `/api/day2/addons/${encodeURIComponent(team)}${dry(dryRun)}`,
   /** PUT: Edit add-on, its deploy config, Sig values and OCP-version pins (the API's team default). */
@@ -107,8 +107,8 @@ export const day2Keys = {
   gitlabInfo: ["day2", "gitlab-info"] as const,
   destinations: ["day2", "destinations"] as const,
   lints: ["day2", "lints"] as const,
-  charts: (key: string, mce?: string) => ["day2", "charts", key, narrow(key, mce) ?? ""] as const,
-  history: (key: string, mce?: string) => ["day2", "history", key, narrow(key, mce) ?? ""] as const,
+  charts: (key: string, mce?: string) => ["day2", "charts", key, bareNameMce(key, mce) ?? ""] as const,
+  history: (key: string, mce?: string) => ["day2", "history", key, bareNameMce(key, mce) ?? ""] as const,
   preview: (id: string, team: string, chart: string, version: string, draft: string | null) =>
     ["day2", "preview", id, team, chart, version, draft] as const,
   upgradeCheck: (id: string, to: string) => ["day2", "upgrade-check", id, to] as const,
@@ -122,22 +122,9 @@ export const day2Keys = {
     ["day2", "merge-preview", id, team, chart, override, path] as const,
 };
 
-/** day2 reads no team merge request changes: a chart repo's own values, GitLab's info, each team's access. */
-const NOT_FROM_TEAM_REPOS = new Set<unknown>(["chart-defaults", "gitlab-info", "teams"]);
-
-/**
- * Every day2 read a team's merge request can change once it is merged or
- * closed: all but those, so a key added to `day2Keys` is refreshed too unless
- * it is listed there (lib/approval-changes.ts).
- */
-export const DAY2_TEAM_REPO_READS: InvalidateQueryFilters = {
-  queryKey: ["day2"],
-  predicate: (query) => !NOT_FROM_TEAM_REPOS.has(query.queryKey[1]),
-};
-
 /** The web page of a destination's charts. */
 export function chartsHref(key: string, mce?: string): string {
-  return `/clusters/${encodeURIComponent(key)}/addons${query({ mce: narrow(key, mce) })}`;
+  return `/clusters/${encodeURIComponent(key)}/addons${searchString({ mce: bareNameMce(key, mce) })}`;
 }
 
 /**
@@ -146,7 +133,7 @@ export function chartsHref(key: string, mce?: string): string {
  * (`/addons/new?team=`: a query, so an add-on may be named `new`).
  */
 export function teamAddonsHref(team: string): string {
-  return `/addons${query({ team })}`;
+  return `/addons${searchString({ team })}`;
 }
 
 export function addonHref(team: string, chart: string): string {
@@ -154,7 +141,7 @@ export function addonHref(team: string, chart: string): string {
 }
 
 export function newAddonHref(team: string): string {
-  return `/addons/new${query({ team })}`;
+  return `/addons/new${searchString({ team })}`;
 }
 
 // ── Catalog ──────────────────────────────────────────────────────────────────

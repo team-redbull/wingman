@@ -3,8 +3,9 @@
 Date: 2026-11-13
 Status: Accepted; amended 2026-11-17 (an external system's area is one folder per side:
 `apps/web/features/<area>/` and `wingman_day1/integrations/<system>/`), 2026-11-23 (the
-web's two areas were removed, and `apps/web/features/` with them), and 2026-12-08 (day1's
-composition root is the `composition/` package; `main.py` is only the app entry)
+web's two areas were removed, and `apps/web/features/` with them), 2026-12-08 (day1's
+composition root is the `composition/` package; `main.py` is only the app entry), and
+2026-12-11 (day2's typed calls are `apps/web/lib/api/day2/`, as day1's)
 
 ## Context
 
@@ -221,3 +222,17 @@ adapter (`infrastructure/null.py`). The step, and what stays `None` and why,
 is in [code-organisation.md](../ideas/code-organisation.md), step 3. ADR-0001's
 "one composition root (`main.py`)" reads, for day1, as this package. `main.py`
 left the size baseline (518 lines then, 26 now); nothing was added to it.
+
+## Amendment (2026-12-11): day2's calls are `lib/api/day2/`, as day1's
+
+Web rule 2 named `lib/day2.ts` for day2's paths and keys. `day2Api` there was
+paths only, so every page called `api.get` itself with a type of its own
+choosing. day2 now has the shape day1 has had since 3.18.5:
+`apps/web/lib/api/day2/` holds `day2Api`, typed calls by area (`catalog.ts`,
+`destinations.ts`, `addons.ts`, `authoring.ts`, as day2's routers are), and
+`day2Keys` (`keys.ts`, by the same areas), each key held to its literal by
+`keys.test.ts` and each call to its method and path by `calls.test.ts`. An
+authoring write is a `DryRunWrite`: `preview` (`?dry_run=true`) and `open`,
+typed by its body. `lib/day2.ts` keeps day2's pure helpers (addressing, the pages' links,
+layer roles, findings, problems, team access, sync options). The step is in
+[code-organisation.md](../ideas/code-organisation.md), step 4.
