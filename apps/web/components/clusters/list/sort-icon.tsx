@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
-import type { SortDir, SortField } from "./model";
+import type { SortDir } from "@/lib/list-state";
+import type { SortField } from "./model";
 
 /** A sortable column's mark: muted while another column sorts, else the direction. */
 export function SortIcon({ field, sortField, sortDir }: { field: SortField; sortField: SortField; sortDir: SortDir }) {

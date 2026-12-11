@@ -1,15 +1,16 @@
 /**
  * The clusters list's pure logic: its filters, sort and grouping by owner
  * number. The page (app/(app)/clusters/page.tsx) holds the table and its
- * order; use-list-filters the filters, and filters-bar shows them.
+ * order, and the list's state (useListState); use-list-filters the filters,
+ * and filters-bar shows them.
  */
 
 import { OWNER_KEYS, type OwnerKey } from "@/lib/clusters";
 import type { FlavorDisplayState } from "@/lib/flavor-state";
+import type { SortDir } from "@/lib/list-state";
 import type { ClusterStatus } from "@/types";
 
 export type SortField = "name" | "site" | "spec" | "mastertag" | "created_at";
-export type SortDir = "asc" | "desc";
 /** A display state (lib/flavor-state), with both update states under `update`. */
 export type DriftFilter = "all" | "in_sync" | "update" | "drifted" | "unknown" | "not_linked";
 
@@ -26,6 +27,18 @@ export const DRIFT_FILTERS: { value: DriftFilter; label: string }[] = [
 export function filterOf(state: FlavorDisplayState): Exclude<DriftFilter, "all"> {
   return state === "update_available" || state === "update_mr_open" ? "update" : state;
 }
+
+/**
+ * The filters the list keeps in React state (useListState), each as Clear
+ * leaves it: the search, Drift and the owner numbers (`null`: any). The site,
+ * the MCE and Upgrades are in the URL (list-url).
+ */
+export interface ListFilterValues extends Record<OwnerKey, string | null> {
+  search: string;
+  drift: DriftFilter;
+}
+
+export const UNFILTERED: ListFilterValues = { search: "", drift: "all", merkaz: null, anaf: null, mador: null };
 
 export type GroupBy = "none" | OwnerKey;
 

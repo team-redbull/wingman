@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ClusterRow, type LiveStatusRead } from "@/components/clusters/list/cluster-row";
 import { FiltersBar, ListNoMatches } from "@/components/clusters/list/filters-bar";
-import { countBy, OWNER_LABEL, ownerOf, sortRows, type GroupBy, type SortDir, type SortField } from "@/components/clusters/list/model";
+import { countBy, OWNER_LABEL, ownerOf, sortRows, UNFILTERED, type GroupBy, type ListFilterValues, type SortField } from "@/components/clusters/list/model";
 import { SortIcon } from "@/components/clusters/list/sort-icon";
 import { useClusterPrefetch } from "@/components/clusters/list/use-cluster-prefetch";
 import { useListDrift } from "@/components/clusters/list/use-list-drift";
@@ -19,6 +19,7 @@ import { Pagination, PageSizePicker } from "@/components/common/pagination";
 import { ProblemList } from "@/components/common/problem-list";
 import { RefreshButton } from "@/components/common/refresh-button";
 import { useBulkStatus } from "@/hooks/use-bulk-status";
+import { useListState } from "@/hooks/use-list-state";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import type { OwnerKey } from "@/lib/clusters";
 import { plural } from "@/lib/utils";
@@ -55,12 +56,10 @@ function LoadingRows() {
 export default function ClustersPage() {
   const isAdmin = useIsAdmin();
 
-  // Sort, grouping and pagination; the filters are useListFilters'
+  // Grouping is the page's; the filters, sort and paging are useListState's (the URL's filters, useListFilters')
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
-  const [sortField, setSortField] = useState<SortField>("name");
-  const [sortDir, setSortDir] = useState<SortDir>("asc");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const list = useListState<ListFilterValues, SortField>({ filters: UNFILTERED, sort: { field: "name", dir: "asc" } });
+  const { field: sortField, dir: sortDir } = list.sort;
 
   // The customers' clusters: an admin's KV clusters are on Seeds & KV Clusters (ADR-0067)
   const { data: clusters, isLoading, isFetching, error } = useQuery<ClusterStatus[], Error, ClusterStatus[]>({
@@ -75,7 +74,7 @@ export default function ClustersPage() {
   const upgrades = useListUpgrades(clusters);
   const driftOf = useListDrift();
   const prefetchCluster = useClusterPrefetch();
-  const filters = useListFilters(clusters, driftOf, upgrades, () => setPage(1));
+  const filters = useListFilters(clusters, driftOf, upgrades, list);
 
   const filtered = useMemo(
     () => sortRows((clusters ?? []).filter(filters.matches), groupBy, sortField, sortDir),
@@ -88,16 +87,11 @@ export default function ClustersPage() {
     [filtered, groupBy]
   );
 
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const paginated = list.pageOf(filtered);
   const flaggedCount = (clusters ?? []).filter((c) => c.problems.length > 0 || !c.naming.follows_convention).length;
 
-  function toggleSort(field: SortField) {
-    if (sortField === field) setSortDir((d) => d === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDir("asc"); setPage(1); }
-  }
-
   const sortHeader = (field: SortField, label: string) => (
-    <button onClick={() => toggleSort(field)} className="flex items-center gap-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors whitespace-nowrap">
+    <button onClick={() => list.toggleSort(field)} className="flex items-center gap-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors whitespace-nowrap">
       {label} <SortIcon field={field} sortField={sortField} sortDir={sortDir} />
     </button>
   );
@@ -139,9 +133,9 @@ export default function ClustersPage() {
         upgrades={upgrades}
         counted={clusters !== undefined}
         groupBy={groupBy}
-        onGroupBy={(g) => { setGroupBy(g); setPage(1); }}
+        onGroupBy={(g) => { setGroupBy(g); list.setPage(1); }}
       >
-        <PageSizePicker total={filtered.length} sizes={PAGE_SIZE_OPTIONS} pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
+        <PageSizePicker total={filtered.length} sizes={PAGE_SIZE_OPTIONS} pageSize={list.pageSize} onPageSize={list.setPageSize} />
       </FiltersBar>
 
       {error ? (
@@ -206,7 +200,7 @@ export default function ClustersPage() {
             </table>
           </div>
 
-          <Pagination page={page} pageSize={pageSize} total={filtered.length} onPage={setPage} />
+          <Pagination page={list.page} pageSize={list.pageSize} total={filtered.length} onPage={list.setPage} />
         </>
       )}
     </div>
