@@ -10,7 +10,7 @@ from wingman_core.domain.git import FileChange, RepoPath
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.api.deps import Day1Context
 from wingman_day1.application.approvals import RepoKey
-from wingman_day1.application.clusters import CreateCluster
+from wingman_day1.application.cluster_create import CreateCluster
 from wingman_day1.application.drift import DriftState
 from wingman_day1.domain.addons import AddonDriftReason, InstalledAddon
 from wingman_day1.domain.paths import ClusterRef

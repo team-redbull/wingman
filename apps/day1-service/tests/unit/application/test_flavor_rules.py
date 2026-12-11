@@ -14,7 +14,7 @@ import yaml
 
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.api.deps import Day1Context
-from wingman_day1.application.clusters import CreateCluster
+from wingman_day1.application.cluster_create import CreateCluster
 from wingman_day1.domain.errors import InvalidInputError, InvalidSpecError
 from wingman_day1.domain.specs import ClusterSpec, validate_spec
 

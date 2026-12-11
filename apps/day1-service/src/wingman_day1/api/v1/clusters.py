@@ -44,7 +44,7 @@ from wingman_day1.api.v1.schemas import (
 )
 from wingman_day1.api.v1.visible import all_shown, cluster_ref, redactor, shown
 from wingman_day1.application.approvals import RepoKey
-from wingman_day1.application.clusters import CreateCluster
+from wingman_day1.application.cluster_create import CreateCluster
 from wingman_day1.application.drift import ClusterDrift
 from wingman_day1.application.upgrades import upgrade_hints
 from wingman_day1.domain.paths import ClusterRef
