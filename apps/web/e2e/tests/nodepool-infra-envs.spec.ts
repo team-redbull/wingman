@@ -126,9 +126,12 @@ test.describe("A nodepool's other InfraEnvs on the create form", () => {
     // Removed and added back: the chip's button says what it does
     await drawsFrom(page).getByRole("button", { name: `Stop drawing from ${HP}` }).click();
     await expect(drawsFrom(page)).toContainText("Only its own node type and zone.");
-    await expect.poll(() => calls.needs.at(-1)).toEqual([`${DELL}:2`]);
     await drawsFrom(page).getByTestId("nodepool-0-infra-envs-add").click();
     await form.option(DELL7).click();
+    // Not polled right after the removal: `${DELL}:2` was asked a moment ago and
+    // placement keeps an answer fresh for 5 s, so whether a request goes out then
+    // is timing. A pool never asked before always goes out, and it has no HP.
+    await expect.poll(() => calls.needs.at(-1)).toEqual([`${DELL},${DELL7}:2`]);
 
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
