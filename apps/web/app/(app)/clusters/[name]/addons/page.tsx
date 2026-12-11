@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, Layers, Package, PackageCheck, RefreshCw, Users } from "lucide-react";
 import { api } from "@/lib/api-client";
+import { useCatalog } from "@/lib/api/day2/use-catalog";
 import {
   candidatesOf,
   chartsHref,
@@ -164,11 +165,7 @@ function ClusterCharts() {
     staleTime: 60_000,
     retry: retryUnlessRefused,
   });
-  const catalog = useQuery<CatalogEntry[]>({
-    queryKey: day2Keys.catalog,
-    queryFn: () => api.get<CatalogEntry[]>(day2Api.catalog),
-    staleTime: 120_000,
-  });
+  const catalog = useCatalog();
   const teams = useTeams();
   // Fail closed (ADR-0053): no writes until the teams list says so.
   const accessOf = (team: string) => teamAccess(teams.data, team);

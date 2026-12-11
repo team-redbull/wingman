@@ -15,7 +15,7 @@ export const addonPath = (team: string, chart: string) =>
   `${DAY2}/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}`;
 
 export const catalogApi = {
-  /** Every team's catalog entries. */
+  /** Every team's catalog entries; `useCatalog` (use-catalog.ts) is its one query. */
   list: () => api.get<CatalogEntry[]>(`${DAY2}/addons`),
   /** The chart's own `values.yaml` at a chart repo branch (`HEAD` when omitted). */
   chartDefaults: (team: string, chart: string, version?: string) =>

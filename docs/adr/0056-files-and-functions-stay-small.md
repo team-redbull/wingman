@@ -233,6 +233,8 @@ choosing. day2 now has the shape day1 has had since 3.18.5:
 `day2Keys` (`keys.ts`, by the same areas), each key held to its literal by
 `keys.test.ts` and each call to its method and path by `calls.test.ts`. An
 authoring write is a `DryRunWrite`: `preview` (`?dry_run=true`) and `open`,
-typed by its body. `lib/day2.ts` keeps day2's pure helpers (addressing, the pages' links,
+typed by its body. The add-on catalog's six reads are one query,
+`useCatalog` (`catalogQuery` for a prefetch), so they share one cache
+entry. `lib/day2.ts` keeps day2's pure helpers (addressing, the pages' links,
 layer roles, findings, problems, team access, sync options). The step is in
 [code-organisation.md](../ideas/code-organisation.md), step 4.

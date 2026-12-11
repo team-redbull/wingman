@@ -1,7 +1,8 @@
 /**
  * The day2 service as the web calls it (ADR-0056, web rule 2): `day2Api`,
  * typed calls by area, and `day2Keys`, the query keys. Pages, components and
- * hooks name no `/api/day2` path and spell no key themselves.
+ * hooks name no `/api/day2` path and spell no key themselves; the add-on
+ * catalog's one query is `useCatalog` (use-catalog.ts).
  *
  * One file per area, as day2's routers are: catalog.ts (the catalog, the
  * teams, GitLab's info, the lints), destinations.ts (a destination, its

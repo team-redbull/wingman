@@ -21,6 +21,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { api } from "@/lib/api-client";
+import { useCatalog } from "@/lib/api/day2/use-catalog";
 import { addonKey as keyOf, availableAddons } from "@/lib/addon-transfer";
 import { buttonVariants } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -141,11 +142,7 @@ export function AddonsSection({ addons, onChange }: { addons: SpecAddon[]; onCha
   const [configuring, setConfiguring] = useState<{ team: string; name: string } | null>(null);
   const moves = useAddonMoves();
 
-  const { data: catalog, isLoading, error } = useQuery<CatalogEntry[]>({
-    queryKey: day2Keys.catalog,
-    queryFn: () => api.get<CatalogEntry[]>(day2Api.catalog),
-    staleTime: 120_000,
-  });
+  const { data: catalog, isLoading, error } = useCatalog();
   const catalogByKey = useMemo(() => new Map((catalog ?? []).map((a) => [keyOf(a), a])), [catalog]);
   const available = useMemo(() => availableAddons(catalog ?? [], addons, search), [catalog, addons, search]);
 

@@ -7,6 +7,7 @@ import { Edit2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessages, isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
+import { catalogQuery } from "@/lib/api/day2/use-catalog";
 import { useMounted } from "@/hooks/use-mounted";
 import { useIsAdmin } from "@/stores/auth-store";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +37,7 @@ import { useClusterLiveStatus } from "@/lib/live-status";
 import { toastMrOpened } from "@/lib/mr-toast";
 import { writeErrorTitle } from "@/lib/write-errors";
 import type {
-  AddonDrift, CatalogEntry, ChangeResult, ClusterDetail, ClusterDrift, DestinationCharts,
+  AddonDrift, ChangeResult, ClusterDetail, ClusterDrift, DestinationCharts,
   ModifyClusterRequest,
 } from "@/types";
 
@@ -114,11 +115,7 @@ function ClusterDetailContent() {
   useEffect(() => {
     if (!cluster) return;
     queryClient.prefetchQuery(chartsQuery);
-    queryClient.prefetchQuery({
-      queryKey: day2Keys.catalog,
-      queryFn: () => api.get<CatalogEntry[]>(day2Api.catalog),
-      staleTime: 120_000,
-    });
+    queryClient.prefetchQuery(catalogQuery);
   }, [queryClient, chartsQuery, cluster]);
 
   // `?tab=drift` opens a tab. A viewer never sees the cluster's nodes (ADR-0038): no Nodes tab once the role is known.

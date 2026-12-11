@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
+import { useCatalog } from "@/lib/api/day2/use-catalog";
 import { day2Api, day2Keys, teamAccess } from "@/lib/day2";
 import { useTeams } from "@/components/addons/team-access";
 import type { OpenedChanges } from "@/components/addons/change-result";
-import type { AuthoringChange, CatalogEntry, FleetDefault } from "@/types/day2";
+import type { AuthoringChange, FleetDefault } from "@/types/day2";
 import { byTeam, needleOf, teamFleetDefaults, visibleEntries, type Sort } from "./model";
 
 /**
@@ -18,11 +19,7 @@ export function useAddonsCatalog(only: string | null) {
   const [opened, setOpened] = useState<OpenedChanges | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>("name-asc");
-  const catalog = useQuery<CatalogEntry[]>({
-    queryKey: day2Keys.catalog,
-    queryFn: () => api.get<CatalogEntry[]>(day2Api.catalog),
-    staleTime: 120_000,
-  });
+  const catalog = useCatalog();
   const teamList = useTeams();
   const fleet = useQuery<FleetDefault[]>({
     queryKey: day2Keys.fleetDefaults,
