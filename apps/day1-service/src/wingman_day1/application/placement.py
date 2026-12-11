@@ -72,16 +72,9 @@ from wingman_day1.domain.nodepool_infra_envs import INPUT, names_in
 from wingman_day1.domain.openshift_versions import bare_release, is_release
 from wingman_day1.domain.owners import MAX_OWNER_DIGITS
 from wingman_day1.domain.paths import ClusterRef, parse_hosted_clusters_path
-from wingman_day1.domain.placement import (
-    Admission,
-    Choice,
-    Decision,
-    McePicture,
-    Placement,
-    PlacementInputs,
-    admit,
-    place,
-)
+from wingman_day1.domain.placement import Placement, place
+from wingman_day1.domain.placement_admission import Admission, Choice, Decision, admit
+from wingman_day1.domain.placement_checks import McePicture, PlacementInputs
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.domain.used_agents import HERZI_LABEL
 from wingman_day1.integrations.server_scan.ports import ServerInventory

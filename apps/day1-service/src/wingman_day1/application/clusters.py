@@ -72,7 +72,7 @@ from wingman_day1.domain.names import (
 )
 from wingman_day1.domain.openshift_versions import unhostable_problems
 from wingman_day1.domain.paths import ClusterRef
-from wingman_day1.domain.placement import Admission, Choice, Decision
+from wingman_day1.domain.placement_admission import Admission, Choice, Decision
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.template import build_inputs, check_inputs
 from wingman_day1.domain.tuning_profiles import TuningCatalog, edit_text_problems
