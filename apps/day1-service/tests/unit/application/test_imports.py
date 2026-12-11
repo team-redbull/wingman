@@ -16,10 +16,11 @@ from wingman_core.domain.errors import (
 from wingman_core.domain.mr_conventions import Repo
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.api.deps import Day1Context
-from wingman_day1.application import imports
 from wingman_day1.application.approvals import RepoKey
 from wingman_day1.application.drift import DriftState
-from wingman_day1.application.imports import ImportPick, ImportService, ImportStatus
+from wingman_day1.application.imports import service as imports
+from wingman_day1.application.imports.plan import ImportPick, ImportStatus
+from wingman_day1.application.imports.service import ImportService
 from wingman_day1.domain.addons import RequestedAddon
 from wingman_day1.domain.changes import ClusterChange, ProvisionResult
 from wingman_day1.domain.cluster_header import read_provenance

@@ -22,7 +22,7 @@ from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.api.deps import Day1Context
 from wingman_day1.application.approvals import RepoKey
-from wingman_day1.application.imports import ImportService
+from wingman_day1.application.imports.service import ImportService
 from wingman_day1.domain.changes import ClusterChange, ProvisionResult
 from wingman_day1.infrastructure.merge_requests import GitClusterProvisioner, MergeRequestWriter
 from wingman_day1.infrastructure.repositories import CachedRepository

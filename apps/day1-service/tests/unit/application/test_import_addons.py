@@ -19,7 +19,8 @@ from wingman_day1.api.deps import Day1Context
 from wingman_day1.application import addon_installs
 from wingman_day1.application.addon_installs import AddonInstalls
 from wingman_day1.application.approvals import RepoKey
-from wingman_day1.application.imports import ImportPick, ImportResult, ImportService
+from wingman_day1.application.imports.plan import ImportPick, ImportResult
+from wingman_day1.application.imports.service import ImportService
 from wingman_day1.domain.changes import ClusterChange, ProvisionResult
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons

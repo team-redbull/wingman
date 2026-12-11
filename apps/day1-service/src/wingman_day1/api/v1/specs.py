@@ -29,7 +29,7 @@ from wingman_day1.api.v1.specs_schemas import (
 from wingman_day1.api.v1.visible import all_shown, shown
 from wingman_day1.application.approvals import RepoKey
 from wingman_day1.application.drift import ClusterDrift
-from wingman_day1.application.imports import ImportPick, ImportResult
+from wingman_day1.application.imports.plan import ImportPick, ImportResult
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.rollout import RolloutTrigger
 from wingman_day1.domain.specs import ClusterSpec

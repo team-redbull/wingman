@@ -10,7 +10,7 @@ from wingman_core.web.errors import from_git_error
 from wingman_day1.api.v1.addon_installs_schemas import AddonInstallsOut
 from wingman_day1.api.v1.schemas import ClusterDriftOut, MRDetailOut, _In, change_out
 from wingman_day1.application.approvals import RepoKey
-from wingman_day1.application.imports import (
+from wingman_day1.application.imports.plan import (
     ImportCandidate,
     ImportedCluster,
     ImportFailure,
@@ -19,7 +19,7 @@ from wingman_day1.application.imports import (
 )
 
 MAX_PICKED = 500
-"""A request-size bound; the import itself takes at most ``imports.MAX_IMPORT``."""
+"""A request-size bound; the import itself takes at most ``imports.plan.MAX_IMPORT``."""
 
 
 class ClusterPickIn(_In):

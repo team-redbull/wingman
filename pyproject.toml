@@ -246,6 +246,14 @@ forbidden_modules = [
     "wingman_core.observability", "wingman_core.web", "fastapi", "starlette", "httpx",
 ]
 
+# Import into a flavor is a package (ADR-0056 Python rule 2): the service over the merge
+# requests' words over what an import is (its picks, their status and checks).
+[[tool.importlinter.contracts]]
+name = "day1's import: the service, then its words, then its plan"
+type = "layers"
+containers = ["wingman_day1.application.imports"]
+layers = ["service", "describe", "plan"]
+
 [[tool.importlinter.contracts]]
 name = "day1 infrastructure does not depend on the application or the API"
 type = "forbidden"

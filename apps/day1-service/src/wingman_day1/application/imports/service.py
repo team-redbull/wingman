@@ -1,23 +1,8 @@
-"""Existing clusters joining a flavor (ADR-0037, ADR-0044).
+"""Preview and propose linking existing clusters to a flavor: one merge request each.
 
-A cluster Wingman did not create has no flavor link. Import writes the link
-(the comment header Wingman writes at create, ADR-0012) into each picked
-cluster file, one day1 merge request per cluster (ADR-0044), and changes
-nothing else in it: the text edit keeps every other byte, the CI block
-included (``wingman_day1.domain.cluster_text``). Each cluster's link is
-reviewed, merged or rejected on its own; once merged the cluster follows the
-flavor, and what differs shows as drift (ADR-0036); sync fixes it.
-
-The preview compares each picked cluster with the flavor first. A cluster
-already linked to another flavor is refused unless the request says to
-re-link it; one already linked to this flavor has nothing to import. The
-import checks every pick again before it opens anything: one refused or
-moved pick, and no merge request opens.
-
-Each cluster whose import MR opened has its missing add-ons asked of day2 in
-the same action, one install MR per team, in the admin's name; a cluster
-whose MR did not open has nothing asked (``addon_installs``; ADR-0037's
-2026-11-25 amendment). Day2's answer is each opened cluster's ``addons``.
+The import checks every pick again before it opens anything, then opens each
+cluster's merge request on its own, a few at a time, and asks day2 for each
+opened cluster's missing add-ons (ADR-0037, ADR-0044).
 """
 
 from __future__ import annotations
@@ -25,35 +10,41 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
-from enum import StrEnum
+from dataclasses import replace
 from typing import Final
 
 from wingman_core.domain.errors import AmbiguousWriteError, GitError, GitUnavailableError
-from wingman_core.domain.merge_request import MergeRequest
 from wingman_core.domain.users import User
 from wingman_core.ports.clock import Clock, system_clock
-from wingman_day1.application.addon_installs import AddonAsk, AddonInstalls, install_each
+from wingman_day1.application.addon_installs import AddonAsk, install_each
 from wingman_day1.application.clusters import ClusterFile, ClusterService
-from wingman_day1.application.drift import ClusterDrift, DriftService
+from wingman_day1.application.drift import DriftService
+from wingman_day1.application.imports.describe import day2_message, import_summary
+from wingman_day1.application.imports.plan import (
+    ImportCandidate,
+    ImportedCluster,
+    ImportFailure,
+    ImportPick,
+    ImportPreview,
+    ImportResult,
+    ImportStatus,
+    positional_warnings,
+    relinked_addons,
+    require_picks,
+)
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.specs import SpecCatalog
-from wingman_day1.domain.addons import RequestedAddon
 from wingman_day1.domain.changes import ClusterAction, ClusterChange
 from wingman_day1.domain.cluster_header import Provenance
 from wingman_day1.domain.cluster_text import with_header
 from wingman_day1.domain.errors import InvalidInputError, StaleError, UneditableFileError
-from wingman_day1.domain.lockable_inputs import is_configs_lock
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import ClusterSpec
-from wingman_day1.domain.value_drift import show_value
 from wingman_day1.ports.changes import ClusterProvisioner
 from wingman_day1.ports.day2 import Day2Installs
 
 logger = logging.getLogger(__name__)
 
-MAX_IMPORT: Final = 50
-"""Clusters per import: one review screen, and at most this many merge requests."""
 MAX_IMPORT_CONCURRENCY: Final = 8
 """Picks read and compared with the flavor at once."""
 MAX_OPEN_CONCURRENCY: Final = 4
@@ -64,104 +55,6 @@ outlast the proxy's 60 s, and a request cut while day1 goes on opening
 invites a retry that opens each cluster's MR twice. Four at a time keeps a
 full import near fifteen seconds without many writes on GitLab at once.
 """
-
-
-class ImportStatus(StrEnum):
-    """Whether a picked cluster can be imported into the flavor."""
-
-    READY = "ready"
-    """Not linked to a flavor: the import links it."""
-    RELINK = "relink"
-    """Linked to another flavor: imported only when the request says ``relink``."""
-    LINKED = "linked"
-    """Already linked to this flavor: nothing to import (sync it instead)."""
-    REFUSED = "refused"
-    """Its file cannot be linked safely; ``problems`` says why."""
-
-
-@dataclass(frozen=True, slots=True)
-class ImportPick:
-    """A cluster picked for import, as the preview returned it."""
-
-    ref: ClusterRef
-    last_commit_id: str
-    relink: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class ImportCandidate:
-    """One picked cluster: whether it can be imported, and how it differs from the flavor."""
-
-    cluster: ClusterFile
-    status: ImportStatus
-    drift: ClusterDrift
-    problems: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class ImportPreview:
-    """What importing the picked clusters into a flavor would do."""
-
-    spec_name: str
-    spec_version: str
-    candidates: tuple[ImportCandidate, ...]
-    warnings: tuple[str, ...]
-    """About the flavor: locks that mean little on a cluster the flavor did not create."""
-
-
-@dataclass(frozen=True, slots=True)
-class ImportedCluster:
-    """A picked cluster whose import merge request opened, and day2's answer for its add-ons."""
-
-    cluster: ClusterRef
-    merge_request: MergeRequest
-    addons: AddonInstalls = field(default_factory=AddonInstalls)
-
-
-@dataclass(frozen=True, slots=True)
-class ImportFailure:
-    """A picked cluster, checked like the others, whose merge request did not open.
-
-    ``error`` is GitLab's answer. An ``AmbiguousWriteError`` means the MR may
-    have opened: it is reported, never retried (ADR-0006). A cluster whose MR
-    was not started, because GitLab did not answer for another one, has a
-    ``GitUnavailableError`` saying so: nothing was sent for it.
-    """
-
-    cluster: ClusterRef
-    error: GitError
-
-
-@dataclass(frozen=True, slots=True)
-class ImportResult:
-    """One merge request per picked cluster: those opened and those not, each in pick order."""
-
-    spec_name: str
-    spec_version: str
-    opened: tuple[ImportedCluster, ...]
-    failed: tuple[ImportFailure, ...]
-
-
-def positional_warnings(spec: ClusterSpec) -> list[str]:
-    """Each lock on one nodepool position: on an imported file it is whichever nodepool is there."""
-    return [
-        f"{lock.path} locks one nodepool by position: on a cluster the flavor did not create it "
-        f"compares the file's nodepool[{lock.path.segments[1]}] and the NodePools of its node "
-        "type and suffix (ADR-0072), whichever that is"
-        + ("; nodepools[*].configs compares every nodepool" if is_configs_lock(lock.path) else "")
-        for lock in spec.locks()
-        if lock.path.segments[0] == "nodepools" and not lock.is_rule
-    ]
-
-
-def _relinked_addons(cluster: ClusterFile, spec: ClusterSpec) -> tuple[RequestedAddon, ...]:
-    """The add-on values requested before that the new flavor still lists, at its version."""
-    listed = {str(a.key): a for a in spec.spec.day2.addons}
-    return tuple(
-        RequestedAddon(a.team, a.name, listed[str(a.key)].version, a.override_values)
-        for a in cluster.provenance.requested_addons
-        if str(a.key) in listed and a.override_values
-    )
 
 
 class ImportService:
@@ -194,7 +87,7 @@ class ImportService:
     async def preview(self, flavor: str, refs: Sequence[ClusterRef]) -> ImportPreview:
         """Each picked cluster against the flavor: whether it can join, and what differs."""
         spec = await self._specs.get(flavor)
-        _require_picks(refs)
+        require_picks(refs)
         catalog = await self._machine_configs.catalog()
         limit = asyncio.Semaphore(MAX_IMPORT_CONCURRENCY)
 
@@ -238,7 +131,7 @@ class ImportService:
                 f"flavor {flavor} is now v{spec.metadata.version}, not v{spec_version}; "
                 "preview the import again"
             )
-        _require_picks([p.ref for p in picks])
+        require_picks([p.ref for p in picks])
         clusters = await asyncio.gather(*(self._clusters.get(p.ref) for p in picks))
         moved = await asyncio.gather(
             *(self._clusters.changed_since(p.ref, p.last_commit_id) for p in picks)
@@ -263,7 +156,7 @@ class ImportService:
             ):
                 problems += found
                 continue
-            provenance = Provenance(flavor, spec_version, _relinked_addons(cluster, spec))
+            provenance = Provenance(flavor, spec_version, relinked_addons(cluster, spec))
             contents.append(with_header(cluster.content, provenance))
         if problems:
             raise InvalidInputError(
@@ -276,7 +169,7 @@ class ImportService:
                 ClusterAction.IMPORT,
                 cluster.ref,
                 user,
-                _summary(flavor, spec_version, cluster, drift),
+                import_summary(flavor, spec_version, cluster, drift),
                 content=content,
                 last_commit_id=pick.last_commit_id,
                 spec_name=flavor,
@@ -292,7 +185,7 @@ class ImportService:
                 o.cluster,
                 missing[o.cluster].addon_drift,
                 missing[o.cluster].error,
-                _day2_message(flavor, spec_version, o),
+                day2_message(flavor, spec_version, o),
             )
             for o in opened
         ]
@@ -375,86 +268,3 @@ class ImportService:
                 f"send relink: true to link it to {flavor} instead"
             ]
         return ImportStatus.READY, []
-
-
-def _require_picks(refs: Sequence[ClusterRef]) -> None:
-    problems: list[str] = []
-    if not refs:
-        problems.append("clusters: pick at least one cluster")
-    if len(refs) > MAX_IMPORT:
-        problems.append(f"clusters: {len(refs)} picked; one import takes at most {MAX_IMPORT}")
-    seen: set[ClusterRef] = set()
-    for ref in refs:
-        if ref in seen:
-            problems.append(f"clusters: {ref.name} is picked twice")
-        seen.add(ref)
-    if problems:
-        raise InvalidInputError("the clusters picked cannot be imported", problems)
-
-
-def _summary(flavor: str, version: str, cluster: ClusterFile, drift: ClusterDrift) -> str:
-    """One cluster's MR description: the link it gains, and what will show as its drift."""
-    ref = cluster.ref
-    before = cluster.provenance.spec_name
-    relinked = (
-        f" (it followed flavor `{before}` v{cluster.provenance.spec_version or '?'}; "
-        "re-linked on request)"
-        if before
-        else ""
-    )
-    values = len(drift.value_drift)
-    addons = len(drift.addon_drift)
-    facts = [f"{values} locked value{'s differ' if values != 1 else ' differs'}"]
-    decide = sum(1 for d in drift.value_drift if d.needs_decision)
-    if decide:
-        facts.append(f"{decide} need{'s' if decide == 1 else ''} a person to decide")
-    facts.append(
-        f"{addons} add-on{'s' if addons != 1 else ''} missing"
-        if drift.error is None
-        else "missing add-ons unknown"
-    )
-    lines = [
-        f"Linking hosted cluster **{ref.name}** to flavor `{flavor}` v{version}{relinked}.",
-        "",
-        f"Site `{ref.site}`, MCE `{ref.mce}`.",
-        "",
-        "The file gains only the flavor header (`# specName`, `# specVersion`); nothing else "
-        "in it changes. Nothing on the cluster changes when this merges: from then on it "
-        "follows the flavor, and what differs from it shows as drift, which a sync fixes.",
-        "",
-        f"Once linked: {', '.join(facts)}.",
-    ]
-    for item in drift.value_drift:
-        where = f"`{item.file_key}`"
-        if item.nodepool is not None:
-            where += f" (nodepool `{item.nodepool.name}`)"
-        if item.needs_decision:
-            lines.append(f"- {where}: needs a person: {item.needs_decision}")
-        elif item.added or item.removed:
-            parts = [f"adds {', '.join(f'`{n}`' for n in item.added)}"] if item.added else []
-            if item.removed:
-                parts.append(f"removes {', '.join(f'`{n}`' for n in item.removed)}")
-            lines.append(f"- {where}: a sync {'; '.join(parts)}")
-        else:
-            lines.append(
-                f"- {where}: the file has {show_value(item.cluster_value)}, "
-                f"the flavor locks {show_value(item.flavor_value)}"
-            )
-    lines += [
-        f"- add-on `{a.team}/{a.name}`: missing; Wingman asks day2 for its install MR right "
-        "after opening this one"
-        for a in drift.addon_drift
-    ]
-    if drift.error is not None:
-        lines.append(f"- add-ons: {drift.error}")
-    return "\n".join(lines)
-
-
-def _day2_message(flavor: str, version: str, imported: ImportedCluster) -> str:
-    """What each day2 install MR says it came with: the cluster's import MR in day1."""
-    mr = imported.merge_request
-    return (
-        f"Flavor {flavor} v{version} lists these add-ons, which {imported.cluster.name} lacks. "
-        f"Opened with its import into the flavor in day1, !{mr.ref.iid} ({mr.web_url}): merge "
-        "them with it, or close them if it is closed."
-    )
