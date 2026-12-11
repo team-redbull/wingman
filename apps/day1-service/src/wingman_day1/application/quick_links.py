@@ -16,14 +16,12 @@ from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.domain.quick_links import (
     MISSING_LINKS_FILE,
     Board,
-    GeneratedLinks,
     LinksFile,
     LinksFileUnreadableError,
-    MceInfo,
-    generated_sections,
     parse_links_file,
     unreadable_links_file,
 )
+from wingman_day1.domain.quick_links_generated import GeneratedLinks, MceInfo, generated_sections
 from wingman_day1.ports.quick_links import LinksFileSource
 
 

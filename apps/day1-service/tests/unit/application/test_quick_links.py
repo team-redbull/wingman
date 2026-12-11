@@ -8,11 +8,8 @@ from wingman_core.domain.errors import GitUnavailableError
 from wingman_day1.application.quick_links import QuickLinksService
 from wingman_day1.application.sites import MceView
 from wingman_day1.domain.names import describe_mce
-from wingman_day1.domain.quick_links import (
-    GeneratedLinks,
-    LinksFileState,
-    LinksFileUnreadableError,
-)
+from wingman_day1.domain.quick_links import LinksFileState, LinksFileUnreadableError
+from wingman_day1.domain.quick_links_generated import GeneratedLinks
 
 LINKS = """
 sections:

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from wingman_day1.application.quick_links import QuickLinksService
 from wingman_day1.application.sites import SiteCatalog
-from wingman_day1.domain.quick_links import GeneratedLinks, UrlTemplates
+from wingman_day1.domain.quick_links_generated import GeneratedLinks, UrlTemplates
 from wingman_day1.infrastructure.links_file import FileLinksSource
 from wingman_day1.settings import Day1Settings
 
