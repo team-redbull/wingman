@@ -4,14 +4,13 @@ import { Fragment, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PoolLiveState, PoolNodesInline } from "@/components/clusters/pool-nodes-inline";
-import { infraEnvOf, matchPool } from "@/components/clusters/nodepool-rows";
+import { nodepoolRows, rowText } from "@/components/clusters/nodepool-rows";
 import { entryZone, groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
 import { placedLabel } from "@/lib/node-types";
-import { renderedName } from "@/lib/nodepool-names";
 import { useClusterNodes } from "@/lib/nodes";
 import { showTuning as tuningText, tuningNames } from "@/lib/tuning-profiles";
 import { cn, plural } from "@/lib/utils";
-import type { ClusterValues, NodePoolNodes } from "@/types";
+import type { ClusterValues } from "@/types";
 
 /** Where the Overview reads the nodes from; without it the card shows the file only. */
 export interface NodePoolsNodes {
@@ -22,10 +21,6 @@ export interface NodePoolsNodes {
   clusterName: string;
   onOpenNodesTab: () => void;
 }
-
-type PoolRow =
-  | { key: string; kind: "file"; index: number; np: ClusterValues["nodepools"][number]; poolName: string | null; pool: NodePoolNodes | null }
-  | { key: string; kind: "mce"; pool: NodePoolNodes };
 
 /** The InfraEnvs a file's nodepool also draws from (ADR-0064); nothing when it draws from its own only. */
 function AlsoDrawsFromLine({ names, testId }: { names: string[] | undefined; testId: string }) {
@@ -73,17 +68,7 @@ export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?
       return next;
     });
 
-  // Either shape of name (ADR-0071); a pool a nodepool takes by name is never another's by selector
-  const poolNames = values.nodepools.map((np) => (nodes ? renderedName({ name: np.name, infraEnvName: np.infra_env_name }, nodes.clusterName) : np.name));
-  const taken = new Set(pools.filter((p) => poolNames.includes(p.name)).map((p) => p.name));
-  const rows: PoolRow[] = values.nodepools.map((np, index) => {
-    const pool = nodes ? matchPool(pools, { name: np.name, infraEnv: np.infra_env_name, clusterName: nodes.clusterName }, taken) : null;
-    return { key: `file-${index}`, kind: "file", index, np, poolName: poolNames[index], pool };
-  });
-  const matched = new Set(rows.flatMap((r) => (r.kind === "file" && r.pool ? [r.pool.name] : [])));
-  for (const pool of pools) {
-    if (!matched.has(pool.name)) rows.push({ key: `mce-${pool.name}`, kind: "mce", pool });
-  }
+  const rows = nodepoolRows(values.nodepools, pools, nodes?.clusterName ?? null);
   // Tuning only when a nodepool sets it: a column of dashes says nothing
   const showTuning = values.nodepools.some((np) => tuningNames(np.tuning_config).length > 0);
   const columns = 3 + (nodes ? 1 : 0) + (showTuning ? 1 : 0);
@@ -118,15 +103,10 @@ export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {/* eslint-disable-next-line complexity -- size baseline (ADR-0056) */}
                 {rows.map((row) => {
                   const isOpen = open.has(row.key);
                   const panelId = `nodepool-nodes-${row.key}`;
-                  const label = row.kind === "file" ? row.poolName ?? row.np.infra_env_name ?? "this nodepool" : row.pool.name;
-                  const infraEnv = row.kind === "file" ? row.np.infra_env_name : infraEnvOf(row.pool);
-                  // The NodePool's name on the MCE: the file's own, or the one the chart derives
-                  const poolName = row.kind === "file" ? row.np.name ?? row.poolName : row.pool.name;
-                  const testId = row.kind === "file" ? `nodepool-row-${row.index}` : `nodepool-row-mce-${row.pool.name}`;
+                  const { label, infraEnv, poolName, replicas, testId } = rowText(row);
                   return (
                     <Fragment key={row.key}>
                       {row.kind === "file" && heads.has(row.index) && <GroupRow group={heads.get(row.index)!} columns={columns} />}
@@ -179,9 +159,7 @@ export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?
                           </div>
                         </td>
                         <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
-                          {row.kind === "file"
-                            ? row.np.replicas ?? "—"
-                            : row.pool.wanted ?? (row.pool.autoscaling ? `${row.pool.autoscaling.min}–${row.pool.autoscaling.max}` : "—")}
+                          {replicas}
                         </td>
                         {nodes && (
                           <td className="px-3 py-2.5 whitespace-nowrap">
