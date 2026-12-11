@@ -35,7 +35,7 @@ from wingman_day1.domain.errors import (
 )
 from wingman_day1.domain.excluded_agent_labels import INPUT as AGENT_LABELS
 from wingman_day1.domain.image_mirrors import given_mirror_inputs
-from wingman_day1.domain.machine_configs import flavor_config_problems
+from wingman_day1.domain.nodepool_configs import flavor_config_problems
 from wingman_day1.domain.nodepool_infra_envs import given as infra_envs_given
 from wingman_day1.domain.nodepool_infra_envs import input_problems as infra_env_problems
 from wingman_day1.domain.nodepool_infra_envs import without_input

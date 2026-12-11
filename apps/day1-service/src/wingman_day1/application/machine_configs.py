@@ -22,8 +22,8 @@ from wingman_core.domain.git import EntryKind
 from wingman_day1.application.tuning_profiles import TuningProfileService
 from wingman_day1.domain import paths
 from wingman_day1.domain.errors import InvalidNodepoolDefaultsError
-from wingman_day1.domain.machine_configs import (
-    MachineConfigCatalog,
+from wingman_day1.domain.machine_configs import MachineConfigCatalog
+from wingman_day1.domain.nodepool_configs import (
     NodepoolDefaults,
     defaults_problems,
     parse_nodepool_defaults,

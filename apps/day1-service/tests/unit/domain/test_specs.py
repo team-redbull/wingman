@@ -12,7 +12,8 @@ from wingman_core.testing.fixtures import default_fixture_root
 from wingman_day1.domain.addons import RequestedAddon
 from wingman_day1.domain.errors import InvalidSpecError
 from wingman_day1.domain.locks import InputPath, Lock
-from wingman_day1.domain.machine_configs import MachineConfigCatalog, flavor_config_problems
+from wingman_day1.domain.machine_configs import MachineConfigCatalog
+from wingman_day1.domain.nodepool_configs import flavor_config_problems
 from wingman_day1.domain.specs import (
     ClusterSpec,
     dump_spec,

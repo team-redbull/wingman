@@ -70,7 +70,8 @@ from wingman_day1.domain.errors import (
     StaleError,
     UneditableFileError,
 )
-from wingman_day1.domain.machine_configs import MachineConfigCatalog, network_choice_problems
+from wingman_day1.domain.machine_configs import MachineConfigCatalog
+from wingman_day1.domain.nodepool_configs import network_choice_problems
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.sync_effects import (

@@ -48,11 +48,8 @@ from wingman_day1.domain.cluster_file import (
 )
 from wingman_day1.domain.errors import InvalidInputError, RenderError
 from wingman_day1.domain.image_mirrors import mirror_problems, unrendered_mirrors
-from wingman_day1.domain.machine_configs import (
-    MachineConfigCatalog,
-    cluster_config_problems,
-    expand_network_configs,
-)
+from wingman_day1.domain.machine_configs import MachineConfigCatalog
+from wingman_day1.domain.nodepool_configs import cluster_config_problems, expand_network_configs
 from wingman_day1.domain.owners import owner_problems
 from wingman_day1.domain.template import render_cluster_file
 from wingman_day1.domain.tuning_profiles import TuningCatalog

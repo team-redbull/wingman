@@ -14,13 +14,15 @@ from wingman_day1.domain.errors import InvalidNodepoolDefaultsError
 from wingman_day1.domain.machine_configs import (
     ConfigEntry,
     MachineConfigCatalog,
+    network_config_name,
+)
+from wingman_day1.domain.nodepool_configs import (
     NodepoolDefaults,
     cluster_config_problems,
     defaults_problems,
     expand_network_configs,
     flavor_config_problems,
     network_choice_problems,
-    network_config_name,
     parse_nodepool_defaults,
 )
 
