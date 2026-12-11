@@ -45,19 +45,14 @@ from dataclasses import dataclass
 from typing import Final, cast
 
 from wingman_day1.domain.image_mirrors import MIRROR_FILE_KEYS, mirrors_held, show_mirrors
-from wingman_day1.domain.locks import (
-    MISSING,
-    NETWORK_ENTRY,
+from wingman_day1.domain.input_paths import MISSING, InputPath, lookup
+from wingman_day1.domain.lockable_inputs import (
     REPLICAS_LOCK,
     TUNING_RULE,
-    InputPath,
-    Lock,
-    entry_key,
     is_configs_lock,
     lockable,
-    lookup,
-    same_value,
 )
+from wingman_day1.domain.locks import NETWORK_ENTRY, Lock, entry_key, same_value
 from wingman_day1.domain.logical_pools import flavor_positions
 from wingman_day1.domain.machine_configs import MachineConfigCatalog, network_config_name
 from wingman_day1.domain.nodepool_names import rendered_name

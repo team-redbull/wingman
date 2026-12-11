@@ -4,13 +4,11 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+from wingman_day1.domain.input_paths import MISSING, InputPath
+from wingman_day1.domain.lockable_inputs import TUNING_RULE, cluster_file_key
 from wingman_day1.domain.locks import (
-    MISSING,
-    TUNING_RULE,
-    InputPath,
     Lock,
     apply_locks,
-    cluster_file_key,
     enforced_locks,
     lock_conflicts,
     lock_problems,

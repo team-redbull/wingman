@@ -43,7 +43,7 @@ from wingman_day1.domain.changes import ClusterAction, ClusterChange
 from wingman_day1.domain.cluster_file import Provenance
 from wingman_day1.domain.cluster_text import with_header
 from wingman_day1.domain.errors import InvalidInputError, StaleError, UneditableFileError
-from wingman_day1.domain.locks import is_configs_lock
+from wingman_day1.domain.lockable_inputs import is_configs_lock
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.value_drift import show_value

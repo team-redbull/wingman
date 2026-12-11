@@ -88,7 +88,7 @@ lock icon, but:
   the file (`nodepool[0].configs`). Day1 keeps one table that maps each
   lockable input to its file key (owner, platform, replicas, configs,
   labels), next to the shared template. *Built:* `LOCKABLE` in
-  `wingman_day1.domain.locks`.
+  `wingman_day1.domain.lockable_inputs`.
 
 ### Owners
 
