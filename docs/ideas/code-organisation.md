@@ -1,10 +1,11 @@
 # Code organisation, in five steps
 
 **Status:** decided 2026-11-24 (the user's sequence, from a read-only review
-of main at 3.58.0). Steps 1 to 3 are done (3.58.1 to 3.79.6); steps 4 and 5
-are planned, one or more refactor PRs each, in this order.
+of main at 3.58.0). Steps 1 to 3 are done (3.58.1 to 3.79.6), and step 4's
+web part (3.80.1); step 4's ports and step 5 are planned, one or more
+refactor PRs each, in this order.
 
-ADR-0056 says where code goes and keeps files and functions small; 14 files
+ADR-0056 says where code goes and keeps files and functions small; 13 files
 are still in `scripts/file-size-baseline.txt`. The review found the larger
 risk elsewhere: one rule written five times, with two meanings (step 1
 found seven copies in all, and a third, deliberate meaning in day2). So the
@@ -29,7 +30,7 @@ How every step is done:
 | 1 | One version helper in core and one in the web | **Done** 2026-11-24 (3.58.1) |
 | 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | **Done**: day1's part 2026-11-24, day2's and the create page 2026-12-06 |
 | 3 | The other big pages into `components/`; the composition root into `composition/` | **Done**: the pages 2026-12-06, the composition root 2026-12-08 |
-| 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | Planned |
+| 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | **Web part done** 2026-12-11 (3.80.1); the ports planned |
 | 5 | The web's `types/` and `lib/` layout; one `useListState` hook | Planned |
 
 ### 1. The version helper (done, 3.58.1)
@@ -241,6 +242,74 @@ now `test_with_upgrades_off_no_cluster_offers_one`).
   add-ons, the create page, the Addons page, the flavor editor's add-ons).
 - The files a few lines under 500 split before the next feature pushes them
   over; the ports split by area.
+- **The web part is done** 2026-12-11, below; the ports by area are not.
+
+#### The web's day2 calls, the catalog query, the files near their limit (done 2026-12-11)
+
+**Typed day2 calls.** `lib/day2.ts`'s `day2Api` was paths only: 22 files
+built a path with it, the pages called `api.get`/`post`/`put`/`del`
+themselves and chose the response type, and an authoring dialog took an
+HTTP method and a URL builder. The
+calls are now `lib/api/day2/`, in `lib/api/day1/`'s shape (ADR-0056's
+2026-12-11 amendment):
+
+| Was | Now |
+|---|---|
+| `lib/day2.ts` (420): `day2Api` (paths), `day2Keys` (flat), `DAY2_TEAM_REPO_READS`, and day2's helpers | `lib/day2.ts` (325): the helpers only (addressing, the pages' links, roles, findings, problems, team access, sync); `lib/api/day2/index.ts` (31): `day2Api` by area; `catalog.ts` (28: the catalog, a chart's values, teams, GitLab's info, lints), `destinations.ts` (59: a destination, its charts, history, upgrade check, previews, installs), `addons.ts` (22: a team's add-ons, one add-on, its template, the fleet defaults), `authoring.ts` (89: the writes previewed first); `keys.ts` (61): `day2Keys` by the same areas, and `DAY2_TEAM_REPO_READS` |
+| A page's `api.post(day2Api.chart(...), body)` | `day2Api.destinations.install(id, team, chart, body)`: the response typed, the body checked |
+| `useAuthoringWrite({ method, url: (dryRun) => ... })` | `useAuthoringWrite({ call: day2Api.authoring.editAddon(team, chart) })`: a `DryRunWrite` (`preview` with `?dry_run=true`, `open`), typed by its body, so a dialog's body is checked against its route |
+| The charts page's inline key `[...day2Keys.destinations, "one", key, mce ?? ""]` | `day2Keys.destinations.one(key, mce)`, the same value |
+| A cluster's day2 history read untyped (`api.get(...)`) | `HistoryEntry[]`, mirroring day2's `HistoryEntryOut` |
+
+Every key keeps its value (`keys.test.ts` holds each to the literal it
+replaced, and `lib/approval-changes.test.ts` expects the same reads
+refreshed), and every call its method, path and body (`calls.test.ts`;
+before the old builders went, a throwaway comparison of the two over
+1,903 requests, across ids, bare names, MCEs, encodings, versions and dry
+runs, was equal). No component calls `api.*` for day2, or builds a
+`/api/day2` path, any more.
+
+**One catalog query.** The add-on catalog (`GET /api/day2/addons`) was
+queried in six places, each with its own copy: the Addons page
+(`use-addons-catalog.ts`), the flavor editor's add-ons
+(`addons-section.tsx`), the create form (`use-addon-overrides.ts`), a
+cluster's add-ons page, and the prefetches of the clusters list
+(`use-cluster-prefetch.ts`) and of a cluster's page. They did not differ:
+each used `day2Keys.catalog` and a two-minute `staleTime`, with no `select`
+or `retry` of its own; only the create form set `enabled` (it reads the
+catalog once it is on). `lib/api/day2/use-catalog.ts` is the one query:
+`useCatalog({ enabled })` for a component, `catalogQuery` for a prefetch,
+one cache entry for all six.
+
+**The files near their limit.** Every web source file of 450 lines or more
+outside the baseline was split, as steps 2 and 3 did: the route renders a
+feature component, a file per tab, section and dialog, the state in its
+`use-*.ts`, the pure logic in a `model.ts` with tests. Each moved as it
+was, then a commit apart made it clearer (the confirmations' names and an
+ambiguous name's candidates became tested functions). The authoring flow,
+in the baseline, was split too, as the typed calls changed it.
+
+| Was (lines) | Now (lines) |
+|---|---|
+| `app/(app)/clusters/[name]/page.tsx` (498) | the route (15); `components/clusters/detail/`: `cluster-page.tsx` (171), `use-cluster-page.ts` (111, its reads), `use-cluster-writes.ts` (140, the edit, modify, delete and add-on fixes), `overview-tab.tsx` (58), `file-tab.tsx` (67), `history-tab.tsx` (46) |
+| `app/(app)/clusters/[name]/addons/page.tsx` (481) | the route (16); `components/addons/destination/`: `charts-page.tsx` (139), `use-destination-charts.ts` (119), `installed-section.tsx` (79), `available-section.tsx` (98), `parts.tsx` (85), `model.ts` (37) |
+| `components/addons/installed-chart-card.tsx` (498) | `components/addons/installed-chart/`: `installed-chart-card.tsx` (88), `chart-header.tsx` (130), `chart-body.tsx` (121), `remove-dialog.tsx` (83), `use-installed-chart.ts` (157), `model.ts` (59: `plannedFiles`, the files an update writes) |
+| `components/addons/authoring-flow.tsx` (603, in the baseline) | `components/addons/authoring/`: `plan-view.tsx` (245), `confirmations.tsx` (48), `use-authoring-write.ts` (121), `authoring-review.tsx` (75), `authoring-dialogs.tsx` (97), `model.ts` (43) |
+| `components/clusters/cluster-facts.tsx` (455) | `cluster-facts.tsx` (208); `nodepools-card.tsx` (223); `nodepool-rows.ts` (96: the card's rows, and `matchPool` from `pool-nodes-inline.tsx`, 219 to 198) |
+| `components/clusters/create/flavor-form.ts` (455) | `flavor-form.ts` (168: the form a flavor starts, the request); `form-paths.ts` (93); `flavor-locks.ts` (90); `problems.ts` (135: the owner checks, the flavor's problems, day1's at their fields) |
+
+Four size exemptions (`max-lines-per-function, complexity` on the cluster
+page, the charts page and the installed card; `complexity` on the
+nodepools card's rows) and the authoring flow's baseline line are gone.
+New tests: `lib/api/day2/{keys,calls}.test.ts`, and a `model.test.ts`
+beside each new `model.ts` and `nodepool-rows.ts`; the create form's tests
+moved with the code they test, their assertions unchanged.
+
+Left as they were: `app/(app)/audit/page.tsx` (482) is mostly the Audit
+list's filters and paging, which step 5's `useListState` takes over;
+`e2e/fixtures/api-handlers.ts` is at the tests' 800, and no e2e file
+changed. Behaviour stayed: the mocked Playwright suite and vitest pass
+unchanged.
 
 ### 5. The web's `types/` and `lib/` layout, one list-state hook
 
