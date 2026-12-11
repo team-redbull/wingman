@@ -6,6 +6,12 @@
 reads no environment. ``WINGMAN_GIT_BACKEND=fake`` serves an in-memory GitLab
 seeded from ``dev/gitlab-fixtures``, for local development and E2E; settings
 refuse it in production (ADR-0009).
+
+A replica warms its cache as it starts, and keeps it warm while people use
+it: every :data:`KEEP_WARM_EVERY` seconds, if a logged-in request arrived in
+the last :data:`KEEP_WARM_WHILE_USED_WITHIN`, it reads again the team list,
+each repo's head and Wingman's access, and the chart repos pages looked up
+(ADR-0041's 2026-12-11 amendment).
 """
 
 from __future__ import annotations
@@ -14,9 +20,10 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from typing import Final
 
 import httpx
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from prometheus_client import CollectorRegistry
 
 from wingman_core.infrastructure.cache import TtlCache
@@ -25,13 +32,14 @@ from wingman_core.infrastructure.gitlab import GitLabHttpAdapter
 from wingman_core.infrastructure.gitlab.http import build_client
 from wingman_core.infrastructure.session_tokens import SessionTokens
 from wingman_core.infrastructure.snapshots import RepoSnapshots
-from wingman_core.infrastructure.warm_up import start_warm_up
+from wingman_core.infrastructure.warm_up import Activity, start_keep_warm, start_warm_up
 from wingman_core.observability.instrumented_gitlab import InstrumentedGitLab
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock, system_clock
 from wingman_core.ports.gitlab import GitLabPort
 from wingman_core.settings import GitBackend
 from wingman_core.web.app_factory import create_base_app, ready_once
+from wingman_core.web.auth import CurrentUser
 from wingman_day2.api.v1 import router
 from wingman_day2.api.v1.errors import register_day2_errors
 from wingman_day2.application.services import Day2Services
@@ -41,6 +49,11 @@ from wingman_day2.infrastructure.repositories import (
     GitLabSigsRepository,
 )
 from wingman_day2.settings import FAKE_GITLAB_URL, Config, load_config
+
+KEEP_WARM_EVERY: Final = 45.0
+"""Seconds between keep-warm rounds: within the minute, so no read on them goes cold."""
+KEEP_WARM_WHILE_USED_WITHIN: Final = 30 * 60.0
+"""No round once nobody has made a logged-in request for this long: an idle day2 calls nothing."""
 
 
 def seeded_fake(config: Config, clock: Clock) -> InMemoryGitLab:
@@ -101,11 +114,33 @@ def create_app(
             *(sigs.access(team) for team in teams),
         )
 
+    async def keep_warm() -> None:
+        # What every page starts from, read again before it is a minute old
+        await asyncio.gather(
+            sigs.refresh(),
+            day1.refresh(),
+            charts.refresh(looked_up_within=KEEP_WARM_WHILE_USED_WITHIN),
+        )
+
+    activity = Activity()
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        warm = start_warm_up("day2", warm_up)
+        tasks = (
+            start_warm_up("day2", warm_up),
+            start_keep_warm(
+                "day2",
+                keep_warm,
+                activity=activity,
+                every=KEEP_WARM_EVERY,
+                while_used_within=KEEP_WARM_WHILE_USED_WITHIN,
+                on_round=metrics.observe_keep_warm,
+            ),
+        )
         yield
-        warm.cancel()
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         if client is not None:
             await client.aclose()
 
@@ -138,7 +173,12 @@ def create_app(
         gitlab_url=config.gitlab_url,
     )
     register_day2_errors(app)
-    app.include_router(router)
+
+    async def note_activity(_: CurrentUser) -> None:
+        # A logged-in request: someone uses day2, so the keep-warm rounds run
+        activity.note()
+
+    app.include_router(router, dependencies=[Depends(note_activity)])
     return app
 
 

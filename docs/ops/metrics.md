@@ -33,6 +33,7 @@ fails when this table and the code disagree.
 | `wingman_placement_decisions_total` | counter | `decision` | day1 only: creates checked against MCE placement (ADR-0050). `decision` is `picked` (Wingman's pick), `override` (an admin chose another MCE that passes every check, with a reason) or `refused` (the MCE failed a check, an override had no reason, or the form's pick was stale). Previews are not counted. |
 | `wingman_rollout_runs_total` | counter | `trigger` | Flavor rollout runs (day1, ADR-0044), by what started them: `merge` (Wingman merged the flavor's MR), `webhook` (the specs project's webhook), `reconcile` (an admin pressed Reconcile) or `read` (the rollout status was read with work pending). Every value exists at zero from start-up; day2 exports them at zero. |
 | `wingman_rollout_merge_requests_total` | counter | `outcome` | What flavor rollouts (day1) did with each cluster's merge request: `opened`, `recovered` (an MR opened for a branch an earlier run left without one), `superseded` (an open MR to an older version was closed for the new one), `failed` (GitLab refused the write), `unconfirmed` (GitLab did not confirm the write, ADR-0006; the next run checks the branch and MR) or `not_sent` (not started because GitLab stopped answering in that run). Every value exists at zero from start-up; day2 exports them at zero. Never a cluster, flavor or version label. |
+| `wingman_keep_warm_rounds_total` | counter | `outcome` | day2's keep-warm rounds (ADR-0041's 2026-12-11 amendment): every 45 s while someone made a logged-in day2 request in the last 30 minutes, the reads every page starts from are made again. `outcome` is `ok` or `failed` (a read failed; the next round waits longer, up to six minutes). Both values exist at zero from start-up; day1 exports them at zero. No round while nobody uses day2, so a flat counter is not an outage. |
 
 Operations of the other dependencies (day1):
 
@@ -95,8 +96,12 @@ start. Time-series legends list only the series with something to show.
   whether the commit or merge happened before trying again.
 - The readiness probe adds GitLab calls only until a pod's first pass
   (`get_project`, and day2's `list_group_projects`; ADR-0054). After that,
-  every GitLab call is a request's, a rollout's, a warm-up's or a cache
-  refresh's: an idle Wingman makes none, so no GitLab traffic is not an outage.
+  every GitLab call is a request's, a rollout's, a warm-up's, a cache
+  refresh's or a day2 keep-warm round's (`list_group_projects`,
+  `access_level`, `get_branch`, `get_project` and `list_branches` every 45 s,
+  and `read_archive` for a repo that moved, only while someone used day2 in
+  the last 30 minutes): an idle Wingman makes none, so no GitLab traffic is
+  not an outage.
 
 ## Reading placement
 

@@ -10,7 +10,11 @@ one too, so a reader whose request is dropped never cancels the others' fetch.
 A read may also accept a stale value (``stale``): once the TTL is over, the
 value is still answered for ``stale`` more seconds while one fetch refreshes
 it in the background, so a page does not wait on GitLab each time a TTL ends.
-No value older than ``MAX_AGE`` is answered (ADR-0011's minute).
+No value older than ``MAX_AGE`` is answered (ADR-0011's minute), unless its
+reader names a longer bound (day2's chart repo details).
+``refresh`` fetches a value again before its TTL is over, for a background
+round that keeps the cache warm while people use the service (ADR-0041's
+2026-12-11 amendment).
 
 A write clears the keys it made stale, before the API answers, so the user's
 next read sees their own change (server-scan ADR-0028's lesson). A cleared
@@ -33,9 +37,12 @@ MAX_AGE: Final = 60.0
 """The oldest a value may be when it is answered, stale or not (ADR-0011)."""
 
 
-def stale_for(ttl: float) -> float:
-    """How long past ``ttl`` a value may be answered while it refreshes: up to :data:`MAX_AGE`."""
-    return max(0.0, MAX_AGE - ttl)
+def stale_for(ttl: float, max_age: float | None = None) -> float:
+    """How long past ``ttl`` a value may be answered while it refreshes: up to ``max_age``.
+
+    ``max_age`` is :data:`MAX_AGE` unless the reader names another bound.
+    """
+    return max(0.0, (MAX_AGE if max_age is None else max_age) - ttl)
 
 
 @dataclass(slots=True)
@@ -85,6 +92,27 @@ class TtlCache:
         task = self._inflight.get(key)
         if task is None:
             task = self._start(key, fetch, ttl, stale)
+        return cast("T", await asyncio.shield(task))
+
+    async def refresh[T](
+        self,
+        key: str,
+        fetch: Callable[[], Awaitable[T]],
+        *,
+        ttl: float,
+        stale: float = 0.0,
+    ) -> T:
+        """Fetch ``key`` again now and keep the answer, as a read past the TTL would.
+
+        Readers keep getting the value held until the fetch ends; a fetch of
+        ``key`` already running is joined, not repeated. A failed fetch leaves
+        the held value as it was and raises here. An invalidation still wins:
+        a fetch that overlaps one is not kept.
+        """
+        task = self._inflight.get(key)
+        if task is None:
+            task = self._start(key, fetch, ttl, stale)
+            task.add_done_callback(_retrieved)
         return cast("T", await asyncio.shield(task))
 
     def _start[T](
@@ -143,6 +171,12 @@ class TtlCache:
             del self._entries[oldest]
         now = self._clock()
         self._entries[key] = _Entry(value, now + ttl, now + ttl + stale)
+
+
+def _retrieved(task: asyncio.Task[object]) -> None:
+    """Mark a refresh's failure as seen; its caller, if it still waits, gets it raised."""
+    if not task.cancelled():
+        task.exception()
 
 
 def _log_failed_refresh(key: str, task: asyncio.Task[object]) -> None:

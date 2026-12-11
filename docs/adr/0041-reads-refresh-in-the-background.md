@@ -1,7 +1,7 @@
 # ADR-0041: Reads refresh in the background, a merge costs what it changed, and a new replica warms itself
 
 Date: 2026-11-12
-Status: Accepted; amended 2026-11-13 (day2's chart repo lookups were missed: they too answer stale while one read refreshes them)
+Status: Accepted; amended 2026-11-13 (day2's chart repo lookups were missed: they too answer stale while one read refreshes them) and 2026-12-11 (day2 reads again what every page starts from every 45 s, while someone used it in the last 30 minutes; a chart repo's project and versions may be answered up to 10 minutes old)
 
 ## Context
 
@@ -161,3 +161,119 @@ when a page opens), day2's day1 index (keyed by commit and rebuilt from the
 held archive without a GitLab call), and other systems' live state
 (server-scan rows, segments-manager, the uninstall runs, the MCE hub, day1's
 call to day2's installed list).
+
+## Amendment (2026-12-11): day2 keeps its reads warm while it is used, and a chart repo's details may be 10 minutes old
+
+The user: reaching the add-ons is sometimes slow, and so is editing one. The
+cache was not cold by accident. A value is answered stale for at most a
+minute (`MAX_AGE`), so after a quiet minute the next page waited on GitLab
+for what every day2 page starts from: the team list, then each team repo's
+head and Wingman's access to it, and the day1 project and head; on the add-on
+pages, each chart repo's project and branches too. Save in Edit add-on runs a
+preview (`?dry_run=true`) that loads the same, so it waited too. The
+alternative this ADR rejected, "a background loop that keeps every head
+fresh", was rejected for its cost while nobody is looking; that cost is
+avoided by running it only while someone is.
+
+**The keep-warm round** (`start_keep_warm` and `Activity`,
+`wingman_core.infrastructure.warm_up`; wired in `wingman_day2.main`):
+
+- Every 45 s (`KEEP_WARM_EVERY`), if a logged-in day2 request arrived in the
+  last 30 minutes (`KEEP_WARM_WHILE_USED_WITHIN`; a dependency on every
+  `/api/day2` route notes it once the token is verified), day2 reads again
+  the team list, each team repo's head and Wingman's access to it, the day1
+  project and head, and the project and branches of each chart repo a page
+  looked up in those 30 minutes. A head that moved has its archive read in
+  the round, so the next page finds the new commit's files.
+- It reads with `TtlCache.refresh` (`RepoSnapshots.refresh` for a head): the
+  answer replaces the held one before its TTL is over, readers get the held
+  value meanwhile, and a fetch of the key already running is joined. A
+  write's invalidation still wins (ADR-0011): a round that read GitLab before
+  the write is not kept, so a person's own change shows at once, as before.
+- Nobody for 30 minutes: no round, and an idle Wingman makes no GitLab call
+  (ADR-0054). Each replica runs its own, for the requests it served (one
+  replica per service is the default, ADR-0011).
+- A failed round is logged and counted
+  (`wingman_keep_warm_rounds_total{outcome="failed"}`, `docs/ops/metrics.md`),
+  and the next waits twice as long, up to eight times (six minutes), until
+  one succeeds. A chart repo GitLab refuses is that chart's problem, shown on
+  its page (`catalog.unreadable`), and is left out; GitLab unreachable fails
+  the round. The round never writes. It starts with the app and is cancelled
+  and awaited when the app stops.
+- Nothing is answered older than before: the TTL and the minute are
+  unchanged. The round only keeps values from reaching the minute while
+  people use day2.
+
+Rejected: settings for the interval and the window (constants: nobody asked
+to tune them, and the chart gains no value); refreshing `values.yaml` and
+the MR lists in the round (not what the add-on pages wait on); the same for
+day1 (its list was not reported slow, and its webhook clears what changes).
+
+What it costs GitLab, while someone used day2 in the last 30 minutes: each
+45 s, two calls per team repo (`get_branch`, `access_level`), two per chart
+repo looked up (`get_project`, `list_branches`) and three more (the team
+list, day1's project and head), plus an archive per repo that moved. With
+20 team repos and 50 chart repos that is about 143 calls a round, three a
+second; a page loaded past its TTL already makes the same reads.
+
+Pinned by:
+- `packages/wingman-core/tests/unit/infrastructure/test_cache.py`: `refresh`
+  reads again before the TTL while readers get the held value, joins a fetch
+  already running, keeps the held value when it fails, and is not kept
+  across a write's invalidation;
+- `test_snapshots.py`: a refresh checks the head before the TTL and reads a
+  moved head's files;
+- `test_warm_up.py` (core): a round runs only while someone used the
+  service, stops when idle and starts again with the next request; a failed
+  round is logged, counted and backs off, and the loop goes on;
+- day2 `tests/api/test_warm_up.py`: no round and no GitLab call until a
+  logged-in request (a 401 is none), then each round reads every team repo's
+  head and access, day1's head and the chart repos the add-on list looked
+  up; a failed round is counted and the rounds go on; a merge shows at once
+  while the rounds run; the task is cancelled with the app;
+- day2 `test_chart_repository.py`: the round reads again the chart repos a
+  page looked up in the window and leaves the others, leaves one GitLab
+  refuses, and fails on an unreachable GitLab.
+
+**A chart repo's project and versions may be up to 10 minutes old**
+(`CHART_MAX_AGE`, `GitLabChartRepository`; `stale_for(ttl, max_age)`): past
+the minute they are still answered while one read refreshes them, until
+they are 10 minutes old. Everything else keeps the minute: a team repo's
+files, the team list, access, the day1 repo, and a chart's `values.yaml`.
+
+- Why these: a chart repo holds one frozen release per branch and changes
+  only when its team cuts a version; Wingman never writes to it. They are
+  the add-on pages' slowest reads after a quiet spell (a `get_project` and
+  a `list_branches` per chart repo, after the head checks), and the round
+  keeps them within the minute while people use day2 anyway: the 10 minutes
+  matter only for the first page after nobody has, then it answers at once.
+- What it costs: after a quiet spell, a new version (a branch) can take up
+  to 10 minutes to show, and so can a chart repo that moved or appeared: the
+  first page shows what it had and refreshes, the next shows the new one.
+  This replaces the 2026-11-13 amendment's "within the same minute" for
+  that case. GitLab unreachable fails the page once the 10 minutes are over
+  (ADR-0004), as the minute did.
+- Rejected: 10 minutes for every day2 read (a team repo is what people edit,
+  and someone else's merge must show within the minute); a setting for it
+  (a constant, like the minute).
+
+Pinned by `test_cache.py` (a reader names a longer bound) and day2
+`test_chart_repository.py`: past the minute a chart repo's project and
+versions answer at once while a team repo's head is read first, and past
+the 10 minutes the chart repo is read first too; an unreachable GitLab keeps
+the versions for the 10 minutes, then fails the list.
+
+**Measured** with `scripts/dev/bench_day2_reads.py --latency 0.2` (the
+fixtures' four team repos and five chart repos, 0.2 s a GitLab call, time
+scaled down; `--before` turns this amendment off). Each page has a cache of
+its own, so none warms another's reads:
+
+| Page | Within the minute | After a quiet minute, day2 used in the last 30 minutes | Nobody for 30 minutes, chart details within 10 minutes | Past the 10 minutes |
+|---|---|---|---|---|
+| The add-ons page (`/addons`, `/fleet-defaults`, `/teams`) | 0.03 s | 1.03 s, 21 calls → 0.03 s | 1.03 s → 0.83 s | 1.04 s, unchanged |
+| An add-on's page | 0.02 s | 1.23 s, 10 calls → 0.04 s | 1.23 s → 0.83 s | 1.24 s, unchanged |
+| Edit add-on, Save: the preview | 0.02 s | 0.82 s, 8 calls → 0.04 s | 0.82 s, unchanged (no chart lookup) | 0.82 s, unchanged |
+| Edit add-on, Save: opening the MR | 0.41 s | 0.41 s, unchanged (the write) | 0.41 s | 0.41 s |
+
+A new pod's first load (1.3 to 1.7 s) is unchanged: the warm-up pays it as
+the pod starts.

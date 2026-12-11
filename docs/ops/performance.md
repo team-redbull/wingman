@@ -9,7 +9,7 @@ deployment. The decisions are in ADR-0011, ADR-0035 and ADR-0041. Throughout,
 | Layer | Shared by | Kept | Cold cost |
 |---|---|---|---|
 | The browser's query cache (`wingman-query-cache`, localStorage) | one person in one browser | 10 min; a new build drops it | each person's first visit pays the server's answer |
-| day1/day2 `TtlCache` and repo snapshots | everyone on one replica | a branch head 30 s (day1) / 15 s (day2), answered stale up to a minute while it refreshes; a commit's files until the branch moves; day2's chart repo lookups (project, branches, `values.yaml`) 15 s, answered stale the same way | a new pod: one archive per repo and one history lookup per cluster (the warm-up pays it at start-up); the first add-on list, one project and one branch list per chart repo |
+| day1/day2 `TtlCache` and repo snapshots | everyone on one replica | a branch head 30 s (day1) / 15 s (day2), answered stale up to a minute while it refreshes; a commit's files until the branch moves; day2's chart repo lookups (project, branches, `values.yaml`) 15 s, answered stale the same way, a project and its branches up to 10 minutes; day2 reads its heads, team list, access and chart repos again every 45 s while someone used it in the last 30 minutes | a new pod: one archive per repo and one history lookup per cluster (the warm-up pays it at start-up); the first add-on list, one project and one branch list per chart repo; a day2 page after 30 minutes with nobody, one head check per repo |
 | MCE reads (live status, nodes) | everyone on one replica | 10 s | two hub calls per cluster on the list |
 
 Nothing on the server is per user: GitLab is read with the service's token,
@@ -25,7 +25,18 @@ finishes.
 oc -n <ns> get deploy -l app.kubernetes.io/part-of=wingman
 oc -n <ns> get pods -l app.kubernetes.io/part-of=wingman -o wide
 oc -n <ns> logs deploy/wingman-day1 | grep -i "warm-up\|refreshing"   # a failed warm-up or refresh, if any
+oc -n <ns> logs deploy/wingman-day2 | grep -i "warm-up\|refreshing\|keep-warm"
 ```
+
+day2 keeps its cache warm while it is used (ADR-0041's 2026-12-11
+amendment). Its rounds, by outcome, in Prometheus:
+
+```promql
+sum by (outcome) (increase(wingman_keep_warm_rounds_total[1h]))   # day1 exports it at zero
+```
+
+About 80 `ok` an hour while people use day2, none while nobody does; a
+`failed` round is in day2's log with its error.
 
 ## 2. Is it GitLab? The history lookups and their latency
 
@@ -98,3 +109,15 @@ uv run python scripts/dev/bench_day1_reads.py --clusters 300 --latency 0.2
 It prints each case a person meets: cold, warm, after the TTL, the first
 and next load after a merge, 20 people at once, and live status for 20 open
 pages. Each line has its time, its size and its GitLab calls.
+
+`scripts/dev/bench_day2_reads.py` does the same for day2's add-on pages:
+the add-ons page, an add-on's page, and Edit add-on's Save (its preview and
+the MR it opens), each cold, within the minute, after a quiet minute with
+and without someone using day2, and past a chart repo's 10 minutes. Its
+time runs 7.5 times faster, so a run takes about a minute; `--before` turns
+ADR-0041's 2026-12-11 amendment off, for comparison:
+
+```bash
+uv run python scripts/dev/bench_day2_reads.py --latency 0.2
+uv run python scripts/dev/bench_day2_reads.py --latency 0.2 --before
+```

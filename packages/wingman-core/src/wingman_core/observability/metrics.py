@@ -147,6 +147,15 @@ class RolloutOutcome(StrEnum):
     """Not started because GitLab stopped answering in this run."""
 
 
+class KeepWarmOutcome(StrEnum):
+    """How a keep-warm round ended (day2, ADR-0041's 2026-12-11 amendment)."""
+
+    OK = "ok"
+    """Everything it reads again was read."""
+    FAILED = "failed"
+    """A read failed; the next round waits longer."""
+
+
 def outcome_of(error: BaseException | None) -> Outcome:
     """The outcome label for a call that raised ``error`` (``None``: it succeeded)."""
     if error is None:
@@ -230,10 +239,18 @@ class WingmanMetrics:
             ["outcome"],
             registry=registry,
         )
+        self.keep_warm_rounds = Counter(
+            "wingman_keep_warm_rounds_total",
+            "Keep-warm rounds: the reads every page starts from, made again while people use it.",
+            ["outcome"],
+            registry=registry,
+        )
         for trigger in RolloutTrigger:
             self.rollout_runs.labels(trigger)
         for rollout_outcome in RolloutOutcome:
             self.rollout_merge_requests.labels(rollout_outcome)
+        for keep_warm_outcome in KeepWarmOutcome:
+            self.keep_warm_rounds.labels(keep_warm_outcome)
 
     def observe_http(self, *, method: str, route: str, status: int, seconds: float) -> None:
         """Record one served request. ``route`` must be a template, never a raw path."""
@@ -260,3 +277,7 @@ class WingmanMetrics:
     def observe_rollout_merge_request(self, outcome: RolloutOutcome) -> None:
         """Record what a rollout did with one cluster's merge request."""
         self.rollout_merge_requests.labels(outcome).inc()
+
+    def observe_keep_warm(self, ok: bool) -> None:
+        """Record one keep-warm round, and whether it succeeded."""
+        self.keep_warm_rounds.labels(KeepWarmOutcome.OK if ok else KeepWarmOutcome.FAILED).inc()

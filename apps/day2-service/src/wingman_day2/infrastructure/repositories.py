@@ -4,7 +4,13 @@ The team repos and the day1 repo are read through ``RepoSnapshots``: one
 head check per TTL, one archive per commit. Merge requests and history are
 read call by call and kept for the TTL. Chart repos are read call by call
 too, and like the team list they are answered stale while one read refreshes
-them (ADR-0041): the add-on list looks up every chart repo.
+them (ADR-0041): the add-on list looks up every chart repo. A chart repo's
+project and versions may be answered up to :data:`CHART_MAX_AGE` old, the
+rest never more than a minute (ADR-0041's 2026-12-11 amendment).
+
+Each repository's ``refresh`` is its share of day2's keep-warm round: what
+every page starts from, read again before its TTL is over, while people use
+day2 (``wingman_day2.main``).
 
 A missing file is a normal answer (``None``); every other GitLab error
 propagates, so a page never shows "nothing here" when the truth is "GitLab
@@ -14,10 +20,13 @@ failed" (ADR-0004).
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable
+from functools import partial
+from typing import Final
 from urllib.parse import urlsplit
 
-from wingman_core.domain.errors import NotFoundError
+from wingman_core.domain.errors import GitError, GitUnavailableError, NotFoundError
 from wingman_core.domain.git import AccessLevel, Commit, FileContent, Project, RepoPath
 from wingman_core.domain.merge_request import MergeRequest, MRState
 from wingman_core.domain.mr_conventions import WINGMAN_LABEL
@@ -29,6 +38,14 @@ from wingman_day2.domain.deploy_config import DEFAULT_REVISION
 from wingman_day2.domain.teams import Team
 from wingman_day2.domain.tree import RepoTree
 from wingman_day2.infrastructure import cache_keys
+
+CHART_MAX_AGE: Final = 600.0
+"""How old a chart repo's project and versions may be when answered: 10 minutes.
+
+A new version (a branch in the chart repo) can take that long to show after a
+quiet spell; while someone uses day2, the keep-warm round reads them again
+within the minute. Read at call time, so the bench can shorten it.
+"""
 
 
 async def _read_or_none(
@@ -87,14 +104,13 @@ class GitLabSigsRepository:
 
     async def teams(self) -> list[Team]:
         """See SigsRepository.teams."""
-
-        async def fetch() -> list[Team]:
-            projects = await self._gitlab.list_group_projects(self._group)
-            return sorted((Team.of(p) for p in projects), key=lambda t: t.name)
-
         return await self._cache.get_or_fetch(
-            cache_keys.teams(), fetch, ttl=self._ttl, stale=stale_for(self._ttl)
+            cache_keys.teams(), self._list_teams, ttl=self._ttl, stale=stale_for(self._ttl)
         )
+
+    async def _list_teams(self) -> list[Team]:
+        projects = await self._gitlab.list_group_projects(self._group)
+        return sorted((Team.of(p) for p in projects), key=lambda t: t.name)
 
     async def access(self, team: Team) -> AccessLevel:
         """See SigsRepository.access; kept like the team list, answered stale while refreshed.
@@ -103,15 +119,39 @@ class GitLabSigsRepository:
         it has no access to) is no access: an answer, kept like the others.
         """
         pid = team.project.id
-
-        async def fetch() -> AccessLevel:
-            try:
-                return await self._gitlab.access_level(pid)
-            except NotFoundError:
-                return AccessLevel.NONE
-
         return await self._cache.get_or_fetch(
-            cache_keys.access(pid), fetch, ttl=self._ttl, stale=stale_for(self._ttl)
+            cache_keys.access(pid),
+            partial(self._access_level, pid),
+            ttl=self._ttl,
+            stale=stale_for(self._ttl),
+        )
+
+    async def _access_level(self, project_id: int) -> AccessLevel:
+        try:
+            return await self._gitlab.access_level(project_id)
+        except NotFoundError:
+            return AccessLevel.NONE
+
+    async def refresh(self) -> None:
+        """Read the team list, then each team repo's head and Wingman's access to it, again now.
+
+        The keep-warm round's share; a head that moved has its files read too.
+        """
+        stale = stale_for(self._ttl)
+        teams = await self._cache.refresh(
+            cache_keys.teams(), self._list_teams, ttl=self._ttl, stale=stale
+        )
+        await asyncio.gather(
+            *(self._snapshots.refresh(team.project.id, self._branch) for team in teams),
+            *(
+                self._cache.refresh(
+                    cache_keys.access(team.project.id),
+                    partial(self._access_level, team.project.id),
+                    ttl=self._ttl,
+                    stale=stale,
+                )
+                for team in teams
+            ),
         )
 
     async def tree(self, team: Team) -> RepoTree:
@@ -189,7 +229,7 @@ class GitLabDay1Repository:
         """See Day1Repository.index; built once per day1 commit."""
         project = await self._cache.get_or_fetch(
             cache_keys.day1_project(self._project),
-            lambda: self._gitlab.get_project(self._project),
+            partial(self._gitlab.get_project, self._project),
             ttl=self._ttl,
             stale=stale_for(self._ttl),
         )
@@ -206,18 +246,37 @@ class GitLabDay1Repository:
             cache_keys.day1_index(project.id, commit), build, ttl=self._ttl
         )
 
+    async def refresh(self) -> None:
+        """Read the day1 project and its head again now (the keep-warm round's share)."""
+        project = await self._cache.refresh(
+            cache_keys.day1_project(self._project),
+            partial(self._gitlab.get_project, self._project),
+            ttl=self._ttl,
+            stale=stale_for(self._ttl),
+        )
+        await self._snapshots.refresh(project.id, self._branch)
+
 
 class GitLabChartRepository:
     """Chart repos on the same GitLab, found from a deploy config's ``repourl``.
 
     Every lookup is kept for the TTL and then answered stale while one read
     refreshes it (ADR-0041), so the add-on list never waits on a chart repo's
-    project and branches. A failed refresh keeps the old answer until the
-    minute is over (``MAX_AGE``); then a read fetches inline and reports the
-    error, so an unreachable GitLab still fails the page (ADR-0004).
+    project and branches: those up to :data:`CHART_MAX_AGE`, a ``values.yaml``
+    up to the minute (``MAX_AGE``). A failed refresh keeps the old answer
+    until then; after it, a read fetches inline and reports the error, so an
+    unreachable GitLab still fails the page (ADR-0004).
     """
 
-    def __init__(self, gitlab: GitLabPort, cache: TtlCache, *, base_url: str, ttl: float) -> None:
+    def __init__(
+        self,
+        gitlab: GitLabPort,
+        cache: TtlCache,
+        *,
+        base_url: str,
+        ttl: float,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         """``base_url`` is the GitLab's own URL; a ``repourl`` elsewhere is not resolved."""
         self._gitlab = gitlab
         self._cache = cache
@@ -226,6 +285,8 @@ class GitLabChartRepository:
         self._host = base.netloc.lower()
         self._prefix = base.path.rstrip("/")
         self._ttl = ttl
+        self._clock = clock
+        self._looked_up: dict[str, float] = {}  # a page's chart repo (path): when it last asked
 
     def project_path(self, repo_url: str) -> str | None:
         """``group/.../name`` for a ``repourl`` on this GitLab, else ``None``."""
@@ -248,8 +309,12 @@ class GitLabChartRepository:
         """See ChartRepository.group_url; the GitLab URL's sub-path is kept."""
         return f"{self._base_url}/{group.strip('/')}/"
 
-    def _kept[T](self, key: str, fetch: Callable[[], Awaitable[T]]) -> Awaitable[T]:
-        return self._cache.get_or_fetch(key, fetch, ttl=self._ttl, stale=stale_for(self._ttl))
+    def _details[T](
+        self, key: str, fetch: Callable[[], Awaitable[T]], *, now: bool = False
+    ) -> Awaitable[T]:
+        """A chart repo's project or versions, kept up to ``CHART_MAX_AGE``; ``now``: read again."""
+        read = self._cache.refresh if now else self._cache.get_or_fetch
+        return read(key, fetch, ttl=self._ttl, stale=stale_for(self._ttl, CHART_MAX_AGE))
 
     async def resolve(self, repo_url: str) -> Project | None:
         """See ChartRepository.resolve.
@@ -260,28 +325,61 @@ class GitLabChartRepository:
         path = self.project_path(repo_url)
         if path is None:
             return None
+        self._looked_up[path] = self._clock()
+        return await self._details(cache_keys.chart_project(path), partial(self._project, path))
 
-        async def fetch() -> Project | None:
-            try:
-                return await self._gitlab.get_project(path)
-            except NotFoundError:
-                return None
-
-        return await self._kept(cache_keys.chart_project(path), fetch)
+    async def _project(self, path: str) -> Project | None:
+        try:
+            return await self._gitlab.get_project(path)
+        except NotFoundError:
+            return None
 
     async def branches(self, project: Project) -> list[str]:
         """See ChartRepository.branches."""
+        return await self._details(
+            cache_keys.chart_branches(project.id), partial(self._branch_names, project.id)
+        )
 
-        async def fetch() -> list[str]:
-            return [b.name for b in await self._gitlab.list_branches(project.id)]
-
-        return await self._kept(cache_keys.chart_branches(project.id), fetch)
+    async def _branch_names(self, project_id: int) -> list[str]:
+        return [b.name for b in await self._gitlab.list_branches(project_id)]
 
     async def values(self, project: Project, revision: str, path: RepoPath) -> FileContent | None:
-        """See ChartRepository.values."""
+        """See ChartRepository.values; kept up to the minute, like a team repo's files."""
         ref = project.default_branch if revision == DEFAULT_REVISION else revision
         file = path.child("values.yaml")
-        return await self._kept(
+        return await self._cache.get_or_fetch(
             cache_keys.chart_values(project.id, ref, file),
             lambda: _read_or_none(self._gitlab, project.id, file, ref),
+            ttl=self._ttl,
+            stale=stale_for(self._ttl),
         )
+
+    async def refresh(self, *, looked_up_within: float) -> None:
+        """Read again each chart repo a page looked up in the last ``looked_up_within`` seconds.
+
+        The keep-warm round's share: the repo's project, then its versions. A
+        repo GitLab refuses (no access, an answer Wingman does not expect) is
+        that chart's problem, which its pages show (``catalog.unreadable``):
+        the round leaves it. GitLab being unreachable fails the round.
+        """
+        now = self._clock()
+        self._looked_up = {
+            path: at for path, at in self._looked_up.items() if now - at <= looked_up_within
+        }
+        await asyncio.gather(*(self._refresh_repo(path) for path in self._looked_up))
+
+    async def _refresh_repo(self, path: str) -> None:
+        try:
+            project = await self._details(
+                cache_keys.chart_project(path), partial(self._project, path), now=True
+            )
+            if project is not None:
+                await self._details(
+                    cache_keys.chart_branches(project.id),
+                    partial(self._branch_names, project.id),
+                    now=True,
+                )
+        except GitUnavailableError:
+            raise
+        except GitError:
+            return

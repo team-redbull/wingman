@@ -196,7 +196,8 @@ variable is listed in the README's [Environment Variables](README.md#environment
    cached repositories, which use `TtlCache.get_or_fetch` (`wingman_core.infrastructure.cache`)
    with the service's TTL (ADR-0011); a write clears what it changed. A read every page waits
    on can pass `stale=stale_for(ttl)` to be answered while it refreshes (ADR-0041). Measure a
-   read path at production size with `scripts/dev/bench_day1_reads.py` (docs/ops/performance.md).
+   read path at production size with `scripts/dev/bench_day1_reads.py`, day2's add-on pages with
+   `scripts/dev/bench_day2_reads.py` (docs/ops/performance.md).
 2. **Wire it** in the composition root: day1's `build_context` (`composition/context.py`)
    builds the `Day1Context` (`api/deps.py`); day2's `Day2Services.build`
    (`application/services.py`) builds day2's. No field of the `Day1Context` is `None`: a

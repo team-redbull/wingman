@@ -34,7 +34,10 @@ So what a shared cache would still save is, per extra replica:
 - one head check per TTL per repository;
 - one archive per merge;
 - one history lookup per changed file;
-- one warm-up per pod start.
+- one warm-up per pod start;
+- day2's keep-warm round (ADR-0041's 2026-12-11 amendment), per pod that
+  served someone in the last 30 minutes: a head check and an access check
+  per team repo and two lookups per chart repo, every 45 s.
 
 That is seconds of GitLab time a day, not seconds of waiting for a person.
 
