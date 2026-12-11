@@ -7,6 +7,10 @@ nodepool (drained and rebooted in place, or replaced, by the nodepool's
 PerformanceProfile, kernel arguments). Removed configs must be confirmed
 by the person who asks for the sync; removed tuning profiles need no
 confirmation, but every nodepool whose tuning changes is named.
+
+The sync request's rules live here too: a hardware type is chosen only for a
+nodepool whose network config needs one, and configs the CI will not render
+(an explicit ``mcFiles``) are a warning. So do the MR's words for what rolls.
 """
 
 from __future__ import annotations
@@ -17,6 +21,8 @@ from dataclasses import dataclass
 from typing import cast
 
 from wingman_day1.domain.cluster_edits import Edit, SetConfigs, SetValue
+from wingman_day1.domain.machine_configs import MachineConfigCatalog
+from wingman_day1.domain.nodepool_configs import network_choice_problems
 from wingman_day1.domain.value_drift import NodepoolRef, ValueDrift, file_nodepools
 
 
@@ -139,6 +145,41 @@ def confirmation_problems(
     return problems
 
 
+def hardware_problems(
+    choices: Mapping[int, str],
+    drift: Sequence[ValueDrift],
+    catalog: MachineConfigCatalog,
+    *,
+    cluster_name: str,
+) -> list[str]:
+    """What is wrong with the request's hardware choices: one problem per misfit."""
+    deciding = {d.nodepool.index for d in drift if d.needs_hardware and d.nodepool is not None}
+    problems: list[str] = []
+    for index, hardware in sorted(choices.items()):
+        where = f"hardware: nodepool[{index}]"
+        if index not in deciding:
+            problems.append(f"{where} needs no hardware choice; its own network config is used")
+            continue
+        problems += network_choice_problems(where, hardware, catalog, cluster_name=cluster_name)
+    return problems
+
+
+def mc_files_warnings(values: Mapping[str, object], drift: Sequence[ValueDrift]) -> list[str]:
+    """A file with an explicit ``mcFiles`` renders only what it names (the CI's rule)."""
+    listed = values.get("mcFiles")
+    if not isinstance(listed, list):
+        return []
+    named = {str(n) for n in cast("Sequence[object]", listed)}
+    added = sorted({name for d in drift for name in d.added if name not in named})
+    if not added:
+        return []
+    return [
+        f"this file lists mcFiles, so the CI renders only the configs it names, and "
+        f"{', '.join(added)} {'is' if len(added) == 1 else 'are'} not among them; Wingman never "
+        "writes mcFiles (ADR-0012): check that the CI adds them on the MR branch before merging"
+    ]
+
+
 def nodes(replicas: int | None) -> str:
     """`` (3 nodes)``, or nothing when the count is unknown."""
     if replicas is None:
@@ -156,3 +197,26 @@ def how(rolling: Rebooting) -> str:
         else f"`inPlace.maxUnavailable: {rolling.max_unavailable}` at a time"
     )
     return f"drained and rebooted in place, {at_a_time}"
+
+
+def rolling_lines(rolling: Sequence[Rebooting]) -> list[str]:
+    """The paragraphs on nodes a merge rolls (configs) or may reboot (tuning, ADR-0061)."""
+    configs = [r for r in rolling if r.configs]
+    tuning = [r for r in rolling if r.tuning]
+    lines: list[str] = []
+    if configs:
+        lines += [
+            "",
+            "**Merging rolls nodes.** The machine configs of these nodepools change, and "
+            "OpenShift applies a MachineConfig change to every node of the nodepool:",
+            *(f"- `{r.nodepool.name}`{nodes(r.replicas)}: {how(r)}" for r in configs),
+        ]
+    if tuning:
+        lines += [
+            "",
+            "**Their nodes may reboot.** The tuning profiles of these nodepools change; the CI "
+            "injects the manifests on this branch, and a PerformanceProfile or kernel arguments "
+            "reboot the nodes to apply:",
+            *(f"- `{r.nodepool.name}`{nodes(r.replicas)}" for r in tuning),
+        ]
+    return [*lines, "", "Merge in a window the cluster's owners accept."] if lines else []
