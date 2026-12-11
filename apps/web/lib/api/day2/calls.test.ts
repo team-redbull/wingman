@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Each call sends the method, path and body the pages sent before 3.80.1,
+ * Each call sends the method, path and body the pages sent before 3.80.3,
  * when they built the path with lib/day2.ts and called lib/api-client
  * themselves: the e2e mocks and day2's routes see the same requests.
  */

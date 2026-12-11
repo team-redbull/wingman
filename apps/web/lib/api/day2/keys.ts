@@ -4,7 +4,7 @@
  * serve the day1 pages too: a day1 page that prefetches a destination's
  * charts fills the entry its charts page reads. TanStack matches a key by
  * value and by prefix, so these arrays are exactly the ones lib/day2.ts
- * spelled before 3.80.1: keys.test.ts holds each to its literal.
+ * spelled before 3.80.3: keys.test.ts holds each to its literal.
  *
  * A team's merged or closed MR invalidates every key under `["day2"]` but
  * the reads `DAY2_TEAM_REPO_READS` leaves out (lib/approval-changes.ts).

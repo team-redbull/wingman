@@ -2,7 +2,7 @@
 
 **Status:** decided 2026-11-24 (the user's sequence, from a read-only review
 of main at 3.58.0). Steps 1 to 3 are done (3.58.1 to 3.79.6), and step 4's
-web part (3.80.1); step 4's ports and step 5 are planned, one or more
+web part (3.80.3); step 4's ports and step 5 are planned, one or more
 refactor PRs each, in this order.
 
 ADR-0056 says where code goes and keeps files and functions small; 13 files
@@ -30,7 +30,7 @@ How every step is done:
 | 1 | One version helper in core and one in the web | **Done** 2026-11-24 (3.58.1) |
 | 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | **Done**: day1's part 2026-11-24, day2's and the create page 2026-12-06 |
 | 3 | The other big pages into `components/`; the composition root into `composition/` | **Done**: the pages 2026-12-06, the composition root 2026-12-08 |
-| 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | **Web part done** 2026-12-11 (3.80.1); the ports planned |
+| 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | **Web part done** 2026-12-11 (3.80.3); the ports planned |
 | 5 | The web's `types/` and `lib/` layout; one `useListState` hook | Planned |
 
 ### 1. The version helper (done, 3.58.1)

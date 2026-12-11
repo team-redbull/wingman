@@ -3,7 +3,7 @@ import { day2Keys } from "./keys";
 
 /**
  * Each key equals, value for value, the literal lib/day2.ts spelled before
- * 3.80.1 (the right column, as `day2Keys.<name>` built it there). TanStack
+ * 3.80.3 (the right column, as `day2Keys.<name>` built it there). TanStack
  * matches by value and by prefix, so an equal array keeps every
  * invalidation and prefetch hitting what it did.
  */
