@@ -1,6 +1,8 @@
 /**
- * The day2 service as the web app addresses it: paths, query keys, roles and
- * the problems its writes refuse with.
+ * day2 as the web app shows it: how a destination is addressed, the pages'
+ * links, the layer roles, findings, the problems its writes refuse with, a
+ * team's write access, fleet scopes and sync options. The calls and query
+ * keys are `day2Api` and `day2Keys` (lib/api/day2/).
  *
  * A destination is addressed by its id (`hub`, `mce:<site>:<env>:<mce>`,
  * `hosted:<site>:<env>:<mce>:<cluster>`, `upi:<site>:<env>:<cluster>`) or by a
@@ -37,90 +39,6 @@ export function searchString(params: Record<string, string | undefined>): string
 export function bareNameMce(key: string, mce?: string): string | undefined {
   return mce && !isDestinationId(key) ? mce : undefined;
 }
-
-const cluster = (key: string) => `/api/day2/clusters/${encodeURIComponent(key)}`;
-const addon = (team: string, chart: string) =>
-  `/api/day2/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}`;
-/** `?dry_run=true`: every check, nothing opened, the plan back (ADR-0043). */
-const dry = (dryRun: boolean) => searchString({ dry_run: dryRun ? "true" : undefined });
-
-export const day2Api = {
-  catalog: "/api/day2/addons",
-  /** The chart's own `values.yaml` at a chart repo branch (`HEAD` when omitted). */
-  chartDefaults: (team: string, chart: string, version?: string) =>
-    `/api/day2/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}/values${searchString({ version })}`,
-  gitlabInfo: "/api/day2/gitlab-info",
-  mergePreview: "/api/day2/merge-preview",
-  destinations: "/api/day2/clusters",
-  lints: (team?: string) => `/api/day2/lints${searchString({ team })}`,
-  destination: (key: string, mce?: string) => `${cluster(key)}${searchString({ mce: bareNameMce(key, mce) })}`,
-  charts: (key: string, mce?: string) => `${cluster(key)}/addons${searchString({ mce: bareNameMce(key, mce) })}`,
-  chart: (id: string, team: string, chart: string, version?: string) =>
-    `${cluster(id)}/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}${searchString({ version })}`,
-  remove: (id: string, team: string, chart: string, lastCommitId?: string | null) =>
-    `${cluster(id)}/addons/${encodeURIComponent(team)}/${encodeURIComponent(chart)}${searchString({
-      last_commit_id: lastCommitId ?? undefined,
-    })}`,
-  bulk: (id: string) => `${cluster(id)}/addons/bulk`,
-  history: (key: string, mce?: string) => `${cluster(key)}/history${searchString({ mce: bareNameMce(key, mce) })}`,
-  upgradeCheck: (id: string, to: string) => `${cluster(id)}/upgrade-check${searchString({ to })}`,
-  teams: "/api/day2/teams",
-  /** What the New add-on form of a team starts from. */
-  addonTemplate: (team: string) => `/api/day2/teams/${encodeURIComponent(team)}/addon-template`,
-  fleetDefaults: (team?: string) => `/api/day2/fleet-defaults${searchString({ team })}`,
-  /** POST: a new add-on in the team's catalog. */
-  createAddon: (team: string, dryRun = false) => `/api/day2/addons/${encodeURIComponent(team)}${dry(dryRun)}`,
-  /** PUT: Edit add-on, its deploy config, Sig values and OCP-version pins (the API's team default). */
-  editAddon: (team: string, chart: string, dryRun = false) => `${addon(team, chart)}${dry(dryRun)}`,
-  /** POST: make it a fleet default; PUT: edit that fleet default. */
-  fleetDefault: (team: string, chart: string, scope: FleetScope, dryRun = false) =>
-    `${addon(team, chart)}/defaults/${encodeURIComponent(scope)}${dry(dryRun)}`,
-  /** A team's add-ons: its catalog and the fleet defaults built from it (ADR-0053). */
-  teamAddons: (team: string) => `/api/day2/teams/${encodeURIComponent(team)}/addons`,
-  /** One add-on: its files, OCP-version pins and one panel per fleet scope. */
-  addonDetail: (team: string, chart: string) =>
-    `/api/day2/teams/${encodeURIComponent(team)}/addons/${encodeURIComponent(chart)}`,
-  /** PUT: one destination's `values-<name>.yaml` of a fleet default. */
-  destinationValues: (team: string, chart: string, scope: FleetScope, cluster: string, dryRun = false) =>
-    `${addon(team, chart)}/defaults/${encodeURIComponent(scope)}/destinations/${encodeURIComponent(cluster)}/values${dry(dryRun)}`,
-  /** PUT: one env's `values-<env>.yaml` of a fleet default. */
-  envValues: (team: string, chart: string, scope: FleetScope, env: string, dryRun = false) =>
-    `${addon(team, chart)}/defaults/${encodeURIComponent(scope)}/envs/${encodeURIComponent(env)}/values${dry(dryRun)}`,
-  /** POST: a new OCP-version pin of the add-on (ADR-0043's 2026-11-25 amendment). */
-  ocpPins: (team: string, chart: string, dryRun = false) => `${addon(team, chart)}/ocp-versions${dry(dryRun)}`,
-  /** PUT: change one pin; DELETE (with a JSON body): remove it. */
-  ocpPin: (team: string, chart: string, version: string, dryRun = false) =>
-    `${addon(team, chart)}/ocp-versions/${encodeURIComponent(version)}${dry(dryRun)}`,
-  /** POST: deploy the add-on on specific MCEs, one install MR per MCE (ADR-0053's amendment). */
-  mceInstalls: (team: string, chart: string, dryRun = false) => `${addon(team, chart)}/mce-installs${dry(dryRun)}`,
-};
-
-/**
- * Query keys, all under `day2`, for the day2 pages and the day1 pages alike:
- * a day1 page that prefetches a destination's charts fills the entry its
- * charts page reads.
- */
-export const day2Keys = {
-  catalog: ["day2", "catalog"] as const,
-  chartDefaults: (team: string, chart: string, version: string) =>
-    ["day2", "chart-defaults", team, chart, version] as const,
-  gitlabInfo: ["day2", "gitlab-info"] as const,
-  destinations: ["day2", "destinations"] as const,
-  lints: ["day2", "lints"] as const,
-  charts: (key: string, mce?: string) => ["day2", "charts", key, bareNameMce(key, mce) ?? ""] as const,
-  history: (key: string, mce?: string) => ["day2", "history", key, bareNameMce(key, mce) ?? ""] as const,
-  preview: (id: string, team: string, chart: string, version: string, draft: string | null) =>
-    ["day2", "preview", id, team, chart, version, draft] as const,
-  upgradeCheck: (id: string, to: string) => ["day2", "upgrade-check", id, to] as const,
-  teams: ["day2", "teams"] as const,
-  addonTemplate: (team: string) => ["day2", "addon-template", team] as const,
-  fleetDefaults: ["day2", "fleet-defaults"] as const,
-  teamAddons: (team: string) => ["day2", "team-addons", team] as const,
-  addonDetail: (team: string, chart: string) => ["day2", "team-addons", team, chart] as const,
-  /** `merge-preview` of a destination with `override` (stable JSON) as `path` (its own file when `""`), or without one (`null`). */
-  mergePreview: (id: string, team: string, chart: string, override: string | null, path = "") =>
-    ["day2", "merge-preview", id, team, chart, override, path] as const,
-};
 
 /** The web page of a destination's charts. */
 export function chartsHref(key: string, mce?: string): string {

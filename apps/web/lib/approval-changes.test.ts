@@ -1,8 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { day1Keys } from "@/lib/api/day1";
+import { day2Keys } from "@/lib/api/day2";
 import type { MRRef } from "@/lib/approvals";
-import { day2Keys } from "@/lib/day2";
 import { changedBy } from "./approval-changes";
 
 const CLUSTER = "ocp4-prod-a-site1";
@@ -14,19 +14,19 @@ const READS: Record<string, readonly unknown[]> = {
   "day1 cluster list": day1Keys.clusters.all,
   "flavor": day1Keys.specs.one("web"),
   "flavor history": day1Keys.specs.history("web"),
-  "day2 catalog": day2Keys.catalog,
-  "day2 charts": day2Keys.charts(HOSTED),
-  "day2 history": day2Keys.history(HOSTED),
-  "day2 destinations": day2Keys.destinations,
-  "day2 lints": day2Keys.lints,
-  "day2 fleet defaults": day2Keys.fleetDefaults,
-  "day2 team add-ons": day2Keys.teamAddons("redbull"),
-  "day2 add-on": day2Keys.addonDetail("redbull", "bmhgen"),
-  "day2 add-on template": day2Keys.addonTemplate("redbull"),
-  "day2 merge preview": day2Keys.mergePreview(HOSTED, "redbull", "bmhgen", null),
-  "day2 chart defaults": day2Keys.chartDefaults("redbull", "bmhgen", "1.0.0"),
-  "day2 GitLab info": day2Keys.gitlabInfo,
-  "day2 teams": day2Keys.teams,
+  "day2 catalog": day2Keys.catalog.list,
+  "day2 charts": day2Keys.destinations.charts(HOSTED),
+  "day2 history": day2Keys.destinations.history(HOSTED),
+  "day2 destinations": day2Keys.destinations.list,
+  "day2 lints": day2Keys.catalog.lints,
+  "day2 fleet defaults": day2Keys.addons.fleetDefaults,
+  "day2 team add-ons": day2Keys.addons.ofTeam("redbull"),
+  "day2 add-on": day2Keys.addons.detail("redbull", "bmhgen"),
+  "day2 add-on template": day2Keys.addons.template("redbull"),
+  "day2 merge preview": day2Keys.destinations.mergePreview(HOSTED, "redbull", "bmhgen", null),
+  "day2 chart defaults": day2Keys.catalog.chartDefaults("redbull", "bmhgen", "1.0.0"),
+  "day2 GitLab info": day2Keys.catalog.gitlabInfo,
+  "day2 teams": day2Keys.catalog.teams,
 };
 
 /** The reads `changedBy(ref)` marks stale. */

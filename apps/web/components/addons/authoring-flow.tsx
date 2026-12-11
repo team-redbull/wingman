@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, GitPullRequest, Network, RefreshCw, Unplug } from "lucide-react";
-import { api } from "@/lib/api-client";
+import type { AuthoringCall } from "@/lib/api/day2";
 import { isPlanChanged, problemOf } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { inlineYaml } from "@/lib/values";
@@ -340,12 +340,11 @@ function Confirmations({
  * never submitting one the user has not seen.
  */
 export function useAuthoringWrite<B extends object>({
-  method,
-  url,
+  call,
   onOpened,
 }: {
-  method: "post" | "put" | "delete";
-  url: (dryRun: boolean) => string;
+  /** The write's dry run and the write itself (`day2Api.authoring`). */
+  call: AuthoringCall<B>;
   onOpened: (change: AuthoringChange) => void;
 }) {
   const [reviewing, setReviewing] = useState(false);
@@ -358,8 +357,6 @@ export function useAuthoringWrite<B extends object>({
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [submitError, setSubmitError] = useState<unknown>(null);
 
-  const send = <T,>(path: string, payload: unknown) => (method === "post" ? api.post<T>(path, payload) : method === "put" ? api.put<T>(path, payload) : api.del<T>(path, payload));
-
   function show(next: AuthoringPlan, body: B, again: boolean) {
     setPlan(next);
     setSent(body);
@@ -371,7 +368,7 @@ export function useAuthoringWrite<B extends object>({
   }
 
   const preview = useMutation({
-    mutationFn: (payload: B) => send<AuthoringPlan>(url(true), payload),
+    mutationFn: (payload: B) => call.preview(payload),
     onMutate: () => setPreviewError(null),
     onSuccess: (result, payload) => show(result, payload, false),
     onError: (error) => setPreviewError(error),
@@ -379,7 +376,7 @@ export function useAuthoringWrite<B extends object>({
 
   // The repo moved since the preview: the same body, previewed again.
   const replan = useMutation({
-    mutationFn: (payload: B) => send<AuthoringPlan>(url(true), payload),
+    mutationFn: (payload: B) => call.preview(payload),
     onSuccess: (result, payload) => show(result, payload, true),
     onError: (error) => {
       setPlan(null);
@@ -396,7 +393,7 @@ export function useAuthoringWrite<B extends object>({
         expected_digest: plan.digest ?? null,
       };
       if (message.trim()) payload.message = message.trim();
-      return send<AuthoringChange>(url(false), payload);
+      return call.open(payload as B);
     },
     onMutate: () => setSubmitError(null),
     onSuccess: (change) => {
@@ -526,8 +523,7 @@ export function AuthoringDialogs<B extends object>({
   blocker,
   readOnlyReason,
   body,
-  method,
-  url,
+  call,
   confirmLabel = "Confirm — Create MR",
   wide = false,
   onOpened,
@@ -544,16 +540,14 @@ export function AuthoringDialogs<B extends object>({
   readOnlyReason?: string | null;
   /** The request body, built when Preview is pressed. */
   body: () => B;
-  method: "post" | "put" | "delete";
-  url: (dryRun: boolean) => string;
+  call: AuthoringCall<B>;
   confirmLabel?: string;
   /** A wider form (a values editor with its previews). */
   wide?: boolean;
   onOpened: (change: AuthoringChange) => void;
 }) {
   const write = useAuthoringWrite<B>({
-    method,
-    url,
+    call,
     onOpened: (change) => {
       onOpened(change);
       onOpenChange(false);

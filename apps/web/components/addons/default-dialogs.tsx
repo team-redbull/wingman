@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { DEFAULT_SYNC, day2Api, sameSync, syncSummary } from "@/lib/day2";
+import { day2Api } from "@/lib/api/day2";
+import { DEFAULT_SYNC, sameSync, syncSummary } from "@/lib/day2";
 import { ignoreDifferencesText, parseIgnoreDifferences, sameValues, type Values } from "@/lib/values";
 import { AuthoringDialogs } from "@/components/addons/authoring-flow";
 import { IgnoreDifferencesField, REPO_URL, TextField, useAddonTemplate } from "@/components/addons/authoring-fields";
@@ -103,8 +104,7 @@ export function EditAddonDialog({
       blocker={blocker}
       readOnlyReason={readOnlyReason}
       body={body}
-      method="put"
-      url={(dryRun) => day2Api.editAddon(entry.team, entry.name, dryRun)}
+      call={day2Api.authoring.editAddon(entry.team, entry.name)}
       onOpened={onOpened}
     >
       <p className="text-xs text-muted-foreground">
@@ -222,8 +222,7 @@ export function MakeDefaultDialog({
       blocker={blocker}
       readOnlyReason={readOnlyReason}
       body={body}
-      method="post"
-      url={(dryRun) => day2Api.fleetDefault(entry.team, entry.name, panel.scope, dryRun)}
+      call={day2Api.authoring.makeDefault(entry.team, entry.name, panel.scope)}
       onOpened={onOpened}
     >
       <div className="space-y-2">
@@ -307,8 +306,7 @@ export function EditFleetDefaultDialog({
       blocker={blocker}
       readOnlyReason={readOnlyReason}
       body={body}
-      method="put"
-      url={(dryRun) => day2Api.fleetDefault(team, chart, panel.scope, dryRun)}
+      call={day2Api.authoring.editDefault(team, chart, panel.scope)}
       onOpened={onOpened}
     >
       <div className="space-y-2">
