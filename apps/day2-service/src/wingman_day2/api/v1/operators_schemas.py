@@ -10,7 +10,7 @@ from wingman_core.web.viewer import ADMIN_ONLY
 from wingman_day2.api.v1.schemas import CatalogEntryOut, FindingOut, SyncOut, findings
 from wingman_day2.application.apps import LoadedLayer
 from wingman_day2.application.authoring.plan import SCOPE_LABELS, SCOPE_NOUNS
-from wingman_day2.application.operators import (
+from wingman_day2.application.operators.views import (
     DestinationView,
     ExclusionsView,
     OcpVersionPin,

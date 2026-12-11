@@ -1,19 +1,12 @@
-"""A team's operators, read for the Operators pages (ADR-0053).
+"""Reading a team's operators: its list, and one operator's page (ADR-0053).
 
-An operator is a chart in the team's catalog (``operators/<chart>/``) and the
-fleet defaults built from it (``defaults/<scope>/<chart>/``). One operator's
-page shows its two files, its OCP-version pins, and per scope: whether it is a
-default there, and for each destination of that scope the team registers
-whether the default deploys it (:class:`DestinationState`), its value
-override and its own deploy config, if any.
+What each answers is in :mod:`wingman_day2.application.operators.views`.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
-from enum import StrEnum
 
 from wingman_core.domain.git import RepoPath
 from wingman_core.domain.users import User
@@ -21,140 +14,26 @@ from wingman_day2.application.access import AccessService
 from wingman_day2.application.apps import LoadedLayer, load_deploy, load_layers
 from wingman_day2.application.authoring.plan import SCOPE_ORDER, fleet_apps, tweak_path
 from wingman_day2.application.authoring.service import AuthoringService
-from wingman_day2.application.catalog import CatalogEntry, CatalogService
+from wingman_day2.application.catalog import CatalogService
+from wingman_day2.application.operators.views import (
+    DefaultSummary,
+    DestinationState,
+    DestinationView,
+    ExclusionsView,
+    OcpVersionPin,
+    OperatorSummary,
+    OperatorView,
+    ScopeView,
+)
 from wingman_day2.application.topology import TeamState, Topology, TopologyService
 from wingman_day2.domain import layout
-from wingman_day2.domain.clusters import ALLOWED_ENVS, ClusterKind, ClusterRef, DefaultsScope
-from wingman_day2.domain.deploy_config import TARGET_REVISION, truthy
+from wingman_day2.domain.clusters import ALLOWED_ENVS, ClusterKind, DefaultsScope
 from wingman_day2.domain.errors import UnknownChartError
-from wingman_day2.domain.findings import Finding
 from wingman_day2.domain.platform import AppSource, scope_exclusions
 from wingman_day2.domain.stacks import Layer, LayerRole
-from wingman_day2.domain.sync_policy import SyncSettings
 from wingman_day2.domain.teams import TeamAccess
 from wingman_day2.domain.visibility import sees_scope
 from wingman_day2.ports import SigsRepository
-
-
-class DestinationState(StrEnum):
-    """How a fleet default stands on one destination of its scope."""
-
-    DEFAULT = "default"
-    EXCLUDED = "excluded"
-    OWN_DEPLOY = "own-deploy"
-    OWN_FOLDER = "own-folder"
-    DUPLICATE = "duplicate"
-    NONE = "none"
-    NOT_RENDERED = "not-rendered"
-
-
-@dataclass(frozen=True, slots=True)
-class OcpVersionPin:
-    """``operators/<chart>/ocp-versions/<v>/``: its files and the revision it pins."""
-
-    version: str
-    deploy: LoadedLayer
-    values: LoadedLayer
-
-    @property
-    def target_revision(self) -> str | None:
-        """The pinned ``targetRevision``, if the pin sets one."""
-        value = self.deploy.values.get(TARGET_REVISION)
-        return str(value) if truthy(value) else None
-
-
-@dataclass(frozen=True, slots=True)
-class ExclusionsView:
-    """The scope's ``exclusions.yaml`` as it concerns one chart, read as the platform reads it.
-
-    Wingman never writes it (ADR-0053's amendment); a repo that has one still
-    renders and shows as it is.
-    """
-
-    file: LoadedLayer
-    names: tuple[str, ...]
-    unknown_names: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class DestinationView:
-    """One destination of a scope, and how the chart's default stands there."""
-
-    ref: ClusterRef
-    ocp_version: str | None
-    renders: bool
-    state: DestinationState
-    app_name: str | None
-    override: LoadedLayer | None
-    shared_with: tuple[ClusterRef, ...]
-    own_folder: RepoPath | None
-    own_deploy: LoadedLayer | None
-
-    @property
-    def deployed(self) -> bool:
-        """Whether an app of the chart exists there."""
-        return self.app_name is not None
-
-
-@dataclass(frozen=True, slots=True)
-class ScopeView:
-    """One scope of an operator: the default there, if any, and every destination of it."""
-
-    scope: DefaultsScope
-    is_default: bool
-    folder: RepoPath
-    values: LoadedLayer
-    deploy: LoadedLayer
-    sync: SyncSettings
-    sync_overridden: bool
-    env_files: tuple[tuple[str, LoadedLayer], ...]
-    exclusions: ExclusionsView | None
-    destinations: tuple[DestinationView, ...]
-    unregistered: tuple[ClusterRef, ...]
-    last_commit_id: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class OperatorView:
-    """One operator of a team."""
-
-    team: str
-    chart: str
-    access: TeamAccess
-    catalog: CatalogEntry | None
-    deploy: LoadedLayer
-    values: LoadedLayer
-    ocp_versions: tuple[OcpVersionPin, ...]
-    scopes: tuple[ScopeView, ...]
-    findings: tuple[Finding, ...]
-
-    @property
-    def in_catalog(self) -> bool:
-        """Whether ``operators/<chart>/`` exists."""
-        return self.catalog is not None
-
-
-@dataclass(frozen=True, slots=True)
-class DefaultSummary:
-    """Where an operator is a default, and how many destinations it reaches and skips."""
-
-    scope: DefaultsScope
-    reach: int
-    excluded: int
-
-
-@dataclass(frozen=True, slots=True)
-class OperatorSummary:
-    """One line of a team's operators list."""
-
-    team: str
-    chart: str
-    catalog: CatalogEntry | None
-    ocp_versions: tuple[str, ...]
-    defaults: tuple[DefaultSummary, ...]
-    installed_on: int
-    warnings: int
-    access: TeamAccess
 
 
 def _read_commit(layers: Sequence[LoadedLayer]) -> str | None:

@@ -16,7 +16,7 @@ from wingman_day2.application.fleet_targets import FleetTargetService
 from wingman_day2.application.installed import InstalledService
 from wingman_day2.application.lints import LintService
 from wingman_day2.application.ocp_pins import OcpPinService
-from wingman_day2.application.operators import OperatorService
+from wingman_day2.application.operators.service import OperatorService
 from wingman_day2.application.preview import PreviewService
 from wingman_day2.application.team_default import TeamDefaultService
 from wingman_day2.application.topology import TopologyService
