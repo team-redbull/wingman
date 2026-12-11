@@ -17,19 +17,19 @@ from wingman_day2.application.authoring.service import AuthoringService
 from wingman_day2.application.catalog import CatalogService
 from wingman_day2.application.operators.views import (
     DefaultSummary,
-    DestinationState,
     DestinationView,
     ExclusionsView,
     OcpVersionPin,
     OperatorSummary,
     OperatorView,
     ScopeView,
+    destination_state,
 )
 from wingman_day2.application.topology import TeamState, Topology, TopologyService
 from wingman_day2.domain import layout
 from wingman_day2.domain.clusters import ALLOWED_ENVS, ClusterKind, DefaultsScope
 from wingman_day2.domain.errors import UnknownChartError
-from wingman_day2.domain.platform import AppSource, scope_exclusions
+from wingman_day2.domain.platform import AppSource, Destination, scope_exclusions
 from wingman_day2.domain.stacks import Layer, LayerRole
 from wingman_day2.domain.teams import TeamAccess
 from wingman_day2.domain.visibility import sees_scope
@@ -213,73 +213,12 @@ class OperatorService:
         exclusions = await self._exclusions(state, chart, scope)
         excluded = set(exclusions.names) if exclusions else set()
         destinations = [d for d in state.plan.destinations if d.ref.defaults_scope is scope]
-        views = []
-        for destination in destinations:
-            ref = destination.ref
-            own = tree.is_dir(layout.chart_dir(ref, chart)) and ref.kind is not ClusterKind.HUB
-            app = next((a for a in state.plan.apps if a.ref == ref and a.chart == chart), None)
-            if not destination.renders:
-                state_ = DestinationState.NOT_RENDERED
-            elif ref.kind is ClusterKind.HUB:
-                state_ = DestinationState.DEFAULT if is_default else DestinationState.NONE
-            elif is_default:
-                if own:
-                    state_ = (
-                        DestinationState.OWN_DEPLOY
-                        if ref.exclusion_key in excluded
-                        else DestinationState.DUPLICATE
-                    )
-                elif ref.exclusion_key in excluded:
-                    state_ = DestinationState.EXCLUDED
-                else:
-                    state_ = DestinationState.DEFAULT
-            else:
-                state_ = DestinationState.OWN_FOLDER if own else DestinationState.NONE
-            app_name = (
-                (await load_deploy(self._sigs, state.team, tree, app)).leaf.name
-                if app is not None
-                else None
+        views = [
+            await self._destination(
+                state, chart, scope, d, destinations, is_default=is_default, excluded=excluded
             )
-            override = None
-            if ref.kind is not ClusterKind.HUB:
-                (override,) = await load_layers(
-                    self._sigs,
-                    state.team,
-                    tree,
-                    [Layer(LayerRole.FLEET_TARGET, tweak_path(scope, chart, ref))],
-                )
-            own_deploy = None
-            if own:
-                (own_deploy,) = await load_layers(
-                    self._sigs,
-                    state.team,
-                    tree,
-                    [
-                        Layer(
-                            LayerRole.CLUSTER,
-                            layout.chart_dir(ref, chart).child(layout.deploy_config_name(chart)),
-                        )
-                    ],
-                )
-            views.append(
-                DestinationView(
-                    ref=ref,
-                    ocp_version=destination.ocp_version,
-                    renders=destination.renders,
-                    state=state_,
-                    app_name=app_name,
-                    override=override,
-                    shared_with=tuple(
-                        d.ref
-                        for d in destinations
-                        if d.ref != ref
-                        and ref.kind is not ClusterKind.HUB
-                        and d.ref.exclusion_key == ref.exclusion_key
-                    ),
-                    own_folder=layout.chart_dir(ref, chart) if own else None,
-                    own_deploy=own_deploy,
-                )
-            )
+            for d in destinations
+        ]
         registered = {d.ref for d in destinations}
         unregistered = tuple(
             s.ref
@@ -308,6 +247,63 @@ class OperatorService:
             last_commit_id=read_at,
         )
 
+    async def _destination(
+        self,
+        state: TeamState,
+        chart: str,
+        scope: DefaultsScope,
+        destination: Destination,
+        scope_destinations: Sequence[Destination],
+        *,
+        is_default: bool,
+        excluded: set[str],
+    ) -> DestinationView:
+        """How the chart stands on one destination of ``scope``, and the files that say so."""
+        ref, tree = destination.ref, state.repo.tree
+        own = tree.is_dir(layout.chart_dir(ref, chart)) and ref.kind is not ClusterKind.HUB
+        app = next((a for a in state.plan.apps if a.ref == ref and a.chart == chart), None)
+        app_name = (
+            (await load_deploy(self._sigs, state.team, tree, app)).leaf.name
+            if app is not None
+            else None
+        )
+        override = None
+        if ref.kind is not ClusterKind.HUB:
+            override = await self._layer(
+                state, Layer(LayerRole.FLEET_TARGET, tweak_path(scope, chart, ref))
+            )
+        own_deploy = None
+        if own:
+            own_deploy = await self._layer(
+                state,
+                Layer(
+                    LayerRole.CLUSTER,
+                    layout.chart_dir(ref, chart).child(layout.deploy_config_name(chart)),
+                ),
+            )
+        return DestinationView(
+            ref=ref,
+            ocp_version=destination.ocp_version,
+            renders=destination.renders,
+            state=destination_state(destination, is_default=is_default, own=own, excluded=excluded),
+            app_name=app_name,
+            override=override,
+            shared_with=tuple(
+                d.ref
+                for d in scope_destinations
+                if d.ref != ref
+                and ref.kind is not ClusterKind.HUB
+                and d.ref.exclusion_key == ref.exclusion_key
+            ),
+            own_folder=layout.chart_dir(ref, chart) if own else None,
+            own_deploy=own_deploy,
+        )
+
+    async def _layer(self, state: TeamState, layer: Layer) -> LoadedLayer:
+        """One file of the team repo, read as a layer."""
+        (loaded,) = await load_layers(self._sigs, state.team, state.repo.tree, [layer])
+        return loaded
+
     async def _read_commit(self, state: TeamState) -> str | None:
         """The commit the team repo was read at, from any file of it."""
         for path in sorted(state.repo.tree.files)[:1]:
@@ -322,9 +318,7 @@ class OperatorService:
         if scope is DefaultsScope.HUB:
             return None
         path = layout.exclusions_file(scope)
-        (file,) = await load_layers(
-            self._sigs, state.team, state.repo.tree, [Layer(LayerRole.FLEET, path)]
-        )
+        file = await self._layer(state, Layer(LayerRole.FLEET, path))
         current = scope_exclusions(state.repo, scope)
         names = current.names(chart) if current else ()
         keys = {

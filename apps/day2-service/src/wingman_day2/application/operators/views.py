@@ -3,20 +3,23 @@
 An operator's page (:class:`OperatorView`): its two files, its OCP-version
 pins, and per scope (:class:`ScopeView`) whether it is a default there and how
 it stands on each destination (:class:`DestinationView`). A team's list is an
-:class:`OperatorSummary` per operator. ``service.OperatorService`` reads them.
+:class:`OperatorSummary` per operator. ``service.OperatorService`` reads them;
+:func:`destination_state` is the rule a destination's state follows.
 """
 
 from __future__ import annotations
 
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from enum import StrEnum
 
 from wingman_core.domain.git import RepoPath
 from wingman_day2.application.apps import LoadedLayer
 from wingman_day2.application.catalog import CatalogEntry
-from wingman_day2.domain.clusters import ClusterRef, DefaultsScope
+from wingman_day2.domain.clusters import ClusterKind, ClusterRef, DefaultsScope
 from wingman_day2.domain.deploy_config import TARGET_REVISION, truthy
 from wingman_day2.domain.findings import Finding
+from wingman_day2.domain.platform import Destination
 from wingman_day2.domain.sync_policy import SyncSettings
 from wingman_day2.domain.teams import TeamAccess
 
@@ -31,6 +34,28 @@ class DestinationState(StrEnum):
     DUPLICATE = "duplicate"
     NONE = "none"
     NOT_RENDERED = "not-rendered"
+
+
+def destination_state(
+    destination: Destination, *, is_default: bool, own: bool, excluded: AbstractSet[str]
+) -> DestinationState:
+    """How a chart stands on ``destination``, a destination of its scope.
+
+    ``is_default``: the chart is a fleet default of the scope; ``own``: the
+    destination has the chart in its own folder (a hub never has); ``excluded``:
+    the names the scope's ``exclusions.yaml`` lists for the chart.
+    """
+    ref = destination.ref
+    if not destination.renders:
+        return DestinationState.NOT_RENDERED
+    if ref.kind is ClusterKind.HUB:
+        return DestinationState.DEFAULT if is_default else DestinationState.NONE
+    if not is_default:
+        return DestinationState.OWN_FOLDER if own else DestinationState.NONE
+    opted_out = ref.exclusion_key in excluded
+    if own:
+        return DestinationState.OWN_DEPLOY if opted_out else DestinationState.DUPLICATE
+    return DestinationState.EXCLUDED if opted_out else DestinationState.DEFAULT
 
 
 @dataclass(frozen=True, slots=True)
