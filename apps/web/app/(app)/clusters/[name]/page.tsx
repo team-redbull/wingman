@@ -27,7 +27,8 @@ import { CommitList, type CommitEntry } from "@/components/clusters/commit-list"
 import { LiveStatusCard } from "@/components/clusters/live-status-card";
 import { UpgradeAction } from "@/components/clusters/upgrade/upgrade-action";
 import { UpgradePanel } from "@/components/clusters/upgrade/upgrade-panel";
-import { ClusterInfoCard, HostedClusterCard, NodePoolsCard, SpecCard } from "@/components/clusters/cluster-facts";
+import { ClusterInfoCard, HostedClusterCard, SpecCard } from "@/components/clusters/cluster-facts";
+import { NodePoolsCard } from "@/components/clusters/nodepools-card";
 import { FileProblems, KvZoneNotice, NamingNotice } from "@/components/clusters/cluster-notices";
 import { ClusterFileEditor } from "@/components/clusters/cluster-file-editor";
 import { computeFullFileDiff } from "@/lib/diff";
