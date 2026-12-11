@@ -6,7 +6,7 @@
  * workflow's first check (`validating-infraenv`), a failed run otherwise.
  */
 
-import type { InventoryRun, MceInventory, PoolCount } from "@/types/inventory";
+import type { InventoryRun, MceInventory, PoolCount } from "@/types";
 
 /** One choice of a picker (the shape the shared `Combobox` takes). */
 export interface PickerOption {

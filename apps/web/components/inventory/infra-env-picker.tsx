@@ -5,7 +5,7 @@ import { Check, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownChevron, dropdownTriggerClassName } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import type { PoolCount } from "@/types/inventory";
+import type { PoolCount } from "@/types";
 
 /** `All InfraEnvs`, the one picked, or how many (those this MCE lacks too). */
 function pickedLabel(selection: readonly string[]): string {

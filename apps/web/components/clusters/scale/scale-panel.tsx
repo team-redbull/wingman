@@ -2,8 +2,8 @@
 
 import { Scaling } from "lucide-react";
 import { ProblemList } from "@/components/common/problem-list";
-import { useScaleOptions, useScaleRun } from "@/lib/scale";
-import type { LiveCards } from "@/lib/scale-model";
+import { useScaleOptions, useScaleRun } from "@/lib/scale/queries";
+import type { LiveCards } from "@/lib/scale/model";
 import { plural } from "@/lib/utils";
 import type { ScaleNodePool, ScaleOptions } from "@/types";
 import { SizeRow } from "./scale-pool";

@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { changeWords, MAX_REPLICAS } from "@/lib/scale-model";
+import { changeWords, MAX_REPLICAS } from "@/lib/scale/model";
 import { cn } from "@/lib/utils";
 import { stepperInputId } from "./replicas-stepper";
 import { ScaleConfirmDialog } from "./scale-confirm-dialog";

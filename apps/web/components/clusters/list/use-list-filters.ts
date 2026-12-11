@@ -1,22 +1,21 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import type { ComboboxOption } from "@/components/ui/combobox";
 import { OWNER_KEYS, type OwnerKey } from "@/lib/clusters";
 import { flavorDisplayState } from "@/lib/flavor-state";
-import type { UpgradeFilter } from "@/lib/fleet-upgrades";
+import type { ListStateApi } from "@/lib/list-state";
+import type { UpgradeFilter } from "@/lib/upgrade/fleet";
 import { plural } from "@/lib/utils";
 import type { ClusterStatus, DriftSummaryItem } from "@/types";
 import {
   ANY_MCE, ANY_OWNER, compareOwner, countBy, filterOf, matchesSearch, mceFacet, NO_OWNER, OWNER_LABEL, ownerOf,
-  type DriftFilter,
+  type DriftFilter, type ListFilterValues,
 } from "./model";
 import { useListPlace } from "./list-url";
 import type { ListUpgrades } from "./use-list-upgrades";
 
 type OwnerFilter = Record<OwnerKey, string | null>;
-
-const ANY_OWNERS: OwnerFilter = { merkaz: null, anaf: null, mador: null };
 
 /** What the clusters list's filters bar shows and sets, and which rows it lets through. */
 export interface ListFilters {
@@ -110,19 +109,18 @@ function usePlaceFilter(rows: readonly ClusterStatus[]) {
 
 /**
  * The clusters list's filters: the search, Site and MCE, Drift, Upgrades and
- * the owner numbers. `onChange` runs on every change (the page goes back to
- * its first page).
+ * the owner numbers. `list` holds the ones kept in React state, and the page;
+ * every change goes back to the first page.
  */
 export function useListFilters(
   clusters: readonly ClusterStatus[] | undefined,
   driftOf: (cluster: ClusterStatus) => DriftSummaryItem | null,
   upgrades: ListUpgrades,
-  onChange: () => void
+  list: ListStateApi<ListFilterValues>
 ): ListFilters {
   const rows = useMemo(() => clusters ?? [], [clusters]);
-  const [search, setSearch] = useState("");
-  const [drift, setDrift] = useState<DriftFilter>("all");
-  const [owner, setOwnerFilter] = useState<OwnerFilter>(ANY_OWNERS);
+  const { search, drift, merkaz, anaf, mador } = list.filters;
+  const owner = useMemo<OwnerFilter>(() => ({ merkaz, anaf, mador }), [merkaz, anaf, mador]);
   const place = usePlaceFilter(rows);
   const { site, mce } = place;
 
@@ -162,26 +160,23 @@ export function useListFilters(
     [search, site, mce, drift, owner, driftOf, upgradeMatches]
   );
 
-  const changed = <T>(setter: (v: T) => void) => (v: T) => { setter(v); onChange(); };
+  // A filter kept in the URL goes back to the first page here; list.setFilter does it for the others
+  const changed = <T>(setter: (v: T) => void) => (v: T) => { setter(v); list.setPage(1); };
 
   return {
-    search, setSearch: changed(setSearch),
+    search, setSearch: (next) => list.setFilter("search", next),
     sites, site, setSite: changed(place.setSite),
     mce, setMce: changed(place.setMce), mceOptions: place.mceOptions, staleMce: place.staleMce,
-    drift, setDrift: changed(setDrift), driftCounts,
+    drift, setDrift: (next) => list.setFilter("drift", next), driftCounts,
     owner,
-    setOwner: (key, value) => {
-      setOwnerFilter((prev) => ({ ...prev, [key]: value === ANY_OWNER ? null : value }));
-      onChange();
-    },
+    setOwner: (key, value) => list.setFilter(key, value === ANY_OWNER ? null : value),
     ownerOptions,
     hasOwners: rows.some((c) => OWNER_KEYS.some((k) => ownerOf(c, k))),
     setUpgrade: changed(upgrades.setFilter),
     matches,
-    hasActive: Boolean(search) || site !== "all" || mce !== null || drift !== "all" || upgrades.filter !== "all" ||
-      OWNER_KEYS.some((k) => owner[k] !== null),
+    hasActive: list.hasActive || site !== "all" || mce !== null || upgrades.filter !== "all",
     clear: () => {
-      setSearch(""); setDrift("all"); setOwnerFilter(ANY_OWNERS); place.clear(); upgrades.setFilter("all"); onChange();
+      list.clear(); place.clear(); upgrades.setFilter("all");
     },
   };
 }

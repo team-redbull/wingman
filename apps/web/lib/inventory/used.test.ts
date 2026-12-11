@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MceInventory, UnguardedNodepool, UsedLabels } from "@/types/inventory";
+import type { MceInventory, UnguardedNodepool, UsedLabels } from "@/types";
 import { byCluster, showUnguarded, unguardedHint, unguardedSummary, usedHint } from "./used";
 
 const HERZI: UsedLabels = { keys: ["redbull.io/claimed"], source: "herzi" };

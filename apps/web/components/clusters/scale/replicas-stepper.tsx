@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
-import { MAX_REPLICAS, stepped, typedReplicas } from "@/lib/scale-model";
+import { MAX_REPLICAS, stepped, typedReplicas } from "@/lib/scale/model";
 import { cn } from "@/lib/utils";
 
 /** The id of a NodePool stepper's field, for focus to go back to once its change is cancelled. */

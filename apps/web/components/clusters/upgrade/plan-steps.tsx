@@ -2,7 +2,7 @@
 
 import { Circle, CircleCheck, Loader2, TriangleAlert } from "lucide-react";
 import { humanize } from "@/lib/nodes";
-import { poolStates, stepStates, type PoolState, type StepState } from "@/lib/upgrade";
+import { poolStates, stepStates, type PoolState, type StepState } from "@/lib/upgrade/run";
 import { cn } from "@/lib/utils";
 import type { UpgradeRun } from "@/types";
 

@@ -6,7 +6,7 @@
  * nothing is recounted here.
  */
 
-import type { Candidate, MaxHealth } from "@/types/inventory";
+import type { Candidate, MaxHealth } from "@/types";
 import { hardwareLabel } from "./pools";
 import { CANDIDATE_GROUPS, candidateGroup, pickable, type CandidateGroup } from "./waiver";
 

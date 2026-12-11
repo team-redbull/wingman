@@ -10,9 +10,9 @@
  */
 
 import { useRef, useState } from "react";
-import { useStartScale } from "@/lib/scale";
-import { leaveFields, leaveReady, overrideOf, ownPolicy, type LeaveChoice } from "@/lib/scale-leave";
-import { currentOf, directionOf, replicasOf, startBody, type ScaleChange } from "@/lib/scale-model";
+import { useStartScale } from "@/lib/scale/queries";
+import { leaveFields, leaveReady, overrideOf, ownPolicy, type LeaveChoice } from "@/lib/scale/leave";
+import { currentOf, directionOf, replicasOf, startBody, type ScaleChange } from "@/lib/scale/model";
 import type { ScaleOptions, ScaleRun } from "@/types";
 
 /** `options`: `null` while scaling is off or not read yet; nothing can change then. */

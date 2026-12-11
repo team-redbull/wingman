@@ -10,7 +10,7 @@ import { useAddServers, useCandidates } from "@/lib/api/inventory";
 import { chosenInfraEnv, poolIn, type InstallTarget } from "@/lib/inventory/install";
 import { addRequest, isSettled, refusalTitle, startSummary, type AddMode } from "@/lib/inventory/start";
 import { keptAt, needsFixChosen, withMaxHealth } from "@/lib/inventory/waiver";
-import type { Candidate, InventoryRun, MaxHealth, MceInventory } from "@/types/inventory";
+import type { Candidate, InventoryRun, MaxHealth, MceInventory } from "@/types";
 import { InstallServerChoice, InstallTruths } from "./install-server-choice";
 import { InstallTargetFields } from "./install-target-fields";
 import { InstallWaiverConfirm } from "./install-waiver-confirm";

@@ -3,7 +3,7 @@
 import { toast } from "sonner";
 import { ProblemList } from "@/components/common/problem-list";
 import { isApiError } from "@/lib/api-client";
-import { changeWords, refusalTitle, STALE_RUN_CODES } from "@/lib/scale-model";
+import { changeWords, refusalTitle, STALE_RUN_CODES } from "@/lib/scale/model";
 import type { ScaleTabValue } from "./scale-tab";
 
 /** Focus an element once React has drawn it (or the one it replaced). */

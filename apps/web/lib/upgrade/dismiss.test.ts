@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dismissKey, isDismissed, readDismissed, runFingerprint, writeDismissed } from "@/lib/upgrade-dismiss";
+import { dismissKey, isDismissed, readDismissed, runFingerprint, writeDismissed } from "@/lib/upgrade/dismiss";
 import type { UpgradeRun } from "@/types";
 
 const finished = (overrides: Partial<UpgradeRun> = {}): UpgradeRun => ({

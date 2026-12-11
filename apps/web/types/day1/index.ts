@@ -24,3 +24,8 @@ export * from "./workflows";
 export * from "./nodes";
 export * from "./kv-clusters";
 export * from "./kv-vms";
+export * from "./inventory";
+export * from "./scale";
+export * from "./upgrade";
+export * from "./quick-links";
+export * from "./platforms";

@@ -13,7 +13,7 @@ import {
   type InventoryView,
   type ResolvedView,
 } from "@/lib/inventory/view";
-import type { MceInventory } from "@/types/inventory";
+import type { MceInventory } from "@/types";
 
 /** Whoever reads the view, told when it is set here: `replaceState` fires no event, and `storage` only fires in other tabs. */
 const listeners = new Set<() => void>();

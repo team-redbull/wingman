@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PoolCount } from "@/types/inventory";
+import type { PoolCount } from "@/types";
 import {
   NO_FILTER,
   facetsOf,

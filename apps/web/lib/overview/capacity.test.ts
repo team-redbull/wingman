@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MceInventory, PoolCount } from "@/types/inventory";
+import type { MceInventory, PoolCount } from "@/types";
 import { serverCapacity } from "./capacity";
 
 const pool = (infra_env: string | null, available: number): PoolCount => ({

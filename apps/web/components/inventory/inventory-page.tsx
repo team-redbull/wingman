@@ -13,7 +13,7 @@ import { useIsAdmin } from "@/stores/auth-store";
 import type { InstallTarget } from "@/lib/inventory/install";
 import { totalAvailable } from "@/lib/inventory/pools";
 import { runningCount } from "@/lib/inventory/runs";
-import type { Availability } from "@/types/inventory";
+import type { Availability } from "@/types";
 import { InstallServersButton } from "./install-servers-button";
 import { InstallServersDialog } from "./install-servers-dialog";
 import { McePanel } from "./mce-panel";

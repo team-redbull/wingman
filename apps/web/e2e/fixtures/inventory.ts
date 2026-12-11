@@ -18,7 +18,7 @@ import type {
   InventoryOverview,
   InventoryRun,
   InventoryRuns,
-} from "../../types/inventory";
+} from "../../types";
 
 export const SITE1_A = "ocp4-prod-mce-site1-a";
 export const R650 = "r650-mtl-az1";

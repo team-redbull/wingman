@@ -6,7 +6,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Hint } from "@/components/common/hint";
 import { OTHER_INFRA_ENV, infraEnvOptions, infraEnvProblem, knownInfraEnvs, mceOptions } from "@/lib/inventory/install";
 import { POOL_NAMES_HINT } from "@/lib/inventory/pools";
-import type { InventoryRun, MceInventory } from "@/types/inventory";
+import type { InventoryRun, MceInventory } from "@/types";
 
 const INFRA_ENV_HINT = `The pool. ${POOL_NAMES_HINT} The workflow first checks the MCE has the InfraEnv.`;
 

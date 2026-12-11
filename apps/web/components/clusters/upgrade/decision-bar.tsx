@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ProblemList } from "@/components/common/problem-list";
 import { isApiError } from "@/lib/api-client";
 import { staleRun, useUpgradeDecision } from "@/lib/api/upgrades";
-import { DECISION_TEXT, decisionsFor, needsReason, nodePoolsLeft, takesNodePool, takesReason } from "@/lib/upgrade";
+import { DECISION_TEXT, decisionsFor, needsReason, nodePoolsLeft, takesNodePool, takesReason } from "@/lib/upgrade/run";
 import type { UpgradeDecision, UpgradeDecisionRequest, UpgradeRun } from "@/types";
 
 const QUIET: ReadonlySet<UpgradeDecision> = new Set(["pause", "resume"]);

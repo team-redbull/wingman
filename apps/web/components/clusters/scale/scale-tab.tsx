@@ -1,9 +1,9 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { useScaleBusy, useScaleOptions } from "@/lib/scale";
-import { useScaleChange, type ScaleChangeState } from "@/lib/scale-change";
-import { changeWords, MAX_REPLICAS } from "@/lib/scale-model";
+import { useScaleBusy, useScaleOptions } from "@/lib/scale/queries";
+import { useScaleChange, type ScaleChangeState } from "@/lib/scale/change";
+import { changeWords, MAX_REPLICAS } from "@/lib/scale/model";
 import type { ScaleOptions } from "@/types";
 
 /** Where the Nodes tab says, once, why nothing can be scaled now; every stepper points there. */

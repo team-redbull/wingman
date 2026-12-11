@@ -13,7 +13,7 @@ import { ScalePanel } from "@/components/clusters/scale/scale-panel";
 import { CardScaleBelow, CardScaleControl } from "@/components/clusters/scale/scale-pool";
 import { ScaleTab } from "@/components/clusters/scale/scale-tab";
 import { useClusterNodes } from "@/lib/nodes";
-import { liveCardsOf } from "@/lib/scale-model";
+import { liveCardsOf } from "@/lib/scale/model";
 import { cn } from "@/lib/utils";
 import type { ClusterNodes as Nodes, ServerRecord, WorkflowRun } from "@/types";
 

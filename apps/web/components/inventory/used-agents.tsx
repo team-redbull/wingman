@@ -5,7 +5,7 @@ import { Info, TriangleAlert } from "lucide-react";
 import { Hint } from "@/components/common/hint";
 import { clusterHref } from "@/lib/clusters";
 import { byCluster, showUnguarded, unguardedHint, unguardedSummary, usedHint } from "@/lib/inventory/used";
-import type { MceInventory, UsedLabels } from "@/types/inventory";
+import type { MceInventory, UsedLabels } from "@/types";
 
 /**
  * A used count, `2 used`, with which servers and why in its tooltip: herzi's

@@ -9,7 +9,7 @@ Next.js frontend for the Wingman Internal Developer Platform.
 - **Create through provision-cluster** (every create, ADR-0042): Create renders and checks the file, then starts the platform's `provision-cluster` workflow, which opens the merge request; the create page then shows the run (its phase, its merge request, its error in its own words), read again every 10 s while it runs (`components/clusters/provision-run.tsx`)
 - **Specs**: Presets for the create form (nodepool shape, preset template inputs, the Day2 addons a cluster should get); every spec fills the one shared `cluster-template.j2`, and "immutable after create" is a hint, not enforced
 - **Cluster nodes**: the cluster page's Nodes tab shows each NodePool as the MCE reports it (ready of wanted, version, InPlace or Replace, an update in progress and its progress, its problems), its Machines with the server behind each (linked to server-scan, with its health), the node an update is working on set apart, a waiting or missing node as a placeholder that says why, and the servers server-scan places in the cluster that no Machine has. An admin starts the platform's `uninstall-server-from-hc` workflow on a server (its name typed again) and its run shows beside it: Wingman starts the workflow and shows its phase as the workflow names it, and the NodePool keeps its size, so the node is replaced, not removed
-- **Cluster upgrade** (with `DAY1_UPGRADES`, ADR-0055): an admin's Upgrade on the Overview's Mastertag row starts the platform's `upgrade-cluster` workflow toward a target it offers, and an Upgrade panel shows the run in the workflow's words (its phase, what it waits for, the plan, the agent's proposals, the log) with its decisions for admins; the buttons come from the run's `decisions`, else one phase → decisions map (`lib/upgrade.ts`), and a refused decision shows the run's own words
+- **Cluster upgrade** (with `DAY1_UPGRADES`, ADR-0055): an admin's Upgrade on the Overview's Mastertag row starts the platform's `upgrade-cluster` workflow toward a target it offers, and an Upgrade panel shows the run in the workflow's words (its phase, what it waits for, the plan, the agent's proposals, the log) with its decisions for admins; the buttons come from the run's `decisions`, else one phase → decisions map (`lib/upgrade/run.ts`), and a refused decision shows the run's own words
 - **Scale** (`DAY1_SCALE_NODEPOOLS`, on by default since 3.53.0 wherever day1 has the orchestrator; off without `WORKFLOWS_API_URL` or with `false`; ADR-0062): each NodePool card on the Nodes tab gets − N + (one NodePool a run: no hardware type total since 2026-11-18); after a short confirmation (where a scale-down may pick exactly the servers that leave, from the NodePool's nodes; optional), each change starts the platform's `update-nodepool` workflow and its run shows in place, one change at a time (`components/clusters/scale/`). While it is on, an edit may not change an existing NodePool's replicas
 - **Drift**: a cluster is measured against the flavor version its header names (ADR-0044): drifted when a value that version locks differs in its file or an add-on it lists is missing; a newer version is an update, never drift ("Update available", or "Update MR open" linking the MR); an add-on at another version is reported, never fixed (ADR-0025); unknown is never shown as in sync
 - **Flavor rollout**: a new flavor version opens one day1 MR per cluster that follows it, which its customer merges when ready; a flavor MR's approve page says what merging it opens (the cluster MRs, the nodes that roll, the configs lost, the decisions), and the flavor's Clusters tab shows where each cluster stands (needs a decision, failed, declined, pending, MR open, on the version), read again while day1 opens MRs; admins can Reconcile now. Saving a flavor edit needs a new version
@@ -152,10 +152,14 @@ components/
 ├── layout/             # The app shell, the sidebars (their shared parts and icon rail), user menu, providers
 ├── clusters/           # Cluster facts, drift, live status, the template-driven form
 ├── addons/             # A destination's charts (values editor, cards, bulk install), the authoring flow (sync options, dry-run plans, confirmations), and an add-on's scope panels (per-destination values, deploy on specific MCEs)
+├── approvals/          # The review list (list/) and a merge request's page (detail/)
+├── audit/              # The audit log: its tabs, filter bar, commit and MR rows, their diffs
 └── specs/              # Spec-specific components
 
 hooks/
-└── use-bulk-status.ts  # Live status of every listed cluster in one request
+├── use-bulk-status.ts  # Live status of every listed cluster in one request
+├── use-list-state.ts   # A list page's filters, paging and sort (the rules: lib/list-state.ts)
+└── use-both-services.ts # One list read from day1 and day2 (Approvals, the audit log)
 
 stores/
 └── auth-store.ts       # The signed-in user and role (zustand)
@@ -168,6 +172,9 @@ lib/
 ├── mr-toast.ts         # The "MR opened" toast, with a link to its review page
 ├── day2.ts             # Day2 paths, query keys, layer roles, problems
 ├── live-status.ts      # Live HostedCluster status (501 FEATURE_DISABLED = status is off)
+├── list-state.ts       # A list's filters, paging and sort as a reducer; the search rule
+├── scale/              # Scale (ADR-0062): its reads and start, the change, the confirmation, who leaves
+├── upgrade/            # Upgrades (ADR-0055): a run's model, the dismissed panel, the list's upgrades
 ├── values.ts           # Helm values as data: leaves, paths, YAML
 ├── utils.ts            # Utility functions
 └── diff.ts             # Diff computation utilities
@@ -175,7 +182,7 @@ lib/
 types/
 ├── index.ts            # Shared types (auth, MRs, audit) and re-exports
 ├── problem.ts          # RFC 9457 problem bodies and error codes
-├── day1/               # day1 service shapes, a file per section (clusters, specs, drift, nodes…)
+├── day1/               # day1 service shapes, a file per section (clusters, specs, drift, nodes, inventory, scale, upgrade…)
 └── day2/               # The day2 service's bodies, a file per section (from its Pydantic schemas)
 ```
 
@@ -197,6 +204,11 @@ types/
   is a `ProblemList` (`components/common/problem-list.tsx`) given the error itself, so it shows
   the problem's detail, every broken rule and the request id: never `error.message` in a
   string, and never an empty list or a missing section.
+- **A list page's filters and paging** are `useListState` (`hooks/use-list-state.ts`), as on
+  Approvals, the audit log and Clusters: a filter or a page size changed goes back to the first
+  page, Clear sets every filter back (not the page size or the sort), a new sort column sorts
+  ascending from the first page and the same one flips. A filter kept in the URL (the clusters
+  list's `?site=`, `?mce=`, `?upgrade=`) stays the page's own, which calls `setPage(1)` itself.
 - **A link that repeats down a list** (a row, a card, a destination, a team's New add-on) is an
   `IntentLink` (`components/common/intent-link.tsx`), not a bare `Link`: it prefetches its route
   once the pointer, focus or a touch reaches it, never because it rendered. A bare `Link`

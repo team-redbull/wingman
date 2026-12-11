@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickedLeaving, pickedWords, serversOf } from "./scale-servers";
+import { pickedLeaving, pickedWords, serversOf } from "./servers";
 import type { NodePoolNodes, PoolNode } from "@/types";
 
 const node = (overrides: Partial<PoolNode>): PoolNode => ({

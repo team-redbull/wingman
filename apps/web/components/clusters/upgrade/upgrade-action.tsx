@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Hint } from "@/components/common/hint";
 import { UpgradeDialog } from "@/components/clusters/upgrade/upgrade-dialog";
 import { useUpgradeRun } from "@/lib/api/upgrades";
-import { isOpen } from "@/lib/upgrade";
+import { isOpen } from "@/lib/upgrade/run";
 import { cn } from "@/lib/utils";
 
 /** Why an admin sees Upgrade greyed out: the setting that turns it on. */

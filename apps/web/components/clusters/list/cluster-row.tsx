@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FlavorStateBadge } from "@/components/clusters/drift-badge";
 import { IntentLink } from "@/components/common/intent-link";
 import { clusterHref } from "@/lib/clusters";
-import type { RowUpgrade } from "@/lib/fleet-upgrades";
+import type { RowUpgrade } from "@/lib/upgrade/fleet";
 import type { LiveStatuses } from "@/lib/live-status";
 import { formatDate } from "@/lib/utils";
 import type { ClusterStatus, DriftSummaryItem } from "@/types";

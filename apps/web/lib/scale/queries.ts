@@ -10,8 +10,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { useUpgradeRun } from "@/lib/api/upgrades";
-import { busyReason, isRunning, STALE_RUN_CODES } from "@/lib/scale-model";
-import { isOpen as isUpgradeOpen } from "@/lib/upgrade";
+import { busyReason, isRunning, STALE_RUN_CODES } from "@/lib/scale/model";
+import { isOpen as isUpgradeOpen } from "@/lib/upgrade/run";
 import type { ScaleOptions, ScaleRun, StartScaleRequest } from "@/types";
 
 /** Scaling off (501 FEATURE_DISABLED: nothing is shown), or what it can change on the cluster. */

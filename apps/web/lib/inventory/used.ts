@@ -7,7 +7,7 @@
  * do not exclude the label yet. The numbers are day1's.
  */
 
-import type { MceInventory, UnguardedNodepool, UsedLabels } from "@/types/inventory";
+import type { MceInventory, UnguardedNodepool, UsedLabels } from "@/types";
 
 /** `redbull.io/claimed`, or the deployment's keys joined. */
 const keysText = (labels: UsedLabels): string => labels.keys.join(", ");

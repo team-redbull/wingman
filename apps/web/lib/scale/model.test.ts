@@ -14,7 +14,7 @@ import {
   stateWord,
   stepped,
   typedReplicas,
-} from "./scale-model";
+} from "./model";
 import type { ClusterNodes, ScaleNodePool, ScaleRun } from "@/types";
 
 const run = (overrides: Partial<ScaleRun> = {}): ScaleRun => ({

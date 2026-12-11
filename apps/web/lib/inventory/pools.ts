@@ -3,7 +3,7 @@
  * numbers are day1's (server-scan's counts); nothing is recounted here.
  */
 
-import type { HardwareCount, MceInventory, PoolNames } from "@/types/inventory";
+import type { HardwareCount, MceInventory, PoolNames } from "@/types";
 
 /** Whether an MCE has something to show: servers in server-scan, or InfraEnvs to fill. */
 const hasPools = (mce: MceInventory): boolean => mce.known || mce.pools.length > 0;

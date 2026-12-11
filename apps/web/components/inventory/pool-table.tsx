@@ -5,7 +5,7 @@ import { Hint } from "@/components/common/hint";
 import { cn } from "@/lib/utils";
 import type { InstallTarget } from "@/lib/inventory/install";
 import type { PoolSort } from "@/lib/inventory/pool-filter";
-import type { PoolCount, UsedLabels } from "@/types/inventory";
+import type { PoolCount, UsedLabels } from "@/types";
 import { PoolRow } from "./pool-row";
 import { DIVIDER, HEADER_CELL, STICKY_HEAD } from "./table-style";
 

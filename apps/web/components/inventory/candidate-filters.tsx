@@ -8,7 +8,7 @@ import {
 import { MAX_SERVERS } from "@/lib/inventory/start";
 import { pickable } from "@/lib/inventory/waiver";
 import { cn } from "@/lib/utils";
-import type { Candidate, MaxHealth } from "@/types/inventory";
+import type { Candidate, MaxHealth } from "@/types";
 import { FacetDropdown } from "./facet-dropdown";
 
 /**

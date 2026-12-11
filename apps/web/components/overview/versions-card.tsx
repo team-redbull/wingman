@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isApiError } from "@/lib/api-client";
 import { useFleetUpgrades } from "@/lib/api/upgrades";
-import { withUpgradeFilter } from "@/lib/fleet-upgrades";
+import { withUpgradeFilter } from "@/lib/upgrade/fleet";
 import { percent, upgradeSummary, versionSpread, type VersionCount } from "@/lib/overview/clusters";
 import { cn, plural } from "@/lib/utils";
 import type { ClusterStatus } from "@/types";
