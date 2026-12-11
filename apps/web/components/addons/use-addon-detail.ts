@@ -1,8 +1,7 @@
 "use client";
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
-import { day2Api, day2Keys } from "@/lib/day2";
+import { day2Api, day2Keys } from "@/lib/api/day2";
 import type { AddonDetail } from "@/types/day2";
 
 /**
@@ -12,8 +11,8 @@ import type { AddonDetail } from "@/types/day2";
  */
 export function useAddonDetail(team: string, name: string): UseQueryResult<AddonDetail> {
   return useQuery<AddonDetail>({
-    queryKey: day2Keys.addonDetail(team, name),
-    queryFn: () => api.get<AddonDetail>(day2Api.addonDetail(team, name)),
+    queryKey: day2Keys.addons.detail(team, name),
+    queryFn: () => day2Api.addons.detail(team, name),
     staleTime: 30_000,
   });
 }

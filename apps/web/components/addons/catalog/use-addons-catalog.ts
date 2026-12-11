@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
+import { day2Api, day2Keys } from "@/lib/api/day2";
 import { useCatalog } from "@/lib/api/day2/use-catalog";
-import { day2Api, day2Keys, teamAccess } from "@/lib/day2";
+import { teamAccess } from "@/lib/day2";
 import { useTeams } from "@/components/addons/team-access";
 import type { OpenedChanges } from "@/components/addons/change-result";
 import type { AuthoringChange, FleetDefault } from "@/types/day2";
@@ -22,8 +22,8 @@ export function useAddonsCatalog(only: string | null) {
   const catalog = useCatalog();
   const teamList = useTeams();
   const fleet = useQuery<FleetDefault[]>({
-    queryKey: day2Keys.fleetDefaults,
-    queryFn: () => api.get<FleetDefault[]>(day2Api.fleetDefaults()),
+    queryKey: day2Keys.addons.fleetDefaults,
+    queryFn: () => day2Api.addons.fleetDefaults(),
     staleTime: 120_000,
   });
 
