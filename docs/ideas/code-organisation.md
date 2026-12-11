@@ -2,11 +2,12 @@
 
 **Status:** decided 2026-11-24 (the user's sequence, from a read-only review
 of main at 3.58.0). Steps 1 to 3 are done (3.58.1 to 3.79.6), and step 4's
-web part (3.80.3); step 4's ports and step 5 are planned, one or more
-refactor PRs each, in this order.
+web part (3.80.3) and Python half (3.80.4); step 5 is planned, one or more
+refactor PRs, in this order.
 
-ADR-0056 says where code goes and keeps files and functions small; 13 files
-are still in `scripts/file-size-baseline.txt`. The review found the larger
+ADR-0056 says where code goes and keeps files and functions small; 5 files
+are still in `scripts/file-size-baseline.txt`, one of them Python (day1's
+`application/rollouts.py`). The review found the larger
 risk elsewhere: one rule written five times, with two meanings (step 1
 found seven copies in all, and a third, deliberate meaning in day2). So the
 sequence starts with the shared rules, then moves the code the baseline
@@ -30,7 +31,7 @@ How every step is done:
 | 1 | One version helper in core and one in the web | **Done** 2026-11-24 (3.58.1) |
 | 2 | The create page into `components/`; one home per external system in day1; day2's three biggest services split | **Done**: day1's part 2026-11-24, day2's and the create page 2026-12-06 |
 | 3 | The other big pages into `components/`; the composition root into `composition/` | **Done**: the pages 2026-12-06, the composition root 2026-12-08 |
-| 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | **Web part done** 2026-12-11 (3.80.3); the ports planned |
+| 4 | Typed `day2Api` calls and a `useCatalog` hook; the files near their limit split; ports by area | **Done** 2026-12-11: the web part (3.80.3), the Python half (3.80.4) |
 | 5 | The web's `types/` and `lib/` layout; one `useListState` hook | Planned |
 
 ### 1. The version helper (done, 3.58.1)
@@ -242,7 +243,7 @@ now `test_with_upgrades_off_no_cluster_offers_one`).
   add-ons, the create page, the Addons page, the flavor editor's add-ons).
 - The files a few lines under 500 split before the next feature pushes them
   over; the ports split by area.
-- **The web part is done** 2026-12-11, below; the ports by area are not.
+- **Done** 2026-12-11, below: the web part, then the Python half.
 
 #### The web's day2 calls, the catalog query, the files near their limit (done 2026-12-11)
 
@@ -310,6 +311,73 @@ list's filters and paging, which step 5's `useListState` takes over;
 `e2e/fixtures/api-handlers.ts` is at the tests' 800, and no e2e file
 changed. Behaviour stayed: the mocked Playwright suite and vitest pass
 unchanged.
+
+#### The Python half: ports by area, the files near their limit (done 2026-12-11)
+
+day1's ports are a module per area, and every Python source file over 450
+lines but `application/rollouts.py` is split: the baseline's Python files
+and the ones a few lines under 500. Code moved as it was (`git mv` where a
+module became a package, so its history follows); each importer names the
+module that defines what it imports, and an `__init__.py` is its docstring
+only, as in step 2. A commit apart made the moved code clearer where it was
+worth it. Paths under each service's or core's package:
+
+| Was (lines) | Now (lines) |
+|---|---|
+| day1 `ports/__init__.py` (475), `ports/scale.py` (33) | `ports/__init__.py` (21, the areas); `repos.py` (88): `RepoReads`; `changes.py` (28): `ClusterProvisioner`, `SpecChanges`; `rollouts.py` (46); `hub.py` (86): `HubApi`; `day2.py` (53); `workflows.py` (202): the orchestrator's six, `ScaleWorkflow` among them; `auth.py` (28); `quick_links.py` (18) |
+| day1 `domain/node_pools.py` (651, in the baseline) | `node_pools.py` (290): the join, the views, the missing rows; `node_states.py` (196): a node's state and what it waits for; `node_pool_updates.py` (116): a pool's update and its problems; `free_agents.py` (62); `agent_servers.py` (52): `ServerFinder`; the two message helpers both rule modules use are `machines.py`'s `sentence` and `one_line` (176 → 186) |
+| day1 `domain/template.py` (551, in the baseline) | `template.py` (394): the analysis, the reserved inputs, the render; `template_inputs.py` (168): `check_inputs`, `build_inputs` |
+| day1 `domain/machine_configs.py` (540, in the baseline) | `machine_configs.py` (274): the catalogue; `nodepool_configs.py` (309): a nodepool's `configs` entries and the nodepool defaults |
+| day1 `domain/quick_links.py` (521, in the baseline) | `quick_links.py` (336): the cards, the overrides, the links file; `quick_links_generated.py` (202): the generated cards and their URL patterns |
+| day1 `domain/locks.py` (499) | `locks.py` (380); `lockable_inputs.py` (137): what a flavor can lock (`LOCKABLE`, the configs and tuning rules) |
+| day1 `domain/placement.py` (490) | `placement.py` (232): the ranking, `place`; `placement_checks.py` (186): the four checks; `placement_admission.py` (105): a create's admission, `admit` |
+| day1 `domain/cluster_file.py` (469) | `cluster_file.py` (369); `cluster_header.py` (110): the comment header, `Provenance` |
+| day1 `application/placement.py` (495) | `placement.py` (351): `PlacementService`; `placement_inputs.py` (104): what a file or a flavor's preset needs; `placement_hub.py` (70): the hub reads, functions now rather than the service's methods |
+| day1 `application/clusters.py` (482) | `clusters.py` (295); `cluster_create.py` (276): `ClusterCreation` (the name, the preview, the create, its provision run), which `ClusterService` builds and hands its creates to |
+| day1 `application/imports.py` (459) | the package `application/imports/`: `service.py` (232, the `git mv`), `plan.py` (197): the picks, their status, the preview and the result; `describe.py` (76): the MR's words |
+| day1 `application/sync.py` (473) | `sync.py` (419); its pure rules (`hardware_problems`, `mc_files_warnings`, `rolling_lines`) joined `domain/sync_effects.py` (158 → 222) |
+| day1 `application/rollouts.py` (678, in the baseline) | 676: only its imports changed |
+| day2 `api/v1/authoring_schemas.py` (478) | `authoring_schemas.py` (307): the router's bodies; `authoring_plan_schemas.py` (189): the plan or MR every authoring write answers, which the authoring and OCP-pin routers share |
+| day2 `domain/lints.py` (468) | `lints.py` (333): the render chain's checks, `lint_team`; `app_lints.py` (154): an app's deploy config and pins, `lint_leaf`, `upgrade_check` |
+| day2 `application/operators.py` (458) | the package `application/operators/`: `service.py` (331), `views.py` (167): the eight views and `destination_state` |
+| core `infrastructure/gitlab/adapter.py` (665, in the baseline), `http.py` (30) | `adapter.py` (411): the port's calls and GitLab's paths; `http.py` (165): `GitLabHttp`, reads retried and writes sent once; `parse.py` (126); `errors.py` (66) |
+| core `infrastructure/fake_gitlab/gitlab.py` (771, in the baseline) | `gitlab.py` (392): `InMemoryGitLab`, the projects, the accounts, seeding and the port's answers; `repository.py` (383): `ProjectRecord`, one project's files, commits, history, MRs and Git's rules; `access.py` (62): memberships and shares; `trees.py` (92) |
+| core `testing/gitlab_contract.py` (716, in the baseline) | the package `testing/gitlab_contract/`: `suite.py` (43): `GitLabContract`, made of the six areas `files`, `commits`, `merge_requests`, `projects`, `snapshots` and `access` (37 to 229 each); `support.py` (64) |
+| `scripts/dev/day1_live_e2e.py` (632, in the baseline) | `day1_live_e2e.py` (296): the harness and `main`; `day1_live_flows.py` (364): the walks over HTTP, with their two `PLR0915` exemptions |
+
+- **Import-linter** keeps the new shapes: day1's ports modules import none
+  of each other (an independence contract), and layers contracts order
+  day1's import package (`service` over `describe` over `plan`), core's
+  GitLab adapter (`adapter` over `http` over `parse | errors`), the fake
+  (`gitlab` over `repository | access` over `trees`) and the contract
+  suite (`suite` over its six areas over `support`).
+- **The commits apart**: day2's operators read a destination in one place
+  and its state by one rule (`destination_state`); an import's service
+  reads as its steps; the machine-config catalogue scans its files in a
+  helper, and `from_files`' complexity exemption went; the fake GitLab
+  became the GitLab of its project records (`InMemoryGitLab` finds the
+  project, `ProjectRecord` does the work inside it), since a move alone
+  left it at 548 lines.
+- **New tests** for what moved out with no test of its own:
+  `test_placement_hub.py`, `test_machines.py`, `test_sync_effects.py`
+  (day1) and `operators/test_views.py` (day2).
+- **Left as it is**: `application/rollouts.py`; `sync.py`'s MR text, which
+  would move only with one more import line in `rollouts.py`, at its
+  ceiling; `template.py`'s `_Walker.expr` and its complexity exemption (a
+  dispatch table is more than a move); day2's `ports.py` (98) and core's
+  `ports/`, small and of one area each.
+
+**Behaviour stayed.** Every test passes, tests changed only their imports,
+and every test collected before is collected after (the count grows by the
+new tests, and by `test_guards.py`'s two cases per new module). The contract
+suite collects the same 99 tests (50 on the fake, 49 live). A 105-step
+script over every port call and seeding helper gives the same output from
+the fake GitLab before and after; `place()` and `admit()` give the same
+answers for 4,000 random scenarios (one SHA-256 over 31,823 lines); day2's
+OpenAPI document and its 34 operators answers (every team and operator, as
+admin and viewer) are byte-identical; `destination_state` equals the old
+branches in all 512 combinations; day2's and the script's moved definitions
+are the same by AST, and the script's `--help` is too.
 
 ### 5. The web's `types/` and `lib/` layout, one list-state hook
 
