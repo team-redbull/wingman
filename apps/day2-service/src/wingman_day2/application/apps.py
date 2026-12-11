@@ -7,9 +7,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from wingman_core.domain.git import FileContent
+from wingman_day2.domain.app_lints import lint_leaf
 from wingman_day2.domain.deploy_config import LeafApplication, leaf_application
 from wingman_day2.domain.findings import Finding
-from wingman_day2.domain.lints import lint_leaf
 from wingman_day2.domain.merge import MergeResult, merge_values
 from wingman_day2.domain.platform import PlannedApp
 from wingman_day2.domain.stacks import Layer

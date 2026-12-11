@@ -9,10 +9,10 @@ from wingman_day2.application.apps import AppDeploy, load_deploy, load_layers
 from wingman_day2.application.catalog import chart_repo_findings, check_chart_repo
 from wingman_day2.application.topology import ClusterSummary, TeamState, TopologyService
 from wingman_day2.domain import layout
+from wingman_day2.domain.app_lints import upgrade_check
 from wingman_day2.domain.deploy_config import REPOURL, truthy
 from wingman_day2.domain.errors import ChangeRefusedError
 from wingman_day2.domain.findings import Finding
-from wingman_day2.domain.lints import upgrade_check
 from wingman_day2.domain.stacks import Layer, LayerRole
 from wingman_day2.domain.versions import mastertag_problem, ocp_version
 from wingman_day2.ports import ChartRepository, SigsRepository
