@@ -182,6 +182,14 @@ type = "layers"
 containers = ["wingman_core.infrastructure.gitlab"]
 layers = ["adapter", "http", "parse | errors"]
 
+# The in-memory GitLab (ADR-0005): the port over a project's records and Git's rules, over
+# the file trees they are made of.
+[[tool.importlinter.contracts]]
+name = "core's fake GitLab: the port, a project's records, then the file trees"
+type = "layers"
+containers = ["wingman_core.infrastructure.fake_gitlab"]
+layers = ["gitlab", "repository", "trees"]
+
 # The GitLabPort contract suite (ADR-0005): the suite gathers one class per area of the port,
 # which import none of each other, over what they share.
 [[tool.importlinter.contracts]]
