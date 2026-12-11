@@ -8,8 +8,12 @@ The MCE hub's objects are joined here, pure:
 
 and each Machine gets a state, what is happening to it now, whether the
 pool's update is working on it, and, when it waits, why. The rules are
-``docs/notes/2026-11-11-cluster-nodes-api.md`` §1; what each object says and
-where upstream sets it is ``docs/ecosystem/notes/hypershift-node-state.md``.
+``docs/notes/2026-11-11-cluster-nodes-api.md`` §1, one function each: a
+node's in :mod:`~wingman_day1.domain.node_states`, a pool's update and
+problems in :mod:`~wingman_day1.domain.node_pool_updates`, its free Agents in
+:mod:`~wingman_day1.domain.free_agents`, and an Agent's server in
+:mod:`~wingman_day1.domain.agent_servers`. What each object says and where
+upstream sets it is ``docs/ecosystem/notes/hypershift-node-state.md``.
 
 Only the MCE is read, never a hosted cluster's own API. So an InPlace
 update's drain before a reboot, and which node it takes next, are not
@@ -18,61 +22,40 @@ visible: the hub shows a node only once its reboot makes it not ready.
 
 from __future__ import annotations
 
-import re
-from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Final
 
+from wingman_day1.domain.agent_servers import ServerFinder
+from wingman_day1.domain.free_agents import FreeAgents, free_agents
 from wingman_day1.domain.machines import (
-    DELETION_STEPS_V1BETA1,
-    DELETION_STEPS_V1BETA2,
     AgentMachineObservation,
     AgentObservation,
     MachineObservation,
     MachineSetObservation,
-    condition,
-    is_true,
     machine_server,
 )
 from wingman_day1.domain.names import HostedClusterRef
-from wingman_day1.domain.selectors import selects
-from wingman_day1.domain.servers import ServerRow, node_cluster_names
-from wingman_day1.domain.status import (
-    INPLACE_FAILED,
-    UPDATE_CONDITIONS,
-    Autoscaling,
-    Condition,
-    HostedClusterObservation,
-    NodePoolObservation,
+from wingman_day1.domain.node_pool_updates import (
+    IN_PLACE,
+    REPLACE,
+    PoolUpdate,
+    degraded_node,
+    newest_machine_set,
+    pool_problems,
+    pool_update,
 )
-
-IN_PLACE: Final = "InPlace"
-REPLACE: Final = "Replace"
-PROBLEM_CONDITIONS: Final = ("Ready", "AllMachinesReady", "AllNodesHealthy")
-INSTALLED_AGENT_STATES: Final = frozenset({"installed", "added-to-existing-cluster"})
-_PROGRESS: Final = re.compile(r"Total Nodes: (\d+)\. Upgraded: (\d+)")
-_DEGRADED: Final = re.compile(r"Node (\S+) in nodepool degraded: (.*)", re.DOTALL)
-
-
-class NodeState(StrEnum):
-    """A node's state; the order here is the order nodes are listed in."""
-
-    FAILED = "failed"
-    DELETING = "deleting"
-    WAITING = "waiting"
-    MISSING = "missing"
-    INSTALLING = "installing"
-    JOINING = "joining"
-    NOT_READY = "not_ready"
-    READY = "ready"
-
+from wingman_day1.domain.node_states import (
+    NodeState,
+    activity,
+    is_current,
+    node_state,
+    waiting_for,
+)
+from wingman_day1.domain.servers import ServerRow, node_cluster_names
+from wingman_day1.domain.status import Autoscaling, HostedClusterObservation, NodePoolObservation
 
 _STATE_ORDER: Final = {state: index for index, state in enumerate(NodeState)}
-_REPLACE_CURRENT: Final = frozenset(
-    {NodeState.DELETING, NodeState.INSTALLING, NodeState.JOINING, NodeState.WAITING}
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,35 +69,6 @@ class ClusterMachines:
     agent_machines: Sequence[AgentMachineObservation] = ()
     agents: Sequence[AgentObservation] | None = None
     """``None`` when they could not be read (no agent namespace): free Agents are unknown."""
-
-
-@dataclass(frozen=True, slots=True)
-class UpdateProgress:
-    """An in-place update's ``Total Nodes: n. Upgraded: k``."""
-
-    total: int
-    updated: int
-
-
-@dataclass(frozen=True, slots=True)
-class PoolUpdate:
-    """A NodePool update in progress (or failed in place)."""
-
-    kind: str
-    """``version``, ``config`` or ``machine_template``."""
-    message: str
-    progress: UpdateProgress | None = None
-    failed: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class FreeAgents:
-    """The Agents a NodePool's selector matches, and how many of them are free."""
-
-    matching: int
-    free: int
-    not_free: tuple[tuple[str, int], ...] = ()
-    """Why the others are not free, most common first: ``("bound", 3)``, ..."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -319,157 +273,6 @@ def _node_view(
     )
 
 
-# ── The rules, one function each ─────────────────────────────────────────────
-
-
-def node_state(
-    machine: MachineObservation,
-    agent_machine: AgentMachineObservation | None,
-    agent: AgentObservation | None,
-    *,
-    degraded: bool = False,
-) -> NodeState:
-    """The state, by the first rule that holds (contract §1)."""
-    if machine.deleting:
-        return NodeState.DELETING
-    if machine.phase == "Failed" or degraded:
-        return NodeState.FAILED
-    if not _reserved(machine, agent_machine):
-        return NodeState.WAITING
-    if machine.node_name:
-        return (
-            NodeState.READY if is_true(machine.conditions, "NodeHealthy") else NodeState.NOT_READY
-        )
-    if not _installed(agent_machine, agent):
-        return NodeState.INSTALLING
-    return NodeState.JOINING
-
-
-def _reserved(machine: MachineObservation, agent_machine: AgentMachineObservation | None) -> bool:
-    """An Agent is reserved for it (``AgentReserved`` True), or it plainly has one."""
-    if machine.node_name or machine.agent_name:
-        return True
-    if agent_machine is None:
-        return False
-    return (
-        is_true(agent_machine.conditions, "AgentReserved") or agent_machine.agent_name is not None
-    )
-
-
-def _installed(
-    agent_machine: AgentMachineObservation | None, agent: AgentObservation | None
-) -> bool:
-    if agent is not None and (
-        agent.state in INSTALLED_AGENT_STATES or is_true(agent.conditions, "Installed")
-    ):
-        return True
-    return agent_machine is not None and is_true(agent_machine.conditions, "Installed")
-
-
-def is_current(
-    state: NodeState, upgrade_type: str | None, update: PoolUpdate | None, *, degraded: bool
-) -> bool:
-    """Whether the pool's update is working on this node now (contract §1, ``current``)."""
-    if upgrade_type == IN_PLACE:
-        return degraded or (update is not None and state is NodeState.NOT_READY)
-    if upgrade_type == REPLACE:
-        return update is not None and state in _REPLACE_CURRENT
-    return False
-
-
-def activity(
-    state: NodeState,
-    machine: MachineObservation,
-    agent: AgentObservation | None,
-    *,
-    updating_in_place: bool,
-    degraded_reason: str | None,
-) -> str | None:
-    """What is happening to the node now, in words; ``None`` when nothing is."""
-    match state:
-        case NodeState.DELETING:
-            return deletion_step(machine)
-        case NodeState.FAILED:
-            if degraded_reason is not None:
-                return degraded_reason
-            failure = machine.failure_message or machine.failure_reason
-            return f"Failed: {failure}" if failure else None
-        case NodeState.INSTALLING:
-            if agent is not None and agent.stage:
-                return f"Installing: {agent.stage}"
-            if agent is not None and agent.state:
-                return f"Installing ({agent.state})"
-            return "Installing"
-        case NodeState.JOINING:
-            return "Joining the cluster"
-        case NodeState.NOT_READY:
-            why = _node_health(machine)
-            return (
-                f"Rebooting for the update ({why})"
-                if updating_in_place
-                else f"Node not ready: {why}"
-            )
-        case _:
-            return None
-
-
-def _node_health(machine: MachineObservation) -> str:
-    health = condition(machine.conditions, "NodeHealthy")
-    if health is None:
-        return "NodeHealthy is not reported"
-    return _sentence(health.message) or health.reason or f"NodeHealthy is {health.status}"
-
-
-def deletion_step(machine: MachineObservation) -> str:
-    """The deletion step a deleting Machine is on: v1beta2 ``Deleting``, else the first unmet."""
-    deleting = condition(machine.v1beta2_conditions, "Deleting")
-    if deleting is not None and deleting.status == "True" and deleting.reason:
-        return DELETION_STEPS_V1BETA2.get(deleting.reason, deleting.reason)
-    for kind, words in DELETION_STEPS_V1BETA1:
-        found = condition(machine.conditions, kind)
-        if found is not None and found.status == "False":
-            if found.reason == "DrainingFailed":
-                return f"Draining failed: {_sentence(found.message)}".rstrip(": ")
-            return words
-    return "Deleting"
-
-
-def waiting_for(
-    agent_machine: AgentMachineObservation | None,
-    free: FreeAgents | None,
-    pool: NodePoolObservation,
-) -> str:
-    """Why no Agent is reserved for a Machine, from its AgentMachine and the pool's Agents."""
-    if agent_machine is None:
-        return "Its AgentMachine does not exist yet"
-    reserved = condition(agent_machine.conditions, "AgentReserved")
-    if reserved is not None and reserved.reason == "AgentNotYetFound" and reserved.message:
-        return f"No Agent reserved yet: {_sentence(reserved.message)}"
-    if free is None:
-        reason = f" ({reserved.reason})" if reserved is not None and reserved.reason else ""
-        return f"No Agent is reserved for it{reason}; the Agents could not be counted"
-    selector = pool.agent_selector.describe() if pool.agent_selector else None
-    if free.matching == 0:
-        return (
-            f"No Agent matches this NodePool's selector ({selector})"
-            if selector
-            else "There is no Agent in the cluster's agent namespace"
-        )
-    if free.free == 0:
-        why = ", ".join(f"{count} {reason}" for reason, count in free.not_free)
-        return (
-            f"No free Agent matches this NodePool: {_agents_match(free.matching)} its selector, "
-            f"none is free ({why})"
-        )
-    if free.free == 1:
-        return "Waiting for the Agent provider to reserve the 1 free Agent"
-    return f"Waiting for the Agent provider to reserve one of the {free.free} free Agents"
-
-
-def _agents_match(count: int) -> str:
-    return f"{count} Agent matches" if count == 1 else f"{count} Agents match"
-
-
 def missing_nodes(wanted: int | None, machines: Sequence[MachineObservation]) -> list[NodeView]:
     """One ``missing`` row per Machine the pool wants beyond its non-deleting ones."""
     have = sum(1 for machine in machines if not machine.deleting)
@@ -483,169 +286,5 @@ def missing_nodes(wanted: int | None, machines: Sequence[MachineObservation]) ->
     return [NodeView(state=NodeState.MISSING, waiting_for=why) for _ in range(missing)]
 
 
-def pool_update(
-    conditions: tuple[Condition, ...], machine_sets: Iterable[MachineSetObservation] = ()
-) -> PoolUpdate | None:
-    """The update in progress: the first updating condition that is not False.
-
-    An in-place update that failed is False with ``InplaceUpgradeFailed``; it
-    is still shown, with ``failed`` set. Progress comes from the condition's
-    text (4.19+ operators) or the MachineSet's annotation (4.16 to 4.18).
-    """
-    for kind_type, kind in UPDATE_CONDITIONS:
-        found = condition(conditions, kind_type)
-        if found is None or (found.status == "False" and found.reason != INPLACE_FAILED):
-            continue
-        progress = update_progress(found.message)
-        if progress is None:
-            progress = next(
-                (p for s in machine_sets if (p := update_progress(s.upgrade_in_progress))), None
-            )
-        return PoolUpdate(
-            kind=kind,
-            message=found.message,
-            progress=progress,
-            failed=found.reason == INPLACE_FAILED,
-        )
-    return None
-
-
-def update_progress(text: str | None) -> UpdateProgress | None:
-    """``Total Nodes: n. Upgraded: k`` from an in-place update's text."""
-    found = _PROGRESS.search(text or "")
-    return UpdateProgress(total=int(found[1]), updated=int(found[2])) if found else None
-
-
-def degraded_node(
-    conditions: tuple[Condition, ...], machine_sets: Iterable[MachineSetObservation] = ()
-) -> tuple[str, str] | None:
-    """The Node an in-place update names as degraded, and why.
-
-    The text is ``Node <n> in nodepool degraded: <reason>``, in a failed
-    updating condition (4.19+) or the MachineSet's annotation.
-    """
-    texts = [
-        c.message
-        for kind, _ in UPDATE_CONDITIONS
-        if (c := condition(conditions, kind)) is not None and c.reason == INPLACE_FAILED
-    ]
-    texts += [s.upgrade_degraded for s in machine_sets if s.upgrade_degraded]
-    for text in texts:
-        found = _DEGRADED.search(text)
-        if found:
-            return found[1], _sentence(found[2]) or "degraded"
-    return None
-
-
-def pool_problems(conditions: tuple[Condition, ...]) -> tuple[str, ...]:
-    """The pool's ``Ready``, ``AllMachinesReady``, ``AllNodesHealthy`` that are not True.
-
-    Each is ``Type: reason: message``, empty parts left out, the message on one line.
-    """
-    problems = []
-    for kind in PROBLEM_CONDITIONS:
-        found = condition(conditions, kind)
-        if found is not None and found.status != "True":
-            parts = (kind, found.reason, _one_line(found.message))
-            problems.append(": ".join(part for part in parts if part))
-    return tuple(problems)
-
-
-def free_agents(
-    pool: NodePoolObservation, agents: Sequence[AgentObservation] | None
-) -> FreeAgents | None:
-    """The Agents the pool's selector matches, and how many the provider could take."""
-    if agents is None:
-        return None
-    reasons = Counter(
-        why_not_free(agent) for agent in agents if selects(pool.agent_selector, agent.labels)
-    )
-    matching = sum(reasons.values())
-    free = reasons.pop(None, 0)
-    not_free = tuple(
-        (reason, count)
-        for reason, count in sorted(reasons.items(), key=lambda item: (-item[1], str(item[0])))
-        if reason is not None
-    )
-    return FreeAgents(matching=matching, free=free, not_free=not_free)
-
-
-def why_not_free(agent: AgentObservation) -> str | None:
-    """Why the Agent provider would not take this Agent; ``None`` when it would.
-
-    Its rule (``isValidAgent``): no ``agentMachineRef`` label, approved,
-    ``Validated`` and ``Connected`` True, ``Bound`` False.
-    """
-    bound = condition(agent.conditions, "Bound")
-    if agent.taken_by is not None or bound is None or bound.status != "False":
-        return "bound"
-    if not agent.approved:
-        return "not approved"
-    if not is_true(agent.conditions, "Connected"):
-        return "not connected"
-    if not is_true(agent.conditions, "Validated"):
-        return "not validated"
-    return None
-
-
-def newest_machine_set(machine_sets: Sequence[MachineSetObservation]) -> str | None:
-    """The MachineSet with the highest revision: the one a Replace rollout moves to."""
-    revised = [s for s in machine_sets if s.revision is not None]
-    if not revised:
-        return None
-    return max(revised, key=lambda s: (s.revision or 0, s.name)).name
-
-
 def _node_order(node: NodeView) -> tuple[int, str]:
     return _STATE_ORDER[node.state], node.server_name or node.machine or ""
-
-
-def _sentence(text: str) -> str:
-    """One line, without its trailing period and space."""
-    return _one_line(text).rstrip(". ").strip()
-
-
-def _one_line(text: str) -> str:
-    return "; ".join(line.strip() for line in text.splitlines() if line.strip())
-
-
-# ── Agent -> server ──────────────────────────────────────────────────────────
-
-
-class ServerFinder:
-    """server-scan's server for an Agent: by its BareMetalHost name, then MAC, then serial.
-
-    A BareMetalHost name is a Kubernetes name (lowercase), so names are
-    compared ignoring case. server-scan names are not unique, so a name that
-    several servers share is settled by MAC or serial, or not at all.
-    """
-
-    def __init__(self, rows: Iterable[ServerRow]) -> None:
-        """Index ``rows``, normally the whole fleet."""
-        self._by_name: dict[str, list[ServerRow]] = defaultdict(list)
-        self._by_mac: dict[str, list[ServerRow]] = defaultdict(list)
-        self._by_serial: dict[str, list[ServerRow]] = defaultdict(list)
-        for row in rows:
-            self._by_name[row.name.lower()].append(row)
-            for mac in row.macs:
-                self._by_mac[mac.lower()].append(row)
-            if row.serial:
-                self._by_serial[row.serial.lower()].append(row)
-
-    def find(self, agent: AgentObservation) -> ServerRow | None:
-        """The one server this Agent is, or ``None``."""
-        by_mac = {row.id: row for mac in agent.macs for row in self._by_mac.get(mac.lower(), [])}
-        by_serial = {row.id: row for row in self._by_serial.get((agent.serial or "").lower(), [])}
-        if agent.bmh:
-            named = {row.id: row for row in self._by_name.get(agent.bmh.lower(), [])}
-            if len(named) == 1:
-                return next(iter(named.values()))
-            for narrowed in (named.keys() & by_mac.keys(), named.keys() & by_serial.keys()):
-                if len(narrowed) == 1:
-                    return named[next(iter(narrowed))]
-            if named:
-                return None
-        for candidates in (by_mac, by_serial):
-            if len(candidates) == 1:
-                return next(iter(candidates.values()))
-        return None

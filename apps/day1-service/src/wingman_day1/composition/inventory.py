@@ -24,7 +24,8 @@ from wingman_day1.infrastructure.hub.cached import CachedHubApi
 from wingman_day1.infrastructure.workflows.add_server import HttpAddServerWorkflow
 from wingman_day1.infrastructure.workflows.cached import CachedAddServerWorkflow
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import AddServerWorkflow, HubApi
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.workflows import AddServerWorkflow
 from wingman_day1.settings import Day1Settings
 
 RUNS_TTL_SECONDS: Final = 10.0

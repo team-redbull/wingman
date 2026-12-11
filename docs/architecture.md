@@ -148,7 +148,7 @@ Every package has the same layers, and each may import only the ones before it
 | Layer | In core (`wingman_core`) | In a service (`wingman_day1`, `wingman_day2`) | May not import |
 |---|---|---|---|
 | domain | `domain/`: Git and MR types, `mr_conventions`, users, errors | `domain/`: the rules (names, paths, the cluster file, placement...) | any other layer; httpx, FastAPI, settings, metrics |
-| ports | `ports/`: `GitLabPort`, the clock | `ports.py` (day1: `ports/`): the service's own protocols | application, infrastructure, the API; httpx, FastAPI |
+| ports | `ports/`: `GitLabPort`, the clock | `ports.py` (day1: `ports/`, a module per area, independent of each other): the service's own protocols | application, infrastructure, the API; httpx, FastAPI |
 | application | `application/`: approvals | `application/`: the use cases, over ports only | infrastructure, observability, the API, settings; httpx, FastAPI |
 | infrastructure, observability | the GitLab adapter and fake, `TtlCache`, `RepoSnapshots`, session tokens; metrics, logs | `infrastructure/`: adapters (day1: a sub-package per system), their fakes (day1: `fakes/`), the cached repositories | the application, the API; FastAPI |
 | web | `web/`: the app factory, auth, RFC 9457 errors (ADR-0004) | `api/`: the FastAPI routers and their dependencies | an adapter or httpx: the API gets them from the composition root |
@@ -168,8 +168,9 @@ feature in `components/<area>/` and `lib/`.
 
 `uv run lint-imports` enforces this with the contracts in `pyproject.toml`
 (`[tool.importlinter]`): forbidden contracts for each layer, of day1's and of
-every integration's, and an independence contract that keeps the
-integrations from importing each other. `scripts/gate.sh python` runs it.
+every integration's, and independence contracts that keep the
+integrations, and day1's ports modules, from importing each other.
+`scripts/gate.sh python` runs it.
 Only the composition root builds adapters: day2's `main.py`, and day1's
 `composition/` package (with each integration's `compose.py`), whose layers a
 contract of its own keeps in order; day1 never imports day2. A day1 feature

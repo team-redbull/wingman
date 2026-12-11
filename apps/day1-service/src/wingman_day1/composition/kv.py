@@ -17,7 +17,7 @@ from wingman_day1.application.kv_vms import KvVmService
 from wingman_day1.domain.names import HostedClusterNaming
 from wingman_day1.integrations.server_scan.compose import server_scan_ui
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 from wingman_day1.settings import Day1Settings
 
 KV_VMS_OFF: Final = (

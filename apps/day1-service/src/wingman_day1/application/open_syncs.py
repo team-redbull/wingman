@@ -19,7 +19,8 @@ from wingman_core.domain.errors import GitError
 from wingman_core.domain.merge_request import MergeRequest, MRState
 from wingman_core.domain.mr_conventions import WINGMAN_LABEL
 from wingman_day1.domain.rollout import SyncTarget, sync_target
-from wingman_day1.ports import RepoReads, RolloutMergeRequests
+from wingman_day1.ports.repos import RepoReads
+from wingman_day1.ports.rollouts import RolloutMergeRequests
 
 logger = logging.getLogger(__name__)
 

@@ -9,23 +9,27 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from wingman_core.testing.fixtures import default_fixture_root
-from wingman_day1.domain.locks import (
-    CONFIGS_RULE,
+from wingman_day1.domain.input_paths import (
     EVERY,
-    LOCKABLE,
     MISSING,
-    REPLICAS_LOCK,
     InputPath,
     InvalidPathError,
+    assigned,
+    lookup,
+)
+from wingman_day1.domain.lockable_inputs import (
+    CONFIGS_RULE,
+    LOCKABLE,
+    REPLICAS_LOCK,
+    cluster_file_key,
+)
+from wingman_day1.domain.locks import (
     Lock,
     apply_locks,
-    assigned,
-    cluster_file_key,
     enforced_locks,
     entry_key,
     lock_conflicts,
     lock_problems,
-    lookup,
     rule_entries,
     same_configs,
     same_value,

@@ -22,7 +22,7 @@ from wingman_day1.domain.errors import AmbiguousNameError, HubError, ResourceNot
 from wingman_day1.domain.names import HostedClusterNaming, HostedClusterRef
 from wingman_day1.domain.node_types import NodeType, node_types
 from wingman_day1.domain.status import LiveStatus, live_status
-from wingman_day1.ports import HubApi
+from wingman_day1.ports.hub import HubApi
 
 Sleep = Callable[[float], Awaitable[None]]
 

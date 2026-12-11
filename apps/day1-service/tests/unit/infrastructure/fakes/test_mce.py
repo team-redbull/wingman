@@ -18,13 +18,9 @@ from wingman_day1.domain.mce_capacity import (
     spare_servers,
 )
 from wingman_day1.domain.names import HostedClusterNaming, HostedClusterRef
-from wingman_day1.domain.node_pools import (
-    ClusterMachines,
-    NodesByPool,
-    NodeState,
-    UpdateProgress,
-    nodes_by_pool,
-)
+from wingman_day1.domain.node_pool_updates import UpdateProgress
+from wingman_day1.domain.node_pools import ClusterMachines, NodesByPool, nodes_by_pool
+from wingman_day1.domain.node_states import NodeState
 from wingman_day1.domain.node_types import AgentCount, node_types
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.infrastructure.fakes.fleet import PHASE_SECONDS, FakeUninstallWorkflow, load_fleet

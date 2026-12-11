@@ -17,7 +17,7 @@ from fastapi import APIRouter, Response, status
 
 from wingman_core.web.auth import AdminUser
 from wingman_day2.api.v1.authoring import DryRun, answer
-from wingman_day2.api.v1.authoring_schemas import AuthoringChangeOut, AuthoringPlanOut
+from wingman_day2.api.v1.authoring_plan_schemas import AuthoringChangeOut, AuthoringPlanOut
 from wingman_day2.api.v1.dependencies import Services
 from wingman_day2.api.v1.ocp_pins_schemas import AddPinBody, ChangePinBody, RemovePinBody
 

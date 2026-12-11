@@ -22,7 +22,7 @@ import yaml
 
 from wingman_core.testing.fixtures import default_fixture_root
 from wingman_day1.api.deps import Day1Context
-from wingman_day1.application.clusters import CreateCluster
+from wingman_day1.application.cluster_create import CreateCluster
 
 NAME = "ocp4-prod-falcon-site1"
 SITE = "site1"

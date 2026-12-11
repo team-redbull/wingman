@@ -45,12 +45,14 @@ template file not named `nm-conf-template-<hw>.bu` are not offered and
 are listed in the response's `problems`. A day1 repo without `mc-files/`
 is an empty catalogue that says so: nothing resolves there.
 
-**An entry is `{name: <static config>}` or `{name: nm-conf, hardware: <hw>}`.**
-The second is the cluster's own network config. Day1 expands it to
-`{name: nm-conf-<clusterName>-<hw>}` before rendering, where clusterName is
-the chart's (the file stem minus `DAY1_CLUSTER_NAME_STRIP_PREFIX`,
-ADR-0015), so the shared `cluster-template.j2` (which renders
-`config.name`) and the file the CI reads keep their shape.
+**An entry is `{name: <static config>}` or `{name: nm-conf, hardware: <hw>}`**
+(checked and expanded in `wingman_day1.domain.nodepool_configs`, with the
+nodepool defaults). The second is the cluster's own network config. Day1
+expands it to `{name: nm-conf-<clusterName>-<hw>}` before rendering, where
+clusterName is the chart's (the file stem minus
+`DAY1_CLUSTER_NAME_STRIP_PREFIX`, ADR-0015), so the shared
+`cluster-template.j2` (which renders `config.name`) and the file the CI
+reads keep their shape.
 
 **Checked at flavor save and at create.** On `POST /specs` and `PUT
 /specs/{name}`, every entry in `spec.day1.values.nodepools[i].configs` must

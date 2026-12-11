@@ -2,13 +2,13 @@
 
 The NodePools and their Machines come from the cluster's MCE, read only,
 through the same hub access as live status; each Machine is followed to its
-Agent and its server (``wingman_day1.domain.node_pools``). server-scan is
-optional: it adds each server's record, and the servers it places in the
-cluster that no Machine leads to (``unassigned``). The orchestrator adds each
-server's newest uninstall run. If server-scan or the orchestrator cannot be
-read, the nodes are still listed and ``server_scan_error`` or ``runs_error``
-says why; if the MCE cannot be read, nothing is listed and the error
-propagates.
+Agent and its server (``wingman_day1.domain.node_pools``, and the rule
+modules it names). server-scan is optional: it adds each server's record,
+and the servers it places in the cluster that no Machine leads to
+(``unassigned``). The orchestrator adds each server's newest uninstall run.
+If server-scan or the orchestrator cannot be read, the nodes are still
+listed and ``server_scan_error`` or ``runs_error`` says why; if the MCE
+cannot be read, nothing is listed and the error propagates.
 
 Wingman starts the ``uninstall-server-from-hc`` workflow and shows its run;
 the procedure and its checks are the workflow's. Day1 checks only what makes
@@ -50,7 +50,8 @@ from wingman_day1.domain.servers import (
 )
 from wingman_day1.domain.workflows import WorkflowRun
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import HubApi, UninstallWorkflow
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.workflows import UninstallWorkflow
 
 logger = logging.getLogger(__name__)
 

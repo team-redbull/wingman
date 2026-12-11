@@ -24,7 +24,8 @@ from wingman_day1.infrastructure.workflows.provision import HttpProvisionWorkflo
 from wingman_day1.infrastructure.workflows.uninstall import HttpUninstallWorkflow
 from wingman_day1.integrations.server_scan.compose import http_inventory
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import HubApi, ProvisionWorkflow, UninstallWorkflow
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.workflows import ProvisionWorkflow, UninstallWorkflow
 from wingman_day1.settings import Day1Settings
 
 logger = logging.getLogger(__name__)

@@ -21,7 +21,7 @@ from wingman_day1.application.audit import AuditService
 from wingman_day1.application.auth import AuthService
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.drift import DriftService
-from wingman_day1.application.imports import ImportService
+from wingman_day1.application.imports.service import ImportService
 from wingman_day1.application.inventory import InventoryService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.kv_vms import KvVmService
@@ -39,7 +39,8 @@ from wingman_day1.application.status import StatusService
 from wingman_day1.application.sync import SyncService
 from wingman_day1.application.upgrades import UpgradeService
 from wingman_day1.domain.platforms import Platform
-from wingman_day1.ports import ClusterDeleteWorkflow, RepoReads
+from wingman_day1.ports.repos import RepoReads
+from wingman_day1.ports.workflows import ClusterDeleteWorkflow
 
 
 @dataclass(frozen=True, slots=True)

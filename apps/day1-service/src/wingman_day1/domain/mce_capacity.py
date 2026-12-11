@@ -43,8 +43,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
 
+from wingman_day1.domain.agent_servers import ServerFinder
+from wingman_day1.domain.free_agents import why_not_free
 from wingman_day1.domain.machines import AgentObservation
-from wingman_day1.domain.node_pools import ServerFinder, why_not_free
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.domain.used_agents import used_label
 

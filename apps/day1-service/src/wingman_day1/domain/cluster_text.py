@@ -48,10 +48,10 @@ from wingman_day1.domain.cluster_edits import (
     frozen_from,
     keeps_comments,
 )
-from wingman_day1.domain.cluster_file import (
+from wingman_day1.domain.cluster_file import load_values
+from wingman_day1.domain.cluster_header import (
     Provenance,
     is_header_line,
-    load_values,
     provenance_lines,
     read_provenance,
 )

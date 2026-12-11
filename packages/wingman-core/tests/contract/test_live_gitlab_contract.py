@@ -33,8 +33,8 @@ from wingman_core.infrastructure.gitlab import GitLabHttpAdapter
 from wingman_core.infrastructure.gitlab.http import build_client
 from wingman_core.ports.gitlab import GitLabPort
 from wingman_core.settings import GitLabSettings
-from wingman_core.testing.gitlab_contract import (
-    GitLabContract,
+from wingman_core.testing.gitlab_contract.suite import GitLabContract
+from wingman_core.testing.gitlab_contract.support import (
     NewMember,
     NewProject,
     RenameProject,

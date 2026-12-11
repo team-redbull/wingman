@@ -45,7 +45,7 @@ from wingman_day1.domain.upgrades import (
     UpgradeTargets,
     upgrade_workflow_id,
 )
-from wingman_day1.ports import UpgradeWorkflow
+from wingman_day1.ports.workflows import UpgradeWorkflow
 
 logger = logging.getLogger(__name__)
 

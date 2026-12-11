@@ -12,8 +12,8 @@ from wingman_core.domain.git import AccessLevel, FileChange, Project, RepoPath
 from wingman_core.domain.merge_request import MergeRequestRef, NewMergeRequest
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_core.ports.gitlab import GitLabPort
-from wingman_core.testing.gitlab_contract import (
-    GitLabContract,
+from wingman_core.testing.gitlab_contract.suite import GitLabContract
+from wingman_core.testing.gitlab_contract.support import (
     NewMember,
     NewProject,
     RenameProject,

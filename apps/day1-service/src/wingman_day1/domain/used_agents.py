@@ -27,9 +27,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from wingman_day1.domain.agent_servers import ServerFinder
 from wingman_day1.domain.excluded_agent_labels import keys_of, nodepool_name
+from wingman_day1.domain.free_agents import why_not_free
 from wingman_day1.domain.machines import AgentObservation
-from wingman_day1.domain.node_pools import ServerFinder, why_not_free
 from wingman_day1.domain.nodepool_infra_envs import (
     REPLACE,
     additional_of,

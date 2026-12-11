@@ -12,13 +12,8 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Final
 
-from wingman_day1.domain.cluster_file import (
-    ClusterValues,
-    Provenance,
-    load_values,
-    read_provenance,
-    read_values,
-)
+from wingman_day1.domain.cluster_file import ClusterValues, load_values, read_values
+from wingman_day1.domain.cluster_header import Provenance, read_provenance
 from wingman_day1.domain.errors import InvalidClusterFileError
 
 MAX_PARSED: Final = 4096

@@ -41,10 +41,11 @@ source.
 
 ## Decision
 
-1. **The rule is pure** (`wingman_day1.domain.placement`, with the counting
-   in `wingman_day1.domain.mce_capacity`), and `PlacementService` reads its
-   inputs: the site, the env, the version, the owner, and the flavor with its
-   nodepools.
+1. **The rule is pure** (`wingman_day1.domain.placement`, its checks in
+   `placement_checks` and a create's choice in `placement_admission`, with the
+   counting in `wingman_day1.domain.mce_capacity`), and `PlacementService`
+   reads its inputs: the site, the env, the version, the owner, and the flavor
+   with its nodepools.
 2. **Candidates** are the MCE folders at the site whose name says the env
    (`ocp4-<env>-mce-<site>-<letter>`, ADR-0014).
 3. **Four required checks**, each with one sentence on why. A candidate that
@@ -75,9 +76,9 @@ source.
    - *Free*: the MCE's Agents in that InfraEnv (label
      `infraenvs.agent-install.openshift.io`) that the Agent provider would
      take: bound to nothing, approved, connected, validated. This is the
-     nodes view's own rule (`node_pools.why_not_free`, ADR-0038).
+     nodes view's own rule (`free_agents.why_not_free`, ADR-0038).
    - *Healthy*: each free Agent is joined to its server in server-scan as the
-     nodes view joins them (`node_pools.ServerFinder`: the BareMetalHost name,
+     nodes view joins them (`agent_servers.ServerFinder`: the BareMetalHost name,
      then MAC, then serial). It counts when that server is out of
      maintenance, reachable, not stale, neither `CRITICAL` nor `UNKNOWN`, and
      not contested.

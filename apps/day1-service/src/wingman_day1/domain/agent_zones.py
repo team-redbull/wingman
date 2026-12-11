@@ -28,8 +28,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 
+from wingman_day1.domain.free_agents import why_not_free
 from wingman_day1.domain.machines import AgentObservation
-from wingman_day1.domain.node_pools import why_not_free
 from wingman_day1.domain.node_types import (
     ZONE_LABEL,
     AgentCount,

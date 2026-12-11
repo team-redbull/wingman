@@ -22,7 +22,7 @@ from wingman_core.settings import Environment, RuntimeSettings
 from wingman_day1.domain.cluster_file import WorkflowKeys
 from wingman_day1.domain.excluded_agent_labels import parse as parse_agent_labels
 from wingman_day1.domain.excluded_agent_labels import setting_problems as agent_label_problems
-from wingman_day1.domain.quick_links import (
+from wingman_day1.domain.quick_links_generated import (
     DEFAULT_ARGOCD_TEMPLATE,
     DEFAULT_CONSOLE_TEMPLATE,
     template_problems,

@@ -9,18 +9,11 @@
 #
 # Recorded 2026-11-13 from the code-organisation audit (21 Python and 19
 # TypeScript source files, and one test); 2026-12-06: 10 Python and 8
+# TypeScript source files, and one test; 2026-12-11: 1 Python and 3
 # TypeScript source files, and one test.
 
-  678  apps/day1-service/src/wingman_day1/application/rollouts.py
-  540  apps/day1-service/src/wingman_day1/domain/machine_configs.py
-  651  apps/day1-service/src/wingman_day1/domain/node_pools.py
-  521  apps/day1-service/src/wingman_day1/domain/quick_links.py
-  551  apps/day1-service/src/wingman_day1/domain/template.py
+  676  apps/day1-service/src/wingman_day1/application/rollouts.py
   721  apps/web/components/clusters/dynamic-variable-form.tsx
   529  apps/web/components/clusters/mce-placement.tsx
   640  apps/web/components/specs/flavor-editor/model.ts
   814  apps/web/e2e/tests/mce-placement.spec.ts
-  771  packages/wingman-core/src/wingman_core/infrastructure/fake_gitlab/gitlab.py
-  665  packages/wingman-core/src/wingman_core/infrastructure/gitlab/adapter.py
-  716  packages/wingman-core/src/wingman_core/testing/gitlab_contract.py
-  632  scripts/dev/day1_live_e2e.py

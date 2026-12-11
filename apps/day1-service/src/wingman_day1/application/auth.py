@@ -25,7 +25,7 @@ from wingman_day1.domain.errors import (
     LoginRefusedError,
     ResourceNotFoundError,
 )
-from wingman_day1.ports import IdentityProvider, SessionIssuer
+from wingman_day1.ports.auth import IdentityProvider, SessionIssuer
 
 DEV_ADMIN_GROUP: Final = "wingman-dev-admins"
 DEV_VIEWER_GROUP: Final = "wingman-dev-viewers"

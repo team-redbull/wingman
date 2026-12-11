@@ -44,7 +44,6 @@ from __future__ import annotations
 import difflib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import cast
 
 from wingman_core.domain.merge_request import MergeRequest
 from wingman_core.domain.users import User
@@ -59,10 +58,10 @@ from wingman_day1.domain.changes import ClusterAction, ClusterChange, ProvisionR
 from wingman_day1.domain.cluster_file import (
     AUTOMATION_KEYS,
     NO_WORKFLOW_KEYS,
-    Provenance,
     WorkflowKeys,
     edit_problems,
 )
+from wingman_day1.domain.cluster_header import Provenance
 from wingman_day1.domain.cluster_text import edit_values, values_or_refuse, with_header
 from wingman_day1.domain.errors import (
     AlreadyInUseError,
@@ -70,17 +69,18 @@ from wingman_day1.domain.errors import (
     StaleError,
     UneditableFileError,
 )
-from wingman_day1.domain.machine_configs import MachineConfigCatalog, network_choice_problems
+from wingman_day1.domain.machine_configs import MachineConfigCatalog
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.sync_effects import (
     Rebooting,
     Removal,
     confirmation_problems,
-    how,
-    nodes,
+    hardware_problems,
+    mc_files_warnings,
     rebooting,
     removals,
+    rolling_lines,
     sync_edits,
 )
 from wingman_day1.domain.tuning_profiles import TuningCatalog
@@ -90,7 +90,10 @@ from wingman_day1.domain.value_drift import (
     show_value,
     value_drift,
 )
-from wingman_day1.ports import ClusterProvisioner, Day2Installs, RepoReads, RolloutMergeRequests
+from wingman_day1.ports.changes import ClusterProvisioner
+from wingman_day1.ports.day2 import Day2Installs
+from wingman_day1.ports.repos import RepoReads
+from wingman_day1.ports.rollouts import RolloutMergeRequests
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,24 +142,6 @@ class SyncResult:
     provision: ProvisionResult
     plan: SyncPlan
     addons: AddonInstalls
-
-
-def _hardware_problems(
-    choices: Mapping[int, str],
-    drift: Sequence[ValueDrift],
-    catalog: MachineConfigCatalog,
-    *,
-    cluster_name: str,
-) -> list[str]:
-    deciding = {d.nodepool.index for d in drift if d.needs_hardware and d.nodepool is not None}
-    problems: list[str] = []
-    for index, hardware in sorted(choices.items()):
-        where = f"hardware: nodepool[{index}]"
-        if index not in deciding:
-            problems.append(f"{where} needs no hardware choice; its own network config is used")
-            continue
-        problems += network_choice_problems(where, hardware, catalog, cluster_name=cluster_name)
-    return problems
 
 
 class SyncService:
@@ -233,7 +218,7 @@ class SyncService:
         plain = value_drift(
             spec.locks(), values, cluster_name=cluster_name, catalog=catalog, flavor_nodepools=count
         )
-        choice_problems = _hardware_problems(hardware, plain, catalog, cluster_name=cluster_name)
+        choice_problems = hardware_problems(hardware, plain, catalog, cluster_name=cluster_name)
         if choice_problems:
             raise InvalidInputError(
                 f"the hardware chosen for {cluster.ref.name} is not usable", choice_problems
@@ -272,7 +257,7 @@ class SyncService:
             removals=removals(decided),
             rebooting=rebooting(values, decided),
             problems=tuple(problems),
-            warnings=tuple(_mc_files_warnings(values, decided)),
+            warnings=tuple(mc_files_warnings(values, decided)),
             addons_to_install=found.addon_drift if found else (),
             version_differences=found.version_differences if found else (),
             addons_error=found.error if found else None,
@@ -365,22 +350,6 @@ def _day2_message(plan: SyncPlan, merge_request: MergeRequest) -> str:
     )
 
 
-def _mc_files_warnings(values: Mapping[str, object], drift: Sequence[ValueDrift]) -> list[str]:
-    """A file with an explicit ``mcFiles`` renders only what it names (the CI's rule)."""
-    listed = values.get("mcFiles")
-    if not isinstance(listed, list):
-        return []
-    named = {str(n) for n in cast("Sequence[object]", listed)}
-    added = sorted({name for d in drift for name in d.added if name not in named})
-    if not added:
-        return []
-    return [
-        f"this file lists mcFiles, so the CI renders only the configs it names, and "
-        f"{', '.join(added)} {'is' if len(added) == 1 else 'are'} not among them; Wingman never "
-        "writes mcFiles (ADR-0012): check that the CI adds them on the MR branch before merging"
-    ]
-
-
 def sync_summary(
     plan: SyncPlan,
     *,
@@ -428,7 +397,7 @@ def sync_summary(
             f"**This removes machine configs:** {removed}. The flavor fixes each nodepool's "
             "configs to exactly its list.",
         ]
-    lines += _rolling_lines(plan.rebooting)
+    lines += rolling_lines(plan.rebooting)
     if plan.warnings:
         lines += ["", *(f"**Check:** {w}" for w in plan.warnings)]
     if addon_lines is not None:
@@ -448,26 +417,3 @@ def sync_summary(
         "the flavor does not lock.",
     ]
     return "\n".join(lines)
-
-
-def _rolling_lines(rolling: Sequence[Rebooting]) -> list[str]:
-    """The paragraphs on nodes a merge rolls (configs) or may reboot (tuning, ADR-0061)."""
-    configs = [r for r in rolling if r.configs]
-    tuning = [r for r in rolling if r.tuning]
-    lines: list[str] = []
-    if configs:
-        lines += [
-            "",
-            "**Merging rolls nodes.** The machine configs of these nodepools change, and "
-            "OpenShift applies a MachineConfig change to every node of the nodepool:",
-            *(f"- `{r.nodepool.name}`{nodes(r.replicas)}: {how(r)}" for r in configs),
-        ]
-    if tuning:
-        lines += [
-            "",
-            "**Their nodes may reboot.** The tuning profiles of these nodepools change; the CI "
-            "injects the manifests on this branch, and a PerformanceProfile or kernel arguments "
-            "reboot the nodes to apply:",
-            *(f"- `{r.nodepool.name}`{nodes(r.replicas)}" for r in tuning),
-        ]
-    return [*lines, "", "Merge in a window the cluster's owners accept."] if lines else []

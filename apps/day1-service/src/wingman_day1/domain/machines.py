@@ -74,6 +74,16 @@ def is_true(conditions: tuple[Condition, ...], kind: str) -> bool:
     return found is not None and found.status == "True"
 
 
+def sentence(text: str) -> str:
+    """One line, without its trailing period and space."""
+    return one_line(text).rstrip(". ").strip()
+
+
+def one_line(text: str) -> str:
+    """A condition's message on one line: its non-blank lines, joined by ``; ``."""
+    return "; ".join(line.strip() for line in text.splitlines() if line.strip())
+
+
 @dataclass(frozen=True, slots=True)
 class MachineObservation:
     """A CAPI Machine: one worker, wanted or there."""

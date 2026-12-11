@@ -7,24 +7,26 @@ from pathlib import Path
 import pytest
 
 from wingman_day1.domain.quick_links import (
+    DEFAULT_COLUMNS,
+    ClusterOverride,
+    LinksFileState,
+    is_http_url,
+    parse_links_file,
+    slug,
+    unreadable_links_file,
+)
+from wingman_day1.domain.quick_links_generated import (
     ARGOCD_LABEL,
     CONSOLE_LABEL,
     DEFAULT_ARGOCD_TEMPLATE,
-    DEFAULT_COLUMNS,
     NO_DOMAIN,
     NO_HUB_DOMAIN,
-    ClusterOverride,
     GeneratedLinks,
-    LinksFileState,
     MceInfo,
     UrlTemplates,
     generated_sections,
-    is_http_url,
-    parse_links_file,
     render,
-    slug,
     template_problems,
-    unreadable_links_file,
 )
 
 ROOT = Path(__file__).resolve().parents[5]

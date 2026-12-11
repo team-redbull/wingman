@@ -72,16 +72,14 @@ from wingman_day1.application.rollout_plans import PlanCatalogs, RolloutPlans
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.sync import Rebooting, Removal, SyncPlan, SyncService, sync_summary
 from wingman_day1.domain.changes import ClusterAction, ClusterChange
-from wingman_day1.domain.errors import (
-    InvalidInputError,
-    InvalidSpecError,
-    ResourceNotFoundError,
-)
+from wingman_day1.domain.errors import InvalidInputError, InvalidSpecError, ResourceNotFoundError
 from wingman_day1.domain.machine_configs import MachineConfigCatalog
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.rollout import RolloutOutcome, RolloutTrigger
 from wingman_day1.domain.specs import ClusterSpec, parse_spec
-from wingman_day1.ports import Day2Installs, RepoReads, RolloutEvents, RolloutMergeRequests
+from wingman_day1.ports.day2 import Day2Installs
+from wingman_day1.ports.repos import RepoReads
+from wingman_day1.ports.rollouts import RolloutEvents, RolloutMergeRequests
 
 logger = logging.getLogger(__name__)
 

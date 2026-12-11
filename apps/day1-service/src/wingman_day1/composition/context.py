@@ -24,7 +24,7 @@ from wingman_day1.application.audit import AuditService
 from wingman_day1.application.auth import AuthService
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.drift import DriftService
-from wingman_day1.application.imports import ImportService
+from wingman_day1.application.imports.service import ImportService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.network import NetworkService
@@ -54,7 +54,7 @@ from wingman_day1.infrastructure.repositories import CachedRepository
 from wingman_day1.infrastructure.rollout_events import MetricRolloutEvents
 from wingman_day1.integrations.segments_manager import compose as segments_manager
 from wingman_day1.integrations.server_scan import compose as server_scan
-from wingman_day1.ports import HubApi
+from wingman_day1.ports.hub import HubApi
 from wingman_day1.settings import Day1Settings
 
 HUB_TTL_SECONDS: Final = 10.0

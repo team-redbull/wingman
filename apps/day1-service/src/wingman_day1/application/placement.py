@@ -36,56 +36,48 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
 from wingman_core.domain.errors import GitError, NotFoundError
-from wingman_core.domain.git import FileDiff
 from wingman_core.domain.merge_request import MergeRequest
+from wingman_day1.application.placement_hub import read_free_pods, read_pools
+from wingman_day1.application.placement_inputs import (
+    Need,
+    added_text,
+    file_needs,
+    mador_of,
+    need_problems,
+    owner_problems_of,
+    preset_needs,
+)
 from wingman_day1.application.provision_mrs import provision_merge_requests
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.tree import Day1Tree, read_tree
-from wingman_day1.domain.cluster_file import load_values, read_values
+from wingman_day1.domain.cluster_file import load_values
 from wingman_day1.domain.errors import (
-    HubDeniedError,
-    HubError,
-    HubNotConfiguredError,
-    InvalidClusterFileError,
     InvalidInputError,
     ServerScanUnavailableError,
 )
 from wingman_day1.domain.kind_names import customer_mces, require_customer_mce
-from wingman_day1.domain.machines import AgentObservation
 from wingman_day1.domain.mce_capacity import (
-    FreePods,
-    free_pods,
-    infra_envs_in,
     pool_supply,
-    server_pool,
     spare_servers,
     summed_needs,
 )
-from wingman_day1.domain.names import Env, describe_mce, dns_label_problems
-from wingman_day1.domain.nodepool_infra_envs import INPUT, names_in
+from wingman_day1.domain.names import Env, describe_mce
 from wingman_day1.domain.openshift_versions import bare_release, is_release
-from wingman_day1.domain.owners import MAX_OWNER_DIGITS
 from wingman_day1.domain.paths import ClusterRef, parse_hosted_clusters_path
-from wingman_day1.domain.placement import (
-    Admission,
-    Choice,
-    Decision,
-    McePicture,
-    Placement,
-    PlacementInputs,
-    admit,
-    place,
-)
+from wingman_day1.domain.placement import Placement, place
+from wingman_day1.domain.placement_admission import Admission, Choice, Decision, admit
+from wingman_day1.domain.placement_checks import McePicture, PlacementInputs
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.domain.used_agents import HERZI_LABEL
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import HubApi, RepoReads
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.repos import RepoReads
 
 MAX_OWNERS: Final = 4096
 """Owners kept, by file content; a production repo has a few hundred cluster files."""
@@ -93,13 +85,7 @@ SERVER_SCAN_OFF: Final = (
     "server-scan is not configured (SERVER_SCAN_URL), so available servers are unknown."
 )
 
-MAX_REPLICAS: Final = 1000
-"""The most replicas one need may ask for; more is a typing slip, not a cluster."""
-TEMPLATE_REPLICAS: Final = 2
-"""What the cluster template writes for a nodepool without replicas (``| default(2)``)."""
-
 Record = Callable[[Decision], None]
-Need = tuple[str, int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,83 +94,6 @@ class OpenCreate:
 
     ref: ClusterRef
     owner: str | None
-
-
-def added_text(diff: FileDiff) -> str:
-    """A new file's text from its unified diff: every added line, without its ``+``."""
-    lines = [
-        line[1:]
-        for line in diff.diff.splitlines()
-        if line.startswith("+") and not line.startswith("+++")
-    ]
-    return "\n".join(lines) + "\n"
-
-
-def mador_of(content: str) -> str | None:
-    """A cluster file's ``owner.mador``, as text; ``None`` when absent or unreadable."""
-    try:
-        owner = read_values(load_values(content)).owner
-    except InvalidClusterFileError:
-        return None
-    mador = owner.get("mador") if owner else None
-    if mador is None:
-        return None
-    return str(mador).strip() or None
-
-
-def need_problems(needs: Sequence[Need]) -> list[str]:
-    """Why a need is not a server pool (DNS labels) with 1 to ``MAX_REPLICAS`` replicas."""
-    problems: list[str] = []
-    for infra_env, replicas in needs:
-        for name in infra_envs_in(infra_env):
-            problems += [f"need: {p}" for p in dns_label_problems(name, what="InfraEnv")]
-        if not 1 <= replicas <= MAX_REPLICAS:
-            problems.append(
-                f"need: {infra_env} asks for {replicas} replicas; give 1 to {MAX_REPLICAS}"
-            )
-    return problems
-
-
-def file_needs(content: str) -> list[Need]:
-    """A cluster file's needs: each ``nodepool[]`` entry's InfraEnvs and ``replicas``."""
-    try:
-        pools = read_values(load_values(content)).nodepools
-    except InvalidClusterFileError:
-        return []
-    return [
-        (server_pool(pool.infra_envs), pool.replicas)
-        for pool in pools
-        if pool.infra_env_name and pool.replicas is not None
-    ]
-
-
-def preset_needs(nodepools: object) -> list[Need]:
-    """A flavor's needs: its preset nodepools that name an InfraEnv, at their starting replicas.
-
-    A flavor sets no replicas (ADR-0040's 2026-12-03 amendment): an older
-    flavor's preset replicas are only where the create form starts, else the
-    template's.
-    """
-    if not isinstance(nodepools, list):
-        return []
-    needs: list[Need] = []
-    for pool in nodepools:
-        infra_env = pool.get("infra_env") if isinstance(pool, dict) else None
-        if not isinstance(infra_env, str) or not infra_env.strip():
-            continue
-        replicas = pool.get("replicas")
-        if isinstance(replicas, bool) or not isinstance(replicas, int) or replicas < 1:
-            replicas = TEMPLATE_REPLICAS
-        more = names_in(pool.get(INPUT)) or []
-        needs.append((server_pool([infra_env.strip(), *(m.strip() for m in more)]), replicas))
-    return needs
-
-
-def owner_problems_of(owner: str | None) -> list[str]:
-    """Why ``owner`` is not a mador number (ADR-0028); empty when it is, or is absent."""
-    if owner is None or (owner.isascii() and owner.isdigit() and len(owner) <= MAX_OWNER_DIGITS):
-        return []
-    return [f"owner: must be a mador number of 1 to {MAX_OWNER_DIGITS} digits (got {owner!r})"]
 
 
 class PlacementService:
@@ -337,8 +246,8 @@ class PlacementService:
         versions, owners, (pods, hub_error), (pools, agents_error) = await asyncio.gather(
             self._sites.openshift_versions(mce),
             asyncio.gather(*(self._owner_of(ref) for ref in files)),
-            self._free_pods(mce),
-            self._pools(mce, inputs.needs),
+            read_free_pods(self._hub, mce),
+            read_pools(self._hub, mce, inputs.needs, namespace=self._infraenv_namespace),
         )
         agents, infra_envs = pools
         owner_clusters = None
@@ -385,47 +294,6 @@ class PlacementService:
         spec = await self._specs.get(flavor)
         needs = preset_needs(spec.presets().get("nodepools"))
         return [n for n in needs if not need_problems([n])]
-
-    async def _pools(
-        self, mce: str, needs: Sequence[Need]
-    ) -> tuple[tuple[list[AgentObservation] | None, list[str] | None], str | None]:
-        """The MCE's Agents of the needed InfraEnvs and its InfraEnvs' names, or why not.
-
-        Either is ``None`` when it could not be read: unread InfraEnvs leave the
-        servers check unknown, unread Agents only the spares. An InfraEnv Agents
-        are registered in is on the MCE, listed or not.
-        """
-        if not needs or self._hub is None:
-            return ([], []), None
-        namespace = self._infraenv_namespace
-        wanted = sorted({name for node, _ in needs for name in infra_envs_in(node)})
-        (agents, agents_error), (found, found_error) = await asyncio.gather(
-            _read(
-                mce,
-                "Agents",
-                self._hub.infra_env_agents(mce, infra_envs=wanted, namespace=namespace),
-            ),
-            _read(mce, "InfraEnvs", self._hub.infra_envs(mce, namespace=namespace)),
-        )
-        names = None
-        if found is not None:
-            registered = {agent.infra_env for agent in agents or () if agent.infra_env}
-            names = sorted({infra_env.name for infra_env in found} | registered)
-        return (agents, names), found_error or agents_error
-
-    async def _free_pods(self, mce: str) -> tuple[FreePods | None, str | None]:
-        """The MCE's free pods, or why its nodes and pods could not be read."""
-        if self._hub is None:
-            return None, None
-        try:
-            nodes, pods = await asyncio.gather(self._hub.nodes(mce), self._hub.pods_per_node(mce))
-        except HubNotConfiguredError:
-            return None, f"Wingman has no token for {mce} (MCE_TOKENS_FILE)."
-        except HubDeniedError as exc:
-            return None, f"its token may not list nodes and pods ({exc})."
-        except HubError as exc:
-            return None, f"{exc}."
-        return free_pods(nodes, pods), None
 
     async def _owner_of(self, ref: ClusterRef) -> str | None:
         try:
@@ -481,15 +349,3 @@ class PlacementService:
             return await self._inventory.rows(), None
         except ServerScanUnavailableError as exc:
             return None, f"server-scan could not be read, so available servers are unknown: {exc}"
-
-
-async def _read[T](mce: str, what: str, read: Awaitable[T]) -> tuple[T | None, str | None]:
-    """A read of an MCE's hub, or why it failed, in the placement panel's words."""
-    try:
-        return await read, None
-    except HubNotConfiguredError:
-        return None, f"Wingman has no token for {mce} (MCE_TOKENS_FILE)."
-    except HubDeniedError as exc:
-        return None, f"Its token may not list {what} ({exc})."
-    except HubError as exc:
-        return None, f"Its {what} could not be read: {exc}."

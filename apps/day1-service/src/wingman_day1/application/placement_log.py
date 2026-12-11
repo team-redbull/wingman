@@ -11,7 +11,7 @@ import logging
 
 from wingman_core.domain.users import User
 from wingman_day1.domain.paths import ClusterRef
-from wingman_day1.domain.placement import Admission
+from wingman_day1.domain.placement_admission import Admission
 
 logger = logging.getLogger(__name__)
 

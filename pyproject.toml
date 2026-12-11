@@ -174,6 +174,34 @@ type = "forbidden"
 source_modules = ["wingman_core.infrastructure"]
 forbidden_modules = ["wingman_core.web", "fastapi", "starlette"]
 
+# The GitLab adapter (ADR-0002, ADR-0056 Python rule 3): the port's calls over the HTTP
+# sender (ADR-0006's retries), which maps GitLab's errors; the parsers import neither.
+[[tool.importlinter.contracts]]
+name = "core's GitLab adapter: the port's calls, its HTTP, then the parsers and the errors"
+type = "layers"
+containers = ["wingman_core.infrastructure.gitlab"]
+layers = ["adapter", "http", "parse | errors"]
+
+# The in-memory GitLab (ADR-0005): the port over each project's repository and the accounts'
+# access, over the file trees a repository is made of.
+[[tool.importlinter.contracts]]
+name = "core's fake GitLab: the port, a project's repository and the access, then the file trees"
+type = "layers"
+containers = ["wingman_core.infrastructure.fake_gitlab"]
+layers = ["gitlab", "repository | access", "trees"]
+
+# The GitLabPort contract suite (ADR-0005): the suite gathers one class per area of the port,
+# which import none of each other, over what they share.
+[[tool.importlinter.contracts]]
+name = "core's GitLab contract: the suite, an area each, then what the areas share"
+type = "layers"
+containers = ["wingman_core.testing.gitlab_contract"]
+layers = [
+    "suite",
+    "access | commits | files | merge_requests | projects | snapshots",
+    "support",
+]
+
 [[tool.importlinter.contracts]]
 name = "core observability does not depend on web"
 type = "forbidden"
@@ -226,6 +254,13 @@ forbidden_modules = [
     "fastapi", "starlette", "httpx",
 ]
 
+# The ports are a module per area (repos, hub, workflows...): each stands on the domain
+# alone, so an area's port never pulls in another's.
+[[tool.importlinter.contracts]]
+name = "day1's ports are a module per area, independent of each other"
+type = "independence"
+modules = ["wingman_day1.ports.*"]
+
 [[tool.importlinter.contracts]]
 name = "day1 application depends only on the domain and ports"
 type = "forbidden"
@@ -238,6 +273,14 @@ forbidden_modules = [
     "wingman_day1.integrations.*.compose", "wingman_core.infrastructure",
     "wingman_core.observability", "wingman_core.web", "fastapi", "starlette", "httpx",
 ]
+
+# Import into a flavor is a package (ADR-0056 Python rule 2): the service over the merge
+# requests' words over what an import is (its picks, their status and checks).
+[[tool.importlinter.contracts]]
+name = "day1's import: the service, then its words, then its plan"
+type = "layers"
+containers = ["wingman_day1.application.imports"]
+layers = ["service", "describe", "plan"]
 
 [[tool.importlinter.contracts]]
 name = "day1 infrastructure does not depend on the application or the API"

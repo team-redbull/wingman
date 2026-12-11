@@ -22,7 +22,7 @@ from wingman_day1.domain.cluster_file import ClusterValues, NodePoolValues
 from wingman_day1.domain.kv_clusters import MAX_KV_WORKERS, kv_workers, kv_zone_problems
 from wingman_day1.domain.names import ClusterNaming, HostedClusterRef, NameSuggestion
 from wingman_day1.domain.network import segment_of
-from wingman_day1.domain.placement import MAX_REASON
+from wingman_day1.domain.placement_admission import MAX_REASON
 from wingman_day1.integrations.segments_manager.domain.links import SegmentsManagerLinks
 
 ClusterKindOut = Literal["tenant", "kv"]

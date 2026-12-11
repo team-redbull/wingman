@@ -22,7 +22,7 @@ from wingman_day1.domain.machines import (
 from wingman_day1.domain.mce_capacity import NodeObservation
 from wingman_day1.domain.status import HostedClusterObservation, NodePoolObservation
 from wingman_day1.infrastructure import cache_keys as keys
-from wingman_day1.ports import HubApi
+from wingman_day1.ports.hub import HubApi
 
 
 class CachedHubApi:

@@ -31,7 +31,7 @@ from wingman_day1.domain.openshift_versions import (
     parse_mce_rules,
     versions_for,
 )
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 
 @dataclass(frozen=True, slots=True)

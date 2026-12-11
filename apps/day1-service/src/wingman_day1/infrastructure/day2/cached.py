@@ -11,7 +11,7 @@ from wingman_core.infrastructure.cache import TtlCache
 from wingman_day1.domain.addons import InstalledAddon
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.infrastructure import cache_keys as keys
-from wingman_day1.ports import Day2Addons
+from wingman_day1.ports.day2 import Day2Addons
 
 
 class CachedDay2Addons:

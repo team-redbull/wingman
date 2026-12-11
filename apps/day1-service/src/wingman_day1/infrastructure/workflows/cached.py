@@ -17,7 +17,7 @@ from wingman_day1.domain.servers import RunSummary
 from wingman_day1.domain.upgrades import UpgradeDecision, UpgradeRequest, UpgradeRun, UpgradeTargets
 from wingman_day1.domain.workflows import WorkflowRun
 from wingman_day1.infrastructure import cache_keys as keys
-from wingman_day1.ports import AddServerWorkflow, UninstallWorkflow, UpgradeWorkflow
+from wingman_day1.ports.workflows import AddServerWorkflow, UninstallWorkflow, UpgradeWorkflow
 
 
 class CachedUninstallWorkflow:

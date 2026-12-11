@@ -13,16 +13,18 @@ from wingman_core.testing.fixtures import default_fixture_root
 from wingman_day1.domain.errors import RenderError
 from wingman_day1.domain.template import (
     LEGACY_IDENTITY_ALIASES,
-    MAX_DEPTH,
-    MAX_LEAVES,
-    MAX_VALUE_LENGTH,
     RESERVED_INPUTS,
     FieldType,
     TemplateField,
     analyze_template,
+    render_cluster_file,
+)
+from wingman_day1.domain.template_inputs import (
+    MAX_DEPTH,
+    MAX_LEAVES,
+    MAX_VALUE_LENGTH,
     build_inputs,
     check_inputs,
-    render_cluster_file,
 )
 
 FIXTURE_TEMPLATE = default_fixture_root() / "wingman" / "cluster-specs" / "cluster-template.j2"

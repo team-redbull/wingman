@@ -19,7 +19,7 @@ from wingman_day1.application.upgrades import UpgradeService
 from wingman_day1.composition.closers import Close
 from wingman_day1.infrastructure.workflows.cached import CachedUpgradeWorkflow
 from wingman_day1.infrastructure.workflows.upgrade import HttpUpgradeWorkflow
-from wingman_day1.ports import UpgradeWorkflow
+from wingman_day1.ports.workflows import UpgradeWorkflow
 from wingman_day1.settings import Day1Settings
 
 FLEET_RUNS_TTL_SECONDS: Final = 10.0

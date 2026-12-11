@@ -15,20 +15,14 @@ from wingman_day1.domain.mce_capacity import (
 )
 from wingman_day1.domain.names import Env
 from wingman_day1.domain.openshift_versions import OpenShiftVersions
-from wingman_day1.domain.placement import (
+from wingman_day1.domain.placement import Candidate, Step, place
+from wingman_day1.domain.placement_admission import MAX_REASON, Choice, Decision, admit, fold_reason
+from wingman_day1.domain.placement_checks import (
     LIVE_READS_OFF,
-    MAX_REASON,
-    Candidate,
     Check,
-    Choice,
-    Decision,
     McePicture,
     PlacementInputs,
     Status,
-    Step,
-    admit,
-    fold_reason,
-    place,
 )
 
 A, B, C = (f"ocp4-prod-mce-site1-{x}" for x in "abc")

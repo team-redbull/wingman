@@ -55,9 +55,10 @@ from wingman_day1.domain.names import HOSTED_CLUSTER_PREFIX, HostedClusterNaming
 from wingman_day1.domain.openshift_versions import unhostable_problems
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.rendered_file import render_new_file
-from wingman_day1.domain.template import build_inputs, check_inputs
+from wingman_day1.domain.template_inputs import build_inputs, check_inputs
 from wingman_day1.domain.workflows import ProvisionRun
-from wingman_day1.ports import ProvisionWorkflow, RepoReads
+from wingman_day1.ports.repos import RepoReads
+from wingman_day1.ports.workflows import ProvisionWorkflow
 
 logger = logging.getLogger(__name__)
 

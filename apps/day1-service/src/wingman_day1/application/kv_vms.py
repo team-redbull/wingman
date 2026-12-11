@@ -40,7 +40,7 @@ from wingman_day1.domain.names import HostedClusterNaming
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.servers import MANAGER_SERVERS_LIMIT, ManagerServers
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 
 @dataclass(frozen=True, slots=True)
