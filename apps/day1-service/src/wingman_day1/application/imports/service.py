@@ -27,19 +27,16 @@ from wingman_day1.application.imports.plan import (
     ImportPick,
     ImportPreview,
     ImportResult,
-    ImportStatus,
+    linked_files,
+    pick_status,
     positional_warnings,
-    relinked_addons,
     require_picks,
 )
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.domain.changes import ClusterAction, ClusterChange
-from wingman_day1.domain.cluster_header import Provenance
-from wingman_day1.domain.cluster_text import with_header
-from wingman_day1.domain.errors import InvalidInputError, StaleError, UneditableFileError
+from wingman_day1.domain.errors import StaleError
 from wingman_day1.domain.paths import ClusterRef
-from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.ports.changes import ClusterProvisioner
 from wingman_day1.ports.day2 import Day2Installs
 
@@ -95,7 +92,7 @@ class ImportService:
             async with limit:
                 cluster = await self._clusters.get(ref)
                 drift = await self._drift.against(cluster, spec, catalog)
-            status, problems = self._status(cluster, spec, relink=False)
+            status, problems = pick_status(cluster, spec, relink=False)
             return ImportCandidate(cluster, status, drift, tuple(problems))
 
         candidates = await asyncio.gather(*(one(ref) for ref in refs))
@@ -132,36 +129,8 @@ class ImportService:
                 "preview the import again"
             )
         require_picks([p.ref for p in picks])
-        clusters = await asyncio.gather(*(self._clusters.get(p.ref) for p in picks))
-        moved = await asyncio.gather(
-            *(self._clusters.changed_since(p.ref, p.last_commit_id) for p in picks)
-        )
-        stale = [
-            f"{c.ref.name} ({pick.last_commit_id[:8]} → {c.last_commit_id[:8]})"
-            for pick, c, changed in zip(picks, clusters, moved, strict=True)
-            if changed
-        ]
-        if stale:
-            raise StaleError(
-                f"changed since the preview: {', '.join(stale)}; preview the import again"
-            )
-        problems: list[str] = []
-        contents: list[str] = []
-        for pick, cluster in zip(picks, clusters, strict=True):
-            status, found = self._status(cluster, spec, relink=pick.relink)
-            if (
-                status is ImportStatus.REFUSED
-                or status is ImportStatus.LINKED
-                or (status is ImportStatus.RELINK and not pick.relink)
-            ):
-                problems += found
-                continue
-            provenance = Provenance(flavor, spec_version, relinked_addons(cluster, spec))
-            contents.append(with_header(cluster.content, provenance))
-        if problems:
-            raise InvalidInputError(
-                f"these clusters cannot be imported into flavor {flavor}", problems
-            )
+        clusters = await self._unmoved(picks)
+        contents = linked_files(picks, clusters, spec, flavor=flavor, version=spec_version)
         catalog = await self._machine_configs.catalog()
         drifts = await asyncio.gather(*(self._drift.against(c, spec, catalog) for c in clusters))
         changes = [
@@ -198,6 +167,23 @@ class ImportService:
             opened=tuple(replace(o, addons=a) for o, a in zip(opened, answers, strict=True)),
             failed=tuple(o for o in outcomes if isinstance(o, ImportFailure)),
         )
+
+    async def _unmoved(self, picks: Sequence[ImportPick]) -> list[ClusterFile]:
+        """Each pick's cluster file; ``StaleError`` naming each one moved since its preview."""
+        clusters = await asyncio.gather(*(self._clusters.get(p.ref) for p in picks))
+        moved = await asyncio.gather(
+            *(self._clusters.changed_since(p.ref, p.last_commit_id) for p in picks)
+        )
+        stale = [
+            f"{c.ref.name} ({pick.last_commit_id[:8]} → {c.last_commit_id[:8]})"
+            for pick, c, changed in zip(picks, clusters, moved, strict=True)
+            if changed
+        ]
+        if stale:
+            raise StaleError(
+                f"changed since the preview: {', '.join(stale)}; preview the import again"
+            )
+        return list(clusters)
 
     async def _open_each(
         self, changes: Sequence[ClusterChange], *, user: User
@@ -244,27 +230,3 @@ class ImportService:
             return ImportedCluster(ref, result.merge_request)
 
         return list(await asyncio.gather(*(one(change) for change in changes)))
-
-    @staticmethod
-    def _status(
-        cluster: ClusterFile, spec: ClusterSpec, *, relink: bool
-    ) -> tuple[ImportStatus, list[str]]:
-        name, flavor = cluster.ref.name, spec.metadata.name
-        linked = cluster.provenance.spec_name
-        try:
-            with_header(cluster.content, Provenance(flavor, spec.metadata.version))
-        except UneditableFileError as exc:
-            return ImportStatus.REFUSED, [f"{name}: {exc}: {'; '.join(exc.problems)}"]
-        if linked == flavor:
-            return ImportStatus.LINKED, [
-                f"{name}: already follows flavor {flavor} "
-                f"v{cluster.provenance.spec_version or '?'}; sync it instead"
-            ]
-        if linked:
-            if relink:
-                return ImportStatus.RELINK, []
-            return ImportStatus.RELINK, [
-                f"{name}: follows flavor {linked} v{cluster.provenance.spec_version or '?'}; "
-                f"send relink: true to link it to {flavor} instead"
-            ]
-        return ImportStatus.READY, []

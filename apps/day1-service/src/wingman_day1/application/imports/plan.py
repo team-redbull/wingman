@@ -1,4 +1,4 @@
-"""What importing clusters into a flavor is: the picks, their status, the preview and result."""
+"""What an import is: the picks, their status and checks, the files it writes, its result."""
 
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ from wingman_day1.application.addon_installs import AddonInstalls
 from wingman_day1.application.clusters import ClusterFile
 from wingman_day1.application.drift import ClusterDrift
 from wingman_day1.domain.addons import RequestedAddon
-from wingman_day1.domain.errors import InvalidInputError
+from wingman_day1.domain.cluster_header import Provenance
+from wingman_day1.domain.cluster_text import with_header
+from wingman_day1.domain.errors import InvalidInputError, UneditableFileError
 from wingman_day1.domain.lockable_inputs import is_configs_lock
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import ClusterSpec
@@ -110,7 +112,7 @@ def positional_warnings(spec: ClusterSpec) -> list[str]:
     ]
 
 
-def relinked_addons(cluster: ClusterFile, spec: ClusterSpec) -> tuple[RequestedAddon, ...]:
+def _relinked_addons(cluster: ClusterFile, spec: ClusterSpec) -> tuple[RequestedAddon, ...]:
     """The add-on values requested before that the new flavor still lists, at its version."""
     listed = {str(a.key): a for a in spec.spec.day2.addons}
     return tuple(
@@ -134,3 +136,62 @@ def require_picks(refs: Sequence[ClusterRef]) -> None:
         seen.add(ref)
     if problems:
         raise InvalidInputError("the clusters picked cannot be imported", problems)
+
+
+def pick_status(
+    cluster: ClusterFile, spec: ClusterSpec, *, relink: bool
+) -> tuple[ImportStatus, list[str]]:
+    """Whether ``cluster`` can be linked to ``spec``, and why not.
+
+    A cluster on another flavor is re-linked only with ``relink``.
+    """
+    name, flavor = cluster.ref.name, spec.metadata.name
+    linked = cluster.provenance.spec_name
+    try:
+        with_header(cluster.content, Provenance(flavor, spec.metadata.version))
+    except UneditableFileError as exc:
+        return ImportStatus.REFUSED, [f"{name}: {exc}: {'; '.join(exc.problems)}"]
+    if linked == flavor:
+        return ImportStatus.LINKED, [
+            f"{name}: already follows flavor {flavor} "
+            f"v{cluster.provenance.spec_version or '?'}; sync it instead"
+        ]
+    if linked:
+        if relink:
+            return ImportStatus.RELINK, []
+        return ImportStatus.RELINK, [
+            f"{name}: follows flavor {linked} v{cluster.provenance.spec_version or '?'}; "
+            f"send relink: true to link it to {flavor} instead"
+        ]
+    return ImportStatus.READY, []
+
+
+def linked_files(
+    picks: Sequence[ImportPick],
+    clusters: Sequence[ClusterFile],
+    spec: ClusterSpec,
+    *,
+    flavor: str,
+    version: str,
+) -> list[str]:
+    """Each picked file with the flavor's header, in pick order.
+
+    Raises ``InvalidInputError`` naming every pick that cannot be imported:
+    refused, already on the flavor, or on another one without ``relink``.
+    """
+    problems: list[str] = []
+    contents: list[str] = []
+    for pick, cluster in zip(picks, clusters, strict=True):
+        status, found = pick_status(cluster, spec, relink=pick.relink)
+        if (
+            status is ImportStatus.REFUSED
+            or status is ImportStatus.LINKED
+            or (status is ImportStatus.RELINK and not pick.relink)
+        ):
+            problems += found
+            continue
+        provenance = Provenance(flavor, version, _relinked_addons(cluster, spec))
+        contents.append(with_header(cluster.content, provenance))
+    if problems:
+        raise InvalidInputError(f"these clusters cannot be imported into flavor {flavor}", problems)
+    return contents
