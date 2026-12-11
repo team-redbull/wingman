@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api-client";
 import type { ErrorCode } from "@/types/problem";
 import type { CreateClusterRequest, Placement, PlacementCandidate, SpecAddon, TemplateField } from "@/types";
-import type { FlavorLocks } from "./flavor-form";
+import type { FlavorLocks } from "./flavor-locks";
 import {
   addonKey, collectOverrides, describeFailure, emptyItemLike, fieldProblemsOf, formProblems, joinWords, overriddenMce, placeFailure,
   placedSummary, placementFor, placementMissing, reviewIdentity, sitePlaceholder, startingOverrides, unchangedSince, versionChoice,
