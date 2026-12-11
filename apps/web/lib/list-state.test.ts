@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   hasActiveFilters,
+  holdsQuery,
   initialListState,
   listApi,
   listReducer,
+  searchQuery,
   type ListAction,
   type ListOptions,
   type ListState,
@@ -177,5 +179,24 @@ describe("the list pages' filters", () => {
   it("Clusters: an owner number set back to any is not a filter", () => {
     expect(hasActiveFilters({ merkaz: null, anaf: null }, { merkaz: null, anaf: null })).toBe(false);
     expect(hasActiveFilters({ merkaz: null, anaf: null }, { merkaz: "2", anaf: null })).toBe(true);
+  });
+});
+
+describe("the search filter", () => {
+  it("searches nothing while it is only blanks", () => {
+    expect(searchQuery("")).toBeNull();
+    expect(searchQuery("   ")).toBeNull();
+  });
+
+  it("is lowercased, and its blanks are kept", () => {
+    expect(searchQuery("Lynx")).toBe("lynx");
+    expect(searchQuery(" Lynx ")).toBe(" lynx ");
+  });
+
+  it("finds its words in any of the texts, whatever their case", () => {
+    expect(holdsQuery("lynx", ["Create ocp4-prod-LYNX-site1", "alice"])).toBe(true);
+    expect(holdsQuery("lynx", ["owl", ""])).toBe(false);
+    expect(holdsQuery(" lynx", ["a lynx"])).toBe(true);
+    expect(holdsQuery(" lynx", ["lynx"])).toBe(false);
   });
 });

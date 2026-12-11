@@ -130,3 +130,15 @@ export function listApi<F extends object, S extends string = never>(
     toggleSort: (field) => dispatch({ type: "sort", field }),
   };
 }
+
+// ── The search filter ─────────────────────────────────────────────────────────
+
+/** A search filter's words, lowercased, or `null` when it is only blanks: the list is not searched. */
+export function searchQuery(search: string): string | null {
+  return search.trim() ? search.toLowerCase() : null;
+}
+
+/** Whether any of `texts` holds `query` (from searchQuery), whatever their case. */
+export function holdsQuery(query: string, texts: readonly string[]): boolean {
+  return texts.some((text) => text.toLowerCase().includes(query));
+}
