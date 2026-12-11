@@ -174,6 +174,14 @@ type = "forbidden"
 source_modules = ["wingman_core.infrastructure"]
 forbidden_modules = ["wingman_core.web", "fastapi", "starlette"]
 
+# The GitLab adapter (ADR-0002, ADR-0056 Python rule 3): the port's calls over the HTTP
+# sender (ADR-0006's retries), which maps GitLab's errors; the parsers import neither.
+[[tool.importlinter.contracts]]
+name = "core's GitLab adapter: the port's calls, its HTTP, then the parsers and the errors"
+type = "layers"
+containers = ["wingman_core.infrastructure.gitlab"]
+layers = ["adapter", "http", "parse | errors"]
+
 [[tool.importlinter.contracts]]
 name = "core observability does not depend on web"
 type = "forbidden"

@@ -17,5 +17,4 @@
   640  apps/web/components/specs/flavor-editor/model.ts
   814  apps/web/e2e/tests/mce-placement.spec.ts
   771  packages/wingman-core/src/wingman_core/infrastructure/fake_gitlab/gitlab.py
-  665  packages/wingman-core/src/wingman_core/infrastructure/gitlab/adapter.py
   716  packages/wingman-core/src/wingman_core/testing/gitlab_contract.py
