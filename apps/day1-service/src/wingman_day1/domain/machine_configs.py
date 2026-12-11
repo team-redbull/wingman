@@ -146,6 +146,47 @@ class _Candidate:
         return self.folder.split("/", 1)[0] == LEGACY_DIR
 
 
+def _scan(
+    files: Iterable[RepoPath], root: RepoPath
+) -> tuple[dict[str, HardwareType], dict[str, list[_Candidate]], list[str]]:
+    """Every file under ``root``, in path order, sorted into what the CI reads it as.
+
+    The hardware types; each name's static candidates, in no order yet; and
+    why each file in ``templates/`` that is no hardware type is not.
+    """
+    depth = len(root.parts)
+    hardware: dict[str, HardwareType] = {}
+    candidates: dict[str, list[_Candidate]] = {}
+    problems: list[str] = []
+    for path in sorted(files, key=lambda p: p.parts):
+        relative = path.parts[depth:]
+        if path.parts[:depth] != root.parts or not relative:
+            continue
+        filename = relative[-1]
+        if any(part.startswith(".") for part in relative) or filename.endswith(".md"):
+            continue
+        if relative[0] == TEMPLATES_DIR:
+            found = _hardware_of(relative)
+            if relative[-1] == f"{TEMPLATE_PREFIX}{GENERIC_HARDWARE}{BUTANE_SUFFIX}":
+                problems.append(
+                    f"{path}: {GENERIC_HARDWARE!r} is reserved for the generic template "
+                    f"{GENERIC_TEMPLATE}, so it is no hardware type"
+                )
+            elif found is None:
+                problems.append(
+                    f"{path}: not named {TEMPLATE_PREFIX}<hardware>{BUTANE_SUFFIX} directly in "
+                    f"{TEMPLATES_DIR}/, so it is no hardware type"
+                )
+            else:
+                hardware[found] = HardwareType(found, path)
+            continue
+        butane = filename.endswith(BUTANE_SUFFIX)
+        name = filename.removesuffix(BUTANE_SUFFIX) if butane else filename
+        order = (0 if butane else 1, 0 if len(relative) == 1 else 1, relative)
+        candidates.setdefault(name, []).append(_Candidate(order, path, "/".join(relative[:-1])))
+    return hardware, candidates, problems
+
+
 @dataclass(frozen=True, slots=True)
 class MachineConfigCatalog:
     """What ``mc-files/`` offers: static configs, hardware types, and what is wrong with it."""
@@ -158,40 +199,11 @@ class MachineConfigCatalog:
     """Files that cannot be offered, and why (a name a template captures, a duplicate)."""
 
     @classmethod
-    def from_files(  # noqa: C901 - baseline: the CI's file rules, in its order
+    def from_files(
         cls, files: Iterable[RepoPath], *, root: RepoPath = MC_FILES
     ) -> MachineConfigCatalog:
         """The catalogue of every file under ``root``, resolved in the CI's order."""
-        depth = len(root.parts)
-        hardware: dict[str, HardwareType] = {}
-        problems: list[str] = []
-        candidates: dict[str, list[_Candidate]] = {}
-        for path in sorted(files, key=lambda p: p.parts):
-            relative = path.parts[depth:]
-            if path.parts[:depth] != root.parts or not relative:
-                continue
-            filename = relative[-1]
-            if any(part.startswith(".") for part in relative) or filename.endswith(".md"):
-                continue
-            if relative[0] == TEMPLATES_DIR:
-                found = _hardware_of(relative)
-                if relative[-1] == f"{TEMPLATE_PREFIX}{GENERIC_HARDWARE}{BUTANE_SUFFIX}":
-                    problems.append(
-                        f"{path}: {GENERIC_HARDWARE!r} is reserved for the generic template "
-                        f"{GENERIC_TEMPLATE}, so it is no hardware type"
-                    )
-                elif found is None:
-                    problems.append(
-                        f"{path}: not named {TEMPLATE_PREFIX}<hardware>{BUTANE_SUFFIX} directly in "
-                        f"{TEMPLATES_DIR}/, so it is no hardware type"
-                    )
-                else:
-                    hardware[found] = HardwareType(found, path)
-                continue
-            butane = filename.endswith(BUTANE_SUFFIX)
-            name = filename.removesuffix(BUTANE_SUFFIX) if butane else filename
-            order = (0 if butane else 1, 0 if len(relative) == 1 else 1, relative)
-            candidates.setdefault(name, []).append(_Candidate(order, path, "/".join(relative[:-1])))
+        hardware, candidates, problems = _scan(files, root)
         catalog = cls(hardware=hardware)
         static: dict[str, StaticConfig] = {}
         legacy: set[str] = set()
