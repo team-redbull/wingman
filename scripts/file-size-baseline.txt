@@ -16,4 +16,3 @@
   529  apps/web/components/clusters/mce-placement.tsx
   640  apps/web/components/specs/flavor-editor/model.ts
   814  apps/web/e2e/tests/mce-placement.spec.ts
-  548  packages/wingman-core/src/wingman_core/infrastructure/fake_gitlab/gitlab.py
