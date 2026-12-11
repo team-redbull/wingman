@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { day2Api } from "@/lib/api/day2";
 import { DEFAULT_SYNC, sameSync, syncSummary } from "@/lib/day2";
 import { ignoreDifferencesText, parseIgnoreDifferences, sameValues, type Values } from "@/lib/values";
-import { AuthoringDialogs } from "@/components/addons/authoring-flow";
+import { AuthoringDialogs } from "@/components/addons/authoring/authoring-dialogs";
 import { IgnoreDifferencesField, REPO_URL, TextField, useAddonTemplate } from "@/components/addons/authoring-fields";
 import { SyncOptionsControl } from "@/components/addons/sync-options";
 import { YamlValuesField } from "@/components/addons/yaml-values-field";

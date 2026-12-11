@@ -6,7 +6,8 @@ import { DEFAULT_SYNC } from "@/lib/day2";
 import { parseIgnoreDifferences, type Values } from "@/lib/values";
 import { buttonVariants } from "@/components/ui/button";
 import { ProblemList } from "@/components/common/problem-list";
-import { AuthoringReview, useAuthoringWrite } from "@/components/addons/authoring-flow";
+import { AuthoringReview } from "@/components/addons/authoring/authoring-review";
+import { useAuthoringWrite } from "@/components/addons/authoring/use-authoring-write";
 import {
   CHART_NAME,
   IgnoreDifferencesField,

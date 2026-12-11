@@ -10,7 +10,7 @@ import { getAt, hasAt, inlineYaml, leaves, pathLabel, sameValues, sourceAt, stab
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProblemList } from "@/components/common/problem-list";
-import { AuthoringDialogs } from "@/components/addons/authoring-flow";
+import { AuthoringDialogs } from "@/components/addons/authoring/authoring-dialogs";
 import { RoleChip } from "@/components/addons/role-chip";
 import { ValueLayers } from "@/components/addons/value-layers";
 import { ValuesEditor } from "@/components/addons/values-editor";

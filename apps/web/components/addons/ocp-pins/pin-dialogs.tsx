@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { day2Api } from "@/lib/api/day2";
 import { chartRevisions } from "@/lib/day2";
-import { AuthoringDialogs } from "@/components/addons/authoring-flow";
+import { AuthoringDialogs } from "@/components/addons/authoring/authoring-dialogs";
 import { PinFields } from "@/components/addons/ocp-pins/pin-fields";
 import {
   EMPTY_PIN,

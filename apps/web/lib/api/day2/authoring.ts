@@ -7,7 +7,7 @@
  * Each is a write with a dry run: `preview` sends the body with
  * `?dry_run=true` (every check, nothing opened, the plan back), `open` the
  * same body for real, with what the reviewer confirmed. The review between
- * the two is components/addons/authoring-flow.tsx. Never retried (ADR-0006).
+ * the two is components/addons/authoring/. Never retried (ADR-0006).
  */
 
 import { api } from "@/lib/api-client";
