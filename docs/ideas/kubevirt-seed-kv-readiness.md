@@ -93,7 +93,7 @@ so the existing traps (no placeholder, no sidecar) hold there too.
 - **What Wingman does with it**: the template writes only `platform: kubevirt` and the nodepools'
   usual keys (the specs template, `cluster-template.j2:60-64`), so the chart's defaults apply (6 cores, 12Gi, a 32Gi
   root volume, external infrastructure). The file contract mirrors the chart (no `infraEnvName`
-  needed, `domain/cluster_file.py:303-314`), additional InfraEnvs and excluded labels are refused
+  needed, `domain/cluster_file.py:215-227`), additional InfraEnvs and excluded labels are refused
   or left out (`domain/nodepool_infra_envs.py:118-142`, `domain/excluded_agent_labels.py:81-82`),
   and drift compares the key (`domain/value_drift.py:304-305`). Correct per the chart, but a
   production create would render a cluster with no infrastructure Secret and default sizes.

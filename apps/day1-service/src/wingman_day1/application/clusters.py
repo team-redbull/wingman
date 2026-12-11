@@ -42,13 +42,12 @@ from wingman_day1.domain.cluster_delete import delete_confirm_problems, delete_s
 from wingman_day1.domain.cluster_file import (
     NO_WORKFLOW_KEYS,
     ClusterValues,
-    Provenance,
     WorkflowKeys,
     edit_problems,
     load_values,
     require_valid,
-    with_provenance,
 )
+from wingman_day1.domain.cluster_header import Provenance, with_provenance
 from wingman_day1.domain.errors import (
     AlreadyInUseError,
     AmbiguousNameError,

@@ -11,15 +11,13 @@ from wingman_day1.domain.addons import RequestedAddon
 from wingman_day1.domain.cluster_file import (
     AUTOMATION_KEYS,
     PATH_KEYS,
-    Provenance,
     edit_problems,
     load_values,
-    read_provenance,
     read_values,
     rendered_file_problems,
     require_valid,
-    with_provenance,
 )
+from wingman_day1.domain.cluster_header import Provenance, read_provenance, with_provenance
 from wingman_day1.domain.errors import InvalidClusterFileError
 
 DAY1_SITES = default_fixture_root() / "gitops-day1" / "platform-config" / "sites"

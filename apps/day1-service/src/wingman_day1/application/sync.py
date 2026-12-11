@@ -59,10 +59,10 @@ from wingman_day1.domain.changes import ClusterAction, ClusterChange, ProvisionR
 from wingman_day1.domain.cluster_file import (
     AUTOMATION_KEYS,
     NO_WORKFLOW_KEYS,
-    Provenance,
     WorkflowKeys,
     edit_problems,
 )
+from wingman_day1.domain.cluster_header import Provenance
 from wingman_day1.domain.cluster_text import edit_values, values_or_refuse, with_header
 from wingman_day1.domain.errors import (
     AlreadyInUseError,

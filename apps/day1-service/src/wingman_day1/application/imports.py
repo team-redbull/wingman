@@ -40,7 +40,7 @@ from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.domain.addons import RequestedAddon
 from wingman_day1.domain.changes import ClusterAction, ClusterChange
-from wingman_day1.domain.cluster_file import Provenance
+from wingman_day1.domain.cluster_header import Provenance
 from wingman_day1.domain.cluster_text import with_header
 from wingman_day1.domain.errors import InvalidInputError, StaleError, UneditableFileError
 from wingman_day1.domain.lockable_inputs import is_configs_lock
