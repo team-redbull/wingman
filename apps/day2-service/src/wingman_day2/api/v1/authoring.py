@@ -15,10 +15,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Query, Response, status
 
 from wingman_core.web.auth import AdminUser, CurrentUser
+from wingman_day2.api.v1.authoring_plan_schemas import AuthoringChangeOut, AuthoringPlanOut
 from wingman_day2.api.v1.authoring_schemas import (
     AddonTemplateOut,
-    AuthoringChangeOut,
-    AuthoringPlanOut,
     CreateAddonBody,
     DestinationValuesBody,
     FleetDefaultOut,
