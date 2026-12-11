@@ -182,6 +182,18 @@ type = "layers"
 containers = ["wingman_core.infrastructure.gitlab"]
 layers = ["adapter", "http", "parse | errors"]
 
+# The GitLabPort contract suite (ADR-0005): the suite gathers one class per area of the port,
+# which import none of each other, over what they share.
+[[tool.importlinter.contracts]]
+name = "core's GitLab contract: the suite, an area each, then what the areas share"
+type = "layers"
+containers = ["wingman_core.testing.gitlab_contract"]
+layers = [
+    "suite",
+    "access | commits | files | merge_requests | projects | snapshots",
+    "support",
+]
+
 [[tool.importlinter.contracts]]
 name = "core observability does not depend on web"
 type = "forbidden"
