@@ -44,7 +44,7 @@ from wingman_day1.domain.errors import (
 from wingman_day1.domain.excluded_agent_labels import FILE_KEY, PoolPlan, plan, summary
 from wingman_day1.domain.input_paths import InputPath
 from wingman_day1.domain.paths import ClusterRef
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 OPEN_MODIFIES_LIMIT: Final = 1000
 """Open Wingman modify MRs read at most, of every cluster."""

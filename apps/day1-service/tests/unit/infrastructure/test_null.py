@@ -6,7 +6,7 @@ import pytest
 
 from wingman_day1.domain.errors import IdentityError
 from wingman_day1.infrastructure.null import NO_OAUTH, NullIdentityProvider
-from wingman_day1.ports import IdentityProvider
+from wingman_day1.ports.auth import IdentityProvider
 
 
 async def test_without_oauth_there_is_no_login_page_and_no_login() -> None:

@@ -47,7 +47,8 @@ from wingman_day1.domain.locks import is_configs_lock
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.value_drift import show_value
-from wingman_day1.ports import ClusterProvisioner, Day2Installs
+from wingman_day1.ports.changes import ClusterProvisioner
+from wingman_day1.ports.day2 import Day2Installs
 
 logger = logging.getLogger(__name__)
 

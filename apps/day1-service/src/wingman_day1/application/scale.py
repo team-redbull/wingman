@@ -39,7 +39,7 @@ from wingman_day1.domain.scale import (
     file_nodepools,
     scale_workflow_id,
 )
-from wingman_day1.ports import ScaleWorkflow
+from wingman_day1.ports.workflows import ScaleWorkflow
 
 logger = logging.getLogger(__name__)
 

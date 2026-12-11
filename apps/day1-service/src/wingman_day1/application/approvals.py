@@ -41,7 +41,7 @@ from wingman_day1.domain.workflows import (
     WorkflowName,
     provision_branch_stem,
 )
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 
 class RepoKey(StrEnum):

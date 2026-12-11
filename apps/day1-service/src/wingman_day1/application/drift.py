@@ -47,7 +47,8 @@ from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.value_drift import ValueDrift, value_drift
 from wingman_day1.domain.zone_labels import ZoneLabelMissing, zone_labels_missing
-from wingman_day1.ports import Day2Addons, RepoReads
+from wingman_day1.ports.day2 import Day2Addons
+from wingman_day1.ports.repos import RepoReads
 
 MAX_DRIFT_CONCURRENCY = 8
 

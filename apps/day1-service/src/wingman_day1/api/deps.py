@@ -39,7 +39,8 @@ from wingman_day1.application.status import StatusService
 from wingman_day1.application.sync import SyncService
 from wingman_day1.application.upgrades import UpgradeService
 from wingman_day1.domain.platforms import Platform
-from wingman_day1.ports import ClusterDeleteWorkflow, RepoReads
+from wingman_day1.ports.repos import RepoReads
+from wingman_day1.ports.workflows import ClusterDeleteWorkflow
 
 
 @dataclass(frozen=True, slots=True)

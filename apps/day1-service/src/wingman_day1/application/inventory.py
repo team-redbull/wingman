@@ -81,7 +81,8 @@ from wingman_day1.domain.used_agents import (
     used_servers,
 )
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import AddServerWorkflow, HubApi
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.workflows import AddServerWorkflow
 
 logger = logging.getLogger(__name__)
 

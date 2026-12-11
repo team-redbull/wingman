@@ -18,7 +18,7 @@ from wingman_day1.domain.tuning_profiles import (
     TuningCatalog,
     is_hidden,
 )
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 
 class TuningProfileService:

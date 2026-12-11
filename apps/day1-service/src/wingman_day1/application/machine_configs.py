@@ -29,7 +29,7 @@ from wingman_day1.domain.machine_configs import (
     parse_nodepool_defaults,
 )
 from wingman_day1.domain.tuning_profiles import TuningCatalog
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 
 @dataclass(frozen=True, slots=True)

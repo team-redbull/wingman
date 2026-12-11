@@ -11,7 +11,7 @@ from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.api.deps import Day1Context
 from wingman_day1.application.tuning_profiles import TuningProfileService
 from wingman_day1.infrastructure.repositories import CachedRepository
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 
 def repo(gitlab: InMemoryGitLab, files: dict[str, str]) -> CachedRepository:

@@ -23,7 +23,8 @@ from wingman_day1.domain.changes import ClusterChange, ProvisionResult
 from wingman_day1.domain.errors import StaleError
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
-from wingman_day1.ports import ClusterProvisioner, RolloutMergeRequests
+from wingman_day1.ports.changes import ClusterProvisioner
+from wingman_day1.ports.rollouts import RolloutMergeRequests
 
 MCE = "ocp4-prod-mce-site1-a"
 LARK = ClusterRef("site1", MCE, "ocp4-prod-lark-site1")

@@ -27,7 +27,7 @@ from wingman_core.ports.clock import Clock
 from wingman_day1.domain.addons import AddonDrift, Day2InstallRequest, RequestedAddon
 from wingman_day1.domain.errors import Day2UnavailableError
 from wingman_day1.domain.paths import ClusterRef
-from wingman_day1.ports import Day2Installs
+from wingman_day1.ports.day2 import Day2Installs
 
 NO_INSTALLS: Final = "day1 has no client for day2's installs here, so day2 was not asked"
 MAX_ASK_CONCURRENCY: Final = 4

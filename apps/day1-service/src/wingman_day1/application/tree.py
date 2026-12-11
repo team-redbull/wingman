@@ -17,7 +17,7 @@ from wingman_core.domain.git import EntryKind, RepoPath
 from wingman_core.domain.redaction import Redactor
 from wingman_day1.domain import paths
 from wingman_day1.domain.paths import ClusterRef, HostedClustersEntry
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 _SITE_DEPTH: Final = 2  # sites/<site>
 _MCE_DEPTH: Final = 4  # sites/<site>/mces/<mce>

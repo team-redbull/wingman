@@ -28,7 +28,7 @@ from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.merge_requests import GitClusterProvisioner, MergeRequestWriter
 from wingman_day1.infrastructure.repositories import CachedRepository
-from wingman_day1.ports import ClusterProvisioner
+from wingman_day1.ports.changes import ClusterProvisioner
 
 MCE = "ocp4-prod-mce-site1-a"
 LARK = ClusterRef("site1", MCE, "ocp4-prod-lark-site1")

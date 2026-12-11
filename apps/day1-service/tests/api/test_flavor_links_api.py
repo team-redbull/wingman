@@ -26,7 +26,7 @@ from wingman_day1.application.imports import ImportService
 from wingman_day1.domain.changes import ClusterChange, ProvisionResult
 from wingman_day1.infrastructure.merge_requests import GitClusterProvisioner, MergeRequestWriter
 from wingman_day1.infrastructure.repositories import CachedRepository
-from wingman_day1.ports import ClusterProvisioner
+from wingman_day1.ports.changes import ClusterProvisioner
 
 Auth = Callable[[User], dict[str, str]]
 HOSTED = "sites/site1/mces/ocp4-prod-mce-site1-a/hostedClusters"

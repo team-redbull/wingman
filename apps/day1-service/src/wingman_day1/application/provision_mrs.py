@@ -16,7 +16,7 @@ from typing import Final
 
 from wingman_core.domain.merge_request import MergeRequest, MRState
 from wingman_day1.domain.workflows import provision_branch_stem
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 OPEN_MRS_LIMIT: Final = 1000
 """Open day1 merge requests read at most, of every author; GitLab pages them by 100."""

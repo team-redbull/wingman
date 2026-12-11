@@ -18,7 +18,7 @@ from wingman_core.domain.git import Commit, FileDiff, RepoPath
 from wingman_core.domain.mr_conventions import WINGMAN_LABEL
 from wingman_day1.application.approvals import RepoKey
 from wingman_day1.domain.errors import ResourceNotFoundError
-from wingman_day1.ports import RepoReads
+from wingman_day1.ports.repos import RepoReads
 
 
 @dataclass(frozen=True, slots=True)

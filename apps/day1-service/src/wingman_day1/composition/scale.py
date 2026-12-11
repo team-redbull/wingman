@@ -20,7 +20,7 @@ from wingman_day1.composition.closers import Close
 from wingman_day1.domain.cluster_file import load_values
 from wingman_day1.domain.scale import file_nodepools
 from wingman_day1.infrastructure.workflows.scale import HttpScaleWorkflow
-from wingman_day1.ports import ScaleWorkflow
+from wingman_day1.ports.workflows import ScaleWorkflow
 from wingman_day1.settings import Day1Settings
 
 SCALE_OFF: Final = (

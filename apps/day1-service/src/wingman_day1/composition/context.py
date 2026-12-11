@@ -54,7 +54,7 @@ from wingman_day1.infrastructure.repositories import CachedRepository
 from wingman_day1.infrastructure.rollout_events import MetricRolloutEvents
 from wingman_day1.integrations.segments_manager import compose as segments_manager
 from wingman_day1.integrations.server_scan import compose as server_scan
-from wingman_day1.ports import HubApi
+from wingman_day1.ports.hub import HubApi
 from wingman_day1.settings import Day1Settings
 
 HUB_TTL_SECONDS: Final = 10.0

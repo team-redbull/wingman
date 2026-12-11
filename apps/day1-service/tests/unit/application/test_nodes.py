@@ -48,7 +48,8 @@ from wingman_day1.integrations.server_scan.infrastructure.fake import (
     default_fleet_file,
 )
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import HubApi, UninstallWorkflow
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.workflows import UninstallWorkflow
 
 SITE1_A = "ocp4-prod-mce-site1-a"
 LARK = ClusterRef("site1", SITE1_A, "ocp4-prod-lark-site1")

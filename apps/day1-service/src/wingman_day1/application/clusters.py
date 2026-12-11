@@ -77,7 +77,9 @@ from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.template import build_inputs, check_inputs
 from wingman_day1.domain.tuning_profiles import TuningCatalog, edit_text_problems
 from wingman_day1.domain.workflows import ProvisionRun, provision_workflow_id
-from wingman_day1.ports import ClusterProvisioner, ProvisionWorkflow, RepoReads
+from wingman_day1.ports.changes import ClusterProvisioner
+from wingman_day1.ports.repos import RepoReads
+from wingman_day1.ports.workflows import ProvisionWorkflow
 
 logger = logging.getLogger(__name__)
 

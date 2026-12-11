@@ -39,9 +39,9 @@ from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
 from wingman_day1.infrastructure.null import NullIdentityProvider
 from wingman_day1.integrations.segments_manager.ports import SegmentLedger
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import (
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.workflows import (
     AddServerWorkflow,
-    HubApi,
     ProvisionWorkflow,
     ScaleWorkflow,
     UninstallWorkflow,

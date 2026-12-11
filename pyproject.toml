@@ -226,6 +226,13 @@ forbidden_modules = [
     "fastapi", "starlette", "httpx",
 ]
 
+# The ports are a module per area (repos, hub, workflows...): each stands on the domain
+# alone, so an area's port never pulls in another's.
+[[tool.importlinter.contracts]]
+name = "day1's ports are a module per area, independent of each other"
+type = "independence"
+modules = ["wingman_day1.ports.*"]
+
 [[tool.importlinter.contracts]]
 name = "day1 application depends only on the domain and ports"
 type = "forbidden"

@@ -34,12 +34,11 @@ from wingman_day1.infrastructure.openshift_oauth import OpenShiftOAuth
 from wingman_day1.integrations.segments_manager import compose as segments_manager
 from wingman_day1.integrations.segments_manager.ports import SegmentLedger
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import (
+from wingman_day1.ports.auth import IdentityProvider
+from wingman_day1.ports.day2 import Day2Addons, Day2Installs
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.workflows import (
     AddServerWorkflow,
-    Day2Addons,
-    Day2Installs,
-    HubApi,
-    IdentityProvider,
     ProvisionWorkflow,
     ScaleWorkflow,
     UninstallWorkflow,

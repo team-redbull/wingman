@@ -50,7 +50,8 @@ from wingman_day1.domain.servers import (
 )
 from wingman_day1.domain.workflows import WorkflowRun
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import HubApi, UninstallWorkflow
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.workflows import UninstallWorkflow
 
 logger = logging.getLogger(__name__)
 

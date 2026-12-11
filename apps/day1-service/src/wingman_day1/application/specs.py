@@ -51,7 +51,8 @@ from wingman_day1.domain.specs import (
 from wingman_day1.domain.template import TemplateField, analyze_template
 from wingman_day1.domain.tuning_profiles import input_problems as tuning_problems
 from wingman_day1.domain.zone_selectors import form_schema as selector_schema
-from wingman_day1.ports import RepoReads, SpecChanges
+from wingman_day1.ports.changes import SpecChanges
+from wingman_day1.ports.repos import RepoReads
 
 VERSION_HISTORY: Final = 100
 """Commits of a flavor's file searched for an older version; one older than that is unknown."""

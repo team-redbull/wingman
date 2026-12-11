@@ -24,7 +24,7 @@ from wingman_day1.infrastructure.hub.cached import CachedHubApi
 from wingman_day1.infrastructure.workflows.cached import CachedUninstallWorkflow
 from wingman_day1.integrations.server_scan import compose as server_scan
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import UninstallWorkflow
+from wingman_day1.ports.workflows import UninstallWorkflow
 from wingman_day1.settings import Day1Settings
 
 RUNS_TTL_SECONDS: Final = 10.0

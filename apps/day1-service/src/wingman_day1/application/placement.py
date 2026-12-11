@@ -85,7 +85,8 @@ from wingman_day1.domain.placement import (
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.domain.used_agents import HERZI_LABEL
 from wingman_day1.integrations.server_scan.ports import ServerInventory
-from wingman_day1.ports import HubApi, RepoReads
+from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.repos import RepoReads
 
 MAX_OWNERS: Final = 4096
 """Owners kept, by file content; a production repo has a few hundred cluster files."""

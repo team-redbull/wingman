@@ -24,7 +24,7 @@ from wingman_day1.domain.quick_links import (
     parse_links_file,
     unreadable_links_file,
 )
-from wingman_day1.ports import LinksFileSource
+from wingman_day1.ports.quick_links import LinksFileSource
 
 
 class QuickLinksService:

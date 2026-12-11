@@ -90,7 +90,10 @@ from wingman_day1.domain.value_drift import (
     show_value,
     value_drift,
 )
-from wingman_day1.ports import ClusterProvisioner, Day2Installs, RepoReads, RolloutMergeRequests
+from wingman_day1.ports.changes import ClusterProvisioner
+from wingman_day1.ports.day2 import Day2Installs
+from wingman_day1.ports.repos import RepoReads
+from wingman_day1.ports.rollouts import RolloutMergeRequests
 
 
 @dataclass(frozen=True, slots=True)
