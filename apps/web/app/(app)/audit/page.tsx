@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, GitCommitHorizontal, GitPullRequest, ChevronDown, ChevronRight, FilePlus, FileX, FileEdit, Search, X, Eye } from "lucide-react";
+import { useListState } from "@/hooks/use-list-state";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { approvalHref, mrKey, mrRef } from "@/lib/approvals";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,6 +19,7 @@ import { RepoBadge } from "@/components/common/repo-badge";
 import type { ApprovalDetail, CommitRecord, MRDetail, FileDiff } from "@/types";
 
 type RepoFilter = "all" | CommitRecord["repo"];
+type MrStateFilter = "all" | "opened" | "merged" | "closed";
 
 function DiffFileList({ diffs }: { diffs: FileDiff[] }) {
   const [openFiles, setOpenFiles] = useState<Set<number>>(new Set());
@@ -216,17 +218,14 @@ function MRRow({ mr }: { mr: MRDetail }) {
 }
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+const FILTERS = { search: "", repo: "all" as RepoFilter, mrState: "all" as MrStateFilter };
 
 // eslint-disable-next-line max-lines-per-function, complexity -- size baseline (ADR-0056)
 export default function AuditPage() {
   const [activeTab, setActiveTab] = useState<"commits" | "mrs">("commits");
 
-  // Filter/pagination state
-  const [search, setSearch] = useState("");
-  const [repoFilter, setRepoFilter] = useState<RepoFilter>("all");
-  const [mrStateFilter, setMrStateFilter] = useState<"all" | "opened" | "merged" | "closed">("all");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const list = useListState({ filters: FILTERS });
+  const { search, repo: repoFilter, mrState: mrStateFilter } = list.filters;
 
   // Every item says which repo it is from: day1 serves day1 and specs, day2 every team repo.
   const { data: day1Commits, isLoading: loadingD1C, isFetching: fetchingD1C, error: day1CommitsError } = useQuery<CommitRecord[]>({
@@ -298,16 +297,13 @@ export default function AuditPage() {
   }, [allMrs, repoFilter, mrStateFilter, search]);
 
   const activeList = activeTab === "commits" ? filteredCommits : filteredMrs;
-  const paginatedCommits = filteredCommits.slice((page - 1) * pageSize, page * pageSize);
-  const paginatedMrs = filteredMrs.slice((page - 1) * pageSize, page * pageSize);
+  const paginatedCommits = list.pageOf(filteredCommits);
+  const paginatedMrs = list.pageOf(filteredMrs);
 
-  function changeTab(t: "commits" | "mrs") { setActiveTab(t); setPage(1); }
-  function changeFilter<T>(setter: (v: T) => void) { return (v: T) => { setter(v); setPage(1); }; }
+  function changeTab(t: "commits" | "mrs") { setActiveTab(t); list.setPage(1); }
 
-  const hasActiveFilters = search || repoFilter !== "all" || mrStateFilter !== "all";
-  function clearFilters() {
-    setSearch(""); setRepoFilter("all"); setMrStateFilter("all"); setPage(1);
-  }
+  const hasActiveFilters = list.hasActive;
+  const clearFilters = list.clear;
 
   const tabs = [
     { id: "commits" as const, label: "Commits", count: commitsLoading || commitsUnknown ? null : filteredCommits.length },
@@ -369,7 +365,7 @@ export default function AuditPage() {
             type="text"
             placeholder={activeTab === "commits" ? "Search commits..." : "Search MRs..."}
             value={search}
-            onChange={(e) => changeFilter(setSearch)(e.target.value)}
+            onChange={(e) => list.setFilter("search", e.target.value)}
             className="w-full rounded-lg border bg-card pl-8 pr-4 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow"
           />
         </div>
@@ -380,7 +376,7 @@ export default function AuditPage() {
           {(["all", "day1", "specs", "day2"] as const).map((r) => (
             <button
               key={r}
-              onClick={() => changeFilter(setRepoFilter)(r)}
+              onClick={() => list.setFilter("repo", r)}
               className={cn(
                 "rounded-full px-2.5 py-1 text-xs font-medium transition-all border",
                 repoFilter === r
@@ -398,7 +394,7 @@ export default function AuditPage() {
             {(["all", "opened", "merged", "closed"] as const).map((s) => (
               <button
                 key={s}
-                onClick={() => changeFilter(setMrStateFilter)(s)}
+                onClick={() => list.setFilter("mrState", s)}
                 className={cn(
                   "rounded-full px-2.5 py-1 text-xs font-medium transition-all border capitalize",
                   mrStateFilter === s
@@ -420,7 +416,7 @@ export default function AuditPage() {
           </button>
         )}
 
-        <PageSizePicker total={activeList.length} sizes={PAGE_SIZE_OPTIONS} pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
+        <PageSizePicker total={activeList.length} sizes={PAGE_SIZE_OPTIONS} pageSize={list.pageSize} onPageSize={list.setPageSize} />
       </div>
 
       {activeTab === "commits" && day1CommitsError && <ProblemList error={day1CommitsError} title="Day1 and spec commits could not be loaded" />}
@@ -476,7 +472,7 @@ export default function AuditPage() {
         </div>
       )}
 
-      <Pagination page={page} pageSize={pageSize} total={activeList.length} onPage={setPage} />
+      <Pagination page={list.page} pageSize={list.pageSize} total={activeList.length} onPage={list.setPage} />
     </div>
   );
 }
