@@ -3,7 +3,7 @@
 import { Layers, Package } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { ArgoNote, UpgradeCheckPanel } from "@/components/addons/destination-header";
-import { InstalledChartCard, type DestinationRef } from "@/components/addons/installed-chart-card";
+import { InstalledChartCard, type DestinationRef } from "@/components/addons/installed-chart/installed-chart-card";
 import { chartKey } from "@/components/addons/bulk-install";
 import type { DestinationCharts } from "@/types/day2";
 import { groupByTeam } from "./model";

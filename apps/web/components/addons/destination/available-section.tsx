@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { ProblemList } from "@/components/common/problem-list";
 import { AvailableChartCard } from "@/components/addons/available-chart-card";
 import { chartKey } from "@/components/addons/bulk-install";
-import type { DestinationRef } from "@/components/addons/installed-chart-card";
+import type { DestinationRef } from "@/components/addons/installed-chart/installed-chart-card";
 import { groupByTeam } from "./model";
 import { SectionHeading, TeamHeading } from "./parts";
 import type { DestinationChartsState } from "./use-destination-charts";

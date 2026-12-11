@@ -19,7 +19,7 @@ import {
   useInstallPreview,
   type InstallChoice,
 } from "@/components/addons/available-chart-card";
-import type { DestinationRef } from "@/components/addons/installed-chart-card";
+import type { DestinationRef } from "@/components/addons/installed-chart/installed-chart-card";
 import type { OpenedChanges } from "@/components/addons/change-result";
 import type { BulkBody, CatalogEntry } from "@/types/day2";
 

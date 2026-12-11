@@ -16,7 +16,7 @@ import { ValuesEditor } from "@/components/addons/values-editor";
 import { FilePreview, MessageField, WriteError, type PlannedFile } from "@/components/addons/file-preview";
 import { VersionField } from "@/components/addons/version-field";
 import { useValuesPreview } from "@/components/addons/use-values-preview";
-import type { DestinationRef } from "@/components/addons/installed-chart-card";
+import type { DestinationRef } from "@/components/addons/installed-chart/installed-chart-card";
 import type { OpenedChanges } from "@/components/addons/change-result";
 import type { AddonTemplate, CatalogEntry, InstallBody, ValuesPreview } from "@/types/day2";
 

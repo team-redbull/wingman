@@ -13,7 +13,7 @@ import { chartKey } from "@/components/addons/bulk-install";
 import { useTeams } from "@/components/addons/team-access";
 import type { InstallChoice } from "@/components/addons/available-chart-card";
 import type { OpenedChanges } from "@/components/addons/change-result";
-import type { DestinationRef } from "@/components/addons/installed-chart-card";
+import type { DestinationRef } from "@/components/addons/installed-chart/installed-chart-card";
 import type { CatalogEntry, Destination, DestinationCharts, GitLabInfo } from "@/types/day2";
 import { homeOf, retryUnlessRefused } from "./model";
 
