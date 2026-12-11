@@ -754,7 +754,8 @@ The GitLab access token needs `api` scope. Regenerate it with full API access.
 Each replica checks where a repo's branch points at most every `DAY1_CACHE_TTL_SECONDS` (30 s)
 or `DAY2_CACHE_TTL_SECONDS` (15 s), never over 60 s, and reads the repo again only when it
 moved (ADR-0011, ADR-0035); merge requests and history are kept for the same TTL. While someone
-used day2 in the last 30 minutes, it checks them again every 45 s itself (ADR-0041). Wingman's
+used day2 in the last 30 minutes, it checks them again every 45 s itself (ADR-0041); after a quiet
+spell, a new chart version (a branch in its chart repo) can take up to 10 minutes to show. Wingman's
 own writes clear what they change, and day1's GitLab webhook (`GITLAB_WEBHOOK_SECRET`) clears
 what a change made in GitLab directly touched; otherwise wait for the TTL.
 

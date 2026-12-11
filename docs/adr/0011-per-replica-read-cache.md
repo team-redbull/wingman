@@ -1,7 +1,7 @@
 # ADR-0011: GitLab reads are cached per replica for seconds; writes clear what they made stale
 
 Date: 2026-11-07
-Status: Accepted; superseded in part by ADR-0035 (files and trees at the default branch are read once per commit; the TTL now bounds how often a branch head is checked) and ADR-0041 (a read may be answered stale, never older than a minute, while one fetch refreshes it)
+Status: Accepted; superseded in part by ADR-0035 (files and trees at the default branch are read once per commit; the TTL now bounds how often a branch head is checked) and ADR-0041 (a read may be answered stale, never older than a minute, while one fetch refreshes it; since its 2026-12-11 amendment a day2 chart repo's project and versions up to 10 minutes, and day2 reads again what its pages start from every 45 s while it is used)
 
 ## Context
 

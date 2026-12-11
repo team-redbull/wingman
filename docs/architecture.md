@@ -202,6 +202,8 @@ fake; a router never calls a client. Files and functions stay small
   used: every 45 s, if a logged-in request arrived in the last 30 minutes, it
   reads again the team list, each repo's head and access, and the chart repos
   pages looked up (ADR-0041's 2026-12-11 amendment); idle, it calls nothing.
+  A chart repo's project and versions may be answered up to 10 minutes old,
+  a new chart version showing that late after a quiet spell.
 - **The cache is per replica** (`TtlCache`, ADR-0011). Wingman's own writes
   clear what they change; day1's GitLab webhook (`POST /api/webhooks/gitlab`,
   `GITLAB_WEBHOOK_SECRET`) clears what a change made in GitLab touched.

@@ -10,7 +10,8 @@ one too, so a reader whose request is dropped never cancels the others' fetch.
 A read may also accept a stale value (``stale``): once the TTL is over, the
 value is still answered for ``stale`` more seconds while one fetch refreshes
 it in the background, so a page does not wait on GitLab each time a TTL ends.
-No value older than ``MAX_AGE`` is answered (ADR-0011's minute).
+No value older than ``MAX_AGE`` is answered (ADR-0011's minute), unless its
+reader names a longer bound (day2's chart repo details).
 ``refresh`` fetches a value again before its TTL is over, for a background
 round that keeps the cache warm while people use the service (ADR-0041's
 2026-12-11 amendment).
@@ -36,9 +37,12 @@ MAX_AGE: Final = 60.0
 """The oldest a value may be when it is answered, stale or not (ADR-0011)."""
 
 
-def stale_for(ttl: float) -> float:
-    """How long past ``ttl`` a value may be answered while it refreshes: up to :data:`MAX_AGE`."""
-    return max(0.0, MAX_AGE - ttl)
+def stale_for(ttl: float, max_age: float | None = None) -> float:
+    """How long past ``ttl`` a value may be answered while it refreshes: up to ``max_age``.
+
+    ``max_age`` is :data:`MAX_AGE` unless the reader names another bound.
+    """
+    return max(0.0, (MAX_AGE if max_age is None else max_age) - ttl)
 
 
 @dataclass(slots=True)

@@ -295,6 +295,12 @@ def test_stale_time_keeps_every_answer_within_a_minute() -> None:
     assert stale_for(90) == 0
 
 
+def test_a_reader_may_name_a_longer_bound() -> None:
+    """day2's chart repo details: up to 10 minutes (ADR-0041's 2026-12-11 amendment)."""
+    assert stale_for(15, 600) == 585
+    assert stale_for(15, None) == stale_for(15) == 45
+
+
 async def test_refresh_reads_again_before_the_ttl_while_readers_get_the_held_value() -> None:
     """The keep-warm round: a value read again early; nobody waits for it meanwhile."""
     clock = Clock()

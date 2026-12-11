@@ -1,7 +1,7 @@
 # ADR-0041: Reads refresh in the background, a merge costs what it changed, and a new replica warms itself
 
 Date: 2026-11-12
-Status: Accepted; amended 2026-11-13 (day2's chart repo lookups were missed: they too answer stale while one read refreshes them) and 2026-12-11 (day2 reads again what every page starts from every 45 s, while someone used it in the last 30 minutes)
+Status: Accepted; amended 2026-11-13 (day2's chart repo lookups were missed: they too answer stale while one read refreshes them) and 2026-12-11 (day2 reads again what every page starts from every 45 s, while someone used it in the last 30 minutes; a chart repo's project and versions may be answered up to 10 minutes old)
 
 ## Context
 
@@ -162,7 +162,7 @@ held archive without a GitLab call), and other systems' live state
 (server-scan rows, segments-manager, the uninstall runs, the MCE hub, day1's
 call to day2's installed list).
 
-## Amendment (2026-12-11): day2 keeps its reads warm while it is used
+## Amendment (2026-12-11): day2 keeps its reads warm while it is used, and a chart repo's details may be 10 minutes old
 
 The user: reaching the add-ons is sometimes slow, and so is editing one. The
 cache was not cold by accident. A value is answered stale for at most a
@@ -234,3 +234,31 @@ Pinned by:
 - day2 `test_chart_repository.py`: the round reads again the chart repos a
   page looked up in the window and leaves the others, leaves one GitLab
   refuses, and fails on an unreachable GitLab.
+
+**A chart repo's project and versions may be up to 10 minutes old**
+(`CHART_MAX_AGE`, `GitLabChartRepository`; `stale_for(ttl, max_age)`): past
+the minute they are still answered while one read refreshes them, until
+they are 10 minutes old. Everything else keeps the minute: a team repo's
+files, the team list, access, the day1 repo, and a chart's `values.yaml`.
+
+- Why these: a chart repo holds one frozen release per branch and changes
+  only when its team cuts a version; Wingman never writes to it. They are
+  the add-on pages' slowest reads after a quiet spell (a `get_project` and
+  a `list_branches` per chart repo, after the head checks), and the round
+  keeps them within the minute while people use day2 anyway: the 10 minutes
+  matter only for the first page after nobody has, then it answers at once.
+- What it costs: after a quiet spell, a new version (a branch) can take up
+  to 10 minutes to show, and so can a chart repo that moved or appeared: the
+  first page shows what it had and refreshes, the next shows the new one.
+  This replaces the 2026-11-13 amendment's "within the same minute" for
+  that case. GitLab unreachable fails the page once the 10 minutes are over
+  (ADR-0004), as the minute did.
+- Rejected: 10 minutes for every day2 read (a team repo is what people edit,
+  and someone else's merge must show within the minute); a setting for it
+  (a constant, like the minute).
+
+Pinned by `test_cache.py` (a reader names a longer bound) and day2
+`test_chart_repository.py`: past the minute a chart repo's project and
+versions answer at once while a team repo's head is read first, and past
+the 10 minutes the chart repo is read first too; an unreachable GitLab keeps
+the versions for the 10 minutes, then fails the list.

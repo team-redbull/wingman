@@ -4,7 +4,9 @@ The team repos and the day1 repo are read through ``RepoSnapshots``: one
 head check per TTL, one archive per commit. Merge requests and history are
 read call by call and kept for the TTL. Chart repos are read call by call
 too, and like the team list they are answered stale while one read refreshes
-them (ADR-0041): the add-on list looks up every chart repo.
+them (ADR-0041): the add-on list looks up every chart repo. A chart repo's
+project and versions may be answered up to :data:`CHART_MAX_AGE` old, the
+rest never more than a minute (ADR-0041's 2026-12-11 amendment).
 
 Each repository's ``refresh`` is its share of day2's keep-warm round: what
 every page starts from, read again before its TTL is over, while people use
@@ -21,6 +23,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from functools import partial
+from typing import Final
 from urllib.parse import urlsplit
 
 from wingman_core.domain.errors import GitError, GitUnavailableError, NotFoundError
@@ -35,6 +38,14 @@ from wingman_day2.domain.deploy_config import DEFAULT_REVISION
 from wingman_day2.domain.teams import Team
 from wingman_day2.domain.tree import RepoTree
 from wingman_day2.infrastructure import cache_keys
+
+CHART_MAX_AGE: Final = 600.0
+"""How old a chart repo's project and versions may be when answered: 10 minutes.
+
+A new version (a branch in the chart repo) can take that long to show after a
+quiet spell; while someone uses day2, the keep-warm round reads them again
+within the minute. Read at call time, so the bench can shorten it.
+"""
 
 
 async def _read_or_none(
@@ -251,9 +262,10 @@ class GitLabChartRepository:
 
     Every lookup is kept for the TTL and then answered stale while one read
     refreshes it (ADR-0041), so the add-on list never waits on a chart repo's
-    project and branches. A failed refresh keeps the old answer until the
-    minute is over (``MAX_AGE``); then a read fetches inline and reports the
-    error, so an unreachable GitLab still fails the page (ADR-0004).
+    project and branches: those up to :data:`CHART_MAX_AGE`, a ``values.yaml``
+    up to the minute (``MAX_AGE``). A failed refresh keeps the old answer
+    until then; after it, a read fetches inline and reports the error, so an
+    unreachable GitLab still fails the page (ADR-0004).
     """
 
     def __init__(
@@ -300,9 +312,9 @@ class GitLabChartRepository:
     def _details[T](
         self, key: str, fetch: Callable[[], Awaitable[T]], *, now: bool = False
     ) -> Awaitable[T]:
-        """A chart repo's project or versions, kept like the rest; ``now``: read again."""
+        """A chart repo's project or versions, kept up to ``CHART_MAX_AGE``; ``now``: read again."""
         read = self._cache.refresh if now else self._cache.get_or_fetch
-        return read(key, fetch, ttl=self._ttl, stale=stale_for(self._ttl))
+        return read(key, fetch, ttl=self._ttl, stale=stale_for(self._ttl, CHART_MAX_AGE))
 
     async def resolve(self, repo_url: str) -> Project | None:
         """See ChartRepository.resolve.
@@ -332,7 +344,7 @@ class GitLabChartRepository:
         return [b.name for b in await self._gitlab.list_branches(project_id)]
 
     async def values(self, project: Project, revision: str, path: RepoPath) -> FileContent | None:
-        """See ChartRepository.values."""
+        """See ChartRepository.values; kept up to the minute, like a team repo's files."""
         ref = project.default_branch if revision == DEFAULT_REVISION else revision
         file = path.child("values.yaml")
         return await self._cache.get_or_fetch(

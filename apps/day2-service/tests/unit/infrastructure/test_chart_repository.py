@@ -2,8 +2,10 @@
 
 The add-on list looks up every chart repo's project and branches. Before,
 those lookups had a plain TTL, so the first list after each TTL waited on
-GitLab for all of them. Since the 2026-12-11 amendment the keep-warm round
-reads again the chart repos pages looked up.
+GitLab for all of them. Since the 2026-12-11 amendment a chart repo's project
+and versions are answered up to 10 minutes old (``CHART_MAX_AGE``), a team
+repo's files still never more than a minute, and the keep-warm round reads
+again the chart repos pages looked up.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from wingman_day2.application.catalog import CatalogEntry
 from wingman_day2.application.services import Day2Services
 from wingman_day2.domain.teams import charts_group
 from wingman_day2.infrastructure.repositories import (
+    CHART_MAX_AGE,
     GitLabChartRepository,
     GitLabDay1Repository,
     GitLabSigsRepository,
@@ -224,7 +227,7 @@ async def test_no_such_chart_repo_is_an_answer_refreshed_like_a_project(
     assert await chart_repos.resolve(url) == created
 
 
-async def test_an_unreachable_gitlab_keeps_the_lookup_for_the_minute_then_fails_the_list(
+async def test_an_unreachable_gitlab_keeps_the_versions_for_ten_minutes_then_fails_the_list(
     day2: Day2Services,
     gitlab: InMemoryGitLab,
     seconds: Seconds,
@@ -242,8 +245,38 @@ async def test_an_unreachable_gitlab_keeps_the_lookup_for_the_minute_then_fails_
     await settle()
     assert "refreshing day2:chart:" in caplog.text  # the failed refresh is logged, not kept
     seconds.now += MAX_AGE
+    assert versions(await day2.catalog.entries()) == before  # past the minute: still kept
+    await settle()
+    seconds.now += CHART_MAX_AGE
     with pytest.raises(GitUnavailableError):
         await day2.catalog.entries()
+
+
+async def test_past_the_minute_a_chart_repo_answers_at_once_but_a_team_repo_is_read_first(
+    day2: Day2Services,
+    chart_repos: GitLabChartRepository,
+    team_repos: GitLabSigsRepository,
+    gate: Gate,
+    seconds: Seconds,
+) -> None:
+    await day2.catalog.entries()
+    [redbull] = [t for t in await team_repos.teams() if t.name == "redbull"]
+    gate.close()
+    seconds.now += MAX_AGE + 1
+    project = await asyncio.wait_for(chart_repos.resolve(ROLES), timeout=1)
+    assert project is not None
+    assert "2.0.0" in await asyncio.wait_for(chart_repos.branches(project), timeout=1)
+    with pytest.raises(TimeoutError):  # a team repo's head: never answered past the minute
+        await asyncio.wait_for(team_repos.tree(redbull), timeout=0.1)
+    gate.open()
+    await settle()
+
+    gate.close()
+    seconds.now += CHART_MAX_AGE + 1
+    with pytest.raises(TimeoutError):  # past the 10 minutes, the chart repo is read first too
+        await asyncio.wait_for(chart_repos.resolve(ROLES), timeout=0.1)
+    gate.open()
+    await settle()
 
 
 async def test_the_round_reads_again_the_chart_repos_pages_looked_up(
