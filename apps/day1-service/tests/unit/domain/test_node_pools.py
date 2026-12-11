@@ -7,6 +7,8 @@ from collections.abc import Sequence
 
 import pytest
 
+from wingman_day1.domain.agent_servers import ServerFinder
+from wingman_day1.domain.free_agents import FreeAgents, free_agents, why_not_free
 from wingman_day1.domain.machines import (
     AGENT_MACHINE_REF_LABEL,
     BMH_LABEL,
@@ -16,25 +18,21 @@ from wingman_day1.domain.machines import (
     MachineSetObservation,
 )
 from wingman_day1.domain.names import HostedClusterNaming
-from wingman_day1.domain.node_pools import (
-    ClusterMachines,
-    FreeAgents,
-    NodeState,
+from wingman_day1.domain.node_pool_updates import (
     PoolUpdate,
-    ServerFinder,
     UpdateProgress,
-    activity,
     degraded_node,
-    deletion_step,
-    free_agents,
-    is_current,
-    missing_nodes,
-    node_state,
-    nodes_by_pool,
     pool_problems,
     pool_update,
+)
+from wingman_day1.domain.node_pools import ClusterMachines, missing_nodes, nodes_by_pool
+from wingman_day1.domain.node_states import (
+    NodeState,
+    activity,
+    deletion_step,
+    is_current,
+    node_state,
     waiting_for,
-    why_not_free,
 )
 from wingman_day1.domain.selectors import LabelSelector
 from wingman_day1.domain.servers import ServerRow

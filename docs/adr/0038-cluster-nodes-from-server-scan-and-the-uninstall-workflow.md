@@ -52,7 +52,9 @@ has no auth and no field for who asked.
     status keeps reading the hub directly (superseded by ADR-0041: live
     status shares the same cache).
 - **The join is pure** (`wingman_day1.domain.node_pools`), and each rule of
-  `docs/notes/2026-11-11-cluster-nodes-api.md` §1 is one function:
+  `docs/notes/2026-11-11-cluster-nodes-api.md` §1 is one function (a node's
+  in `node_states`, a pool's update and problems in `node_pool_updates`, the
+  free Agents in `free_agents`, an Agent's server in `agent_servers`):
   - A Machine belongs to the NodePool its `hypershift.openshift.io/nodePool`
     annotation names (`<namespace>/<pool>`).
   - A Machine leads to its AgentMachine, then to the Agent (`status.agentRef`,

@@ -35,7 +35,7 @@ from wingman_day1.domain.errors import (
 )
 from wingman_day1.domain.machines import MachineObservation
 from wingman_day1.domain.names import HostedClusterNaming
-from wingman_day1.domain.node_pools import NodeState
+from wingman_day1.domain.node_states import NodeState
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.domain.workflows import WorkflowRun
