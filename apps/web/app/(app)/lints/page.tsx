@@ -4,8 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, RefreshCw, Search, X } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { bySeverity, chartsHref, day2Api, day2Keys } from "@/lib/day2";
+import { day2Api, day2Keys } from "@/lib/api/day2";
+import { bySeverity, chartsHref } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,8 +35,8 @@ export default function LintsPage() {
   const [severity, setSeverity] = useState("all");
 
   const { data, isLoading, isFetching, error, refetch } = useQuery<Finding[]>({
-    queryKey: day2Keys.lints,
-    queryFn: () => api.get<Finding[]>(day2Api.lints()),
+    queryKey: day2Keys.catalog.lints,
+    queryFn: () => day2Api.catalog.lints(),
     staleTime: 60_000,
   });
 

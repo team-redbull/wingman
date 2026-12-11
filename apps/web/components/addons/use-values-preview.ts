@@ -2,8 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDebounced } from "@/hooks/use-debounced";
-import { api } from "@/lib/api-client";
-import { day2Api, day2Keys } from "@/lib/day2";
+import { day2Api, day2Keys } from "@/lib/api/day2";
 import { sameValues, stableStringify, type Values } from "@/lib/values";
 import type { MergePreviewBody, ValuesPreview } from "@/types/day2";
 
@@ -35,11 +34,11 @@ export function useValuesPreview({
   const debounced = useDebounced(draft, 300);
   const edited = !sameValues(debounced, baseline);
   const query = useQuery<ValuesPreview>({
-    queryKey: day2Keys.preview(clusterId, team, chart, version ?? "", edited ? stableStringify(debounced) : null),
+    queryKey: day2Keys.destinations.valuesPreview(clusterId, team, chart, version ?? "", edited ? stableStringify(debounced) : null),
     queryFn: () => {
-      if (!edited) return api.get<ValuesPreview>(day2Api.chart(clusterId, team, chart, version));
+      if (!edited) return day2Api.destinations.valuesPreview(clusterId, team, chart, version);
       const body: MergePreviewBody = { team, addon: chart, cluster: clusterId, version, override_values: debounced };
-      return api.post<ValuesPreview>(day2Api.mergePreview, body);
+      return day2Api.destinations.mergePreview(body);
     },
     enabled,
     placeholderData: keepPreviousData,

@@ -10,8 +10,8 @@
 
 import type { InvalidateQueryFilters } from "@tanstack/react-query";
 import { day1Keys } from "@/lib/api/day1";
+import { DAY2_TEAM_REPO_READS } from "@/lib/api/day2";
 import type { MRRef } from "@/lib/approvals";
-import { DAY2_TEAM_REPO_READS } from "@/lib/day2";
 
 export function changedBy(ref: MRRef): InvalidateQueryFilters[] {
   if (ref.service === "day2") return [{ queryKey: day1Keys.clusters.all }, DAY2_TEAM_REPO_READS];

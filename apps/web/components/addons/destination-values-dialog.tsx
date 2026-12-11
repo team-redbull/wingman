@@ -4,14 +4,13 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Share2 } from "lucide-react";
 import { useDebounced } from "@/hooks/use-debounced";
-import { api } from "@/lib/api-client";
-import { day2Api, day2Keys } from "@/lib/day2";
+import { day2Api, day2Keys } from "@/lib/api/day2";
 import { cn } from "@/lib/utils";
 import { getAt, hasAt, inlineYaml, leaves, pathLabel, sameValues, sourceAt, stableStringify, type ValuePath, type Values } from "@/lib/values";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProblemList } from "@/components/common/problem-list";
-import { AuthoringDialogs } from "@/components/addons/authoring-flow";
+import { AuthoringDialogs } from "@/components/addons/authoring/authoring-dialogs";
 import { RoleChip } from "@/components/addons/role-chip";
 import { ValueLayers } from "@/components/addons/value-layers";
 import { ValuesEditor } from "@/components/addons/values-editor";
@@ -25,13 +24,13 @@ import type { AuthoringChange, DestinationValuesBody, MergePreviewBody, RepoFile
  */
 function useMergePreview(team: string, chart: string, cluster: string, override: Values | undefined, enabled: boolean, path?: string) {
   return useQuery<ValuesPreview>({
-    queryKey: day2Keys.mergePreview(cluster, team, chart, override === undefined ? null : stableStringify(override), path ?? ""),
+    queryKey: day2Keys.destinations.mergePreview(cluster, team, chart, override === undefined ? null : stableStringify(override), path ?? ""),
     queryFn: () => {
       const body: MergePreviewBody =
         override === undefined
           ? { team, addon: chart, cluster }
           : { team, addon: chart, cluster, override_values: override, ...(path ? { override_path: path } : {}) };
-      return api.post<ValuesPreview>(day2Api.mergePreview, body);
+      return day2Api.destinations.mergePreview(body);
     },
     enabled: enabled && Boolean(cluster),
     placeholderData: keepPreviousData,
@@ -210,8 +209,7 @@ export function DestinationValuesDialog({
       blocker={blocker}
       readOnlyReason={readOnlyReason}
       body={() => valuesFileBody(removing, draft, file)}
-      method="put"
-      url={(dryRun) => day2Api.destinationValues(team, chart, panel.scope, d.id, dryRun)}
+      call={day2Api.authoring.destinationValues(team, chart, panel.scope, d.id)}
       wide
       onOpened={onOpened}
     >
@@ -332,8 +330,7 @@ export function EnvValuesDialog({
       blocker={blocker}
       readOnlyReason={readOnlyReason}
       body={() => valuesFileBody(removing, draft, file)}
-      method="put"
-      url={(dryRun) => day2Api.envValues(team, chart, panel.scope, env, dryRun)}
+      call={day2Api.authoring.envValues(team, chart, panel.scope, env)}
       wide
       onOpened={onOpened}
     >

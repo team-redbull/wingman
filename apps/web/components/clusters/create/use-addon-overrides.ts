@@ -7,10 +7,8 @@
  */
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
-import { day2Api, day2Keys } from "@/lib/day2";
-import type { CatalogEntry, SpecAddon } from "@/types";
+import { useCatalog } from "@/lib/api/day2/use-catalog";
+import type { SpecAddon } from "@/types";
 import { setValueAtPath } from "./form-values";
 import { collectOverrides, startingOverrides, yamlOverrides, yamlSeed, type OverrideMode } from "./model";
 
@@ -18,12 +16,7 @@ export type AddonOverrides = ReturnType<typeof useAddonOverrides>;
 
 export function useAddonOverrides(on: boolean) {
   // The day2 catalog: the Sig values seed the full values YAML editor
-  const { data: addonCatalog = [] } = useQuery<CatalogEntry[]>({
-    queryKey: day2Keys.catalog,
-    queryFn: () => api.get<CatalogEntry[]>(day2Api.catalog),
-    staleTime: 120_000,
-    enabled: on,
-  });
+  const { data: addonCatalog = [] } = useCatalog({ enabled: on });
   // Nested Helm values per spec addon, keyed "team/name".
   const [addonOverrides, setAddonOverrides] = useState<Record<string, Record<string, unknown>>>({});
   const [overrideModes, setOverrideModes] = useState<Record<string, OverrideMode>>({});

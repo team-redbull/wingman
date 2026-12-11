@@ -6,7 +6,7 @@
 
 import { isMirrorInput } from "@/lib/image-mirrors";
 import type { OverrideableField, TemplateField } from "@/types";
-import { isConfigsPath } from "./flavor-form";
+import { isConfigsPath } from "./form-paths";
 
 /** `owner_merkaz` → `Owner Merkaz`; a nodepool's `infra_env` is its node type to the customer (ADR-0072). */
 export function formatVariableName(name: string) {

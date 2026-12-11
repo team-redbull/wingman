@@ -20,13 +20,14 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { api } from "@/lib/api-client";
+import { day2Api, day2Keys } from "@/lib/api/day2";
+import { useCatalog } from "@/lib/api/day2/use-catalog";
 import { addonKey as keyOf, availableAddons } from "@/lib/addon-transfer";
 import { buttonVariants } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfigureOverrideableDialog, deepMergeValues } from "@/components/specs/configure-overrideable-dialog";
-import { chartRevisions, day2Api, day2Keys } from "@/lib/day2";
+import { chartRevisions } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import type { CatalogEntry, OverrideableField, SpecAddon } from "@/types";
 import { AvailableAddons, flightOf } from "./addon-catalog";
@@ -141,11 +142,7 @@ export function AddonsSection({ addons, onChange }: { addons: SpecAddon[]; onCha
   const [configuring, setConfiguring] = useState<{ team: string; name: string } | null>(null);
   const moves = useAddonMoves();
 
-  const { data: catalog, isLoading, error } = useQuery<CatalogEntry[]>({
-    queryKey: day2Keys.catalog,
-    queryFn: () => api.get<CatalogEntry[]>(day2Api.catalog),
-    staleTime: 120_000,
-  });
+  const { data: catalog, isLoading, error } = useCatalog();
   const catalogByKey = useMemo(() => new Map((catalog ?? []).map((a) => [keyOf(a), a])), [catalog]);
   const available = useMemo(() => availableAddons(catalog ?? [], addons, search), [catalog, addons, search]);
 
@@ -171,8 +168,8 @@ export function AddonsSection({ addons, onChange }: { addons: SpecAddon[]; onCha
   // The chart's own values at the chosen revision (the Sig values merge on top)
   const configuringVersion = configuringAddon?.version ?? configuringEntry?.current_version ?? "HEAD";
   const { data: chartValues, isLoading: chartLoading } = useQuery<Record<string, unknown>>({
-    queryKey: day2Keys.chartDefaults(configuring?.team ?? "", configuring?.name ?? "", configuringVersion),
-    queryFn: () => api.get<Record<string, unknown>>(day2Api.chartDefaults(configuring!.team, configuring!.name, configuringVersion)),
+    queryKey: day2Keys.catalog.chartDefaults(configuring?.team ?? "", configuring?.name ?? "", configuringVersion),
+    queryFn: () => day2Api.catalog.chartDefaults(configuring!.team, configuring!.name, configuringVersion),
     enabled: Boolean(configuring),
     staleTime: 300_000,
   });

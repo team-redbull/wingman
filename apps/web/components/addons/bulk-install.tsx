@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Package, Plus, X } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { bulkProblemsOf, day2Api, problemOf, writeErrorMessage, type BulkProblem } from "@/lib/day2";
+import { day2Api } from "@/lib/api/day2";
+import { bulkProblemsOf, problemOf, writeErrorMessage, type BulkProblem } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { leaves } from "@/lib/values";
 import { buttonVariants } from "@/components/ui/button";
@@ -19,9 +19,9 @@ import {
   useInstallPreview,
   type InstallChoice,
 } from "@/components/addons/available-chart-card";
-import type { DestinationRef } from "@/components/addons/installed-chart-card";
+import type { DestinationRef } from "@/components/addons/installed-chart/installed-chart-card";
 import type { OpenedChanges } from "@/components/addons/change-result";
-import type { BulkBody, BulkResult, CatalogEntry } from "@/types/day2";
+import type { BulkBody, CatalogEntry } from "@/types/day2";
 
 export const chartKey = (entry: { team: string; name: string }) => `${entry.team}/${entry.name}`;
 
@@ -102,7 +102,7 @@ export function BulkInstallDialog({
         }),
         ...(message.trim() ? { custom_message: message.trim() } : {}),
       };
-      return api.post<BulkResult>(day2Api.bulk(destination.id), body);
+      return day2Api.destinations.bulkInstall(destination.id, body);
     },
     onMutate: () => {
       setError("");

@@ -3,8 +3,8 @@
 import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { day2Api, day2Keys, scopeLabel } from "@/lib/day2";
+import { day2Api, day2Keys } from "@/lib/api/day2";
+import { scopeLabel } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { parseIgnoreDifferences } from "@/lib/values";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -153,8 +153,8 @@ export function ScopeChoice({
 /** What a team's New add-on form starts from, read from its own files (`GET /teams/{team}/addon-template`). */
 export function useAddonTemplate(team: string, enabled = true) {
   return useQuery<AddonTemplate>({
-    queryKey: day2Keys.addonTemplate(team),
-    queryFn: () => api.get<AddonTemplate>(day2Api.addonTemplate(team)),
+    queryKey: day2Keys.addons.template(team),
+    queryFn: () => day2Api.addons.template(team),
     enabled,
     staleTime: 60_000,
   });

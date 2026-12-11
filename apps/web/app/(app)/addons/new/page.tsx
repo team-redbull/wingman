@@ -4,8 +4,8 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
-import { day2Api, day2Keys, teamAddonsHref } from "@/lib/day2";
+import { day2Api, day2Keys } from "@/lib/api/day2";
+import { teamAddonsHref } from "@/lib/day2";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/empty-state";
@@ -28,8 +28,8 @@ function NewAddon({ team }: { team: string }) {
   const [opened, setOpened] = useState<OpenedChanges | null>(null);
   // The names a new add-on cannot take (the service refuses them too, rule addon-exists).
   const existing = useQuery<AddonSummary[]>({
-    queryKey: day2Keys.teamAddons(team),
-    queryFn: () => api.get<AddonSummary[]>(day2Api.teamAddons(team)),
+    queryKey: day2Keys.addons.ofTeam(team),
+    queryFn: () => day2Api.addons.ofTeam(team),
     staleTime: 60_000,
   });
 

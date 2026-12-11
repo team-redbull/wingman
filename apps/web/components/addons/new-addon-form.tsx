@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_SYNC, day2Api } from "@/lib/day2";
+import { day2Api } from "@/lib/api/day2";
+import { DEFAULT_SYNC } from "@/lib/day2";
 import { parseIgnoreDifferences, type Values } from "@/lib/values";
 import { buttonVariants } from "@/components/ui/button";
 import { ProblemList } from "@/components/common/problem-list";
-import { AuthoringReview, useAuthoringWrite } from "@/components/addons/authoring-flow";
+import { AuthoringReview } from "@/components/addons/authoring/authoring-review";
+import { useAuthoringWrite } from "@/components/addons/authoring/use-authoring-write";
 import {
   CHART_NAME,
   IgnoreDifferencesField,
@@ -87,8 +89,7 @@ export function NewAddonForm({
   const [defaultValues, setDefaultValues] = useState<Values | null>({});
   const [pins, setPins] = useState<PinRow[]>([]);
   const write = useAuthoringWrite<CreateAddonBody>({
-    method: "post",
-    url: (dryRun) => day2Api.createAddon(team, dryRun),
+    call: day2Api.authoring.createAddon(team),
     onOpened,
   });
 

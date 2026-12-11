@@ -2,11 +2,11 @@
 
 import { useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
+import { day2Api, day2Keys } from "@/lib/api/day2";
+import { catalogQuery } from "@/lib/api/day2/use-catalog";
 import { clusterQuery } from "@/lib/clusters";
-import { day2Api, day2Keys } from "@/lib/day2";
-import type { CatalogEntry, ClusterStatus, DestinationCharts } from "@/types";
+import type { ClusterStatus } from "@/types";
 
 /** Prefetches the cluster page's data when a row is hovered (debounced, at idle time). */
 export function useClusterPrefetch(): (cluster: ClusterStatus) => void {
@@ -30,15 +30,11 @@ export function useClusterPrefetch(): (cluster: ClusterStatus) => void {
         });
         // The entries the cluster's charts page reads (a bare name, narrowed by its MCE)
         queryClient.prefetchQuery({
-          queryKey: day2Keys.charts(c.name, c.mce ?? undefined),
-          queryFn: () => api.get<DestinationCharts>(day2Api.charts(c.name, c.mce ?? undefined)),
+          queryKey: day2Keys.destinations.charts(c.name, c.mce ?? undefined),
+          queryFn: () => day2Api.destinations.charts(c.name, c.mce ?? undefined),
           staleTime: 60_000,
         });
-        queryClient.prefetchQuery({
-          queryKey: day2Keys.catalog,
-          queryFn: () => api.get<CatalogEntry[]>(day2Api.catalog),
-          staleTime: 120_000,
-        });
+        queryClient.prefetchQuery(catalogQuery);
       };
       if (typeof window !== "undefined" && "requestIdleCallback" in window) {
         (window as Window & { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(doPrefetch);

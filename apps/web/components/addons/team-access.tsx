@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { day2Api, day2Keys, teamAccess, type TeamAccess } from "@/lib/day2";
+import { day2Api, day2Keys } from "@/lib/api/day2";
+import { teamAccess, type TeamAccess } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import type { Team } from "@/types/day2";
 
@@ -13,8 +13,8 @@ import type { Team } from "@/types/day2";
  */
 export function useTeams() {
   return useQuery<Team[]>({
-    queryKey: day2Keys.teams,
-    queryFn: () => api.get<Team[]>(day2Api.teams),
+    queryKey: day2Keys.catalog.teams,
+    queryFn: () => day2Api.catalog.teams(),
     staleTime: 60_000,
   });
 }

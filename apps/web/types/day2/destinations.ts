@@ -17,6 +17,18 @@ export interface Finding {
   chart: string;
 }
 
+/** A commit that touched a destination's folders: `GET /api/day2/clusters/{id}/history`. */
+export interface HistoryEntry {
+  sha: string;
+  short_sha: string;
+  message: string;
+  author: string;
+  date: string;
+  web_url: string;
+  /** The team repo the commit is in. */
+  team: string;
+}
+
 /** One destination: `GET /api/day2/clusters`, `GET /api/day2/clusters/{id}`. */
 export interface Destination {
   /**

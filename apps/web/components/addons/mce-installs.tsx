@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Rocket, Trash2 } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { day2Api } from "@/lib/day2";
+import { day2Api } from "@/lib/api/day2";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,7 +14,7 @@ import { groupDestinations } from "@/components/addons/destinations";
 import { WriteError } from "@/components/addons/file-preview";
 import { YamlValuesField } from "@/components/addons/yaml-values-field";
 import type { Values } from "@/lib/values";
-import type { AddonDetail, ChangeResult, MceInstall, MceInstalls, MceInstallsBody, ScopeDestination, ScopePanel } from "@/types/day2";
+import type { AddonDetail, MceInstall, MceInstalls, MceInstallsBody, ScopeDestination, ScopePanel } from "@/types/day2";
 
 /** Write actions here: admins only, disabled with the reason while the team is read-only. */
 export interface InstallWrites {
@@ -73,7 +72,7 @@ function RemoveInstallDialog({
   const [typed, setTyped] = useState("");
   const app = destination.app_name ?? `${team}-in-cluster-${chart}-deploy`;
   const remove = useMutation({
-    mutationFn: () => api.del<ChangeResult>(day2Api.remove(destination.id, team, chart)),
+    mutationFn: () => day2Api.destinations.remove(destination.id, team, chart),
     onSuccess: (result) => {
       onChanges({ verb: "Remove", results: [result], failed: [] });
       onClose();
@@ -158,14 +157,14 @@ export function DeployOnMces({ detail, panel, writes }: { detail: AddonDetail; p
   const valuesPath = `sites/<site>/<env>/mces/<mce>/in-cluster/${detail.name}/values.yaml`;
 
   const preview = useMutation({
-    mutationFn: (body: MceInstallsBody) => api.post<MceInstalls>(day2Api.mceInstalls(detail.team, detail.name, true), body),
+    mutationFn: (body: MceInstallsBody) => day2Api.authoring.mceInstalls(detail.team, detail.name).preview(body),
     onSuccess: (result, body) => {
       setPlan(result);
       setSent(body);
     },
   });
   const open = useMutation({
-    mutationFn: (body: MceInstallsBody) => api.post<MceInstalls>(day2Api.mceInstalls(detail.team, detail.name, false), body),
+    mutationFn: (body: MceInstallsBody) => day2Api.authoring.mceInstalls(detail.team, detail.name).open(body),
     onSuccess: (result) => {
       writes.onChanges(opened(result));
       setPlan(null);

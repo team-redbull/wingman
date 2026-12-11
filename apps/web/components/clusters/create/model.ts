@@ -2,8 +2,10 @@
  * The create-cluster form's own logic, as plain functions (ADR-0056): what a
  * failed preview or create shows, what stops the review, the add-on
  * overrides a request carries, and the words the Cluster Details fields read.
- * The flavor's rules are in flavor-form.ts, the template inputs' in
- * form-values.ts and the naming convention in naming.ts.
+ * The flavor's rules are in flavor-locks.ts and flavor-form.ts, the form's
+ * checks and day1's problems at their fields in problems.ts, the template
+ * inputs' paths in form-paths.ts and their values in form-values.ts, and the
+ * naming convention in naming.ts.
  */
 
 import jsYaml from "js-yaml";
@@ -15,7 +17,9 @@ import { zoneInfraEnvs, withZoneInfraEnvs, zoneProblems } from "@/lib/zone-form"
 import type { ComboboxOption } from "@/components/ui/combobox";
 import type { FormValues } from "@/components/clusters/dynamic-variable-form";
 import type { CreateClusterRequest, MachineConfigs, NodeType, Placement, SpecAddon, TemplateField } from "@/types";
-import { fieldPaths, flavorProblems, lookup, placeProblems, type FlavorLocks, type PlacedProblems } from "./flavor-form";
+import type { FlavorLocks } from "./flavor-locks";
+import { fieldPaths, lookup } from "./form-paths";
+import { flavorProblems, placeProblems, type PlacedProblems } from "./problems";
 import { defaultOverrides, labelForPath, missingRequired, pruneEmpty } from "./form-values";
 
 export const inputCls =

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { chartRevisions, day2Api } from "@/lib/day2";
-import { AuthoringDialogs } from "@/components/addons/authoring-flow";
+import { day2Api } from "@/lib/api/day2";
+import { chartRevisions } from "@/lib/day2";
+import { AuthoringDialogs } from "@/components/addons/authoring/authoring-dialogs";
 import { PinFields } from "@/components/addons/ocp-pins/pin-fields";
 import {
   EMPTY_PIN,
@@ -58,8 +59,7 @@ export function AddPinDialog({ detail, open, onOpenChange, readOnlyReason, onOpe
       blocker={draftProblem(draft, taken)}
       readOnlyReason={readOnlyReason}
       body={() => pinBody(draft)}
-      method="post"
-      url={(dryRun) => day2Api.ocpPins(detail.team, detail.name, dryRun)}
+      call={day2Api.authoring.addPin(detail.team, detail.name)}
       onOpened={onOpened}
     >
       <PinFields
@@ -87,8 +87,7 @@ export function EditPinDialog({ detail, pin, open, onOpenChange, readOnlyReason,
       blocker={changeProblem(pin, draft)}
       readOnlyReason={readOnlyReason}
       body={() => changeBody(pin, draft)}
-      method="put"
-      url={(dryRun) => day2Api.ocpPin(detail.team, detail.name, pin.version, dryRun)}
+      call={day2Api.authoring.changePin(detail.team, detail.name, pin.version)}
       onOpened={onOpened}
     >
       <PinFields
@@ -122,8 +121,7 @@ export function RemovePinDialog({ detail, pin, open, onOpenChange, readOnlyReaso
       blocker={null}
       readOnlyReason={readOnlyReason}
       body={() => ({ last_commit_id: pin.last_commit_id })}
-      method="delete"
-      url={(dryRun) => day2Api.ocpPin(detail.team, detail.name, pin.version, dryRun)}
+      call={day2Api.authoring.removePin(detail.team, detail.name, pin.version)}
       onOpened={onOpened}
     >
       <p className="text-sm">

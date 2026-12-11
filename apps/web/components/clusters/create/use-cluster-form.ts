@@ -11,9 +11,9 @@ import { useMemo, useState } from "react";
 import type { FormValues } from "@/components/clusters/dynamic-variable-form";
 import { useMachineConfigs } from "@/lib/machine-configs";
 import type { SpecEntry, TemplateField } from "@/types";
-import {
-  CONFIGS, NODEPOOLS, flavorLocks, newNodepool, presetPaths, ruleLockLabels, seedCreateForm,
-} from "./flavor-form";
+import { flavorLocks, ruleLockLabels } from "./flavor-locks";
+import { newNodepool, presetPaths, seedCreateForm } from "./flavor-form";
+import { CONFIGS, NODEPOOLS } from "./form-paths";
 import { useNodeTypes, useServerSupply } from "./use-node-types";
 
 export type ClusterForm = ReturnType<typeof useClusterForm>;
