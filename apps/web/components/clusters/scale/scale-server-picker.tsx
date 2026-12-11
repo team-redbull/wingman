@@ -2,7 +2,7 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { humanize, useClusterNodes } from "@/lib/nodes";
-import { pickedWords, serversOf, type PickableServer } from "@/lib/scale-servers";
+import { pickedWords, serversOf, type PickableServer } from "@/lib/scale/servers";
 import { cn } from "@/lib/utils";
 import type { ScaleTabValue } from "./scale-tab";
 

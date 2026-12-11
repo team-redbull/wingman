@@ -1,7 +1,7 @@
 "use client";
 
 import { placedLabel } from "@/lib/node-types";
-import { nodepoolBlock } from "@/lib/scale-model";
+import { nodepoolBlock } from "@/lib/scale/model";
 import { cn } from "@/lib/utils";
 import type { ScaleNodePool } from "@/types";
 import { ReplicasStepper, stepperInputId } from "./replicas-stepper";

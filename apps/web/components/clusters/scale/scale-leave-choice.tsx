@@ -1,7 +1,7 @@
 "use client";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { overrides, POLICY_NOTES, type LeaveChoice } from "@/lib/scale-leave";
+import { overrides, POLICY_NOTES, type LeaveChoice } from "@/lib/scale/leave";
 import { cn } from "@/lib/utils";
 import { ServerPicker, usePickable } from "./scale-server-picker";
 import type { ScaleTabValue } from "./scale-tab";

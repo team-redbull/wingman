@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { useUpgradeRun } from "@/lib/api/upgrades";
-import { busyReason, isRunning, STALE_RUN_CODES } from "@/lib/scale-model";
+import { busyReason, isRunning, STALE_RUN_CODES } from "@/lib/scale/model";
 import { isOpen as isUpgradeOpen } from "@/lib/upgrade";
 import type { ScaleOptions, ScaleRun, StartScaleRequest } from "@/types";
 

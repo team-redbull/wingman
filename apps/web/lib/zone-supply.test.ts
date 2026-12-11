@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NodeType, NodeTypeServers, ServerSupply } from "@/types";
-import { stepped } from "./scale-model";
+import { stepped } from "./scale/model";
 import { setZoneReplicas, zoneProblems } from "./zone-form";
 import { clusterNeeds, supplyFor, supplyLine, zoneStatuses, type ZoneNeeds } from "./zone-supply";
 

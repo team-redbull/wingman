@@ -7,8 +7,8 @@
  * workflow's design page is the authority: these only put it in words.
  */
 
-import { leaving, POLICIES, type Leaving } from "@/lib/scale-confirm";
-import { pickedLeaving } from "@/lib/scale-servers";
+import { leaving, POLICIES, type Leaving } from "@/lib/scale/confirm";
+import { pickedLeaving } from "@/lib/scale/servers";
 import { plural } from "@/lib/utils";
 import type { ScaleNodePool, ScaleResult, StartScaleRequest } from "@/types";
 

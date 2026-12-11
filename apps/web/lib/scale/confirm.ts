@@ -7,7 +7,7 @@
  * (`scale-leave.ts`).
  */
 
-import { fromTo } from "@/lib/scale-model";
+import { fromTo } from "@/lib/scale/model";
 import { plural } from "@/lib/utils";
 
 /** The policies update-nodepool knows, and which nodes each removes first; any other value it refuses. */

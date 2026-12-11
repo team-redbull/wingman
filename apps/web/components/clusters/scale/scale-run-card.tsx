@@ -3,8 +3,8 @@
 import { CircleCheck, CircleX, Loader2 } from "lucide-react";
 import { humanize } from "@/lib/nodes";
 import { placedLabel } from "@/lib/node-types";
-import { ownPolicy, runChoice } from "@/lib/scale-leave";
-import { failureHint, fromTo, isRunning, runTarget, stateWord } from "@/lib/scale-model";
+import { ownPolicy, runChoice } from "@/lib/scale/leave";
+import { failureHint, fromTo, isRunning, runTarget, stateWord } from "@/lib/scale/model";
 import { cn } from "@/lib/utils";
 import type { ScaleResult, ScaleRun } from "@/types";
 import { useScaleTab } from "./scale-tab";

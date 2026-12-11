@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addsLine, changeLine, DONE_LINE, leaving, POLICIES } from "./scale-confirm";
+import { addsLine, changeLine, DONE_LINE, leaving, POLICIES } from "./confirm";
 
 describe("the change, under the title", () => {
   it("is the NodePool's replicas with the difference", () => {

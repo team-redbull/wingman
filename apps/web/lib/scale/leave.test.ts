@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leaveFields, leaveLine, leaveReady, overrideOf, overrides, ownPolicy, runChoice } from "./scale-leave";
+import { leaveFields, leaveLine, leaveReady, overrideOf, overrides, ownPolicy, runChoice } from "./leave";
 import type { ScaleNodePool, ScaleResult } from "@/types";
 
 const A = "prod-lark-site1-dell-r660-zone-a";
