@@ -8,7 +8,7 @@ import {
   upgradeFilterOf,
   withStartedRun,
   withUpgradeFilter,
-} from "@/lib/fleet-upgrades";
+} from "@/lib/upgrade/fleet";
 import type { FleetUpgrade, UpgradeRun } from "@/types";
 
 const LARK = "ocp4-prod-lark-site1";

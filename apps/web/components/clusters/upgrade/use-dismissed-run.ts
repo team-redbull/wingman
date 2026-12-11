@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { isDismissed, readDismissed, runFingerprint, writeDismissed } from "@/lib/upgrade-dismiss";
+import { isDismissed, readDismissed, runFingerprint, writeDismissed } from "@/lib/upgrade/dismiss";
 import type { UpgradeRun } from "@/types";
 
 /** Fired in this tab when a run is dismissed; other tabs hear `storage`. */

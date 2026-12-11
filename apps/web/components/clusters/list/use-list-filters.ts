@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { ComboboxOption } from "@/components/ui/combobox";
 import { OWNER_KEYS, type OwnerKey } from "@/lib/clusters";
 import { flavorDisplayState } from "@/lib/flavor-state";
-import type { UpgradeFilter } from "@/lib/fleet-upgrades";
+import type { UpgradeFilter } from "@/lib/upgrade/fleet";
 import { plural } from "@/lib/utils";
 import type { ClusterStatus, DriftSummaryItem } from "@/types";
 import {

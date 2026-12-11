@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Hint } from "@/components/common/hint";
 import { UpgradeDialog } from "@/components/clusters/upgrade/upgrade-dialog";
 import { clusterHref, clusterQuery } from "@/lib/clusters";
-import { stateWord, type RowUpgrade } from "@/lib/fleet-upgrades";
+import { stateWord, type RowUpgrade } from "@/lib/upgrade/fleet";
 import { humanize } from "@/lib/nodes";
 import { cn } from "@/lib/utils";
 import type { ClusterStatus, FleetUpgrade } from "@/types";

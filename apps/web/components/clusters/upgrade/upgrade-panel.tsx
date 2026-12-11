@@ -10,7 +10,7 @@ import { PlanSteps } from "@/components/clusters/upgrade/plan-steps";
 import { useDismissedRun } from "@/components/clusters/upgrade/use-dismissed-run";
 import { useUpgradeRun } from "@/lib/api/upgrades";
 import { humanize } from "@/lib/nodes";
-import { isOpen } from "@/lib/upgrade";
+import { isOpen } from "@/lib/upgrade/run";
 import { cn, formatDateTime } from "@/lib/utils";
 import type { UpgradeRun } from "@/types";
 

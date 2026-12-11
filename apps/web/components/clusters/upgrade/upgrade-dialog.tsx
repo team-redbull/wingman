@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ProblemList } from "@/components/common/problem-list";
 import { isApiError } from "@/lib/api-client";
 import { staleRun, useStartUpgrade, useUpgradeTargets } from "@/lib/api/upgrades";
-import { changedMaxUnavailable } from "@/lib/upgrade";
+import { changedMaxUnavailable } from "@/lib/upgrade/run";
 import { NodePoolOrder, OptionsFields, TargetList, type Options } from "@/components/clusters/upgrade/upgrade-fields";
 import type { StartUpgradeRequest, UpgradeTargets } from "@/types";
 

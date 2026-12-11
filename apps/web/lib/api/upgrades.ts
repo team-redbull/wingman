@@ -10,8 +10,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
-import { withStartedRun } from "@/lib/fleet-upgrades";
-import { isOpen } from "@/lib/upgrade";
+import { withStartedRun } from "@/lib/upgrade/fleet";
+import { isOpen } from "@/lib/upgrade/run";
 import type {
   ErrorCode,
   FleetUpgrade,

@@ -12,7 +12,7 @@ import {
   withUpgradeFilter,
   type RowUpgrade,
   type UpgradeFilter,
-} from "@/lib/fleet-upgrades";
+} from "@/lib/upgrade/fleet";
 import type { ClusterStatus } from "@/types";
 import { replaceListUrl, useListSearch } from "./list-url";
 

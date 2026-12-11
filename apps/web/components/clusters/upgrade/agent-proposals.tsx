@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ProblemList } from "@/components/common/problem-list";
 import { useUpgradeActionDecision } from "@/lib/api/upgrades";
 import { humanize } from "@/lib/nodes";
-import { proposalsOpen } from "@/lib/upgrade";
+import { proposalsOpen } from "@/lib/upgrade/run";
 import type { UpgradeRun } from "@/types";
 
 /**

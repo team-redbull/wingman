@@ -2,10 +2,10 @@
  * Where the clusters run and on which OpenShift version, from the clusters
  * list the Overview already reads (the day1 repo's folders and each file's
  * `mastertag`), and how many have an upgrade available or running (the
- * clusters list's own rule, lib/fleet-upgrades.ts). Pure: nothing is read.
+ * clusters list's own rule, lib/upgrade/fleet.ts). Pure: nothing is read.
  */
 
-import { countUpgrades, openByCluster, rowUpgrade } from "@/lib/fleet-upgrades";
+import { countUpgrades, openByCluster, rowUpgrade } from "@/lib/upgrade/fleet";
 import type { ClusterStatus, FleetUpgrade } from "@/types";
 
 /** `count` as a share of `of`, 0-100: a count above zero is never drawn as nothing. */

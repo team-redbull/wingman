@@ -3,7 +3,7 @@
 import { TriangleAlert } from "lucide-react";
 import { Hint } from "@/components/common/hint";
 import { errorMessages } from "@/lib/api-client";
-import { UPGRADE_FILTERS, type UpgradeFilter } from "@/lib/fleet-upgrades";
+import { UPGRADE_FILTERS, type UpgradeFilter } from "@/lib/upgrade/fleet";
 import { FilterPills } from "./filter-pills";
 import type { ListUpgrades } from "./use-list-upgrades";
 
