@@ -201,40 +201,55 @@ Then the step no command covers: re-read the docs your change made wrong.
 you finish yours, move this entry to the top of `docs/notes/session-log.md`
 and write yours here.
 
-**2026-12-05 — 3.76.0 to 3.78.0: pins in Edit add-on, a KV cluster's VMs, available servers per zone.**
-- **Edit add-on changes OCP-version pins** (3.76.0, ADR-0043's 2026-12-04
-  amendment): add, change and remove pins in the edit's one merge request
-  (`PUT /addons/{team}/{addon}` `ocp_versions`; `application/pin_plans.py`,
-  `application/team_default.py`). Operator channels stay parked.
-- **A KV cluster's VMs** (3.77.0, ADR-0074): `GET /clusters/{name}/kv-vms`
-  (admin) reads server-scan's collector of that KV cluster
-  (`mgr_kubevirt_<slug>`, both name forms) and its Nodes tab says where each
-  VM is. Empty until a KubeVirt collector runs: redbull-platform's
-  `server-scan-collectors` has `collectors.kubevirt.enabled: false`, and on
-  the lab the kubevirt-redfish facade never started (its Secret
-  `kubevirt-redfish-secret` was never created). Each VM's KV node needs
-  server-scan's list to carry `vm_host` (team-redbull/server-scan PR #55,
-  open, the team's to merge).
-- **Available servers** (3.78.0, ADR-0072's 2026-12-04 amendment): the
-  user's word for an InfraEnv's free Agents (herzi's buffer), never
-  "spares": the create form's zone rows show one number, **Available
-  servers**, and the dot compares it with the zone's nodes (server-scan stays
-  the footer); placement says the same; the API's field names are unchanged.
-  Next is the user's "wallet": each customer sees how many nodes they can
-  install. A nodepool on an InfraEnv with no zone shows that InfraEnv before
-  its name suffix (no `<zone>`); zone rows appear only for a convention node
-  type (`r760-mtl`), never for a legacy InfraEnv (`dell-r660-…`).
+**2026-12-12 — 3.78.1 to 3.80.5: max health on installs, a `dev` environment, warm day2 reads, code organisation done.**
+- **Max health** (3.78.2, 3.79.0, ADR-0057's 2026-12-05 amendments): the
+  platform's add-server-to-mce takes `max_health` instead of
+  `allow_unhealthy` (orchestrator v0.1.110 and later; an older one refuses
+  only an install below HEALTHY, `docs/upgrade/3.78.1-to-3.78.2.md`).
+  Install servers has one Max health selector for both tabs: Let the pool
+  pick sends `{count, max_health}`, Choose servers lists only the servers
+  within it.
+- **A KV cluster's VMs say "available"** (3.78.3, ADR-0074's 2026-12-05
+  amendment); each VM's node comes from server-scan's list since
+  server-scan 7.9.0 (`vm_host`), with no Wingman change.
+- **A rollout's plan is reused only while its inputs are equal** (3.79.2,
+  ADR-0044's 2026-12-06 amendment, `application/rollout_plans.py`): the
+  flavor, both catalogs and the cluster file, not the flavor version alone.
+- **`dev` is a fourth environment** (3.80.0, ADR-0014's 2026-12-08
+  amendment): `ocp4-dev-…` names, `sites/<site>/dev/` in a team's day2 repo,
+  a default's `values-dev.yaml`; MCE placement still offers prod and prep
+  only.
+- **day2 keeps its reads warm while it is used** (3.80.2, ADR-0041's
+  2026-12-11 amendment): every 45 s, while a logged-in day2 request came in
+  the last 30 minutes, it reads the teams, each repo's head, Wingman's
+  access and the chart repos looked up again (`Activity` and
+  `start_keep_warm` in `wingman_core.infrastructure.warm_up`); a chart
+  repo's project and versions may be 10 minutes old; the metric
+  `wingman_keep_warm_rounds_total{outcome}`. `scripts/dev/bench_day2_reads.py`
+  measures the reads.
+- **Code organisation is done** (3.79.3 to 3.80.5, all five steps of
+  `docs/ideas/code-organisation.md`, ADR-0056's amendments): day2's
+  `application/changes/` and `application/authoring/`, day1's
+  `composition/` package and `Off(why)`, the pages as
+  `components/<area>/…` with tested models, `lib/api/day2/` and
+  `useCatalog`, day1's ports by area, `types/day1/`, `lib/scale/`,
+  `lib/upgrade/` and `useListState`. The size baseline has 5 files left.
+- CI runs vulture (3.79.1); the "Also draws from" e2e no longer waits for a
+  placement request the form rightly answers from cache (3.80.1).
 
 **Next:**
-- server-scan PR #55 (`vm_host` and `server_type` on `GET /servers` items):
-  the team merges; then the KV node shows with no Wingman change.
-- The KubeVirt collector on the lab (on the user's OK): the facade's Secret,
-  a redbull-platform override turning `collectors.kubevirt` on with a
-  cluster name Wingman knows; the lab's six VMs are stopped.
 - The lab's `day1.excludedAgentLabels: ["redbull.io/claimed"]` (a
-  redbull-platform PR, on the user's OK) once its specs template writes it.
-- The KV VMs view still says "spare" for a VM in an MCE's inventory: say
-  "available" there too, on the user's word.
+  redbull-platform PR, on the user's OK): the lab's specs template already
+  writes it.
+- The KubeVirt collector on the lab (on the user's OK): the facade's Secret
+  and a redbull-platform override turning `collectors.kubevirt` on. A run by
+  hand on 2026-12-05 showed the KV cluster's VMs and was undone.
+- A dashboard panel for `wingman_keep_warm_rounds_total` (the chart's
+  `dashboards/wingman.json` has none yet).
+- Code organisation's proposals, not done: `lib/` areas for node types and
+  zones, the KV clusters, approvals and add-ons; one filter bar for
+  Approvals and the audit log; the 5 files left in the baseline; the two
+  names that wait for the user (spec or flavor, operators or add-ons).
 - Removing the zone-label split, when the user confirms the team's choice.
 - Logical nodepools left for later (ADR-0072): Edit cluster changing a
   logical nodepool's config in every zone at once, Scale per logical
@@ -244,4 +259,3 @@ and write yours here.
   open questions.
 - Deferred by the user: operator versions like OperatorHub (branches
   `roiblum/operator-channels`, `roiblum/operator-channels-web`, no PR).
-- Code organisation is paused (PR #4 and the create-page branch wait).
