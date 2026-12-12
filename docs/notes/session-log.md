@@ -4,6 +4,51 @@ Newest first. Each entry is the "Where to continue right now" section of
 `CLAUDE.md` as it stood when the next unit of work started. Together with
 `git log` and the ADRs each entry names, this is the record of the work.
 
+**2026-12-05 — 3.76.0 to 3.78.0: pins in Edit add-on, a KV cluster's VMs, available servers per zone.**
+- **Edit add-on changes OCP-version pins** (3.76.0, ADR-0043's 2026-12-04
+  amendment): add, change and remove pins in the edit's one merge request
+  (`PUT /addons/{team}/{addon}` `ocp_versions`; `application/pin_plans.py`,
+  `application/team_default.py`). Operator channels stay parked.
+- **A KV cluster's VMs** (3.77.0, ADR-0074): `GET /clusters/{name}/kv-vms`
+  (admin) reads server-scan's collector of that KV cluster
+  (`mgr_kubevirt_<slug>`, both name forms) and its Nodes tab says where each
+  VM is. Empty until a KubeVirt collector runs: redbull-platform's
+  `server-scan-collectors` has `collectors.kubevirt.enabled: false`, and on
+  the lab the kubevirt-redfish facade never started (its Secret
+  `kubevirt-redfish-secret` was never created). Each VM's KV node needs
+  server-scan's list to carry `vm_host` (team-redbull/server-scan PR #55,
+  open, the team's to merge).
+- **Available servers** (3.78.0, ADR-0072's 2026-12-04 amendment): the
+  user's word for an InfraEnv's free Agents (herzi's buffer), never
+  "spares": the create form's zone rows show one number, **Available
+  servers**, and the dot compares it with the zone's nodes (server-scan stays
+  the footer); placement says the same; the API's field names are unchanged.
+  Next is the user's "wallet": each customer sees how many nodes they can
+  install. A nodepool on an InfraEnv with no zone shows that InfraEnv before
+  its name suffix (no `<zone>`); zone rows appear only for a convention node
+  type (`r760-mtl`), never for a legacy InfraEnv (`dell-r660-…`).
+
+**Next:**
+- server-scan PR #55 (`vm_host` and `server_type` on `GET /servers` items):
+  the team merges; then the KV node shows with no Wingman change.
+- The KubeVirt collector on the lab (on the user's OK): the facade's Secret,
+  a redbull-platform override turning `collectors.kubevirt` on with a
+  cluster name Wingman knows; the lab's six VMs are stopped.
+- The lab's `day1.excludedAgentLabels: ["redbull.io/claimed"]` (a
+  redbull-platform PR, on the user's OK) once its specs template writes it.
+- The KV VMs view still says "spare" for a VM in an MCE's inventory: say
+  "available" there too, on the user's word.
+- Removing the zone-label split, when the user confirms the team's choice.
+- Logical nodepools left for later (ADR-0072): Edit cluster changing a
+  logical nodepool's config in every zone at once, Scale per logical
+  nodepool, a NodePool for a zone an MCE gains later.
+- The team: server-scan's zone per server (ACI leaf, in progress);
+  add-server-to-mce labelling Agents by zone; the seed name; ADR-0069's
+  open questions.
+- Deferred by the user: operator versions like OperatorHub (branches
+  `roiblum/operator-channels`, `roiblum/operator-channels-web`, no PR).
+- Code organisation is paused (PR #4 and the create-page branch wait).
+
 **2026-12-04 — 3.71.0 to 3.75.1: zones as the platform names them, flavors without replicas, placement by InfraEnv, herzi's claimed label.**
 - **The zone label only on new NodePools** (3.71.0, 3.72.0, ADR-0072's
   2026-11-28 amendments): each zone's NodePool sets
