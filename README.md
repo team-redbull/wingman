@@ -765,4 +765,6 @@ React Query caches data for 2 minutes. Hard refresh (Ctrl+Shift+R) clears the ca
 
 ## License
 
-Proprietary - Internal use only.
+Copyright (c) 2026 the Authors listed in [LICENSE](LICENSE). All rights reserved.
+This repository is visible for viewing only: copying, running, modifying or using it
+in any way requires written permission from all of the Authors.
