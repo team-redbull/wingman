@@ -45,6 +45,18 @@ def test_a_nodepool_is_its_node_type_and_suffix() -> None:
     assert logical_key({"replicas": 2}) is None, "draws from no InfraEnv"
 
 
+def test_an_unzoned_infra_envs_nodepool_takes_no_zone_from_its_labels() -> None:
+    """``c300-mtl`` is never split: a zone label a person set names no zone part of its name."""
+    labelled = entry(
+        "c300-mtl", "c300-mtl-az1-gpu", nodeLabels={"topology.kubernetes.io/zone": "az1"}
+    )
+    assert logical_key(labelled) == ("c300-mtl", "az1-gpu")
+    assert logical_pools([entry("c300-mtl", "c300-mtl"), labelled]) == (
+        LogicalPool("c300-mtl", "", (0,)),
+        LogicalPool("c300-mtl", "az1-gpu", (1,)),
+    )
+
+
 def test_the_zones_of_one_node_type_and_suffix_are_one_logical_nodepool_in_first_seen_order() -> (
     None
 ):

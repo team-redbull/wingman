@@ -54,14 +54,17 @@ export function infraEnvsBody(route: Route, names: readonly string[], spares?: R
   return names;
 }
 
-/** day1's node types without the hub: those `named` make, each of the convention spread over `zones`, none confirmed. */
+/**
+ * day1's node types without the hub: those `named` make, each of the convention
+ * spread over `zones`, an unzoned or legacy InfraEnv its own (never spread), none confirmed.
+ */
 function repoNodeTypes(named: readonly string[], zones: readonly string[]): NodeType[] {
   const types = new Map<string, NodeType>();
   for (const name of [...named].sort()) {
     const parsed = parseInfraEnvName(name);
-    const type = parsed ? `${parsed.flavor}-${parsed.size}` : name;
+    const type = parsed?.zone ? `${parsed.flavor}-${parsed.size}` : name;
     if (types.has(type)) continue;
-    const spread = parsed ? zones.map((z) => ({ zone: z, infra_env: infraEnvName(type, z), confirmed: false })) : [{ zone: null, infra_env: name, confirmed: false }];
+    const spread = parsed?.zone ? zones.map((z) => ({ zone: z, infra_env: infraEnvName(type, z), confirmed: false })) : [{ zone: null, infra_env: name, confirmed: false }];
     types.set(type, { name: type, zones: spread, source: "day1" });
   }
   return [...types.values()].sort((a, b) => a.name.localeCompare(b.name));

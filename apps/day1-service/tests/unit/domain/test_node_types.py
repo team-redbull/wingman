@@ -11,6 +11,7 @@ from wingman_day1.domain.node_types import (
     NodeType,
     Placed,
     Zone,
+    is_unzoned,
     node_type_of,
     node_types,
     parse,
@@ -27,9 +28,13 @@ LEGACY = "dell-r660-site1-128c-1024gb-5tb"
         ("r760-mtl-az1", InfraEnvName("r760", "mtl", "az1")),
         ("c200-kv32-az2", InfraEnvName("c200", "kv32", "az2")),
         ("c200n-mtl-az12", InfraEnvName("c200n", "mtl", "az12")),
+        ("c300-mtl", InfraEnvName("c300", "mtl", None)),
+        ("c300n-mtl", InfraEnvName("c300n", "mtl", None)),
+        ("c300-kv32", InfraEnvName("c300", "kv32", None)),
         (LEGACY, None),
-        ("r760-mtl", None),
         ("r760-gpu-az1", None),
+        ("c200-kv32-", None),
+        ("c200-kv32-az01", None),
         ("R760-mtl-az1", None),
         ("760-mtl-az1", None),
         ("c200-kv0-az1", None),
@@ -40,8 +45,25 @@ LEGACY = "dell-r660-site1-128c-1024gb-5tb"
     ],
 )
 def test_the_convention_is_flavor_size_zone_exactly(name: str, parsed: InfraEnvName | None) -> None:
-    """The workflows' grammar: a flavor from a letter, a positive vCPU count, a zone ``az<n>``."""
+    """The workflows' grammar: a flavor from a letter, a positive vCPU count, a zone ``az<n>``
+    or none (an unzoned InfraEnv, workflows 037e7a8)."""
     assert parse(name) == parsed
+
+
+def test_an_unzoned_infra_env_is_its_own_node_type_with_no_zone() -> None:
+    """Servers that can't be zoned: ``<flavor>-<size>``, no zone from its name or its Agents."""
+    assert split("c300-mtl") == Placed("c300-mtl", None)
+    assert is_unzoned("c300-mtl") and is_unzoned("c300-kv32")
+    assert not is_unzoned("c300-mtl-az1") and not is_unzoned(LEGACY)
+    assert zone_of("c300-mtl", {"redbull.io/flavor": "c300"}) is None
+    assert node_types([InfraEnvObservation("c300-mtl")]) == (
+        NodeType("c300-mtl", (Zone(None, "c300-mtl"),)),
+    )
+
+
+def test_an_unzoned_infra_env_beside_zoned_ones_of_its_node_type_is_its_zone_with_no_name() -> None:
+    found = node_types([InfraEnvObservation("c300-mtl-az1"), InfraEnvObservation("c300-mtl")])
+    assert found == (NodeType("c300-mtl", (Zone(None, "c300-mtl"), Zone("az1", "c300-mtl-az1"))),)
 
 
 def test_a_variant_letter_is_another_node_type_and_a_name_off_the_grammar_is_its_own() -> None:

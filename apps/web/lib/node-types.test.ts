@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NodeType } from "@/types";
 import {
-  describeFleetNodeType, describeNodeType, infraEnvName, infraEnvsOf, isNodeTypeName, nodeTypeFor, nodeTypeOf, parseInfraEnvName, placedLabel, sizeLabel, splitInfraEnv, zoneLabel, zoneOf,
+  describeFleetNodeType, describeNodeType, infraEnvName, infraEnvsOf, isNodeTypeName, isUnzoned, nodeTypeFor, nodeTypeOf, parseInfraEnvName, placedLabel, sizeLabel, splitInfraEnv, zoneLabel, zoneOf,
 } from "./node-types";
 
 const LEGACY = "dell-r660-site1-128c-1024gb-5tb";
@@ -21,8 +21,17 @@ describe("an InfraEnv's name", () => {
     expect(parseInfraEnvName("c200-kv32-az2")).toEqual({ flavor: "c200", size: "kv32", zone: "az2" });
   });
 
+  it("may leave out the zone: an unzoned InfraEnv (workflows 037e7a8), its own node type with no zone", () => {
+    expect(parseInfraEnvName("c300-mtl")).toEqual({ flavor: "c300", size: "mtl", zone: null });
+    expect(parseInfraEnvName("c300-kv32")).toEqual({ flavor: "c300", size: "kv32", zone: null });
+    expect(splitInfraEnv("c300-mtl")).toEqual({ nodeType: "c300-mtl", zone: null });
+    expect(isUnzoned("c300-mtl")).toBe(true);
+    for (const name of ["c300-mtl-az1", LEGACY]) expect(isUnzoned(name)).toBe(false);
+    expect(placedLabel("c300-mtl")).toBe("c300-mtl");
+  });
+
   it("off the convention is not guessed: the workflows' grammar exactly", () => {
-    const off = [LEGACY, "hp-gen12-site1-64c-512gb", "c200-kv-az1", "c200-gpu-az1", "C200-MTL-AZ1", "c200-mtl", "760-mtl-az1", "c200-kv0-az1", "c200-kv032-az1", "c200-mtl-zone1", "c200-mtl-az0"];
+    const off = [LEGACY, "hp-gen12-site1-64c-512gb", "c200-kv-az1", "c200-gpu-az1", "C200-MTL-AZ1", "c200-mtl-", "760-mtl-az1", "c200-kv0-az1", "c200-kv032-az1", "c200-mtl-zone1", "c200-mtl-az0", "c200-mtl-az01"];
     for (const name of off) expect(parseInfraEnvName(name)).toBeNull();
     expect(splitInfraEnv("c200-mtl-zone-a")).toEqual({ nodeType: "c200-mtl-zone-a", zone: null });
   });
@@ -45,6 +54,8 @@ describe("a node type", () => {
     expect(placedLabel(LEGACY)).toBe(LEGACY);
     expect(placedLabel(LEGACY, "az3")).toBe(`${LEGACY} · az3`);
     expect(zoneLabel(null)).toBe("one zone");
+    expect(zoneLabel(null, LEGACY)).toBe("one zone");
+    expect(zoneLabel(null, "c300-mtl")).toBe("no zone");
   });
 
   it("is found for an InfraEnv by the hub's zones first, then by name", () => {
@@ -62,6 +73,7 @@ describe("a node type", () => {
     expect(describeNodeType({ name: "c200-kv32", zones: [{ zone: "az1", infra_env: "c200-kv32-az1", confirmed: true }], source: "hub" })).toBe("VM · 32 vCPU · az1");
     expect(describeNodeType(OLD)).toBe("az3");
     expect(describeNodeType({ name: LEGACY, zones: [{ zone: null, infra_env: LEGACY, confirmed: true }], source: "hub" })).toBeUndefined();
+    expect(describeNodeType({ name: "c300-mtl", zones: [{ zone: null, infra_env: "c300-mtl", confirmed: true }], source: "hub" })).toBe("bare metal · no zone");
   });
 
   it("gives a zone from the hub when it lists the InfraEnv, else from the name", () => {

@@ -191,7 +191,7 @@ export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes
     if (!type) return;
     const counts = zoneCounts(pool, type);
     const bad = type.zones.find((_, j) => counts[j] === null);
-    if (bad) found[i] = `${zoneLabel(bad.zone)}: replicas are a whole number of at least 0`;
+    if (bad) found[i] = `${zoneLabel(bad.zone, bad.infra_env)}: replicas are a whole number of at least 0`;
     else if (counts.every((c) => c === 0)) found[i] = "Every zone has 0 replicas: give one at least a replica";
   });
   return found;

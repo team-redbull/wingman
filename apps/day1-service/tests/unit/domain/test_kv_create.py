@@ -34,7 +34,8 @@ def test_a_bare_metal_infra_env_names_its_zone_and_nothing_else_does() -> None:
     assert pool_zone("c200-mtl-az1") == "az1"
     assert pool_zone("c200-kv32-az1") is None  # a VM pool
     assert pool_zone("dell-r660-site1-128c") is None
-    assert zones_of(POOLS) == ("az1", "az2")
+    assert pool_zone("c300-mtl") is None  # unzoned: no KV cluster draws from it
+    assert zones_of([*POOLS, "c300-mtl"]) == ("az1", "az2")
     assert zone_pools(POOLS, "az1") == ("c200-mtl-az1", "r760-mtl-az1")
     assert zone_pools(POOLS, "az3") == ()
 

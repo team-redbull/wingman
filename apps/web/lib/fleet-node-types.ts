@@ -100,7 +100,7 @@ export function typedChoice(name: string): Typed | null {
   const size = sizeOf(name);
   if (size) return { allowed: true, description: `Not in the fleet yet: ${size}, a NodePool per zone of the chosen MCE` };
   const zoned = parseInfraEnvName(name);
-  if (zoned) {
+  if (zoned?.zone) {
     const type = `${zoned.flavor}-${zoned.size}`;
     return { allowed: false, description: `An InfraEnv, node type ${type} in ${zoned.zone}: preset ${type}` };
   }

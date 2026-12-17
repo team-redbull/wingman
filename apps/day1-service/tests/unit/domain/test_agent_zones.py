@@ -123,3 +123,8 @@ def test_a_used_agent_is_no_spare_and_not_free_in_its_zone() -> None:
     assert [(z.agents, z.spares) for z in spread[HP].zones] == [(AgentCount(2, 1, 0), 1)]
     other = {t.name: t for t in with_spares(types("r760-mtl-az1"), agents, used_labels=("x/y",))}
     assert other["r760-mtl"].zones[0].spares == 2, "only the deployment's keys mark a used Agent"
+
+
+def test_an_unzoned_infra_env_is_never_split() -> None:
+    """``c300-mtl`` follows the convention with no zone: its Agents carry none (037e7a8)."""
+    assert to_split(types("c300-mtl", HP)) == [HP]

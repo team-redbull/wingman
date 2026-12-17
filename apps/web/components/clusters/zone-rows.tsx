@@ -164,7 +164,7 @@ export function ZoneRows({ index, pool, type, context, problem }: {
         <tbody>
           {type.zones.map((zone, j) => {
             const key = zoneBase(type, zone);
-            const name = zoneLabel(zone.zone);
+            const name = zoneLabel(zone.zone, zone.infra_env);
             return (
               <tr key={key} className="[&>*]:border-t [&>*]:border-border/60 [&>*]:px-3 [&>*]:py-1.5" data-testid={`nodepool-${index}-zone-${key}`}>
                 <th scope="row" className="text-left font-mono text-sm font-medium">{name}</th>

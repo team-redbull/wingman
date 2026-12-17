@@ -10,7 +10,7 @@ by zone only when every one has one; tenant workloads spread by it
 adds, and never on one that exists:
 
 - **At create** (:func:`with_zone_labels`): every agent nodepool whose
-  InfraEnv follows the convention gets ``node_labels[topology.kubernetes.io/zone]``
+  InfraEnv's name names a zone gets ``node_labels[topology.kubernetes.io/zone]``
   = that InfraEnv's zone, merged with the person's node labels: each zone of
   a logical nodepool its own, a one-zone node type and a KV cluster's too. A
   value the request gives for the key that is not each NodePool's own zone is
@@ -33,8 +33,10 @@ adds, and never on one that exists:
   fixed (:func:`zone_labels_missing`): a new NodePool is the way to Nodes
   labelled with their zone.
 
-An InfraEnv off the convention names no zone Wingman can trust at create, so
-Wingman writes none for it, and a label a person set there is theirs; unless
+An unzoned InfraEnv (``c300-mtl``, servers that can't be zoned) has no zone:
+Wingman writes none for its NodePool. An InfraEnv off the convention names no
+zone Wingman can trust at create, so Wingman writes none for it either, and a
+label a person set on either is theirs; unless
 its NodePool selects one zone's Agents (``zone_selectors``, ADR-0073): its zone
 is then the selector's, and everything above holds for it as for a
 convention InfraEnv's (:func:`entry_zone`).
@@ -58,7 +60,10 @@ GUIDE: Final = "docs/upgrade/3.70-to-3.71.md"
 
 
 def zone_of(infra_env: object) -> str | None:
-    """The zone a convention InfraEnv's name gives (``az1`` for ``r760-mtl-az1``); else ``None``."""
+    """The zone a convention InfraEnv's name gives (``az1`` for ``r760-mtl-az1``); else ``None``.
+
+    An unzoned InfraEnv (``c300-mtl``) gives none.
+    """
     found = parse(infra_env) if isinstance(infra_env, str) else None
     return found.zone if found else None
 

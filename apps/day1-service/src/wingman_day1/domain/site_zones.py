@@ -14,8 +14,9 @@ enough for the create form's logical nodepool all the same:
 - **An MCE's node types** (:func:`repo_node_types`): those of the InfraEnvs
   its cluster files name. A node type of the convention is spread over the
   site's zones, each zone's InfraEnv the convention's ``<node type>-<zone>``;
-  an InfraEnv off the convention is its own node type in one unnamed zone.
-  None of them is ``confirmed``: nothing was seen on the MCE.
+  an unzoned InfraEnv (``c300-mtl``) and an InfraEnv off the convention are
+  each their own node type, one NodePool on that InfraEnv and no zone. None of
+  them is ``confirmed``: nothing was seen on the MCE.
 
 The repo shows zones a site has onboarded (a seed per zone, clusters on
 them), not every zone it has: the lab's site has one seed, in ``az1``. So the
@@ -113,17 +114,26 @@ def repo_node_types(infra_envs: Iterable[str], zones: Sequence[str]) -> tuple[No
 
     Sorted by name, as the hub's. A convention InfraEnv's own zone is among
     ``zones`` when they are the site's (:func:`site_zones` reads it); without
-    zones it is its one zone.
+    zones it is its one zone. An InfraEnv with no zone in its name (unzoned,
+    or off the convention) is its own node type's one InfraEnv, never spread;
+    an unzoned one beside zoned InfraEnvs of its node type is that node type's
+    InfraEnv with no zone, first, as the hub groups them.
     """
-    grouped: dict[str, tuple[Zone, ...]] = {}
+    own: set[str] = set()
+    spread: dict[str, tuple[str, ...]] = {}
     for name in sorted(set(infra_envs)):
         found = parse(name)
-        if found is None:
-            grouped.setdefault(name, (Zone(None, name, confirmed=False),))
-            continue
-        spread = zones or (found.zone,)
-        grouped.setdefault(
-            found.node_type,
-            tuple(Zone(z, infra_env_name(found.node_type, z), confirmed=False) for z in spread),
+        if found is None or found.zone is None:
+            own.add(name)
+        else:
+            spread.setdefault(found.node_type, tuple(zones) or (found.zone,))
+    return tuple(
+        NodeType(
+            name,
+            (
+                *((Zone(None, name, confirmed=False),) if name in own else ()),
+                *(Zone(z, infra_env_name(name, z), confirmed=False) for z in spread.get(name, ())),
+            ),
         )
-    return tuple(NodeType(name, zones) for name, zones in sorted(grouped.items()))
+        for name in sorted(own | spread.keys())
+    )

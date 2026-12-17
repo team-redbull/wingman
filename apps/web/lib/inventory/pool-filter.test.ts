@@ -36,6 +36,13 @@ describe("an InfraEnv's name", () => {
     });
     expect(facetsOf(["dell-r660-site1-128c-1024gb-5tb"])).toEqual({ zone: [], size: [] });
   });
+
+  it("of an unzoned InfraEnv gives its size and no zone; a zone filter leaves it out", () => {
+    expect(facetsOf(["c300-mtl", "c200-mtl-az1"])).toEqual({ zone: [{ value: "az1", count: 1 }], size: [{ value: "mtl", count: 2 }] });
+    const pools = [pool("c300-mtl"), pool("c200-mtl-az1")];
+    expect(names(shownPools(pools, [], filter({ size: "mtl" })))).toEqual(["c200-mtl-az1", "c300-mtl"]);
+    expect(names(shownPools(pools, [], filter({ zone: "az1" })))).toEqual(["c200-mtl-az1"]);
+  });
 });
 
 describe("the InfraEnvs picked", () => {

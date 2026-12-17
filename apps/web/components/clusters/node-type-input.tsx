@@ -5,7 +5,7 @@ import { Info } from "lucide-react";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import type { FieldInputContext, FormValues } from "@/components/clusters/dynamic-variable-form";
 import { takesTyped, typeable, typedNodeType, uncheckedWhy } from "@/lib/node-type-choices";
-import { describeNodeType, isNodeTypeName, nodeTypeFor, parseInfraEnvName, placedLabel, zoneLabel } from "@/lib/node-types";
+import { describeNodeType, isNodeTypeName, isUnzoned, nodeTypeFor, parseInfraEnvName, placedLabel, zoneLabel } from "@/lib/node-types";
 import { ZONE_LABEL } from "@/lib/zone-labels";
 import { NODE_TYPE, chooseNodeType, formPools, listedType, spreadOverZones, spreadType } from "@/lib/zone-form";
 import { OneNodePoolWhy } from "@/components/clusters/zone-split-note";
@@ -81,14 +81,19 @@ function ZonesNote({ index, pool, zones }: { index: number; pool: Record<string,
   const own = text(pool.infra_env);
   if (type && spreadType(pool, zones.nodeTypes)) return null;
   if (type && type.zones.length > 0) {
-    const where = type.zones.map((z) => zoneLabel(z.zone)).join(", ");
+    const where = type.zones.map((z) => zoneLabel(z.zone, z.infra_env)).join(", ");
     const checked = type.zones.every((z) => z.confirmed);
     const first = type.zones[0];
     const labelled = first.zone && parseInfraEnvName(first.infra_env) ? `, its Nodes labelled ${ZONE_LABEL}=${first.zone}` : "";
     return (
       <>
       <p className="text-xs text-muted-foreground" data-testid={`nodepool-${index}-zones-note`}>
-        {checked ? (
+        {isUnzoned(first.infra_env) ? (
+          <>
+            No zone: InfraEnv <span className="font-mono">{first.infra_env}</span> is for servers that can&apos;t be zoned, so one NodePool on it, its Nodes labelled with no zone.
+            {checked ? "" : ` Not checked on the MCE: ${uncheckedWhy(zones.mceZones)}.`}
+          </>
+        ) : checked ? (
           <>In one zone on this MCE ({where}): one NodePool{labelled}.</>
         ) : (
           <>One NodePool, on InfraEnv <span className="font-mono">{first.infra_env}</span>{labelled}. Not checked on the MCE: {uncheckedWhy(zones.mceZones)}.</>

@@ -10,14 +10,20 @@ of the kind of server and where it sits, not of InfraEnvs: the **node type**
 is the name without its zone (``r760-mtl``), and the node type's InfraEnvs on
 an MCE are its **zones** (``r760-mtl-az1``, ``r760-mtl-az2``, ...).
 
+The zone may be absent (workflows 037e7a8, 2026-12-10): ``<flavor>-<size>``
+(``c300-mtl``) is an **unzoned** InfraEnv, for servers that can't be zoned (a
+current kind of server, not a legacy one). It has no zone and its Agents carry
+no zone label: it is a node type of its own, one NodePool on it, never spread
+over zones and never labelled with one.
+
 - **The node type is the name's** (:func:`split`), so a cluster file's
   NodePools group the same way whether the MCE is read or not: a name that
-  follows the convention is ``<flavor>-<size>``; any other
-  (``dell-r660-site1-128c-1024gb-5tb``, from before the convention) is its
-  own node type, with one zone.
+  follows the convention is ``<flavor>-<size>`` (an unzoned one is its own
+  node type); any other (``dell-r660-site1-128c-1024gb-5tb``, from before the
+  convention) is its own node type, with one zone.
 - **The zone is the hub's label** where the hub is read, else the name's
-  (:func:`zone_of`); a name off the convention without the label has an
-  unnamed zone (``None``).
+  (:func:`zone_of`); an unzoned InfraEnv, and a name off the convention
+  without the label, have none (``None``).
 
 Without the hub (live status off, or the hub unreadable) a node type's zones
 are inferred from the day1 repo (``site_zones``): each zone's InfraEnv is the
@@ -53,12 +59,14 @@ BARE_METAL: Final = "mtl"
 """The size of a bare-metal InfraEnv; a KubeVirt one's is ``kv<cpu>``."""
 _FLAVOR: Final = r"[a-z][0-9a-z]*"
 _SIZE: Final = r"mtl|kv[1-9][0-9]*"
-_CONVENTION = re.compile(rf"^(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})-(?P<zone>{ZONE_WORD})$")
-"""The convention's grammar exactly, as the platform's workflows parse it: a flavor starts
-with a letter and carries its optional variant letter (``c200``, ``c200n``, ``c200d``), a
-VM's vCPUs are a positive number, a zone is ``az<n>``."""
+_CONVENTION = re.compile(rf"^(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})(?:-(?P<zone>{ZONE_WORD}))?$")
+"""The convention's grammar exactly, as the platform's workflows parse it
+(``shared/infraenv_names.py``): a flavor starts with a letter and carries its optional
+variant letter (``c200``, ``c200n``, ``c200d``), a VM's vCPUs are a positive number, a zone
+is ``az<n>`` and may be left out (an unzoned InfraEnv, ``c300-mtl``)."""
 _NODE_TYPE = re.compile(rf"^{_FLAVOR}-(?:{_SIZE})$")
-"""A node type under the convention: an InfraEnv's name without its zone (``c200-kv2``)."""
+"""A node type under the convention: an InfraEnv's name without its zone (``c200-kv2``), the
+name of an unzoned InfraEnv too."""
 _SERVER = re.compile(
     rf"^{NAME_PREFIX}(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})"
     rf"-(?P<site>{POOL_WORD})-(?P<serial>[0-9A-Za-z]+)$"
@@ -70,11 +78,12 @@ _ZONE = re.compile(rf"^{ZONE_WORD}$")
 
 @dataclass(frozen=True, slots=True)
 class InfraEnvName:
-    """An InfraEnv's name under the convention: ``<flavor>-<size>-<zone>``."""
+    """An InfraEnv's name under the convention: ``<flavor>-<size>[-<zone>]``."""
 
     flavor: str
     size: str
-    zone: str
+    zone: str | None
+    """``None``: an unzoned InfraEnv (``c300-mtl``), for servers that can't be zoned."""
 
     @property
     def node_type(self) -> str:
@@ -106,7 +115,10 @@ def parse_server(name: str) -> ServerName | None:
 
 
 def is_node_type(name: str) -> bool:
-    """Whether ``name`` is a node type of the convention (``c200-mtl``), spread over zones."""
+    """Whether ``name`` is a node type of the convention (``c200-mtl``).
+
+    Spread over zones, unless the MCE has an unzoned InfraEnv of that very name.
+    """
     return _NODE_TYPE.match(name) is not None
 
 
@@ -121,9 +133,18 @@ def infra_env_name(node_type: str, zone: str) -> str:
 
 
 def parse(infra_env: str) -> InfraEnvName | None:
-    """``r760-mtl-az1`` as its flavor, size and zone; ``None`` for a name off the convention."""
+    """``r760-mtl-az1`` as its flavor, size and zone; ``None`` for a name off the convention.
+
+    An unzoned InfraEnv (``c300-mtl``) has the zone ``None``.
+    """
     found = _CONVENTION.match(infra_env)
     return InfraEnvName(found["flavor"], found["size"], found["zone"]) if found else None
+
+
+def is_unzoned(infra_env: str) -> bool:
+    """Whether ``infra_env`` is an unzoned InfraEnv of the convention (``c300-mtl``)."""
+    found = parse(infra_env)
+    return found is not None and found.zone is None
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +153,8 @@ class Placed:
 
     node_type: str
     zone: str | None
-    """``None``: the name names no zone and the hub gave none."""
+    """``None``: the name names no zone (an unzoned InfraEnv, or one off the convention) and
+    the hub gave none."""
 
 
 def split(infra_env: str) -> Placed:

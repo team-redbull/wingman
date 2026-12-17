@@ -697,3 +697,53 @@ with no zone as **any zone's**, which no zoned InfraEnv can now take, and
 Verified by `test_server_supply.py`, `test_node_type_servers_api.py`,
 `lib/zone-supply.test.ts` (each zone's, those with no zone, none in a zone)
 and the mocked Playwright `logical-nodepools.spec.ts` (the footer).
+
+## Amendment (2026-12-17): an unzoned InfraEnv is a node type with no zone
+
+The platform's naming convention lets an InfraEnv leave out its zone since
+workflows 037e7a8 (2026-12-10, orchestrator v0.1.120): `<flavor>-<size>`
+(`c300-mtl`) is an **unzoned** InfraEnv, for servers that can't be zoned (a
+current kind of server, not a legacy one; the platform's infraenv chart renders
+it from a fleet entry with `zoned: false`). Its zone is none, its Agents carry
+no `topology.kubernetes.io/zone` label, and nothing a bare-metal server needs
+comes from a zone. The workflows' grammar (`shared/infraenv_names.py`) is
+`^(?P<flavor>[a-z][0-9a-z]*)-(?P<size>mtl|kv[1-9][0-9]*)(?:-(?P<zone>az[1-9][0-9]*))?$`.
+Wingman's two parsers required the zone, so `c300-mtl` was read as a name off
+the convention: its own node type in one unnamed zone (right by luck), but
+split by its Agents' zone labels under ADR-0073, said as "one zone", and
+spread over every zone of the site when typed.
+
+1. **Both parsers take the workflows' grammar exactly** (day1
+   `domain/node_types.py` `parse`, the web `lib/node-types.ts`
+   `parseInfraEnvName`): an unzoned name parses with zone `None`/`null`
+   (`is_unzoned`, `isUnzoned`). `c200-mtl-` and `c200-mtl-az01` stay off it.
+2. **An unzoned InfraEnv is a node type of its own with no zone**: its name
+   is its node type (decision 1 unchanged), one NodePool on it named
+   `<InfraEnv>[-<suffix>]` (ADR-0071 unchanged), never spread over zones,
+   never labelled with a zone (`zone_labels.zone_of` gives none), never split
+   by its Agents' zone labels (ADR-0073 splits only a name off the
+   convention; a request that tries is refused saying it has no zone), never
+   a KV cluster's pool (`kv_create.pool_zone`), and it shows no zone of the
+   site. From the hub it is listed as the hub groups it; from the day1 repo
+   (`site_zones.repo_node_types`) it is no longer spread. The create form and
+   its option say "bare metal · no zone" and "No zone: InfraEnv c300-mtl is
+   for servers that can't be zoned, so one NodePool on it"; Inventory's zone
+   filter gives it no zone, its size filter its size.
+3. **Beside zoned InfraEnvs of its node type** (`c300-mtl` and `c300-mtl-az1`
+   on one MCE, which the convention does not forbid), it is that node type's
+   InfraEnv with no zone, listed first, as the hub already grouped it: the
+   logical nodepool gets a NodePool on it too, and only the zoned ones are
+   labelled.
+4. **A typed node type keeps decision 4 of the 2026-12-02 amendment**: without
+   the hub, a typed `c300-mtl` is spread over the site's zones
+   (`c300-mtl-az1`...), unless the day1 repo lists an InfraEnv of exactly
+   that name on the MCE (then the listed one, one NodePool, is taken). The
+   typed name cannot tell the two apart, and no new choice is added to the
+   form for it.
+
+Verified by `test_node_types.py`, `test_site_zones.py`,
+`test_zone_selectors.py`, `test_agent_zones.py`, `test_logical_pools.py`,
+`test_kv_create.py` and `test_node_types_api.py` (an unzoned InfraEnv from the
+repo and the hub); in the web by `lib/node-types.test.ts` and
+`lib/inventory/pool-filter.test.ts`, and the mocked Playwright
+`node-types-from-day1.spec.ts` (from the repo and from the hub).

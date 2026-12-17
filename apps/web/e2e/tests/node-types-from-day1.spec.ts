@@ -6,6 +6,8 @@
  *   (az1 to az3), each on `<node type>-<zone>` and marked not checked on the
  *   MCE, and the review warns about those InfraEnvs; a name off the convention
  *   is one NodePool; with the hub, the picker is the MCE's list as before;
+ *   an unzoned InfraEnv (`c300-mtl`, workflows 037e7a8) is its own node type,
+ *   one NodePool on it with no zone, from the repo or the hub;
  * - the flavor editor: the node type is picked from the fleet's node types
  *   (the day1 repo's here, and server-scan's), takes one of the convention not
  *   in use, and says what a create does with it (ADR-0072's 2026-12-03 amendment).
@@ -22,6 +24,9 @@ const SITE = "site1";
 const MCE = "ocp4-prod-mce-site1-a";
 const LEGACY = "dell-r660-site1-128c-1024gb-5tb";
 const KV2 = ["c200-kv2-az1", "c200-kv2-az2", "c200-kv2-az3"];
+/** An unzoned InfraEnv (workflows 037e7a8): servers that can't be zoned. */
+const UNZONED = "c300-mtl";
+const NO_ZONE = `No zone: InfraEnv ${UNZONED} is for servers that can't be zoned, so one NodePool on it, its Nodes labelled with no zone.`;
 const SCREENSHOTS = process.env.NODE_TYPES_SCREENSHOTS;
 
 const SCHEMA: TemplateField[] = [
@@ -142,6 +147,19 @@ test.describe("The create form without live status", () => {
     expect(sent(previews)).not.toHaveProperty("zones");
     await expect(form.reviewDialog.getByTestId("unchecked-infra-envs")).toContainText(LEGACY);
   });
+
+  test("an unzoned InfraEnv the MCE's clusters use is its own node type: one NodePool on it, no zone", async ({ page }) => {
+    const { form, previews } = await openCreate(page, { off: true, named: [UNZONED] });
+    await form.nodeType(0).click();
+    await expect(form.option(/^c300-mtl/)).toContainText("bare metal · no zone");
+    await form.option(/^c300-mtl/).click();
+    await expect(page.getByTestId("nodepool-0-zones")).toHaveCount(0);
+    await expect(page.getByTestId("nodepool-0-zones-note")).toHaveText(`${NO_ZONE} Not checked on the MCE: live status is off.`);
+    await form.review();
+    await expect(form.reviewDialog).toBeVisible();
+    expect(sent(previews)).toMatchObject({ infra_env: UNZONED, replicas: 2 });
+    expect(sent(previews)).not.toHaveProperty("zones");
+  });
 });
 
 test.describe("The create form with live status", () => {
@@ -158,6 +176,18 @@ test.describe("The create form with live status", () => {
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     await expect(form.reviewDialog.getByTestId("unchecked-infra-envs")).toHaveCount(0);
+  });
+
+  test("lists an unzoned InfraEnv by itself, with no zone: one NodePool on it", async ({ page }) => {
+    const { form, previews } = await openCreate(page, { off: false, hub: [UNZONED, "r760-mtl-az1", "r760-mtl-az2"] });
+    await form.nodeType(0).click();
+    await expect(form.option(/^c300-mtl/)).toContainText("bare metal · no zone");
+    await expect(form.option(/^r760-mtl/)).toContainText("bare metal · az1 · az2");
+    await form.option(/^c300-mtl/).click();
+    await expect(page.getByTestId("nodepool-0-zones-note")).toHaveText(NO_ZONE);
+    await form.review();
+    await expect(form.reviewDialog).toBeVisible();
+    expect(sent(previews)).toMatchObject({ infra_env: UNZONED, replicas: 2 });
   });
 });
 

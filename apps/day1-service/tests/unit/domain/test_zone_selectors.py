@@ -94,6 +94,11 @@ def test_a_zone_by_label_needs_the_setting_and_one_infra_env_off_the_convention(
         "nodepools[0].zones: r760-mtl-az1 names its zone; a zone label splits only an InfraEnv off "
         "the naming convention"
     ]
+    unzoned = by_label(1, infra_env="c300-mtl")
+    assert input_problems(inputs(unzoned), enabled=True) == [
+        "nodepools[0].zones: c300-mtl has no zone (its servers can't be zoned); a zone label "
+        "splits only an InfraEnv off the naming convention"
+    ]
 
 
 def test_a_zone_is_a_name_part_given_once_and_the_selector_is_never_sent() -> None:

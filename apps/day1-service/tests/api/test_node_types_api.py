@@ -142,6 +142,29 @@ async def test_a_convention_node_type_is_spread_over_every_zone_of_the_site(
     ]
 
 
+async def test_an_unzoned_infra_env_is_its_own_node_type_with_or_without_the_hub(
+    support: Any, gitlab: Any, identity: Any, clock: Any, auth: Auth
+) -> None:
+    """``c300-mtl`` (workflows 037e7a8: servers that can't be zoned) is never spread."""
+    unzoned = ZONED_FILE.replace("c200-kv2-az2", "c300-mtl")
+    await support.push(gitlab, support.DAY1, branch="main", file=ZONED, content=unzoned)
+    hub = FakeHubApi(infra_envs={SITE1_A: {"inventory": ["c300-mtl", "c200-mtl-az1"]}})
+    async for client in serve(build(support, gitlab, identity, clock, hub=hub)):
+        repo = await client.get(f"/api/day1/mces/{SITE2_A}/node-types", headers=auth(support.ALICE))
+        read = await client.get(f"/api/day1/mces/{SITE1_A}/node-types", headers=auth(support.ALICE))
+        zones = await client.get(f"/api/day1/mces/{SITE1_A}/zones", headers=auth(support.ALICE))
+    own = {"zone": None, "infra_env": "c300-mtl", "agents": None, "spares": None}
+    assert [(t["name"], t["zones"]) for t in repo.json()] == [
+        ("c300-mtl", [{**own, "confirmed": False}])
+    ]
+    assert [(t["name"], t["source"], t["zones"]) for t in read.json()][1] == (
+        "c300-mtl",
+        "hub",
+        [{**own, "confirmed": True, "spares": 0}],
+    )
+    assert [z["zone"] for z in zones.json()["zones"]] == ["az1"], "it serves no zone"
+
+
 async def test_without_default_zones_a_site_has_the_zones_its_repo_shows(
     support: Any, gitlab: Any, identity: Any, clock: Any, auth: Auth
 ) -> None:
