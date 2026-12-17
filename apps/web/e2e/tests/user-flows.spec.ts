@@ -10,6 +10,7 @@ import { injectAdminAuth, mockDashboardApis, mockMR } from "../fixtures/api-hand
 import { catalogEntry } from "../fixtures/addons";
 import { destination, hostedCharts, previewOf } from "../fixtures/day2";
 import type { ClusterStatus, CommitRecord } from "../../types";
+import { nameNodepools } from "../fixtures/flavor-names";
 
 // ── Shared mock data (correct field shapes matching TypeScript types) ──────────
 
@@ -311,6 +312,7 @@ test.describe("Spec Creation Flow", () => {
     await page.getByPlaceholder(/standard-ha|dok|compact/i).fill("my-qa-spec");
     await chooseNetworkHardware(page);
 
+    await nameNodepools(page); // a flavor's nodepool needs a name (ADR-0075)
     await page.getByRole("button", { name: /review & create/i }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByRole("dialog")).toContainText(/review/i);
@@ -321,6 +323,7 @@ test.describe("Spec Creation Flow", () => {
 
     await page.getByPlaceholder(/standard-ha|dok|compact/i).fill("my-qa-spec");
     await chooseNetworkHardware(page);
+    await nameNodepools(page); // a flavor's nodepool needs a name (ADR-0075)
     await page.getByRole("button", { name: /review & create/i }).click();
 
     const dialog = page.getByRole("dialog");

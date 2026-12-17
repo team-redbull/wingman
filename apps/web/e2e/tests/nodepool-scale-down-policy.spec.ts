@@ -16,6 +16,7 @@ import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMR, pla
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterDetail, ClusterPreview, ClusterSpec, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
 import { INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
+import { nameNodepools } from "../fixtures/flavor-names";
 
 const DELL = "dell-r660-site1-128c-1024gb-5tb";
 const SITE = "site1";
@@ -173,6 +174,7 @@ test.describe("A nodepool's scale-down policy in the flavor editor", () => {
     await choose(page, "nodepool-0-scale-down-policy", "fewest-pods");
     await expect(policy(page).getByTestId("nodepool-0-scale-down-policy-note")).toHaveText(/fewest workload pods/);
 
+    await nameNodepools(page); // a flavor's nodepool needs a name (ADR-0075)
     await page.getByRole("button", { name: /review & create/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
     await expect.poll(() => writes.length).toBe(1);

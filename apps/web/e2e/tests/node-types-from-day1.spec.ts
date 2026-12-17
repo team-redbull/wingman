@@ -158,7 +158,8 @@ test.describe("The create form without live status", () => {
     await page.getByTestId("nodepool-0-nodepools-toggle").click();
     await expect(page.getByTestId(`nodepool-0-nodepool-${UNZONED}`)).toContainText(`${UNZONED} on InfraEnv ${UNZONED}`);
     await zone(page, UNZONED).getByRole("spinbutton").fill("0");
-    await expect(page.getByTestId(`nodepool-0-nodepool-${UNZONED}`)).toHaveCount(0);
+    // A row at 0 writes no NodePool, the unzoned one as any other (ADR-0075)
+    await expect(page.getByTestId(`nodepool-0-nodepool-${UNZONED}-none`)).toHaveText(" · at 0: not written");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     expect(sent(previews)).toEqual({ name_suffix: "", node_type: UNZONED, zones: ["az1", "az2", "az3"].map((z) => ({ infra_env: `${UNZONED}-${z}`, replicas: 2 })) });

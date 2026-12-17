@@ -5,13 +5,15 @@
  * configs rule, the nodepool defaults, numeric owners, day1's 422 problems at
  * their fields, a stored flavor's warnings, the cluster-file preview of a
  * saved flavor, the node type picked from the fleet's list, and no replicas
- * (ADR-0072's and ADR-0040's 2026-12-03 amendments). Every API is mocked here,
+ * (ADR-0072's and ADR-0040's 2026-12-03 amendments), and each nodepool named
+ * (ADR-0075, flavor-pool-names.spec.ts). Every API is mocked here,
  * on the fixtures' names.
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMachineConfigsWithGeneric, mockMR } from "../fixtures/api-handlers";
 import { mockFleetNodeTypes, mockServerSupply, SERVER_SCAN_OFF, siteServers } from "../fixtures/node-types";
+import { nameNodepools } from "../fixtures/flavor-names";
 import type { ClusterSpec, CreateClusterRequest, ErrorCode, MachineConfigs, Mce, SpecDetail, TemplateField } from "../../types";
 
 // ── Mock data ────────────────────────────────────────────────────────────────
@@ -56,6 +58,7 @@ const AGENT_DELL: SpecDetail = {
       values: {
         nodepools: [
           {
+            name_suffix: "workers",
             replicas: 2,
             configs: [{ name: "nm-conf", hardware: "dell" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }],
           },
@@ -165,6 +168,7 @@ async function openNew(
     });
   });
   await expect(page.getByRole("heading", { name: "New Flavor" })).toBeVisible();
+  await nameNodepools(page); // a nodepool needs a name (ADR-0075): workers
   return writes;
 }
 
@@ -176,6 +180,7 @@ async function noRuleTuning(page: Page) {
 }
 
 async function reviewAndConfirm(page: Page, button: RegExp = /review & create/i) {
+  await nameNodepools(page); // an added one: pool-<n>
   await page.getByRole("button", { name: button }).click();
   await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
 }
@@ -245,8 +250,8 @@ test.describe("Flavor editor: a new flavor", () => {
     expect(day1.structure).toEqual({ nodepools: [{}, {}] });
     expect(day1.values).toEqual({
       nodepools: [
-        { configs: [{ name: "nm-conf", hardware: "dell" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }] },
-        { configs: [{ name: "nm-conf", hardware: "cisco" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }] },
+        { name_suffix: "workers", configs: [{ name: "nm-conf", hardware: "dell" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }] },
+        { name_suffix: "pool-2", configs: [{ name: "nm-conf", hardware: "cisco" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }] },
       ],
     });
     expect(day1.locked_paths).toEqual([]);
@@ -288,6 +293,7 @@ test.describe("Flavor editor: a new flavor", () => {
       platform: "kubevirt",
       nodepools: [
         {
+          name_suffix: "workers",
           configs: [{ name: "nm-conf", hardware: "dell" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }],
           node_labels: { zone: "a" },
         },
@@ -344,6 +350,7 @@ test.describe("Flavor editor: a new flavor", () => {
     const pool1 = page.getByTestId("nodepool-1");
     await expect(pool1).toContainText("Gets the rule's configs: nm-conf, workers-chrony-configuration, nic-ring-buffer, worker-kubeletconfig-reserved");
     // Each nodepool picks its own hardware before a save
+    await nameNodepools(page);
     await page.getByRole("button", { name: /review & create/i }).click();
     await expect(field(page, "nodepools[1].configs")).toContainText("Choose this nodepool's network hardware");
     await choose(page, pool1.getByRole("combobox", { name: "Nodepool 2 network hardware" }), "dell-data");
@@ -356,8 +363,8 @@ test.describe("Flavor editor: a new flavor", () => {
     const statics = [{ name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }, { name: "worker-kubeletconfig-reserved" }];
     expect(day1.values).toEqual({
       nodepools: [
-        { configs: [{ name: "nm-conf", hardware: "dell" }, ...statics] },
-        { configs: [{ name: "nm-conf", hardware: "dell-data" }, ...statics] },
+        { name_suffix: "workers", configs: [{ name: "nm-conf", hardware: "dell" }, ...statics] },
+        { name_suffix: "pool-2", configs: [{ name: "nm-conf", hardware: "dell-data" }, ...statics] },
       ],
     });
   });
@@ -465,7 +472,7 @@ test.describe("Flavor editor: editing a flavor", () => {
     expect(writes[0].url.searchParams.get("last_commit_id")).toBe(AGENT_DELL.last_commit_id);
     expect(writes[0].body.spec.day1.locked_paths).toEqual(["nodepools[0].configs", "owner_mador"]);
     // The preset replicas from before 3.75.0 are dropped by the save (ADR-0040's 2026-12-03 amendment)
-    expect(writes[0].body.spec.day1.values).toEqual({ nodepools: [{ configs: (AGENT_DELL.spec.day1.values!.nodepools as { configs: unknown }[])[0].configs }], owner_mador: "7" });
+    expect(writes[0].body.spec.day1.values).toEqual({ nodepools: [{ name_suffix: "workers", configs: (AGENT_DELL.spec.day1.values!.nodepools as { configs: unknown }[])[0].configs }], owner_mador: "7" });
     for (const extra of ["warnings", "enforced_locks", "last_commit_id", "load_error", "load_problems"]) {
       expect(writes[0].body).not.toHaveProperty(extra);
     }
@@ -510,7 +517,7 @@ test.describe("Flavor editor: editing a flavor", () => {
     expect(day1.locked_paths).toEqual(["nodepools[0].configs"]);
     expect(day1).not.toHaveProperty("nodepool_ratio");
     expect(day1).not.toHaveProperty("immutable_paths");
-    expect(day1.values).toEqual({ nodepools: [{ configs: (AGENT_DELL.spec.day1.values!.nodepools as { configs: unknown }[])[0].configs }] });
+    expect(day1.values).toEqual({ nodepools: [{ name_suffix: "workers", configs: (AGENT_DELL.spec.day1.values!.nodepools as { configs: unknown }[])[0].configs }] });
   });
 
   test("an edit that keeps the saved version is refused here, at the version, and nothing is sent", async ({ page }) => {
@@ -609,6 +616,7 @@ test.describe("Flavor editor: no replicas (ADR-0040's 2026-12-03 amendment)", ()
     const writes = await openNew(page);
     await page.getByTestId("spec-name-input").fill("agent-zones");
     for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Add nodepool" }).click();
+    await nameNodepools(page);
     for (const [i, type] of ["dell", "dell", "cisco"].entries()) {
       await choose(page, page.getByTestId(`nodepool-${i}-configs`).getByRole("combobox", { name: /entry 1 hardware type$/ }), type);
     }
@@ -616,7 +624,7 @@ test.describe("Flavor editor: no replicas (ADR-0040's 2026-12-03 amendment)", ()
     await expect(page.getByRole("switch", { name: /ratio/i })).toHaveCount(0);
     await expect(page.getByTestId("legacy-replicas")).toHaveCount(0);
     await page.getByTestId("nodepool-1-toggle").click();
-    await expect(page.getByTestId("nodepool-1-line")).toHaveText("dell · 3 machine configs");
+    await expect(page.getByTestId("nodepool-1-line")).toHaveText("pool-2 · dell · 3 machine configs");
 
     await reviewAndConfirm(page);
     await expect(page.getByText("Flavor MR !21 opened")).toBeVisible();

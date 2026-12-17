@@ -19,6 +19,7 @@ import type {
   TuningProfiles, ValueDrift,
 } from "../../types";
 import { fulfillStatusOff, INFRA_ENVS } from "../fixtures/node-types";
+import { nameNodepools } from "../fixtures/flavor-names";
 
 const RULE = "nodepools[*].tuning_config";
 
@@ -135,6 +136,7 @@ test.describe("Tuning profiles in a flavor", () => {
     await picker(page, 1).getByRole("button", { name: "Remove tuning profile tuned-pinned-irq" }).click();
     await expect(chips(page, 0)).toHaveCount(2);
 
+    await nameNodepools(page); // a flavor's nodepool needs a name (ADR-0075)
     await page.getByRole("button", { name: /review & create/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
     await expect(page.getByText("Flavor MR !31 opened")).toBeVisible();
@@ -177,6 +179,7 @@ async function newFlavor(page: Page, name: string) {
 }
 
 async function create(page: Page) {
+  await nameNodepools(page); // a flavor's nodepool needs a name (ADR-0075)
   await page.getByRole("button", { name: /review & create/i }).click();
   await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
   await expect(page.getByText("Flavor MR !32 opened")).toBeVisible();
@@ -245,6 +248,7 @@ test.describe("Tuning profiles in the every-nodepool panel", () => {
     await expect(rulePicker(page)).toContainText("No tuning profiles.");
     await expect(ruleLine(page, 1)).toHaveText("Gets the rule's tuning profiles: none");
     await expect(rulePicker(page)).toContainText(EMPTY_RULE);
+    await nameNodepools(page); // a flavor's nodepool needs a name (ADR-0075)
     await page.getByRole("button", { name: /review & create/i }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("alert").filter({ hasText: "before saving" })).toContainText(`Every nodepool · Tuning profiles: ${EMPTY_RULE}`);
@@ -314,6 +318,7 @@ test.describe("Tuning profiles in the every-nodepool panel", () => {
     await expect(ruleSwitch(page)).not.toBeChecked();
     await expect(chips(page, 1)).toHaveText([/^tuned-network-latency/]);
     await page.getByTestId("spec-version-input").fill("1.1.0");
+    await nameNodepools(page); // a flavor's nodepool needs a name (ADR-0075)
     await page.getByRole("button", { name: /review & update/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
     await expect(page.getByText("Update MR !33 opened")).toBeVisible();

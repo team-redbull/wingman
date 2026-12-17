@@ -283,7 +283,8 @@ test.describe("Spec edit", () => {
       version: "1.1.0",
       labels: { platform: "agent" },
     });
-    expect(body.spec.day1.values).toEqual(STANDARD.spec.day1.values);
+    // Its two nodepools named at this save (ADR-0075: a flavor saved before names asks for them)
+    expect(body.spec.day1.values).toEqual({ ...STANDARD.spec.day1.values, nodepools: [{ name_suffix: "workers" }, { name_suffix: "pool-2" }] });
     expect(body.spec.day1.template).toBe("");
     expect(body.spec.day2.addons).toEqual(STANDARD.spec.day2.addons);
     expect(body).not.toHaveProperty("load_error");
