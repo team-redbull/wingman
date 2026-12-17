@@ -108,7 +108,7 @@ class PoolOut(BaseModel):
     label_problems: list[str]
     """Why its agentLabels name no servers: the workflow refuses a pool draw into it."""
     used: list[str]
-    """Its used Agents' servers, by name: herzi removes them; never available or in ``total``."""
+    """Its used Agents' servers, by name: herzi retires them; never available or in ``total``."""
     herzi: HerziOut
 
     @classmethod
@@ -174,7 +174,7 @@ class MceInventoryOut(BaseModel):
     """The pools' ready and needing a fix, each free server counted once."""
     total: int
     used: int | None
-    """Its used Agents, herzi's to remove; null when not read (no live status, ``used_error``)."""
+    """Its used Agents, herzi's to retire; null when not read (no live status, ``used_error``)."""
     used_error: str | None
     unguarded: list[UnguardedOut]
     """Its cluster files' agent nodepools that do not exclude every used-Agent key."""

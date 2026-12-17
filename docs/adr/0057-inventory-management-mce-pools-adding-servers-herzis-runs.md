@@ -828,6 +828,15 @@ followed in ways Wingman's counts and words had not caught up with:
   nothing and also removes nothing; labelling goes on. The 3.55.0
   amendment's "herzi does not read the pool" for an ignored pool is wrong
   at v2.0.1.
+- **What holds a removal.** herzi starts `remove-server-from-mce` (with
+  `server_names`, the Agent's `agent-install.openshift.io/bmh` label; the
+  orchestrator must be v0.1.110 or later) only when every gate holds
+  (`retire.go` `DecideRemove`): the pool is not paused, no Agent NodePool
+  on the hub, AgentMachineTemplate or AgentMachine still waiting for an
+  Agent has a selector that matches it (`Unguarded`), the remove workflow's
+  pollers are up, no uninstall of the server is running, and more. And it
+  only logs "Would remove" while `dryRunRemove` is on for the pool, the
+  default. The 3.55.0 amendment named only the NodePools and the pause.
 
 Decisions:
 
@@ -843,3 +852,12 @@ Decisions:
    used servers. "herzi paused": it orders nothing and removes none of its
    used servers, still labelling them (`lib/inventory/herzi.ts`,
    `domain/herzi_marks.py`, the docs page).
+4. **The NodePools Wingman lists are what it can see, and say so.** The
+   list of an MCE's NodePools that lack the exclusion stays the cluster
+   files' (`used_agents.unguarded`; no new read): its tooltip, the used
+   count's tooltip and the docs page now say herzi may also wait on live
+   NodePools no cluster file holds, AgentMachineTemplates and waiting
+   AgentMachines, and removes nothing where removal is not turned on for
+   the pool (herzi's config, not read). "herzi removes them" in placement's
+   detail and the API's descriptions is "herzi retires them" ("1 used, left
+   out (herzi retires it)").

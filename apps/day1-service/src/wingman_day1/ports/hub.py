@@ -22,7 +22,7 @@ class HubApi(Protocol):
     HostedClusters, NodePools and InfraEnvs, each cluster's Machines,
     MachineSets, AgentMachines and Agents (ADR-0038), the hub's own nodes
     and how many pods each runs, for placement's free pods (ADR-0050), and
-    the used Agents herzi removes, for Inventory Management (ADR-0057).
+    the used Agents herzi retires, for Inventory Management (ADR-0057).
 
     Raises ``HubNotConfiguredError``, ``HubObjectNotFoundError``,
     ``HubDeniedError`` or ``HubUnavailableError`` (``wingman_day1.domain.errors``).

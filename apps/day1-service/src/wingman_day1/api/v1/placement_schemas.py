@@ -55,7 +55,7 @@ class ServerPoolOut(BaseModel):
     health_checked: bool
     """``False`` when this deployment has no server-scan: free Agents counted as they are."""
     used: int
-    """Free Agents left out: they carry a used-Agent label, and herzi removes them."""
+    """Free Agents left out: they carry a used-Agent label, and herzi retires them."""
     missing: list[str] | None
     """Its InfraEnvs the MCE does not have (the check fails); ``None`` when the MCE's
     InfraEnvs could not be read (unknown)."""

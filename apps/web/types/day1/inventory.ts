@@ -40,7 +40,7 @@ export interface PoolCount extends PoolNames {
   needs_fix: number | null;
   /** `available` + `ready` + `needs_fix`: what the pool reaches once every one is fixed and installed. */
   total: number;
-  /** Its used Agents' servers, by name (ADR-0057's 3.55.0 amendment): herzi removes them; never available or in `total`. */
+  /** Its used Agents' servers, by name (ADR-0057's 3.55.0 amendment): herzi retires them; never available or in `total`. */
   used: string[];
   /** What herzi marked on its InfraEnv; all off when it said nothing (or the row has no InfraEnv). */
   herzi: HerziMarks;
@@ -95,7 +95,7 @@ export interface MceInventory {
   ready: number;
   needs_fix: number;
   total: number;
-  /** Its used Agents, herzi's to remove; `null` when not read (live status off, or `used_error`). */
+  /** Its used Agents, herzi's to retire; `null` when not read (live status off, or `used_error`). */
   used: number | null;
   used_error: string | null;
   /** Its cluster files' agent nodepools that do not exclude every used-Agent key. */

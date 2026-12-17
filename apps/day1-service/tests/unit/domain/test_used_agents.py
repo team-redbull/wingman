@@ -89,7 +89,7 @@ def test_placement_leaves_used_free_agents_out_of_the_spares_and_counts_them_apa
     assert dell == PoolSupply(DELL, 2, free_agents=1, healthy=1, used=2)
     assert dell.status is Supply.PRESENT, "spares never decide the check"
     assert dell.detail == (
-        "dell-r660: 2 nodes; 1 healthy available server here; 2 used, left out (herzi removes them)"
+        "dell-r660: 2 nodes; 1 healthy available server here; 2 used, left out (herzi retires them)"
     )
 
 
@@ -105,7 +105,7 @@ def test_the_used_count_is_said_without_server_scan_too() -> None:
         [(DELL, 1)], agents, None, infra_envs=[DELL], server_scan=False, used_labels=(HERZI_LABEL,)
     )
     assert dell == PoolSupply(DELL, 1, 1, None, health_checked=False, used=1)
-    assert dell.detail.endswith("; 1 used, left out (herzi removes it)")
+    assert dell.detail.endswith("; 1 used, left out (herzi retires it)")
 
 
 def test_another_key_marks_used_agents_when_the_deployment_names_it() -> None:

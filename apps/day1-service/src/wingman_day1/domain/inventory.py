@@ -42,8 +42,9 @@ whose servers' names are unknown counts none ready or needing a fix.
 A **used** Agent (``used_agents``: it carries herzi's
 ``redbull.io/claimed``, or the deployment's excluded labels, and is
 bound to nothing) is in server-scan's ``INSTALLED_TO_INVENTORY`` like an
-available one, but no NodePool that excludes the label takes it and herzi
-removes it from the MCE: it is counted apart, in its InfraEnv label's pool,
+available one, but herzi never counts it as supply, no NodePool that excludes
+the label takes it, and herzi retires it (out of the MCE where its removal is
+on): it is counted apart, in its InfraEnv label's pool,
 and never as available or in a total. Its row is found as the nodes view
 finds an Agent's server; one server-scan has no row for is still counted.
 """
@@ -152,7 +153,7 @@ class PoolCount:
     label_problems: tuple[str, ...] = ()
     """Why its agentLabels name no servers: the workflow refuses a pool draw into it."""
     used: tuple[str, ...] = ()
-    """Its used Agents' servers, by name: herzi removes them; never available."""
+    """Its used Agents' servers, by name: herzi retires them; never available."""
     herzi: HerziMarks = field(default_factory=HerziMarks)
     """What herzi marked on its InfraEnv: ignored, paused, an order in flight, no hardware."""
 
@@ -185,7 +186,7 @@ class MceInventory:
     needs_fix: int = 0
     """Offered free servers its pools name that need a fix, each counted once."""
     used: tuple[UsedAgent, ...] | None = None
-    """Its used Agents, herzi's to remove; ``None`` when they were not read."""
+    """Its used Agents, herzi's to retire; ``None`` when they were not read."""
     used_error: str | None = None
     """Why its used Agents are unknown, when they could not be read."""
 

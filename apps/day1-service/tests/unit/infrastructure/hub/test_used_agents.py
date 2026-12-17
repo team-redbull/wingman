@@ -1,4 +1,4 @@
-"""The used Agents herzi removes, read from an MCE: the adapter, the fake and the cache.
+"""The used Agents herzi retires, read from an MCE: the adapter, the fake and the cache.
 
 One label-selected list per key (``<key>,!agentMachineRef``), so a hub sends
 only the labelled Agents no AgentMachine holds, not its whole inventory.

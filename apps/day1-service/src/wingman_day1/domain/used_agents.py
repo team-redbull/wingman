@@ -1,16 +1,22 @@
-"""herzi's used Agents: free Agents no NodePool may take, which herzi removes from the MCE.
+"""herzi's used Agents: free Agents no NodePool may take, which herzi retires from the MCE.
 
-herzi's retirer (team-redbull/herzi ``main`` since ``668a1ee``, 2026-12-03;
-``internal/kube`` ``LabelClaimed``): herzi labels every Agent bound to a
-tenant cluster ``redbull.io/claimed: "true"``, and once such an Agent is free
-again it starts ``remove-server-from-mce`` for it. A labelled free Agent is
-**retiring**: never spare to herzi, and never bound again, because every
-NodePool excludes the label (``{key: redbull.io/claimed, operator:
-DoesNotExist}``, ADR-0065), the one selector besides the InfraEnv label herzi
-accepts. herzi holds an Agent's removal while any Agent NodePool whose
-selector matches it lacks that exclusion, and while its pool is paused. The
-label was ``redbull.io/ever-installed`` in herzi's plan until 2026-11-26; it
-never shipped under that name.
+herzi v2.0.1's retirer (team-redbull/herzi ``internal/kube`` ``LabelClaimed``,
+``internal/pipeline/retire.go``): herzi labels every Agent bound to a tenant
+cluster ``redbull.io/claimed: "true"`` within seconds of the bind, whatever
+pause, ignore or dry run say. Once such an Agent is free again it is
+**retiring**: never supply to herzi (its pool orders a fresh server instead),
+and never bound again by a NodePool that excludes the label (``{key:
+redbull.io/claimed, operator: DoesNotExist}``, ADR-0065), the one expression
+herzi accepts beside the InfraEnv label. herzi starts
+``remove-server-from-mce`` for it only where removal is turned on for its
+pool (``dryRunRemove: false`` in herzi's config; by default it only logs
+"Would remove"), the pool is not paused, and nothing could still take it: no
+Agent NodePool on the hub, no AgentMachineTemplate and no AgentMachine still
+waiting for an Agent may match it. Wingman sees only the NodePools of the
+day1 cluster files (:func:`unguarded`); herzi's config, live NodePools no
+cluster file holds and the AgentMachines are not read. The label was
+``redbull.io/ever-installed`` in herzi's plan until 2026-11-26; it never
+shipped under that name.
 
 Which keys mark a used Agent comes from one place, :func:`used_labels`: the
 deployment's ``DAY1_EXCLUDED_AGENT_LABELS`` when it is set (what its NodePools
@@ -114,7 +120,10 @@ def unguarded(
 ) -> list[Unguarded]:
     """Each agent nodepool of a cluster file whose ``excludeAgentLabels`` lacks one of ``keys``.
 
-    A KubeVirt cluster's nodepools take no Agents and are none of these.
+    What the day1 repo shows, never all herzi waits on: it may also wait on
+    live NodePools no cluster file holds, AgentMachineTemplates and waiting
+    AgentMachines, which Wingman does not read. A KubeVirt cluster's
+    nodepools take no Agents and are none of these.
     ``cluster_name`` is the chart's ``clusterName``, which names the NodePools.
     """
     if values.get("platform") == _KUBEVIRT:

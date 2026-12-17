@@ -12,7 +12,7 @@ needs:
 - whether each candidate has every InfraEnv the new cluster's nodepools name
   (its InfraEnvs, and those its Agents are registered in), and, for
   information, their spares: its free Agents there, joined to server-scan's
-  servers, less the used ones (a used-Agent label: herzi removes them,
+  servers, less the used ones (a used-Agent label: herzi retires them,
   ``used_agents``). A new cluster's nodes are servers herzi installs; the
   spares are kept for repairs (ADR-0050's 2026-12-04 amendment). The needs
   come from the form (each nodepool's InfraEnvs and replicas), else from the

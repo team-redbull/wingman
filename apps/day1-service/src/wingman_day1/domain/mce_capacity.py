@@ -23,7 +23,7 @@ each joined to its server in server-scan (``node_pools.ServerFinder``) and
 counted healthy when that server is usable. A free Agent that carries a
 used-Agent label (``used_agents``: herzi's, or the
 deployment's excluded labels) is no spare: the new cluster's NodePools exclude
-it and herzi removes it; it is counted apart (``used``).
+it and herzi retires it; it is counted apart (``used``).
 
 A nodepool's **server pool** is the InfraEnvs it draws from: one InfraEnv, a
 zone of a node type (``r760-mtl-az1``, ADR-0072), or several (ADR-0064,
@@ -222,7 +222,7 @@ class PoolSupply:
     health_checked: bool = True
     """``False`` when this deployment has no server-scan: free Agents are counted as they are."""
     used: int = 0
-    """Free Agents left out: they carry a used-Agent label, and herzi removes them."""
+    """Free Agents left out: they carry a used-Agent label, and herzi retires them."""
     missing: tuple[str, ...] | None = ()
     """Its InfraEnvs the MCE does not have; ``None`` when the MCE's InfraEnvs could not be read."""
 
@@ -267,7 +267,7 @@ class PoolSupply:
             if self.not_in_server_scan:
                 text += f" ({self.not_in_server_scan} more free, not in server-scan)"
         if self.used:
-            text += f"; {self.used} used, left out (herzi removes {_them(self.used)})"
+            text += f"; {self.used} used, left out (herzi retires {_them(self.used)})"
         return text
 
 
