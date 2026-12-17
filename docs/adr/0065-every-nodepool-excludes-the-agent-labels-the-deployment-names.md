@@ -1,7 +1,7 @@
 # ADR-0065: Every NodePool excludes the Agent labels the deployment names, written into each cluster file
 
 Date: 2026-11-19
-Status: Accepted; amended 2026-11-23 (the chart change is patch 0002 and renders `matchLabels` plus a `DoesNotExist` per key, without the InfraEnvs' `In`); amended 2026-11-23 (herzi's label is `redbull.io/ever-installed`); amended 2026-11-23 (3.55.0: Wingman's side of herzi's plan, the value and when to set it)
+Status: Accepted; amended 2026-11-23 (the chart change is patch 0002 and renders `matchLabels` plus a `DoesNotExist` per key, without the InfraEnvs' `In`); amended 2026-11-23 (herzi's label is `redbull.io/ever-installed`); amended 2026-11-23 (3.55.0: Wingman's side of herzi's plan, the value and when to set it); amended 2026-12-04 (herzi's label is `redbull.io/claimed`); amended 2026-12-17 (herzi v2.0.1 is the release to name)
 
 ## Context
 
@@ -315,3 +315,22 @@ Verification: `test_used_agents.py` (`used_labels(())` is herzi's
 `lib/inventory/used.test.ts` and `herzi.test.ts`, and
 `tests/repo/test_hostedclusters_setup_patches.py` (the zone NodePool's
 `DoesNotExist` on `redbull.io/claimed`).
+
+## Amendment (2026-12-17): herzi v2.0.1 is the release to name
+
+The 2026-12-04 amendment, the chart's values and README, README and
+`docs/upgrade/3.75.0-to-3.75.1.md` said to set the value where "herzi
+`668a1ee` or later" runs. No image was ever built from that commit. herzi
+**v2.0.1** is the release that labels `redbull.io/claimed`, accepts a
+NodePool selector that is "only the InfraEnv label, optionally with the
+claimed exclusion" (`internal/pipeline/attribute.go`), and sends
+`remove-server-from-mce` the `server_names` the workflows orchestrator takes
+since v0.1.110. Every environment runs it (the user, 2026-12-17).
+
+- **The docs name v2.0.1** where they named `668a1ee`: `values.yaml`, the
+  chart README, README (the feature row and the settings block),
+  `settings.py`, `domain/used_agents.py` and the 3.75.0-to-3.75.1 guide
+  (steps 1, 2, 3.2 and 6), which the air-gap follows, with a note that it
+  named a commit before. The quoted refusal of a zone selector
+  (`DAY1_ZONE_LABEL_SPLIT`) is herzi v2.0.1's text.
+- Nothing in what Wingman writes or reads changes.

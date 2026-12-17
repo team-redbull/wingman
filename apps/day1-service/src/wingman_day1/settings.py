@@ -169,7 +169,7 @@ class Day1Settings(BaseSettings):
     # (excludeAgentLabels, a DoesNotExist each); an existing cluster takes them
     # through its own merge request. Needs a hostedclusters-setup chart that
     # renders the key (its approved change), a specs-project template that
-    # writes it, and a herzi that accepts it (docs/upgrade/3.54-to-3.55.md).
+    # writes it, and herzi v2.0.1 or later (docs/upgrade/3.75.0-to-3.75.1.md).
     # They are also the keys placement and Inventory treat as used; empty,
     # herzi's label is (WorkflowKeys.used_agent_labels).
     day1_excluded_agent_labels: str = ""
@@ -180,8 +180,8 @@ class Day1Settings(BaseSettings):
     # topology.kubernetes.io/zone values its Agents carry, one NodePool each
     # on that InfraEnv, selecting its zone's Agents (matchAgentLabels) and named
     # <InfraEnv>-<zone>[-<suffix>]. Needs hostedclusters-setup patch 0003 and a
-    # specs-project template that writes match_agent_labels. herzi refuses such
-    # a NodePool's selector today: keep it off where herzi refills the pools
+    # specs-project template that writes match_agent_labels. herzi v2.0.1 refuses
+    # such a NodePool's selector: keep it off where herzi refills the pools
     # (docs/upgrade/3.73-to-3.74.md). Off: such an InfraEnv is one NodePool.
     day1_zone_label_split: bool = False
 
