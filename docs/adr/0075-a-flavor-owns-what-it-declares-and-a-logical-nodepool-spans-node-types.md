@@ -1,0 +1,156 @@
+# ADR-0075: A flavor owns what it declares, the customer owns the rest, and a logical nodepool spans node types with no empty NodePools
+
+Date: 2026-12-17
+Status: Proposed
+
+## Context
+
+A flavor fixes values for every cluster that follows it (ADR-0026), and
+drift reports a locked value the cluster file no longer holds (ADR-0036).
+Until now nothing stopped an edit from breaking a lock: Edit cluster
+(`cluster_file.edit_problems`) checks automation's keys, names, zone labels
+and selectors, but nothing of the flavor, so a flavor cluster could be
+edited away from its flavor and only drift said so after the MR merged.
+
+The user (2026-12-17) set out how a flavor cluster should behave, thinking
+of a cloud provider: "they don't tell me if I need the m6xlarge or m5large,
+I am selecting what I can pay for". Customers will get a budget of servers
+(the wallet, later), and spend it as they like. A flavor guards only what
+its workload needs. The user's example: a `solr` flavor declares two
+nodepools, `primary` and `replicas`, with their labels and configs; "for the
+rest the customer should select, not me".
+
+Three facts of today shape the decision:
+
+- A logical nodepool (ADR-0072) is **one** node type, one configuration and
+  replicas per zone; day1 writes one NodePool per zone, **every zone even at
+  0** (`domain/zone_inputs.py` `spread`).
+- The flavor's configs and tuning rules (`nodepools[*].configs`, ADR-0029;
+  `nodepools[*].tuning_config`, ADR-0061) apply to **every** nodepool of the
+  cluster, including ones the customer adds.
+- Locks on a single nodepool are **by position** (`nodepools[0].node_labels`),
+  which means little once nodepools are added and removed.
+
+## Decision
+
+**1. A flavor owns what it declares; the customer owns the rest.** What a
+flavor declares: its logical nodepools (each by name, with its
+configuration), its add-ons, and its cluster-wide locks (owners, platform,
+image mirrors). Everything else on the cluster is the customer's: other
+logical nodepools, other add-ons, and every replicas count (ADR-0026's
+2026-12-03 amendment, unchanged).
+
+**2. An edit may not break the flavor.** Every write of an existing flavor
+cluster's file that a person proposes (Edit cluster, the edit of a pending
+merge request) is refused when it changes a value the flavor locks, at the
+version the cluster is on (ADR-0044). The refusal names the lock. The check
+is drift's own comparison (`value_drift`) run on the edited file, and only a
+lock the edit breaks is refused: a cluster already drifted can still get
+unrelated edits. A locked value changes through the flavor, whose new
+version reaches each cluster through its own MR. This replaces ADR-0026's
+"a later edit that changes it shows as drift"; drift stays for changes made
+outside Wingman.
+
+**3. A flavor's node type is a pre-fill, never a lock.** The user: "99.9% of
+my customers don't care". The customer may change it at create and later.
+
+**4. A logical nodepool is a name, one configuration and one or more node
+types.**
+
+```
+Nodepool primary
+  Node type c200-mtl
+    c200-mtl-az1   − 2 +
+    c200-mtl-az2   − 2 +
+    c200-mtl-az3   − 0 +
+  Node type c203-mtl
+    c203-mtl-az1   − 1 +
+    c203-mtl-az2   − 0 +
+    c203-mtl-az3   − 0 +
+  Configuration (every NodePool above)
+    node labels, configs (chrony, nm-conf for its hardware, ring buffer…),
+    tuning, scale-down policy
+```
+
+- On a Customer MCE every node type spreads over the MCE's zones, one row
+  each, as today (the user, 2026-12-17). The customer sets each row's count.
+- Each row with a count above 0 is one NodePool, named as ADR-0071 says:
+  `<InfraEnv>-<name>` (`c200-mtl-az1-primary`), with the logical
+  nodepool's configuration and its zone's label (ADR-0072).
+- The customer decides the grouping. Node types that can share one
+  configuration go in one logical nodepool; a node type that needs another
+  (another network config, a GPU profile) goes in its own logical nodepool.
+  Wingman keeps no map from node type to hardware.
+
+**5. No empty NodePool is created.** A row at 0 writes nothing: not at
+create, not in a flavor's rollout or sync, not when Edit cluster adds rows.
+This replaces ADR-0072's "every zone even at 0". Raising a row from 0 later
+adds its NodePool (Edit cluster), it does not change a number.
+
+**6. Wingman deletes only an empty NodePool.** A NodePool scaled to 0 stays.
+Wingman offers to delete a NodePool only when it is empty: 0 replicas in the
+file and no nodes on the hub. A NodePool with nodes is never deleted from
+Wingman (the user: "we can delete a cluster, but a nodepool, it's a bit
+weird"). The delete is an MR that removes its entry from the cluster file.
+Without live status (`CLUSTER_STATUS_ENABLED=false`) Wingman cannot see the
+nodes, so it does not offer the delete.
+
+**7. The flavor's rules cover only the flavor's nodepools.** The configs and
+tuning rules apply to the NodePools of the flavor's logical nodepools, not
+to the customer's, which start from the platform's nodepool defaults
+(ADR-0027) and are the customer's to change. This narrows ADR-0029 and
+ADR-0061.
+
+**8. A logical nodepool is recognised by its name.** Its NodePools are the
+ones named `<InfraEnv>-<name>` for its name; node types and the number of
+NodePools may change, the name does not. A flavor's logical nodepools must
+have a name; a customer may leave one unnamed (`<InfraEnv>`, at most one per
+InfraEnv). No new key is written to the cluster file. A cluster whose
+NodePools do not follow ADR-0071's names keeps today's positional reading.
+Since an empty flavor nodepool has no NodePools at all (5), a flavor
+nodepool with no NodePools is not drift; what drifts is a NodePool of it
+whose configuration differs.
+
+**9. Add-ons follow the same line.** The flavor's add-ons stay: uninstalling
+one from a flavor cluster is refused. The values the flavor sets on them are
+a starting point the customer may change. The customer installs any other
+add-on. Day2 learns a cluster's flavor add-ons from day1 to refuse the
+uninstall.
+
+## Alternatives rejected
+
+- **One NodePool selecting several node types**, as a cloud node group takes
+  several instance types: herzi refuses a NodePool that selects from several
+  InfraEnvs (herzi v2.0.1, `attribute.go`), and a NodePool has one set of
+  machine configs while the network config is per hardware type.
+- **A map from node type to its hardware configs**, so one logical nodepool
+  could mix hardware: the user chose the simpler rule (4), where the
+  customer splits node types that need different configs.
+- **Locking the node type in a flavor**: rejected by the user (3).
+- **Refusing to remove a flavor's nodepool**: with no empty NodePools (5),
+  a flavor nodepool at 0 everywhere has no NodePools to remove.
+- **Deleting a NodePool that has nodes**: rejected by the user (6).
+
+## Consequences
+
+- Edit cluster, the create form, the flavor editor and the cluster page show
+  a logical nodepool as the list above. Drift, Sync, Import and a rollout
+  group NodePools by name (`domain/logical_pools.py` today groups by node
+  type and suffix).
+- Scale through update-nodepool (ADR-0062, off) can only change an existing
+  NodePool; a row at 0 has none, so raising it is an Edit cluster change.
+- Built in stages, each its own release: (a) Edit cluster refuses a broken
+  lock; (b) no empty NodePools, and the empty-NodePool delete; (c) several
+  node types per logical nodepool, recognised by name; (d) the flavor's rules
+  narrowed to its nodepools; (e) the add-on uninstall guard in day2.
+
+**Open questions:**
+
+- KV clusters: may an unzoned bare-metal InfraEnv (`c300-mtl`) be used as is,
+  as one NodePool with no zone rows?
+- Should the empty-NodePool delete be offered without live status, from the
+  file's 0 alone?
+
+## Verification
+
+To be named per stage as it is built.
