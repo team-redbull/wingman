@@ -60,7 +60,7 @@ async def serve(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
 async def test_every_sites_node_types_from_server_scans_names(
     support: Any, gitlab: Any, identity: Any, clock: Any, auth: Auth
 ) -> None:
-    """A name off the convention serves none; until server-scan records zones, all are any zone."""
+    """A name off the convention serves none; a server server-scan has no zone for is no zone's."""
     inventory = FakeServerInventory(FLEET)
     async for client in serve(build(support, gitlab, identity, clock, inventory=inventory)):
         response = await client.get(SERVERS, headers=auth(support.ALICE))
@@ -69,7 +69,6 @@ async def test_every_sites_node_types_from_server_scans_names(
         "site": None,
         "read": True,
         "detail": None,
-        "zones_known": False,
         "node_types": [
             {
                 "node_type": "c200-mtl",
@@ -78,7 +77,7 @@ async def test_every_sites_node_types_from_server_scans_names(
                 "ready": 1,
                 "needs_fix": 1,
                 "zones": [],
-                "any_zone": {"ready": 1, "needs_fix": 1},
+                "no_zone": {"ready": 1, "needs_fix": 1},
             },
             {
                 "node_type": "c200-mtl",
@@ -87,7 +86,7 @@ async def test_every_sites_node_types_from_server_scans_names(
                 "ready": 1,
                 "needs_fix": 0,
                 "zones": [],
-                "any_zone": {"ready": 1, "needs_fix": 0},
+                "no_zone": {"ready": 1, "needs_fix": 0},
             },
         ],
     }
@@ -106,13 +105,13 @@ async def test_one_site_and_its_zones_once_server_scan_records_them(
     async for client in serve(build(support, gitlab, identity, clock, inventory=inventory)):
         response = await client.get(SERVERS, params={"site": "site1"}, headers=auth(support.ALICE))
     body = response.json()
-    assert (body["site"], body["zones_known"]) == ("site1", True)
+    assert body["site"] == "site1"
     (found,) = body["node_types"]
     assert found["zones"] == [
         {"zone": "az1", "ready": 1, "needs_fix": 0},
         {"zone": "az2", "ready": 1, "needs_fix": 0},
     ]
-    assert (found["any_zone"], found["ready"]) == ({"ready": 1, "needs_fix": 0}, 3)
+    assert (found["no_zone"], found["ready"]) == ({"ready": 1, "needs_fix": 0}, 3)
 
 
 async def test_without_server_scan_the_counts_are_unknown_never_zero(

@@ -77,7 +77,8 @@ export function ClustersSection() {
           InfraEnv on the MCE, herzi&apos;s buffer, never one herzi labelled used (a dash when the MCE is not read), and a dot saying whether they
           cover the zone&apos;s nodes: <strong>green</strong> when they do, <strong>red</strong> when they do not,{" "}
           <strong>grey</strong> when they were not read; hover or focus a dot for why. The line under the zones counts the nodepool&apos;s nodes and server-scan&apos;s servers of the node type
-          at the site (&ldquo;any zone&rdquo; until server-scan records zones). <strong>The NodePools Wingman
+          at the site, zone by zone; those server-scan has no zone for are counted apart, since no zoned InfraEnv draws
+          them until an admin sets their zone in server-scan. <strong>The NodePools Wingman
           writes</strong> opens the details: the NodePools are named{" "}
           <InlineCode>{"<node type>-<zone>[-<suffix>]"}</InlineCode>, and each labels its Nodes with its own zone
           (<InlineCode>topology.kubernetes.io/zone</InlineCode>, the naming convention&apos;s; Wingman writes it, so

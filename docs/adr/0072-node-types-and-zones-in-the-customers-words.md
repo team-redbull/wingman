@@ -668,3 +668,32 @@ Tests: `tests/unit/domain/test_agent_zones.py` (a used Agent is no spare
 and not free in its zone; only the deployment's keys mark one) and
 `tests/api/test_used_agents_api.py` (the node types' spares with herzi's
 label and with the setting's keys).
+
+## Amendment (2026-12-17, 3.80.11): a server with no zone is no zone's
+
+server-scan records each server's zone since 7.10.0 (an admin sets it,
+`az1` to `az3`), and add-server-to-mce's pool draw now uses it
+(team-redbull/workflows `e698f81`, orchestrator v0.1.121): an InfraEnv whose
+agentLabels carry `topology.kubernetes.io/zone` draws only the servers
+server-scan has in that zone, and never one with no zone (ADR-0057's
+2026-12-17 amendment). The 2026-12-03 amendment's item 2 counted a server
+with no zone as **any zone's**, which no zoned InfraEnv can now take, and
+`zones_known` turned true at the first zoned server, mixing the two.
+
+1. **`no_zone`, not `any_zone`** (`domain/server_supply.py`,
+   `GET /node-types/servers`): the available servers server-scan has no zone
+   for are counted apart; `zones` are each zone's. `zones_known` is gone (no
+   page read it). `ready` and `needs_fix` stay every available one's, so the
+   flavor editor's picker still says a site's servers and how many could be
+   installed (a named install takes any).
+2. **The create form's server-scan line** (`lib/zone-supply.ts`
+   `supplyLine`) counts the zones' servers only, then those with no zone in
+   one clause: `server-scan: 3 r760-mtl servers at site1 (2 in az1, 1 in
+   az2), for herzi to install; 1 more needs a fix; 4 have no zone in
+   server-scan, so no zoned InfraEnv draws them`. With none in a zone it
+   says `no r760-mtl server in a zone at site1; …`. The zone rows' Available
+   servers (free Agents) and dots are unchanged.
+
+Verified by `test_server_supply.py`, `test_node_type_servers_api.py`,
+`lib/zone-supply.test.ts` (each zone's, those with no zone, none in a zone)
+and the mocked Playwright `logical-nodepools.spec.ts` (the footer).

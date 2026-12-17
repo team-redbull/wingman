@@ -175,8 +175,8 @@ class NodeTypeServersOut(ServerCountOut):
     """One node type at one site, from server-scan's servers named ``ocp-<flavor>-<size>-<site>-``.
 
     ``ready`` and ``needs_fix`` are every available one's; ``zones`` those
-    server-scan places in a zone, ``any_zone`` the rest (every one, until
-    server-scan records zones).
+    server-scan places in a zone, ``no_zone`` those it has no zone for: no
+    zoned InfraEnv's pool draw takes them.
     """
 
     node_type: str
@@ -184,7 +184,7 @@ class NodeTypeServersOut(ServerCountOut):
     total: int
     """Every server of it at the site, whatever its state."""
     zones: list[ZoneServersOut]
-    any_zone: ServerCountOut
+    no_zone: ServerCountOut
 
     @classmethod
     def of_servers(cls, found: NodeTypeServers) -> NodeTypeServersOut:
@@ -200,7 +200,7 @@ class NodeTypeServersOut(ServerCountOut):
                 ZoneServersOut(zone=z.zone, ready=z.count.ready, needs_fix=z.count.needs_fix)
                 for z in found.zones
             ],
-            any_zone=ServerCountOut.of(found.any_zone),
+            no_zone=ServerCountOut.of(found.no_zone),
         )
 
 
@@ -212,8 +212,6 @@ class ServerSupplyOut(BaseModel):
     read: bool
     """server-scan answered; ``false``: every count is unknown, never zero (``detail`` says why)."""
     detail: str | None
-    zones_known: bool
-    """server-scan records a zone on some server; ``false``: every count is any zone's."""
     node_types: list[NodeTypeServersOut]
 
     @classmethod
@@ -223,6 +221,5 @@ class ServerSupplyOut(BaseModel):
             site=found.site,
             read=found.read,
             detail=found.detail,
-            zones_known=found.zones_known,
             node_types=[NodeTypeServersOut.of_servers(t) for t in found.node_types],
         )

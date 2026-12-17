@@ -104,13 +104,14 @@ export const SERVER_SCAN_OFF: ServerSupply = {
   site: null,
   read: false,
   detail: "server-scan is not configured (SERVER_SCAN_URL is empty).",
-  zones_known: false,
   node_types: [],
 };
 
-/** server-scan's available servers of `nodeType` at `site`, every one in no zone (server-scan records none yet). */
-export function siteServers(nodeType: string, site: string, ready: number, needsFix = 0, total = ready + needsFix): NodeTypeServers {
-  return { node_type: nodeType, site, total, ready, needs_fix: needsFix, zones: [], any_zone: { ready, needs_fix: needsFix } };
+/** server-scan's available servers of `nodeType` at `site`, every one in `zone`, or in none (`null`, the default). */
+export function siteServers(nodeType: string, site: string, ready: number, needsFix = 0, total = ready + needsFix, zone: string | null = null): NodeTypeServers {
+  const count = { ready, needs_fix: needsFix };
+  const zones = zone === null ? [] : [{ zone, ...count }];
+  return { node_type: nodeType, site, total, ready, needs_fix: needsFix, zones, no_zone: zone === null ? count : { ready: 0, needs_fix: 0 } };
 }
 
 /**
@@ -122,7 +123,7 @@ export async function mockServerSupply(page: Page, servers: readonly NodeTypeSer
   await page.route(/\/api\/day1\/node-types\/servers(\?.*)?$/, (route) => {
     const site = new URL(route.request().url()).searchParams.get("site");
     const base: ServerSupply = Array.isArray(servers)
-      ? { site: null, read: true, detail: null, zones_known: false, node_types: [...servers] }
+      ? { site: null, read: true, detail: null, node_types: [...servers] }
       : (servers as ServerSupply);
     const body = { ...base, site, node_types: base.node_types.filter((t) => !site || t.site === site) };
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });

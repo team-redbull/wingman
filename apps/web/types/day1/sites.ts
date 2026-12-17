@@ -115,10 +115,10 @@ export interface NodeTypeServers extends ServerCount {
   site: string;
   /** Every server of it at the site, whatever its state: where the node type exists. */
   total: number;
-  /** The available ones server-scan places in a zone (none until server-scan records zones). */
+  /** The available ones server-scan places in a zone: a pool draw into that zone's InfraEnv takes them. */
   zones: (ServerCount & { zone: string })[];
-  /** The available ones in no zone: any zone may take them. */
-  any_zone: ServerCount;
+  /** The available ones server-scan has no zone for: no zoned InfraEnv's pool draw takes them (ADR-0072's 2026-12-17 amendment). */
+  no_zone: ServerCount;
 }
 
 /** `GET /api/day1/node-types/servers[?site=]`: server-scan's servers by node type and site, or why they are unknown (ADR-0072, 2026-12-03). */
@@ -128,7 +128,5 @@ export interface ServerSupply {
   /** server-scan answered; `false`: every count is unknown, never zero. */
   read: boolean;
   detail: string | null;
-  /** server-scan records a zone on some server; `false`: every count is a site's ("any zone"). */
-  zones_known: boolean;
   node_types: NodeTypeServers[];
 }

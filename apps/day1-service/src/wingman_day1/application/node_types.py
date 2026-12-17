@@ -39,7 +39,7 @@ from wingman_day1.application.status import StatusService
 from wingman_day1.application.tree import Day1Tree
 from wingman_day1.domain.errors import HubError, ResourceNotFoundError, ServerScanUnavailableError
 from wingman_day1.domain.node_types import NodeType
-from wingman_day1.domain.server_supply import NodeTypeServers, supply, zones_known
+from wingman_day1.domain.server_supply import NodeTypeServers, supply
 from wingman_day1.domain.site_zones import SiteZone, in_zone_order, repo_node_types, site_zones
 from wingman_day1.integrations.server_scan.ports import ServerInventory
 
@@ -113,8 +113,6 @@ class ServerSupply:
     read: bool
     detail: str | None
     """Why server-scan was not read, in words; ``None`` when it was."""
-    zones_known: bool
-    """server-scan records a zone on some server; until then every count is a site's."""
     node_types: tuple[NodeTypeServers, ...] = ()
 
 
@@ -168,12 +166,12 @@ class NodeTypeService:
     async def servers(self, site: str | None = None) -> ServerSupply:
         """server-scan's servers by node type and site (``site`` keeps one); never a failure."""
         if self._inventory is None:
-            return ServerSupply(site, False, SERVER_SCAN_OFF, False)
+            return ServerSupply(site, False, SERVER_SCAN_OFF)
         try:
             rows = await self._inventory.rows()
         except ServerScanUnavailableError as exc:
-            return ServerSupply(site, False, f"server-scan could not be read: {exc}", False)
-        return ServerSupply(site, True, None, zones_known(rows), supply(rows, site=site))
+            return ServerSupply(site, False, f"server-scan could not be read: {exc}")
+        return ServerSupply(site, True, None, supply(rows, site=site))
 
     async def for_mce(self, mce: str) -> MceNodeTypes:
         """``mce``'s node types and its zones; an MCE the repo and its hub lack is a 404."""
