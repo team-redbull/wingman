@@ -421,7 +421,7 @@ We used only GET requests against these. We skipped server-scan `/servers/availa
 | Repo (`git@github.com:team-redbull/…`) | Commit read | Date | Detailed notes |
 |---|---|---|---|
 | server-scan | `f140914` | 2026-11-05 | [notes/server-scan.md](notes/server-scan.md) |
-| segments-manager | `a4edc12` | 2026-10-11 | [notes/segments-manager.md](notes/segments-manager.md) |
+| segments-manager | `b737950` (first read at `a4edc12`, 2026-10-11) | 2026-12-16 | [notes/segments-manager.md](notes/segments-manager.md) |
 | workflows | `00b3324` | 2026-11-05 | [notes/workflows.md](notes/workflows.md), [notes/workflows-orchestrator-openapi.json](notes/workflows-orchestrator-openapi.json) |
 | herzi | `0ef4d2a` | 2026-11-07 | [notes/hosted-clusters.md](notes/hosted-clusters.md) |
 | helm-charts-hostedclusters-setup | `1820ce0` | 2026-10-31 | [notes/hosted-clusters.md](notes/hosted-clusters.md) |

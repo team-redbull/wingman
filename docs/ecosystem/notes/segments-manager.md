@@ -1,8 +1,11 @@
 # segments-manager — notes for the Wingman modernization
 
-Repo: `team-redbull/segments-manager` (team-redbull/segments-manager, HEAD `a4edc12`, 2026-10-11).
+Repo: `team-redbull/segments-manager` (team-redbull/segments-manager, HEAD `b737950`, 2026-12-16, released as
+redbull-platform's `segments-manager/v0.1.31`; first read at `a4edc12`, 2026-10-11).
 Live: `<sandbox URL, see CLAUDE.local.md>`
 (probed with GET only on 2026-11-07; Swagger at `/docs`, schema at `/openapi.json`, title "Segments Manager API" 0.1.0).
+Since `880dbf4` (2026-11-30) the schema's `info.version` and `/api/health`'s `version` are `APP_VERSION`, which
+redbull-platform's chart sets to the image tag (`v0.1.31`); `0.1.0` was FastAPI's default.
 Raw live captures: `a local scratch folder: live-sm/*.json`.
 
 > `.planning/**` is STALE: it describes the NetBox/pynetbox + VRF era (March 2026). The current code is MongoDB,
@@ -16,7 +19,7 @@ Raw live captures: `a local scratch folder: live-sm/*.json`.
   plus allocation state `(status, type, cluster_name, allocated_at)`. (`CLAUDE.md` §Project Overview, §MongoDB Data Model)
 - Source of truth for: **which VLAN/CIDR segments exist at each site, and which cluster holds which one, as what type**.
 - Also the authority on the **site list** (`GET /api/sites`), derived from the `SITE_NETWORKS` env JSON keys
-  (`src/config/settings.py:80-347`). The workflows' allocate-segment cross-checks the day1 path's site against it.
+  (`src/config/settings.py:233-500`). The workflows' allocate-segment cross-checks the day1 path's site against it.
 - **NOT** a source of truth for: gateway, DNS, base domain, API/ingress VIPs, per-host IPs, MACs, DHCP ranges. None of those
   fields exist (grep of `src/` for gateway/vip/dns/base_domain finds only the CIDR-size validator
   `validate_network_broadcast_gateway`, which just checks ≥2 addresses — `src/utils/validators/network_validators.py`).
@@ -24,7 +27,9 @@ Raw live captures: `a local scratch folder: live-sm/*.json`.
 
 ### Where data lives
 - **MongoDB** via Motor (`src/database/mongo_client.py`, `mongo_segments.py`), DB `MONGODB_DB_NAME` (default `segments-manager`;
-  the live sandbox log shows `segments_manager`), collection `MONGODB_COLLECTION` (default `segments`).
+  the live sandbox log shows `segments_manager`), collection `MONGODB_LAYER3_COLLECTION` (default `segments`; named
+  `MONGODB_COLLECTION` before `53433cf`, 2026-11-30, and the old name is still read; both set and different refuses to
+  start). Layer 2's storage arrays are in their own collection, `MONGODB_LAYER2_COLLECTION` (default `layer2_segments`).
 - Indexes (`src/database/mongo_storage.py:init_storage`): unique `{site, vlan_id}`, unique `{segment}`, `{cluster_name}`, `{site}`,
   `{site, status}`. Startup also runs one-time migrations (null `type` on non-Allocated, listify UPI `cluster_name`, drop `released*`).
 - Site pools: `SITE_NETWORKS` env (ConfigMap), e.g. `{"site1":{"pool":"192.10.0.0/16","pool-exceptions":[...]}, ...}`.
@@ -39,7 +44,7 @@ Raw live captures: `a local scratch folder: live-sm/*.json`.
 ### How it's populated
 - Segments are **pre-created by operators** (network team carves VLAN + CIDR + EPG), never invented by the service.
 - Canonical path: operator → orchestrator `POST /workflows/segment-lifecycle/initialize-segment` (or `/bulk`) → Temporal workflow →
-  `POST /api/segments` here as a retried activity (`workflows/README.md:31-36,144-162`; SM `CLAUDE.md:55`).
+  `POST /api/segments` here as a retried activity (`workflows/README.md:31-36,144-162`; SM `CLAUDE.md:69`).
   Direct `POST /api/segments` / `/bulk` (CSV in the UI) still work.
 - SM is the **validator of record**: site configured, CIDR strict + inside the site pool (or exact `pool-exceptions` match),
   mask /16–/31, no reserved ranges, no global overlap, VLAN unique per site, EPG unique per site.
@@ -72,7 +77,7 @@ Legacy extra keys may still appear on live docs (`segment_connectivity_requests`
   The HC's VLAN → day1 `vlanId` + `dhcp_values.network` (DHCP scope on Windows DHCP via Crossplane).
 - **MCE** — an MCE hub's own cluster network.
 - **INVENTORY** — an MCE's inventory/provisioning network that BareMetalHosts boot into (NMStateConfig VLAN sub-interface on DHCP).
-  One per MCE, looked up by `(cluster_name == <MCE name>, type=INVENTORY)` (`CLAUDE.md:198`; `workflows/README.md:341-347`;
+  One per MCE, looked up by `(cluster_name == <MCE name>, type=INVENTORY)` (`CLAUDE.md:242`; `workflows/README.md:341-347`;
   `kubevirt-workflows/docs/procedures/00-interfaces.md` §2).
 - **PXE** — PXE network (PXE VM per site serves iPXE map).
 - **HUB** — hub cluster network (added 2026-10-03, `32cc7b9`).
@@ -123,7 +128,7 @@ EPG names `EPG_<site>_<LEGACYTYPE>_<n>` (the type in the name is from the old pe
 |---|---|---|
 | GET | `/api/sites` | site dropdown (authoritative list) |
 | GET | `/api/stats` | per-site `total_segments`, `allocated`, `by_type[]` (free = total − allocated) |
-| GET | `/api/health` | also has per-site `{total, allocated, available, utilization}` |
+| GET | `/api/health` | also has per-site `{total, allocated, available, utilization}`, and `version` (the image tag) since `880dbf4` |
 | GET | `/api/segments?site=&status=Available\|Allocated&type=&fresh=` | **free segments per site**: `?site=X&status=Available`. **No `cluster_name` filter** — filter client-side, exact match, and handle list for UPI |
 | GET | `/api/segments/search?q=&site=&status=` | substring match over cluster names, EPG, CIDR, exact VLAN |
 | GET | `/api/segments/by-segment?segment=<cidr>` | one segment (404 if unknown) |
@@ -136,10 +141,23 @@ EPG names `EPG_<site>_<LEGACYTYPE>_<n>` (the type in the name is from the old pe
 | DELETE | `/api/segments?segment=` | delete (not if Allocated) *(auth)* |
 | POST | `/api/segments/allocate` | `{cluster_name, site, type}` → `{vlan_id, cluster_name, site, type, segment, epg_name, allocated_at}`; 503 when pool empty *(auth)* |
 | POST | `/api/segments/release` | `{segment, cluster_name?}` (cluster_name only for UPI, else 400) *(auth)* |
+| GET | `/api/layer2-segments?site=&status=&vendor=&storage_name=&cluster_name=` | Layer 2: storage arrays with their attached clusters (`status` Allocated = has clusters) |
+| GET | `/api/layer2-segments/by-storage-name?storage_name=` | one array |
+| GET | `/api/export/layer2-segments/csv` | Layer 2 export, one row per VLAN/subnet pair |
+| POST | `/api/layer2-segments` | create an array `{vendor, site, storage_name, networks:[{vlan_id, segment}]}` (PowerFlex: four /16s) *(auth)* |
+| DELETE | `/api/layer2-segments?storage_name=` | delete (not while a cluster is attached) *(auth)* |
+| POST | `/api/layer2-segments/allocate` | `{cluster_name, site, vendor, storage_name}` → one /24 from each of the array's networks, on its VLANs; idempotent; 409 on another array of that vendor, 503 when full *(auth)* |
+| POST | `/api/layer2-segments/release` | `{storage_name, cluster_name}`, idempotent *(auth)* |
 
 No reserve/hold step separate from allocate; no IP-level allocation; no VIP endpoints.
 
-### Auth (`src/app.py:64-90`, `src/auth/auth.py`)
+**Layer 2** (`33e1ad5` to `a9a85b4`, 2026-11-30 to 2026-12-04): one entry per storage array (`storage_name` is the key),
+with its vendor's networks (PowerFlex: four VLAN → /16 pairs, `src/config/constants.py` `LAYER2_VENDOR_PROFILES`) and the
+clusters attached to it. Its VLANs and subnets are not checked against the layer 3 segments. The UI shows it at `GET /layer2`
+(not under `/api`). Its caller is the workflows' allocate-pflex-segment and release-pflex-segment, which the block sig's
+CI starts ([workflows.md](workflows.md)); Wingman reads none of it.
+
+### Auth (`src/app.py:66-92`, `src/auth/auth.py`)
 - GET/HEAD/OPTIONS open (UI needs no auth). Every POST/PUT/PATCH/DELETE under `/api/*` needs
   `Authorization: Bearer <API_TOKEN>` (single static shared token, constant-time compare, centrally enforced middleware, fail-closed).
   No users, roles, sessions, OIDC. CORS `*`.

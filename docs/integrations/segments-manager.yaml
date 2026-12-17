@@ -8,24 +8,26 @@
 # links to segments-manager's UI and its search.
 
 upstream: team-redbull/segments-manager
-# a4edc12 (2026-10-11) is main's head since that day, the commit
+# b737950 (2026-12-16) is main's head since that day, the commit
 # docs/ecosystem/notes/segments-manager.md read, and the build released as
-# image v0.1.15 (team-redbull/redbull-platform's segments-manager/v0.1.15).
-synced_at: a4edc12
+# image v0.1.31 (team-redbull/redbull-platform's segments-manager/v0.1.31).
+synced_at: b737950
 # segments-manager's own tags stopped at v1.0.23 (2026-06-10), an ancestor
-# of a4edc12; its releases are tagged in redbull-platform. So the target is
-# its main branch, not its newest tag.
+# of b737950, and are not used; its releases are tagged in redbull-platform.
+# So the target is its main branch, not its newest tag.
 default_target: main
 
 # What Wingman reads: by-segment and search, the record's shape, its status
 # and type values, and the cache in front of them. Every path here is
-# followed below or matters on its own (constants.py: the "Allocated" the
-# network check compares with), so nothing is listed as not followed; the
-# writes, the logs, the exports and the UI are not watched.
+# followed below or matters on its own (mongo_segments.py: the "Allocated"
+# the network check compares with; constants.py: MULTI_CLUSTER_TYPE, the UPI
+# type whose cluster_name is a list), so nothing is listed as not followed;
+# the writes, Layer 2, the logs, the exports and the UI are not watched.
 watch:
   - src/api/routes.py
   - src/models/schemas.py
   - src/config/constants.py
+  - src/database/mongo_segments.py
   - src/services/segment_service.py
   - src/database/cache.py
 
