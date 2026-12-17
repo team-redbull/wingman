@@ -213,8 +213,9 @@ function ClusterPageDocs() {
     <>
       <h3 className="text-base font-semibold mt-6 mb-3">The cluster page</h3>
       <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-        The tabs are <strong>Overview</strong> (the cluster, its HostedCluster and network, nodepools (a nodepool
-        spread over zones as one row with each zone&apos;s replicas, its NodePools under it), flavor and,
+        The tabs are <strong>Overview</strong> (the cluster, its HostedCluster and network, nodepools (each of the
+        flavor&apos;s nodepools by name and node type, a row with each zone&apos;s replicas and its NodePools under
+        it; one at 0 with no node marked <strong>empty</strong>, which Edit cluster may delete), flavor and,
         when it is on, live status), <strong>Nodes</strong> (below; admins only), <strong>YAML</strong>, <strong>Drift</strong> and <strong>History</strong>{" "}
         (the cluster file&apos;s commits in the day1 repo, and its chart values&apos; commits in the team repos).
         The header has <strong>GitLab</strong> (the file), <strong>Addons</strong> (its charts) and, for admins,{" "}

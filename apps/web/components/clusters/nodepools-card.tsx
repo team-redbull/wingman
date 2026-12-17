@@ -5,11 +5,12 @@ import { ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PoolLiveState, PoolNodesInline } from "@/components/clusters/pool-nodes-inline";
 import { nodepoolRows, rowText } from "@/components/clusters/nodepool-rows";
-import { entryZone, groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
+import { cardItems, isEmptyRow } from "@/components/clusters/nodepool-groups";
+import { useFlavorNames } from "@/components/clusters/edit-nodepools/use-edit-nodepools";
 import { placedLabel } from "@/lib/node-types";
 import { useClusterNodes } from "@/lib/nodes";
 import { showTuning as tuningText, tuningNames } from "@/lib/tuning-profiles";
-import { cn, plural } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { ClusterValues } from "@/types";
 
 /** Where the Overview reads the nodes from; without it the card shows the file only. */
@@ -32,19 +33,24 @@ function AlsoDrawsFromLine({ names, testId }: { names: string[] | undefined; tes
   );
 }
 
-/** A logical nodepool's heading (ADR-0072): its node type and suffix, and each zone's replicas. */
-function GroupRow({ group, columns }: { group: LogicalPool<ClusterValues["nodepools"][number]>; columns: number }) {
-  const total = group.members.reduce((sum, m) => sum + (m.entry.replicas ?? 0), 0);
+/** A logical nodepool's heading (ADR-0072, ADR-0075): its name and node type (or node type and suffix), and each zone's replicas. */
+function GroupRow({ label, detail, testId, columns }: { label: string; detail: string; testId: string; columns: number }) {
   return (
-    <tr className="bg-muted/10" data-testid={`nodepool-group-${group.members[0].index}`}>
+    <tr className="bg-muted/10" data-testid={testId}>
       <td colSpan={columns} className="px-3 pt-2.5 pb-1">
-        <span className="font-mono font-medium text-foreground">{groupLabel(group)}</span>
-        <span className="ml-2 text-muted-foreground">
-          {plural(group.members.length, "zone")}, {plural(total, "node")}:{" "}
-          {group.members.map((m) => `${m.zone ?? "?"} ${m.entry.replicas ?? "—"}`).join(" · ")}, one configuration
-        </span>
+        <span className="font-mono font-medium text-foreground">{label}</span>
+        <span className="ml-2 text-muted-foreground">{detail}</span>
       </td>
     </tr>
+  );
+}
+
+/** An empty NodePool (ADR-0075): 0 replicas and no node on the MCE; only such a one may be deleted, in Edit cluster. */
+function EmptyBadge({ testId }: { testId: string }) {
+  return (
+    <span className="whitespace-nowrap rounded-full bg-muted px-2 py-px text-[11px] text-muted-foreground" title="0 replicas and no node: delete it in Edit cluster" data-testid={`${testId}-empty`}>
+      empty · delete it in Edit cluster
+    </span>
   );
 }
 
@@ -53,7 +59,8 @@ function GroupRow({ group, columns }: { group: LogicalPool<ClusterValues["nodepo
  * that the file does not (they come from the site or MCE values the platform
  * layers under the file). Each opens to its nodes on the MCE.
  */
-export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?: NodePoolsNodes }) {
+export function NodePoolsCard({ values, nodes, flavor = null }: { values: ClusterValues; nodes?: NodePoolsNodes; flavor?: string | null }) {
+  const names = useFlavorNames(flavor);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // Read with the page: a nodepool from the site or MCE values is known only from the MCE.
   // The Nodes tab shares the query, and day1 caches the MCE reads.
@@ -73,10 +80,8 @@ export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?
   const showTuning = values.nodepools.some((np) => tuningNames(np.tuning_config).length > 0);
   const columns = 3 + (nodes ? 1 : 0) + (showTuning ? 1 : 0);
   const liveKnown = Boolean(read && !read.off);
-  // A logical nodepool's NodePools, one per zone (ADR-0072): a heading row above its first
-  const groups = logicalPools(values.nodepools, (np) => ({ name: np.name, infraEnv: np.infra_env_name, zone: entryZone(null, np.node_labels) })).filter((g) => g.members.length > 1);
-  const heads = new Map(groups.map((g) => [g.members[0].index, g]));
-  const grouped = new Set(groups.flatMap((g) => g.members.map((m) => m.index)));
+  // A logical nodepool's NodePools under a heading: by name and node type (ADR-0075), else by node type and suffix (ADR-0072)
+  const items = cardItems(rows, values.nodepools, names);
 
   return (
     <Card>
@@ -103,13 +108,14 @@ export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.map((row) => {
+                {items.map((item) => {
+                  if (item.kind === "head") return <GroupRow key={item.key} label={item.label} detail={item.detail} testId={item.testId} columns={columns} />;
+                  const { row, grouped } = item;
                   const isOpen = open.has(row.key);
                   const panelId = `nodepool-nodes-${row.key}`;
                   const { label, infraEnv, poolName, replicas, testId } = rowText(row);
                   return (
                     <Fragment key={row.key}>
-                      {row.kind === "file" && heads.has(row.index) && <GroupRow group={heads.get(row.index)!} columns={columns} />}
                       <tr
                         data-testid={testId}
                         // The whole row opens the nodes; the chevron button is the keyboard and screen-reader path
@@ -120,7 +126,7 @@ export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?
                           isOpen && "bg-muted/20"
                         )}
                       >
-                        <td className={cn("px-3 py-2.5", row.kind === "file" && grouped.has(row.index) && "pl-7")}>
+                        <td className={cn("px-3 py-2.5", grouped && "pl-7")}>
                           <div className="flex items-start gap-1.5">
                             {nodes && (
                               <button
@@ -143,6 +149,7 @@ export function NodePoolsCard({ values, nodes }: { values: ClusterValues; nodes?
                             <div className="min-w-0 space-y-0.5">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span className="font-mono font-medium text-foreground whitespace-nowrap" title={infraEnv ?? undefined}>{infraEnv ? placedLabel(infraEnv) : "—"}</span>
+                                {row.kind === "file" && nodes && isEmptyRow(row.np, row.pool, liveKnown) && <EmptyBadge testId={testId} />}
                                 {row.kind === "mce" && (
                                   <span className="whitespace-nowrap rounded-full bg-muted px-2 py-px text-[11px] text-muted-foreground">
                                     from site or MCE values
