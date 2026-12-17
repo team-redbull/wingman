@@ -6,7 +6,8 @@ Sources:
   It is a **shallow clone of `main` only**: 50 commits, 2026-10-31 to 2026-11-05, head `00b3324`. Remote branches are not visible.
 - Live API: `<sandbox URL, see CLAUDE.local.md>`. OpenAPI saved to
   `docs/ecosystem/notes/workflows-orchestrator-openapi.json`
-  ("Cluster Orchestrator API" 0.1.0, OpenAPI 3.1, **25 operations / 38 schemas, no securitySchemes**).
+  ("Cluster Orchestrator API" 0.1.0, OpenAPI 3.1, **25 operations / 38 schemas, no securitySchemes**; replaced since,
+  now v0.1.121's 29 operations / 43 schemas, see below).
 - Live docs: `<sandbox URL, see CLAUDE.local.md>`. Deployed tag `v1.0.71`, byte-identical to the repo's `docs/site` apart from the version stamp.
 - Only GETs were made against live systems. Nothing was started, signalled or cancelled.
 
@@ -34,8 +35,47 @@ Key rationale files: `README.md` (61 KB), `CLAUDE.md` (108 KB; §2 naming/API, �
 >   NodePool shrinks, which this study calls undecided.
 > - **create-vm**'s hub limb is deployed by redbull-platform; its KV agents are not, and its redesign is PR
 >   #26. provision-dell-server is leaving `main` (PR #27).
-> - The saved OpenAPI has 26 operations (not 25); `main` adds update-nodepool. The names in §4 below are
+> - The saved OpenAPI had 26 operations then (not 25; superseded by the next block). The names in §4 below are
 >   `main`'s code, not the platform's naming convention of 2026-11-22 ([kubevirt-platform.md](kubevirt-platform.md) §4).
+
+> **Since v0.1.111 (`2cd8e3c`, 2026-11-30), read 2026-12-17 at `main` `0f2a933`.** The team runs
+> release-2026-12-14-`e698f81`: orchestrator v0.1.121, server-lifecycle-worker v1.0.74. The saved OpenAPI is
+> v0.1.121's (29 operations, 43 schemas); `e698f81` and `0f2a933` serve the same one. What matters to Wingman:
+> - **The API**: only two operations are new, `POST /workflows/segment-lifecycle/allocate-pflex-segment` and
+>   `release-pflex-segment` (`{csi_path, branch}`, 202/422). Every request Wingman sends is unchanged.
+> - **update-nodepool** is on `main`, unchanged: the same request schema, and its workflow files last changed in
+>   `b1976f4` (2026-11-18).
+> - **Zoned pool draws** (`e698f81`): a pool draw on an InfraEnv whose agentLabels carry
+>   `topology.kubernetes.io/zone` sends that zone to server-scan's `POST /servers/available` (server-scan v7.13.0
+>   or newer), so it draws only that zone's servers. The zone must be `az<n>` (`InfraEnvAgentLabelsError` in
+>   `validating-infraenv`). A named install, a VM or an InfraEnv without the label sends none.
+> - **The Assisted Installer is checked first** (`e698f81`): phase `checking-assisted-service`, after
+>   `resolving-vlan` and before anything is allocated. No AgentServiceConfig `agent` fails the run at once
+>   (`AgentServiceConfigMissingError`); a missing Ready pod of assisted-service or assisted-image-service in
+>   `multicluster-engine` is waited for up to 10 min (`AssistedServiceNotRunningError`). The worker needs a
+>   ClusterRole (`get` agentserviceconfigs `agent`) and a Role (`list` pods there), or every install fails at once
+>   with a 403 (`BmhPrerequisiteMissingError`). redbull-platform's own server-lifecycle-worker chart is not synced
+>   from the workflows repo; it has that RBAC since `56c6e00` (2026-12-14).
+> - **BMC logins are checked first** (`e1762a6`, v0.1.114): phase `checking-bmc-credentials`, right after the
+>   server's lock and before anything is written, for every vendor. A missing login gives the lock back and fails
+>   `BmcCredentialsMissingError`. STANDALONE servers (server-scan's standalone Redfish collector) install over IPMI
+>   with a login per server, from a Secret the workflows chart mounts (`standaloneBmc`). The orchestrator needs
+>   server-lifecycle-worker v1.0.71 or newer: an older worker holds installs at this phase. redbull-platform's own
+>   chart (read 2026-12-17) mounts no `standaloneBmc` Secret, so a STANDALONE install fails there at this phase.
+> - **Unzoned InfraEnvs** (`037e7a8`, v0.1.120): `<flavor>-<size>` (`c300-mtl`), with no zone, for servers that
+>   can't be zoned. Bare metal installs into one; create-vm refuses an unzoned KubeVirt InfraEnv (422). Wingman's
+>   `domain/node_types.py` reads such a name as off the convention: its own node type, one zone with no name.
+> - **remove-server-from-mce takes a VM with its host** (`2cd8e3c`, v0.1.111, already in the old spec): a host
+>   whose BareMetalHost carries `redbull.io/kv-cluster` and `redbull.io/created-by` is checked first (`checking-vm`),
+>   and its VM is deleted on its KV cluster after the host (`deleting-vm`, delete-vm as a child); every result
+>   carries `vm_removed`. Wingman starts no remove-server-from-mce.
+> - **dev** (`93d0a9f`, v0.1.117): provision-cluster accepts a dev cluster (day2's environments are prod, prep,
+>   test and dev), as Wingman does since 3.80.0.
+> - **PowerFlex networks** (allocate-pflex-segment `bc01055`, v0.1.112; release-pflex-segment `c0a0526`,
+>   v0.1.118): the block sig's merge-request CI starts them (`deploy/block-sig-ci/`, `58bc52b`, `185b7ee`) for each
+>   `csi.yaml` a merge request adds or deletes; Wingman never does. They attach the cluster to a storage array in
+>   segments-manager's Layer 2 (or detach it) and write (or delete) `<cluster folder>/nncp-pf/values.yaml`, and for
+>   a hosted cluster an empty `nmstate/values.yaml`, on the redbull sig's default branch.
 
 ---
 

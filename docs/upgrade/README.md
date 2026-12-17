@@ -152,6 +152,7 @@ already have.
 | 3.80.5 | 3.80.6: documentation only (CLAUDE.md's where to continue, the session log) | Generic |
 | 3.80.6 | 3.80.7: the web's lockfile takes semver 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing, published 2026-12-15), in range, no package.json change; no change in behaviour | Generic |
 | 3.80.7 | 3.80.8: CI only: while the repository is private (GitHub Free), the publish skips the signed provenance attestation GitHub refuses to store, which failed 3.80.7's publish after its images were pushed; images still carry their SBOM and BuildKit provenance (ADR-0032's 2026-12-17 amendment) | Generic. The deploy through redbull-platform needs `REDBULL_WRITE_TOKEN` as this repository's own Actions secret while it is private |
+| 3.80.8 | 3.80.9: documentation only (the integration notes match segments-manager `b737950`, platform tag v0.1.31, and the workflows orchestrator v0.1.121; the saved orchestrator spec is v0.1.121's) | Generic |
 
 ### Skipping versions
 

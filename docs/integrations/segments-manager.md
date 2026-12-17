@@ -30,13 +30,14 @@ UI, linked from an admin's top bar (`GET /api/day1/platforms`).
 
 ## The commit Wingman matches
 
-[segments-manager.yaml](segments-manager.yaml) holds it: `synced_at: a4edc12`
-(2026-10-11, "UPI segments may be shared by several clusters", so a
-segment's `cluster_name` may be a list). It has been `main`'s head since that
-day and is the build released as image `v0.1.15`: segments-manager's own tags
-stopped at v1.0.23 (2026-06-10, an ancestor of `a4edc12`), and its releases
-are tagged in team-redbull/redbull-platform (`segments-manager/v0.1.15`). So
-the map's `default_target` is `main`, not the newest tag.
+[segments-manager.yaml](segments-manager.yaml) holds it: `synced_at: b737950`
+(2026-12-16). It is `main`'s head and the build released as image `v0.1.31`:
+segments-manager's own tags stopped at v1.0.23 (2026-06-10, an ancestor of
+`b737950`) and are not used, and its releases are tagged in
+team-redbull/redbull-platform (`segments-manager/v0.1.31`). So the map's
+`default_target` is `main`, not the newest tag. The record Wingman parses has
+had its shape since `a4edc12` (2026-10-11, "UPI segments may be shared by
+several clusters", so a segment's `cluster_name` may be a list).
 
 ## Where its code lives
 
@@ -72,9 +73,18 @@ docs/integrations/segments-manager.yaml";
 6. **An upgrade-guide row** in `docs/upgrade/` only if operators must act; a
    newer segments-manager alone needs none.
 
-The check of 2026-11-17 (`a4edc12`, nothing newer on `main`) covered the
-removed area; git has it.
+The check of 2026-12-17 (`a4edc12` to `b737950`, 20 commits) found nothing
+Wingman reads changed. The API grew Layer 2, storage arrays with the clusters
+attached to them, in its own collection: six `/api/layer2-segments`
+operations, `GET /api/export/layer2-segments/csv`, a `GET /layer2` UI page and
+five `Layer2*` schemas; no existing route or schema changed. `/api/health` and
+the schema's `info.version` carry the deployed `version`. The collection
+setting `MONGODB_COLLECTION` is renamed `MONGODB_LAYER3_COLLECTION` (the old
+name is still read). Auth is unchanged: reads open, writes need a Bearer
+token. The UI picks its view from the path (`/` or `/layer2`) and still reads
+no query parameters, so `domain/links.py` stands. The check of 2026-11-17
+(`a4edc12`) covered the removed area; git has it.
 
 ## Known gaps
 
-- **None found at `a4edc12`** (checked 2026-11-17).
+- **None found at `b737950`** (checked 2026-12-17).

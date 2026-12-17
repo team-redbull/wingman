@@ -181,6 +181,7 @@ All of these are registered in `workflow_domains/main_worker_init.py` and routed
 | Segments (hub worker) | `initialize-segment` | Create a segment in segments-manager |
 | | `allocate-segment` `{cluster, site, type=HC}` | Reserve an HC VLAN and verify it; since 2026-11-11 it writes nothing to the day1 repo (`values_branch` is a 422), and runs as `provision-cluster`'s child. Run id `allocate-segment-HC-<cluster>` |
 | | `release-segment` `{cluster}` | Delete a leftover DHCP scope, then release the segment |
+| | `allocate-pflex-segment`, `release-pflex-segment` `{csi_path, branch}` (since 2026-12-06 and 2026-12-10) | A cluster's PowerFlex storage networks: its Layer 2 /24s in segments-manager and `nncp-pf/values.yaml` in the redbull sig. The block sig's merge-request CI starts them, never Wingman ([notes/workflows.md](notes/workflows.md)) |
 | Cluster lifecycle (hub worker `cluster-lifecycle-worker`, since 2026-11-11) | `provision-cluster` | Takes a cluster file, allocates its segment, publishes the file with the allocation on its own branch, opens the merge request, waits for the merge, registers the cluster in day2's sig repos, makes a console shortcut. Run id `provision-cluster-<cluster>`. Every Wingman create starts it (since 3.56.0, ADR-0042) |
 | Servers into an MCE (worker inside each MCE, queue `server-lifecycle-activity-<mce>`) | `add-server-to-mce` | One server a run: server-scan allocates one locked, live-checked server (`POST /servers/available`); a pool draw picks by the InfraEnv's `agentLabels` (since 2026-11-22); then the BMC Secret, BareMetalHost and NMStateConfig, and up to 1 h for the Agent. herzi calls this |
 | | `remove-server-from-mce`, `uninstall-server-from-hc`, `publish-infraenv-to-pxe-server` | Reverse paths and PXE publishing. Since 2026-11-19 an uninstall ends at a free Agent in the MCE; leaving the MCE is `remove-server-from-mce`, a run of its own |
@@ -196,7 +197,7 @@ All of these are registered in `workflow_domains/main_worker_init.py` and routed
 
 ### Orchestrator API cheat sheet
 
-The live spec is saved in [`notes/workflows-orchestrator-openapi.json`](notes/workflows-orchestrator-openapi.json): 27 operations and 41 schemas, as orchestrator v0.1.111 (workflows `2cd8e3c`) served it on 2026-12-05, `update-nodepool` and add-server's `max_health` included. The unit tests of each workflow adapter check the body day1 sends against it; refresh it from a running orchestrator's `/openapi.json` when a workflow's request changes.
+The orchestrator's spec is saved in [`notes/workflows-orchestrator-openapi.json`](notes/workflows-orchestrator-openapi.json): 29 operations and 43 schemas, as orchestrator v0.1.121 (workflows release-2026-12-14-`e698f81`) serves it, `update-nodepool`, add-server's `max_health` and the PowerFlex segment workflows included. It was dumped from that commit's app on 2026-12-17; the same dump of `2cd8e3c` is byte-identical to the v0.1.111 copy a running orchestrator served on 2026-12-05. The unit tests of each workflow adapter check the body day1 sends against it; refresh it from a running orchestrator's `/openapi.json` when a workflow's request changes.
 
 - **Start:** `POST /workflows/<domain>/<workflow>`
   - Returns 202 `{workflow_id, run_id}`, or a per-run report for bulk/`count` requests.
@@ -421,7 +422,7 @@ We used only GET requests against these. We skipped server-scan `/servers/availa
 | Repo (`git@github.com:team-redbull/…`) | Commit read | Date | Detailed notes |
 |---|---|---|---|
 | server-scan | `f140914` | 2026-11-05 | [notes/server-scan.md](notes/server-scan.md) |
-| segments-manager | `a4edc12` | 2026-10-11 | [notes/segments-manager.md](notes/segments-manager.md) |
+| segments-manager | `b737950` (first read at `a4edc12`, 2026-10-11) | 2026-12-16 | [notes/segments-manager.md](notes/segments-manager.md) |
 | workflows | `00b3324` | 2026-11-05 | [notes/workflows.md](notes/workflows.md), [notes/workflows-orchestrator-openapi.json](notes/workflows-orchestrator-openapi.json) |
 | herzi | `0ef4d2a` | 2026-11-07 | [notes/hosted-clusters.md](notes/hosted-clusters.md) |
 | helm-charts-hostedclusters-setup | `1820ce0` | 2026-10-31 | [notes/hosted-clusters.md](notes/hosted-clusters.md) |
