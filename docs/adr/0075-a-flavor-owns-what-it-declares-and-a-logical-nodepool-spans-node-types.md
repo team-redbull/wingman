@@ -60,6 +60,7 @@ types.**
 ```
 Nodepool primary
   Node type c200-mtl
+    c200-mtl       − 2 +      (only when the MCE has the unzoned InfraEnv)
     c200-mtl-az1   − 2 +
     c200-mtl-az2   − 2 +
     c200-mtl-az3   − 0 +
@@ -73,7 +74,11 @@ Nodepool primary
 ```
 
 - On a Customer MCE every node type spreads over the MCE's zones, one row
-  each, as today (the user, 2026-12-17). The customer sets each row's count.
+  each, as today (the user, 2026-12-17). When the MCE also has the node
+  type's unzoned InfraEnv (`c200-mtl`, the workflows allow one since
+  v0.1.120, for servers with no zone), it adds one more row above the zone
+  rows, a NodePool on that InfraEnv with no zone label. The customer sets
+  each row's count.
 - Each row with a count above 0 is one NodePool, named as ADR-0071 says:
   `<InfraEnv>-<name>` (`c200-mtl-az1-primary`), with the logical
   nodepool's configuration and its zone's label (ADR-0072).
@@ -147,7 +152,8 @@ uninstall.
 **Open questions:**
 
 - KV clusters: may an unzoned bare-metal InfraEnv (`c300-mtl`) be used as is,
-  as one NodePool with no zone rows?
+  as one NodePool with no zone rows? (Customer clusters show it as the extra
+  no-zone row above the zone rows, 4.)
 - Should the empty-NodePool delete be offered without live status, from the
   file's 0 alone?
 
