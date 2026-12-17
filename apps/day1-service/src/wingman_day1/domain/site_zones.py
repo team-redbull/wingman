@@ -14,9 +14,10 @@ enough for the create form's logical nodepool all the same:
 - **An MCE's node types** (:func:`repo_node_types`): those of the InfraEnvs
   its cluster files name. A node type of the convention is spread over the
   site's zones, each zone's InfraEnv the convention's ``<node type>-<zone>``;
-  an unzoned InfraEnv (``c300-mtl``) and an InfraEnv off the convention are
-  each their own node type, one NodePool on that InfraEnv and no zone. None of
-  them is ``confirmed``: nothing was seen on the MCE.
+  an unzoned InfraEnv (``c300-mtl``) gives its node type spread the same way,
+  and is one more of its InfraEnvs, its zone ``None``, first (the user,
+  2026-12-17); an InfraEnv off the convention is its own node type in one
+  unnamed zone. None of them is ``confirmed``: nothing was seen on the MCE.
 
 The repo shows zones a site has onboarded (a seed per zone, clusters on
 them), not every zone it has: the lab's site has one seed, in ``az1``. So the
@@ -38,6 +39,7 @@ from wingman_day1.domain.node_types import (
     Zone,
     infra_env_name,
     is_zone,
+    kubevirt_zone_problem,
     parse,
 )
 
@@ -114,19 +116,18 @@ def repo_node_types(infra_envs: Iterable[str], zones: Sequence[str]) -> tuple[No
 
     Sorted by name, as the hub's. A convention InfraEnv's own zone is among
     ``zones`` when they are the site's (:func:`site_zones` reads it); without
-    zones it is its one zone. An InfraEnv with no zone in its name (unzoned,
-    or off the convention) is its own node type's one InfraEnv, never spread;
-    an unzoned one beside zoned InfraEnvs of its node type is that node type's
-    InfraEnv with no zone, first, as the hub groups them.
+    zones it is its one zone. An unzoned InfraEnv (``c300-mtl``) gives its node
+    type, spread the same way, and is its zone ``None``, first; an unzoned
+    KubeVirt one (``c300-kv32``) only its node type: no VM can be made for it.
     """
     own: set[str] = set()
     spread: dict[str, tuple[str, ...]] = {}
     for name in sorted(set(infra_envs)):
         found = parse(name)
-        if found is None or found.zone is None:
+        if found is None or (found.zone is None and not kubevirt_zone_problem(name)):
             own.add(name)
-        else:
-            spread.setdefault(found.node_type, tuple(zones) or (found.zone,))
+        if found is not None and not spread.get(found.node_type):
+            spread[found.node_type] = tuple(zones) or ((found.zone,) if found.zone else ())
     return tuple(
         NodeType(
             name,

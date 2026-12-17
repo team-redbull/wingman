@@ -312,6 +312,7 @@ class KvClusterService:
             tuning=await self._machine_configs.tuning(),
             owned=self._owned,
             cluster_name=self._naming.for_file(ref.name).cluster_name,
+            kind=HostedClusterKind.KV,
         )
         written = values_of(load_values(rendered)).nodepools
         if problems := kv_zone_problems(pool.zone, written):

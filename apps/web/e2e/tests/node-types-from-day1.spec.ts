@@ -6,8 +6,8 @@
  *   (az1 to az3), each on `<node type>-<zone>` and marked not checked on the
  *   MCE, and the review warns about those InfraEnvs; a name off the convention
  *   is one NodePool; with the hub, the picker is the MCE's list as before;
- *   an unzoned InfraEnv (`c300-mtl`, workflows 037e7a8) is its own node type,
- *   one NodePool on it with no zone, from the repo or the hub;
+ *   an unzoned InfraEnv (`c300-mtl`, workflows 037e7a8) is one more row of its
+ *   node type, above the zones, a NodePool only with nodes, from the repo or the hub;
  * - the flavor editor: the node type is picked from the fleet's node types
  *   (the day1 repo's here, and server-scan's), takes one of the convention not
  *   in use, and says what a create does with it (ADR-0072's 2026-12-03 amendment).
@@ -24,9 +24,8 @@ const SITE = "site1";
 const MCE = "ocp4-prod-mce-site1-a";
 const LEGACY = "dell-r660-site1-128c-1024gb-5tb";
 const KV2 = ["c200-kv2-az1", "c200-kv2-az2", "c200-kv2-az3"];
-/** An unzoned InfraEnv (workflows 037e7a8): servers that can't be zoned. */
+/** An unzoned InfraEnv (workflows 037e7a8): servers that can't be zoned, a row of its node type. */
 const UNZONED = "c300-mtl";
-const NO_ZONE = `No zone: InfraEnv ${UNZONED} is for servers that can't be zoned, so one NodePool on it, its Nodes labelled with no zone.`;
 const SCREENSHOTS = process.env.NODE_TYPES_SCREENSHOTS;
 
 const SCHEMA: TemplateField[] = [
@@ -148,18 +147,21 @@ test.describe("The create form without live status", () => {
     await expect(form.reviewDialog.getByTestId("unchecked-infra-envs")).toContainText(LEGACY);
   });
 
-  test("an unzoned InfraEnv the MCE's clusters use is its own node type: one NodePool on it, no zone", async ({ page }) => {
+  test("an unzoned InfraEnv the MCE's clusters use is a row above its node type's zones, a NodePool only with nodes", async ({ page }) => {
     const { form, previews } = await openCreate(page, { off: true, named: [UNZONED] });
-    await expect(page.getByTestId("node-types-source")).toContainText(`an InfraEnv its clusters use with no zone in its name, like ${UNZONED}, stays one NodePool on it`);
+    await expect(page.getByTestId("node-types-source")).toContainText("and a row for its InfraEnv with no zone when its clusters use one");
     await form.nodeType(0).click();
-    await expect(form.option(/^c300-mtl/)).toContainText("bare metal · no zone");
+    await expect(form.option(/^c300-mtl/)).toContainText("bare metal · no zone · az1 · az2 · az3");
     await form.option(/^c300-mtl/).click();
-    await expect(page.getByTestId("nodepool-0-zones")).toHaveCount(0);
-    await expect(page.getByTestId("nodepool-0-zones-note")).toHaveText(`${NO_ZONE} Not checked on the MCE: live status is off.`);
+    await expect(zone(page, UNZONED).getByRole("rowheader")).toHaveText("no zone");
+    for (const z of ["az1", "az2", "az3"]) await expect(zone(page, `${UNZONED}-${z}`)).toBeVisible();
+    await page.getByTestId("nodepool-0-nodepools-toggle").click();
+    await expect(page.getByTestId(`nodepool-0-nodepool-${UNZONED}`)).toContainText(`${UNZONED} on InfraEnv ${UNZONED}`);
+    await zone(page, UNZONED).getByRole("spinbutton").fill("0");
+    await expect(page.getByTestId(`nodepool-0-nodepool-${UNZONED}`)).toHaveCount(0);
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
-    expect(sent(previews)).toMatchObject({ infra_env: UNZONED, replicas: 2 });
-    expect(sent(previews)).not.toHaveProperty("zones");
+    expect(sent(previews)).toEqual({ name_suffix: "", node_type: UNZONED, zones: ["az1", "az2", "az3"].map((z) => ({ infra_env: `${UNZONED}-${z}`, replicas: 2 })) });
   });
 });
 
@@ -179,16 +181,22 @@ test.describe("The create form with live status", () => {
     await expect(form.reviewDialog.getByTestId("unchecked-infra-envs")).toHaveCount(0);
   });
 
-  test("lists an unzoned InfraEnv by itself, with no zone: one NodePool on it", async ({ page }) => {
-    const { form, previews } = await openCreate(page, { off: false, hub: [UNZONED, "r760-mtl-az1", "r760-mtl-az2"] });
+  test("lists an unzoned InfraEnv as its node type's row with no zone, above the zones", async ({ page }) => {
+    const { form, previews } = await openCreate(page, { off: false, hub: [`${UNZONED}-az1`, UNZONED, `${UNZONED}-az2`] });
     await form.nodeType(0).click();
-    await expect(form.option(/^c300-mtl/)).toContainText("bare metal · no zone");
-    await expect(form.option(/^r760-mtl/)).toContainText("bare metal · az1 · az2");
+    await expect(form.option(/^c300-mtl/)).toHaveCount(1);
+    await expect(form.option(/^c300-mtl/)).toContainText("bare metal · no zone · az1 · az2");
     await form.option(/^c300-mtl/).click();
-    await expect(page.getByTestId("nodepool-0-zones-note")).toHaveText(NO_ZONE);
+    const rows = page.getByTestId("nodepool-0-zones").getByRole("rowheader");
+    await expect(rows).toHaveText(["no zone", "az1", "az2"]);
+    await zone(page, `${UNZONED}-az2`).getByRole("spinbutton").fill("0");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
-    expect(sent(previews)).toMatchObject({ infra_env: UNZONED, replicas: 2 });
+    expect(sent(previews)).toEqual({
+      name_suffix: "",
+      node_type: UNZONED,
+      zones: [UNZONED, `${UNZONED}-az1`, `${UNZONED}-az2`].map((infra_env, i) => ({ infra_env, replicas: i === 2 ? 0 : 2 })),
+    });
   });
 });
 
@@ -217,7 +225,7 @@ test.describe("The flavor editor's node type", () => {
     await page.getByRole("option", { name: /^c200-mtl/ }).click();
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(picker).toContainText("c200-mtl");
-    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE, or one with no zone where it has an unzoned InfraEnv of this name.");
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE, and one on its InfraEnv with no zone when the MCE has it and it gets nodes.");
 
     const search = page.getByRole("combobox", { name: "Search or type a node type…" });
     await picker.click();
@@ -225,7 +233,7 @@ test.describe("The flavor editor's node type", () => {
     await page.getByRole("option", { name: /^c220-kv4/ }).click();
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(picker).toContainText("c220-kv4");
-    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE, or one with no zone where it has an unzoned InfraEnv of this name.");
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE, and one on its InfraEnv with no zone when the MCE has it and it gets nodes.");
 
     await picker.click();
     await search.fill(LEGACY);

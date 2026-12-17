@@ -31,11 +31,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from wingman_core.domain.cluster_kinds import HostedClusterKind
 from wingman_day1.domain import (
     excluded_agent_labels,
     nodepool_infra_envs,
     nodepool_names,
     scale_down_policy,
+    unzoned_pools,
     zone_inputs,
     zone_labels,
     zone_selectors,
@@ -112,12 +114,14 @@ def render_new_file(
     owned: WorkflowKeys,
     cluster_name: str,
     problems: Sequence[str] = (),
+    kind: HostedClusterKind = HostedClusterKind.TENANT,
 ) -> str:
     """A new cluster file from ``inputs`` (already ``check_inputs``-safe), after every check.
 
     ``problems`` are the caller's own (a flavor's locks); then the
     owners, the image mirrors, the machine configs for the chart's
-    ``cluster_name``, the tuning profiles and the newer nodepool inputs. The
+    ``cluster_name``, the tuning profiles, the newer nodepool inputs and the
+    InfraEnvs a ``kind`` cluster may draw from (``unzoned_pools``). The
     network config is expanded, the deployment's excluded Agent labels added
     (ADR-0065), each logical nodepool spread over its zones (ADR-0072), each
     nodepool's name composed (ADR-0071), and the rendered text must keep the
@@ -126,7 +130,7 @@ def render_new_file(
     found = [*problems, *owner_problems(inputs), *mirror_problems(inputs)]
     found += cluster_config_problems(inputs, catalog, cluster_name=cluster_name)
     found += tuning_problems(inputs, tuning)
-    found += input_problems(inputs, owned)
+    found += input_problems(inputs, owned) + unzoned_pools.input_problems(inputs, kind)
     if found:
         raise InvalidInputError("the cluster's inputs are not acceptable", found)
     ready = zone_inputs.spread(inputs)  # one physical nodepool per zone (ADR-0072)

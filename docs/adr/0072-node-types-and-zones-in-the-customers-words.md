@@ -698,77 +698,81 @@ Verified by `test_server_supply.py`, `test_node_type_servers_api.py`,
 `lib/zone-supply.test.ts` (each zone's, those with no zone, none in a zone)
 and the mocked Playwright `logical-nodepools.spec.ts` (the footer).
 
-## Amendment (2026-12-17): an unzoned InfraEnv is a node type with no zone
+## Amendment (2026-12-17): an unzoned InfraEnv is one more row of its node type
 
 The platform's naming convention lets an InfraEnv leave out its zone since
 workflows 037e7a8 (2026-12-10, orchestrator v0.1.120): `<flavor>-<size>`
 (`c300-mtl`) is an **unzoned** InfraEnv, for servers that can't be zoned (a
 current kind of server, not a legacy one; the platform's infraenv chart renders
-it from a fleet entry with `zoned: false`). Its zone is none, its Agents carry
-no `topology.kubernetes.io/zone` label, and nothing a bare-metal server needs
-comes from a zone. The workflows' grammar (`shared/infraenv_names.py`) is
-`^(?P<flavor>[a-z][0-9a-z]*)-(?P<size>mtl|kv[1-9][0-9]*)(?:-(?P<zone>az[1-9][0-9]*))?$`.
-Wingman's two parsers required the zone, so `c300-mtl` was read as a name off
-the convention: its own node type in one unnamed zone (right by luck), but
-split by its Agents' zone labels under ADR-0073, said as "one zone", and
-spread over every zone of the site when typed.
+it from a fleet entry with `zoned: false`). Its zone is none and its Agents
+carry no `topology.kubernetes.io/zone` label. The workflows' grammar
+(`shared/infraenv_names.py`) is
+`^(?P<flavor>[a-z][0-9a-z]*)-(?P<size>mtl|kv[1-9][0-9]*)(?:-(?P<zone>az[1-9][0-9]*))?$`,
+and create-vm refuses an unzoned KubeVirt InfraEnv (`c300-kv32`) with a 422:
+a VM is made on one of its zone's KV clusters. Wingman's two parsers required
+the zone, so `c300-mtl` was read as a name off the convention: one NodePool on
+it, split by its Agents' zone labels under ADR-0073.
+
+The user's rule (2026-12-17, after reviewing a first version that made it a
+node type of its own, never spread: "not good"):
 
 1. **Both parsers take the workflows' grammar exactly** (day1
    `domain/node_types.py` `parse`, the web `lib/node-types.ts`
    `parseInfraEnvName`): an unzoned name parses with zone `None`/`null`
    (`is_unzoned`, `isUnzoned`). `c200-mtl-` and `c200-mtl-az01` stay off it.
-2. **An unzoned InfraEnv is a node type of its own with no zone**: its name
-   is its node type (decision 1 unchanged), one NodePool on it named
-   `<InfraEnv>[-<suffix>]` (ADR-0071 unchanged), never spread over zones,
-   never labelled with a zone (`zone_labels.zone_of` gives none), never split
-   by its Agents' zone labels (ADR-0073 splits only a name off the
-   convention; a request that tries is refused saying it has no zone), never
-   a KV cluster's pool (`kv_create.pool_zone`), and it shows no zone of the
-   site. From the hub it is listed as the hub groups it; from the day1 repo
-   (`site_zones.repo_node_types`) it is no longer spread. The create form and
-   its option say "bare metal · no zone" and "No zone: InfraEnv c300-mtl is
-   for servers that can't be zoned, so one NodePool on it"; Inventory's zone
-   filter gives it no zone, its size filter its size.
-3. **Beside zoned InfraEnvs of its node type** (`c300-mtl` and `c300-mtl-az1`
-   on one MCE, which the convention does not forbid), it is that node type's
-   InfraEnv with no zone, listed first, as the hub already grouped it: the
-   logical nodepool gets a NodePool on it too, and only the zoned ones are
-   labelled.
-4. **A typed node type keeps decision 4 of the 2026-12-02 amendment**: without
-   the hub, a typed `c300-mtl` is spread over the site's zones
-   (`c300-mtl-az1`...), unless the day1 repo lists an InfraEnv of exactly
-   that name on the MCE (then the listed one, one NodePool, is taken). The
-   typed name cannot tell the two apart, and no new choice is added to the
-   form for it. The texts say so: the create form's line on node types not
-   checked on the MCE ("an InfraEnv its clusters use with no zone in its
-   name, like c300-mtl, stays one NodePool on it"; it said every node type
-   got a NodePool in every zone) and the flavor editor's "At create, one
-   NodePool per zone of the chosen MCE, or one with no zone where it has an
-   unzoned InfraEnv of this name".
-5. **No new NodePool draws from an unzoned KubeVirt InfraEnv** (`c300-kv32`).
-   The workflows parse it, but create-vm refuses it at its edge ("InfraEnv
-   'c300-kv32' has no zone: a VM is made on one of its zone's KV clusters, so a
-   KubeVirt InfraEnv must be `<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`)", its
-   422), and add-server-to-mce's VM branch needs the zone label: a NodePool on
-   it would wait for hosts forever. Wingman says the same words
-   (`node_types.kubevirt_zone_problem`, the web's `kubevirtZoneProblem`) and
-   refuses it at create (`zone_inputs.input_problems`, a logical nodepool's
-   zone or a physical nodepool's `infra_env`; the create form stops at the
-   node type, "pick another node type") and in every edit that adds a NodePool
-   (`zone_labels.edit_problems`: Edit cluster, a pending merge request's edit).
-   A NodePool the file already has is never checked. Create KV draws only from
-   zoned bare-metal InfraEnvs (`kv_create.pool_zone`), so it never offers one.
-   Install servers on such an InfraEnv is left to the workflow, whose run
-   fails saying its zone label is missing (Wingman triggers workflows, it does
-   not repeat their checks).
+2. **On a Customer MCE a node type always has its zone rows**, as before:
+   `c200-mtl` is `c200-mtl-az1`, `-az2`, `-az3` (the hub's InfraEnvs, or the
+   site's zones without the hub), each with its stepper. A typed `c200-mtl`
+   spreads over the zones as before.
+3. **Where the MCE also has the unzoned `c200-mtl`** (on its hub, or named by
+   its cluster files without the hub), it is **one more row, above the zone
+   rows**, with its own stepper: the node type's InfraEnv with zone `None`
+   (`node_types.node_types`, `site_zones.repo_node_types`), shown "no zone".
+   It is a NodePool on InfraEnv `c200-mtl`, named `c200-mtl[-<suffix>]`
+   (ADR-0071 unchanged), with no zone label (`zone_labels.zone_of` gives none),
+   and **only when its count is above 0** (the user: "empty nodepool should
+   not be created"): `zone_inputs.spread` leaves it out at 0, and so do the
+   web's request (`zonedRequest`) and its list of the NodePools Wingman
+   writes. The zone rows keep today's rule (a NodePool for every zone, 0
+   included) until a separate change applies "no empty NodePools" to every
+   row. A node type with that row alone is still shown as rows. The same rows
+   are in the create form, and Edit cluster's nodepools panel says "no zone"
+   for that NodePool; the flavor editor shows no rows, and its "At create"
+   line says a NodePool goes on the unzoned InfraEnv when the MCE has it and
+   it gets nodes; placement reads each row as a server pool, as before.
+4. **Never split, never a KV cluster's pool from Create KV**: ADR-0073 splits
+   only a name off the convention (a request that tries says it has no zone);
+   Create KV draws from zoned bare-metal InfraEnvs only (`kv_create.pool_zone`).
+   An edit of a KV cluster may add a NodePool on an unzoned bare-metal
+   InfraEnv, as its own NodePool ("not KVClusters, we will have it", being
+   confirmed with the user).
+5. **Who may draw from one is in one place** (`domain/unzoned_pools.py`
+   `TAKES_UNZONED`, today both tenant and KV clusters): a kind left out of it
+   is refused a new NodePool on an unzoned InfraEnv, at create
+   (`rendered_file.render_new_file`, with the cluster's kind) and in every edit
+   that adds a NodePool (`cluster_file.edit_problems`, with the cluster's kind:
+   Edit cluster, a pending merge request's edit).
+6. **No cluster draws from an unzoned KubeVirt InfraEnv** (`c300-kv32`):
+   Wingman says create-vm's words (`node_types.kubevirt_zone_problem`, the
+   web's `kubevirtZoneProblem`), never lists it as a row, and refuses it at
+   create, in an edit that adds a NodePool, and in a flavor's preset; the
+   create form stops at the node type for a flavor's older preset of one. A
+   NodePool the file already has is never checked. Install servers on such an
+   InfraEnv is left to the workflow, whose run fails saying its zone label is
+   missing (Wingman does not repeat a workflow's checks).
+7. **Without the hub, a node type listed only through the unzoned InfraEnv**
+   still gets its zone rows from the site's zones; with the hub, the zone rows
+   are the hub's zoned InfraEnvs (the hub is the truth, as decided on
+   2026-12-02), so a hub with only `c200-mtl` shows the no-zone row alone.
 
-Verified by `test_node_types.py`, `test_site_zones.py`,
+Verified by `test_node_types.py`, `test_site_zones.py`, `test_zone_inputs.py`
+(no NodePool for the row at 0), `test_unzoned_pools.py`,
 `test_zone_selectors.py`, `test_agent_zones.py`, `test_logical_pools.py`,
-`test_kv_create.py` and `test_node_types_api.py` (an unzoned InfraEnv from the
-repo and the hub), `test_zone_inputs.py`, `test_zone_labels.py` and
-`test_logical_nodepools_api.py` (an unzoned KubeVirt InfraEnv refused); in the
-web by `lib/node-types.test.ts`, `lib/zone-form.test.ts`,
-`lib/node-type-choices.test.ts` (a typed `c300-mtl` spread, the repo's own
-kept) and `lib/inventory/pool-filter.test.ts`, and the mocked Playwright
+`test_kv_create.py`, `test_node_types_api.py` (the row from the repo and the
+hub) and `test_logical_nodepools_api.py` (the create writes the row only with
+nodes, no zone label; Edit cluster adds one to a KV and a tenant cluster;
+`c300-kv32` refused); in the web by `lib/node-types.test.ts`,
+`lib/node-type-choices.test.ts`, `lib/zone-form.test.ts` and
+`lib/inventory/pool-filter.test.ts`, and the mocked Playwright
 `node-types-from-day1.spec.ts` (from the repo and from the hub) and
 `flavor-editor.spec.ts`.

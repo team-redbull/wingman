@@ -11,11 +11,10 @@
  * an InfraEnv with its zone) is one NodePool on that name, as before. With the
  * hub, the list alone: a name it lacks is a node type the MCE does not have.
  *
- * A typed name of the convention cannot say whether it means the node type
- * spread over the zones or an unzoned InfraEnv of that very name (`c300-mtl`,
- * servers that can't be zoned; ADR-0072's 2026-12-17 amendment): it is spread,
- * unless the repo's list has a node type of that name (`withTyped` keeps the
- * listed one: an unzoned InfraEnv the MCE's clusters use, one NodePool).
+ * A typed name of the convention is the node type spread over the zones. An
+ * unzoned InfraEnv of that very name (`c300-mtl`, servers that can't be zoned)
+ * is one more row only where day1's list has it (ADR-0072's 2026-12-17
+ * amendment): then the listed node type is kept, with that row and the zones.
  */
 
 import { infraEnvName, isNodeTypeName, splitInfraEnv } from "@/lib/node-types";

@@ -13,16 +13,19 @@ an MCE are its **zones** (``r760-mtl-az1``, ``r760-mtl-az2``, ...).
 The zone may be absent (workflows 037e7a8, 2026-12-10): ``<flavor>-<size>``
 (``c300-mtl``) is an **unzoned** InfraEnv, for servers that can't be zoned (a
 current kind of server, not a legacy one). It has no zone and its Agents carry
-no zone label: it is a node type of its own, one NodePool on it, never spread
-over zones and never labelled with one. create-vm refuses an unzoned KubeVirt
-InfraEnv (``c300-kv32``): a VM is made on one of its zone's KV clusters, so
-no NodePool is added on one (:func:`kubevirt_zone_problem`).
+no zone label. The user (2026-12-17): a customer's node type always has its
+zones (``c300-mtl-az1``, ...); where the MCE also has the unzoned ``c300-mtl``
+it is one more of the node type's InfraEnvs, its zone ``None``, listed first
+(:func:`node_types`), a NodePool only when it gets nodes (``zone_inputs``).
+create-vm refuses an unzoned KubeVirt InfraEnv (``c300-kv32``): a VM is made on
+one of its zone's KV clusters (:func:`kubevirt_zone_problem`), so it is never
+one of a node type's InfraEnvs.
 
 - **The node type is the name's** (:func:`split`), so a cluster file's
   NodePools group the same way whether the MCE is read or not: a name that
-  follows the convention is ``<flavor>-<size>`` (an unzoned one is its own
-  node type); any other (``dell-r660-site1-128c-1024gb-5tb``, from before the
-  convention) is its own node type, with one zone.
+  follows the convention is ``<flavor>-<size>``; any other
+  (``dell-r660-site1-128c-1024gb-5tb``, from before the convention) is its
+  own node type, with one zone.
 - **The zone is the hub's label** where the hub is read, else the name's
   (:func:`zone_of`); an unzoned InfraEnv, and a name off the convention
   without the label, have none (``None``).
@@ -127,10 +130,7 @@ def parse_server(name: str) -> ServerName | None:
 
 
 def is_node_type(name: str) -> bool:
-    """Whether ``name`` is a node type of the convention (``c200-mtl``).
-
-    Spread over zones, unless the MCE has an unzoned InfraEnv of that very name.
-    """
+    """Whether ``name`` is a node type of the convention (``c200-mtl``), spread over zones."""
     return _NODE_TYPE.match(name) is not None
 
 
@@ -245,9 +245,15 @@ def natural(text: str | None) -> tuple[object, ...]:
 
 
 def node_types(infra_envs: Iterable[InfraEnvObservation]) -> tuple[NodeType, ...]:
-    """The node types an MCE's InfraEnvs make, by name, each with its zones."""
+    """The node types an MCE's InfraEnvs make, by name, each with its zones.
+
+    An unzoned InfraEnv is its node type's zone ``None``, first; an unzoned KubeVirt one,
+    which no VM can be made for, is none.
+    """
     grouped: dict[str, list[Zone]] = {}
     for infra_env in infra_envs:
+        if kubevirt_zone_problem(infra_env.name):
+            continue
         zone = zone_of(infra_env.name, infra_env.agent_labels)
         grouped.setdefault(node_type_of(infra_env.name), []).append(Zone(zone, infra_env.name))
     return tuple(

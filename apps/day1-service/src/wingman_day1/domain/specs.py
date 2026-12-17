@@ -43,6 +43,7 @@ from wingman_day1.domain.owners import owner_problems
 from wingman_day1.domain.scale_down_policy import input_problems as policy_problems
 from wingman_day1.domain.scale_down_policy import template_problems as policy_template_problems
 from wingman_day1.domain.template_inputs import check_inputs
+from wingman_day1.domain.unzoned_pools import flavor_problems as unzoned_problems
 from wingman_day1.domain.zone_inputs import flavor_problems as node_type_problems
 from wingman_day1.domain.zone_labels import flavor_problems as zone_label_problems
 from wingman_day1.domain.zone_selectors import flavor_problems as selector_problems
@@ -282,6 +283,7 @@ def rule_problems(spec: ClusterSpec) -> list[str]:
         *policy_template_problems(values, spec.spec.day1.template),
         *name_problems(values, preset=True),
         *node_type_problems(values),
+        *unzoned_problems(values),
         *zone_label_problems(values),
         *selector_problems(values),
         *lock_problems(spec.spec.day1.locked_paths, values),

@@ -26,9 +26,14 @@
  * zone is the same InfraEnv, so a zone is keyed and named by
  * `<InfraEnv>-<zone>` ({@link zoneBase}), it is spread even in one zone, and
  * the request gives each zone's `zone` beside its InfraEnv.
+ *
+ * Where the MCE also has the node type's unzoned InfraEnv (`c300-mtl`, ADR-0072's
+ * 2026-12-17 amendment), it is one more row, first, with no zone: the node
+ * type is spread even with that row alone, and the request leaves it out
+ * at 0 (no empty NodePool on it; day1 does the same).
  */
 
-import { kubevirtZoneProblem, nodeTypeOf, parseInfraEnvName, zoneLabel } from "@/lib/node-types";
+import { isUnzoned, kubevirtZoneProblem, nodeTypeOf, parseInfraEnvName, zoneLabel } from "@/lib/node-types";
 import { ZONE_LABEL } from "@/lib/zone-labels";
 import type { NodeType, NodeTypeZone } from "@/types";
 
@@ -60,8 +65,8 @@ export function listedType(pool: Pool, nodeTypes: NodeTypes): NodeType | null {
   return name && nodeTypes ? (nodeTypes.find((t) => t.name === name) ?? null) : null;
 }
 
-/** Whether a node type is spread over its zones: several of them, or zones by Agent label (ADR-0073). */
-const isSpread = (type: NodeType): boolean => Boolean(type.zone_label) || type.zones.length > 1;
+/** Whether a node type is spread over its zones: several of them, zones by Agent label (ADR-0073), or its unzoned InfraEnv's row. */
+const isSpread = (type: NodeType): boolean => Boolean(type.zone_label) || type.zones.length > 1 || type.zones.some((z) => isUnzoned(z.infra_env));
 
 /**
  * A zone's key on the form and its NodePool's name before the suffix: its
@@ -144,7 +149,9 @@ export function zonedRequest(vars: Record<string, unknown>, nodeTypes: NodeTypes
     const type = spreadType(raw, nodeTypes);
     if (!type) return pool;
     const counts = zoneCounts(raw, type);
-    const zones = type.zones.map((z, j) => ({ infra_env: z.infra_env, ...(type.zone_label ? { zone: z.zone } : {}), replicas: counts[j] }));
+    const zones = type.zones
+      .map((z, j) => ({ infra_env: z.infra_env, ...(type.zone_label ? { zone: z.zone } : {}), replicas: counts[j] }))
+      .filter((z) => !(z.replicas === 0 && isUnzoned(z.infra_env)));
     return { ...without(pool, ["infra_env", "replicas"]), [NODE_TYPE]: type.name, zones };
   });
   return { ...vars, nodepools };
@@ -165,9 +172,9 @@ export function withZoneInfraEnvs(form: Record<string, unknown>, nodeTypes: Node
 /**
  * Why each nodepool's node type and zones stop the review, by index: a node
  * type this MCE does not have (a flavor's preset, say), an unzoned KubeVirt
- * InfraEnv (create-vm makes no VM for it), a zone label in its node labels
- * that is not each zone's own, a zone's replicas not a whole number, no
- * replica in any zone.
+ * InfraEnv (a flavor's older preset; create-vm makes no VM for it), a zone
+ * label in its node labels that is not each zone's own, a zone's replicas
+ * not a whole number, no replica in any zone.
  */
 export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes): Record<number, string> {
   const found: Record<number, string> = {};
@@ -183,9 +190,9 @@ export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes
       found[i] = `No zone is known on this MCE for node type ${name}: type it with its zone, like ${name}-az1`;
       return;
     }
-    const vm = (listed ? listed.zones.map((z) => z.infra_env) : [text(pool.infra_env)]).map(kubevirtZoneProblem).find((p) => p !== null);
+    const vm = listed ? null : kubevirtZoneProblem(text(pool.infra_env));
     if (vm) {
-      found[i] = `${vm}: pick another node type`;
+      found[i] = `${vm}: pick a node type`;
       return;
     }
     const label = zoneLabelProblem(pool, nodeTypes);

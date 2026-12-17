@@ -104,26 +104,24 @@ def test_an_infra_env_off_the_convention_is_its_own_node_type_in_one_unnamed_zon
     )
 
 
-def test_an_unzoned_infra_env_is_its_own_node_type_never_spread() -> None:
-    """``c300-mtl`` (servers that can't be zoned, 037e7a8): one NodePool on it, no zone."""
-    assert repo_node_types(["c300-mtl", "c220-mtl-az1"], DEFAULT_ZONES)[1] == NodeType(
-        "c300-mtl", (Zone(None, "c300-mtl", confirmed=False),)
+def test_an_unzoned_infra_env_gives_its_node_type_spread_and_a_zone_none_first() -> None:
+    """``c300-mtl`` (037e7a8): the zones always, and a row for it above them (the user,
+    2026-12-17); an unzoned KubeVirt one only its node type: no VM can be made for it."""
+    unzoned = Zone(None, "c300-mtl", confirmed=False)
+    spread = tuple(Zone(z, f"c300-mtl-{z}", confirmed=False) for z in DEFAULT_ZONES)
+    assert repo_node_types(["c300-mtl"], DEFAULT_ZONES) == (
+        NodeType("c300-mtl", (unzoned, *spread)),
+    )
+    assert repo_node_types(["c300-mtl-az2", "c300-mtl"], DEFAULT_ZONES) == (
+        NodeType("c300-mtl", (unzoned, *spread)),
+    )
+    assert repo_node_types(["c300-mtl", "c300-mtl-az2"], ()) == (
+        NodeType("c300-mtl", (unzoned, Zone("az2", "c300-mtl-az2", confirmed=False))),
+    )
+    assert repo_node_types(["c300-kv32"], ("az1",)) == (
+        NodeType("c300-kv32", (Zone("az1", "c300-kv32-az1", confirmed=False),)),
     )
     assert zones(infra_envs=["c300-mtl"], defaults=()) == [], "it shows no zone of the site"
-
-
-def test_an_unzoned_infra_env_beside_zoned_ones_of_its_node_type_is_its_zone_with_no_name() -> None:
-    """As the hub groups them: the node type's InfraEnvs, the unzoned one first."""
-    assert repo_node_types(["c300-mtl-az1", "c300-mtl"], ("az1", "az2")) == (
-        NodeType(
-            "c300-mtl",
-            (
-                Zone(None, "c300-mtl", confirmed=False),
-                Zone("az1", "c300-mtl-az1", confirmed=False),
-                Zone("az2", "c300-mtl-az2", confirmed=False),
-            ),
-        ),
-    )
 
 
 def test_without_zones_a_convention_infra_env_is_its_own_zone() -> None:

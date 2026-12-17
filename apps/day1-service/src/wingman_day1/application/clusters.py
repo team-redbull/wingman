@@ -220,7 +220,9 @@ class ClusterService:
         if content == current.content:
             raise InvalidInputError("the edit changes nothing", ["the content is identical"])
         name = (await self.hosted_cluster(ref)).cluster_name  # its NodePools, tuning/<it>/
-        problems = edit_problems(current.content, content, owned=self._owned, cluster_name=name)
+        problems = edit_problems(
+            current.content, content, owned=self._owned, cluster_name=name, kind=ref.kind
+        )
         if not problems:
             tuning = await self._machine_configs.tuning()
             problems = edit_text_problems(current.content, content, tuning, cluster_name=name)

@@ -17,7 +17,10 @@ each logical nodepool into one **physical** nodepool per zone, in zone order,
 each with that config, ``infra_env`` its zone's and its own replicas, before
 the render: the template and the cluster file see physical nodepools only,
 and no new key is written. A zone may have 0 replicas, so the group always
-has its full shape; the nodepool needs at least one replica in all.
+has its full shape; the nodepool needs at least one replica in all. The
+node type's unzoned InfraEnv (``c300-mtl``, its zone ``None``; ADR-0072's
+2026-12-17 amendment) is a NodePool only when it gets nodes: at 0 it is left
+out (the user: "empty nodepool should not be created").
 
 A node type off the convention (an InfraEnv named per hardware type) may be
 split by its Agents' zone labels (``DAY1_ZONE_LABEL_SPLIT``, ADR-0073): its
@@ -37,7 +40,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final, cast
 
 from wingman_day1.domain.names import dns_label_problems
-from wingman_day1.domain.node_types import kubevirt_zone_problem, node_type_of
+from wingman_day1.domain.node_types import is_unzoned, node_type_of
 from wingman_day1.domain.zone_selectors import INPUT as SELECTOR
 from wingman_day1.domain.zone_selectors import ZONE, selector
 
@@ -133,8 +136,6 @@ def _zone_problems(where: str, index: int, zone: object, node_type: str | None) 
         problems += [
             f"{at}.{INFRA_ENV}: {p}" for p in dns_label_problems(infra_env, what="InfraEnv")
         ]
-        if why := kubevirt_zone_problem(infra_env):
-            problems.append(f"{at}.{INFRA_ENV}: {why}")
         if node_type is not None and node_type_of(infra_env) != node_type:
             problems.append(
                 f"{at}.{INFRA_ENV}: {infra_env} is node type {node_type_of(infra_env)}, "
@@ -185,8 +186,7 @@ def input_problems(inputs: Mapping[str, object]) -> list[str]:
     when given), each once, with whole replicas of at least 0 and one at
     least in all; it names no ``infra_env`` of its own and draws from no
     other InfraEnvs. A physical one may give ``node_type`` only as its
-    ``infra_env``'s. No nodepool draws from an unzoned KubeVirt InfraEnv
-    (``c300-kv32``): create-vm makes no VM for it (``node_types``).
+    ``infra_env``'s.
     """
     problems: list[str] = []
     for index, pool in _pools(inputs):
@@ -196,8 +196,6 @@ def input_problems(inputs: Mapping[str, object]) -> list[str]:
             problems += _logical_problems(where, pool, zones)
             continue
         node_type, infra_env = pool.get(NODE_TYPE_INPUT), pool.get(INFRA_ENV)
-        if isinstance(infra_env, str) and (why := kubevirt_zone_problem(infra_env)):
-            problems.append(f"{where}.{INFRA_ENV}: {why}")
         if not node_type:
             continue
         if not isinstance(infra_env, str) or not infra_env:
@@ -220,7 +218,7 @@ def spread(inputs: Mapping[str, object]) -> dict[str, object]:
     zone's replicas (the nodepool's where the zone gives none) and, for a zone
     by Agent label, the selector of its zone (``match_agent_labels``);
     ``node_type`` and ``zones`` are dropped, and a physical nodepool loses
-    only ``node_type``.
+    only ``node_type``. An unzoned InfraEnv's zone at 0 replicas is no NodePool.
     """
     raw = inputs.get("nodepools")
     if not isinstance(raw, (list, tuple)):
@@ -242,6 +240,8 @@ def spread(inputs: Mapping[str, object]) -> dict[str, object]:
                 if isinstance(zone, Mapping)
                 else None
             )
+            if replicas == 0 and isinstance(infra_env, str) and is_unzoned(infra_env):
+                continue  # no empty NodePool on the node type's unzoned InfraEnv
             physical = {**config, INFRA_ENV: infra_env}
             label = (
                 cast("Mapping[str, object]", zone).get(ZONE) if isinstance(zone, Mapping) else None

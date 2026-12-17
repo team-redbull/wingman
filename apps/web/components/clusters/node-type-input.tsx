@@ -5,7 +5,7 @@ import { Info } from "lucide-react";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import type { FieldInputContext, FormValues } from "@/components/clusters/dynamic-variable-form";
 import { takesTyped, typeable, typedNodeType, uncheckedWhy } from "@/lib/node-type-choices";
-import { describeNodeType, isNodeTypeName, isUnzoned, nodeTypeFor, parseInfraEnvName, placedLabel, zoneLabel } from "@/lib/node-types";
+import { describeNodeType, isNodeTypeName, nodeTypeFor, parseInfraEnvName, placedLabel, zoneLabel } from "@/lib/node-types";
 import { ZONE_LABEL } from "@/lib/zone-labels";
 import { NODE_TYPE, chooseNodeType, formPools, listedType, spreadOverZones, spreadType } from "@/lib/zone-form";
 import { OneNodePoolWhy } from "@/components/clusters/zone-split-note";
@@ -88,12 +88,7 @@ function ZonesNote({ index, pool, zones }: { index: number; pool: Record<string,
     return (
       <>
       <p className="text-xs text-muted-foreground" data-testid={`nodepool-${index}-zones-note`}>
-        {isUnzoned(first.infra_env) ? (
-          <>
-            No zone: InfraEnv <span className="font-mono">{first.infra_env}</span> is for servers that can&apos;t be zoned, so one NodePool on it, its Nodes labelled with no zone.
-            {checked ? "" : ` Not checked on the MCE: ${uncheckedWhy(zones.mceZones)}.`}
-          </>
-        ) : checked ? (
+        {checked ? (
           <>In one zone on this MCE ({where}): one NodePool{labelled}.</>
         ) : (
           <>One NodePool, on InfraEnv <span className="font-mono">{first.infra_env}</span>{labelled}. Not checked on the MCE: {uncheckedWhy(zones.mceZones)}.</>
@@ -176,7 +171,7 @@ export function NodeTypesSource({ zones }: { zones: MceZones | null | undefined 
       <span>
         Node types not checked on the MCE ({uncheckedWhy(zones)}): those its clusters already use, or type one like c200-mtl.{" "}
         {where
-          ? `A node type of the convention gets one NodePool in every zone of ${zones.site ?? "the site"} (${where}), on InfraEnv <node type>-<zone>; an InfraEnv its clusters use with no zone in its name, like c300-mtl, stays one NodePool on it.`
+          ? `A node type of the convention gets one NodePool in every zone of ${zones.site ?? "the site"} (${where}), on InfraEnv <node type>-<zone>, and a row for its InfraEnv with no zone when its clusters use one; an InfraEnv off the convention that its clusters use stays one NodePool on it.`
           : "No zone is known for this site: type a node type with its zone, like c200-mtl-az1."}
       </span>
     </p>

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { AlertTriangle, Layers } from "lucide-react";
 import { load } from "@/lib/infra-envs";
 import { entryZone, groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
+import { isUnzoned } from "@/lib/node-types";
 import { plural } from "@/lib/utils";
 import { ZONE_LABEL } from "@/lib/zone-labels";
 
@@ -25,6 +26,12 @@ function entriesOf(text: string): Entry[] {
   const doc = load(text);
   const pools = doc && Array.isArray(doc.nodepool) ? doc.nodepool : [];
   return pools.map((p: unknown) => (p && typeof p === "object" && !Array.isArray(p) ? (p as Entry) : {}));
+}
+
+/** A member's zone in the line: its zone, "no zone" on the node type's unzoned InfraEnv (ADR-0072, 2026-12-17), else "?". */
+function memberZone(member: LogicalPool<Entry>["members"][number]): string {
+  const infraEnv = member.entry.infraEnvName;
+  return member.zone ?? (typeof infraEnv === "string" && isUnzoned(infraEnv) ? "no zone" : "?");
 }
 
 /** The NodePools of `pool` whose configuration is not its first's. */
@@ -67,7 +74,7 @@ export function LogicalPoolsPanel({ text }: { text: string }) {
                 <span className="font-mono font-medium">{groupLabel(group)}</span>{" "}
                 <span className="text-muted-foreground">
                   · {plural(group.members.length, "zone")}:{" "}
-                  {group.members.map((m) => `${m.zone ?? "?"} ${typeof m.entry.replicas === "number" ? m.entry.replicas : "—"}`).join(" · ")}
+                  {group.members.map((m) => `${memberZone(m)} ${typeof m.entry.replicas === "number" ? m.entry.replicas : "—"}`).join(" · ")}
                 </span>
               </p>
               {off.length > 0 && (

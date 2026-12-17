@@ -20,10 +20,10 @@
  * every nodepool's nodes of the node type, zone by zone.
  */
 
-import { isNodeTypeName } from "@/lib/node-types";
+import { isNodeTypeName, isUnzoned } from "@/lib/node-types";
 import { plural } from "@/lib/utils";
 import { formPools, listedType, spreadType, zoneCounts } from "@/lib/zone-form";
-import type { NodeType, NodeTypeServers, ServerSupply } from "@/types";
+import type { NodeType, NodeTypeServers, NodeTypeZone, ServerSupply } from "@/types";
 
 export type ZoneFill = "covered" | "short" | "unknown";
 
@@ -88,7 +88,8 @@ export function clusterNeeds(form: Record<string, unknown>, nodeTypes: readonly 
   return needs;
 }
 
-const zoneName = (zone: string | null) => zone ?? "this zone";
+/** A row's name in a sentence: its zone, its unzoned InfraEnv (`c300-mtl`), else "this zone". */
+const zoneName = (zone: NodeTypeZone) => zone.zone ?? (isUnzoned(zone.infra_env) ? zone.infra_env : "this zone");
 
 /** server-scan's available servers of the node type it has no zone for: no zoned InfraEnv draws them. */
 const noZoneCount = (servers: NodeTypeServers | null): number => (servers ? servers.no_zone.ready + servers.no_zone.needs_fix : 0);
@@ -107,7 +108,7 @@ function serversWords(view: SupplyView): string {
 export function zoneStatuses(type: NodeType, needs: ZoneNeeds): ZoneStatus[] {
   return type.zones.map((zone): ZoneStatus => {
     const n = needs.get(zone.zone) ?? 0;
-    const name = zoneName(zone.zone);
+    const name = zoneName(zone);
     if (n === 0) return { fill: "covered", reason: `No node asked in ${name}.` };
     const available = zone.spares ?? null;
     if (available === null) return { fill: "unknown", reason: `${name} needs ${n}: the available servers in ${zone.infra_env} were not read.` };

@@ -50,20 +50,27 @@ def test_the_convention_is_flavor_size_zone_exactly(name: str, parsed: InfraEnvN
     assert parse(name) == parsed
 
 
-def test_an_unzoned_infra_env_is_its_own_node_type_with_no_zone() -> None:
+def test_an_unzoned_infra_env_names_its_node_type_and_no_zone() -> None:
     """Servers that can't be zoned: ``<flavor>-<size>``, no zone from its name or its Agents."""
     assert split("c300-mtl") == Placed("c300-mtl", None)
     assert is_unzoned("c300-mtl") and is_unzoned("c300-kv32")
     assert not is_unzoned("c300-mtl-az1") and not is_unzoned(LEGACY)
     assert zone_of("c300-mtl", {"redbull.io/flavor": "c300"}) is None
+
+
+def test_an_unzoned_infra_env_is_its_node_types_zone_none_first() -> None:
+    """The user, 2026-12-17: one more row above the zones; an unzoned KubeVirt one, none."""
     assert node_types([InfraEnvObservation("c300-mtl")]) == (
         NodeType("c300-mtl", (Zone(None, "c300-mtl"),)),
     )
-
-
-def test_an_unzoned_infra_env_beside_zoned_ones_of_its_node_type_is_its_zone_with_no_name() -> None:
-    found = node_types([InfraEnvObservation("c300-mtl-az1"), InfraEnvObservation("c300-mtl")])
-    assert found == (NodeType("c300-mtl", (Zone(None, "c300-mtl"), Zone("az1", "c300-mtl-az1"))),)
+    found = node_types(
+        InfraEnvObservation(name)
+        for name in ("c300-mtl-az1", "c300-mtl", "c300-kv32", "c300-kv32-az1")
+    )
+    assert found == (
+        NodeType("c300-kv32", (Zone("az1", "c300-kv32-az1"),)),
+        NodeType("c300-mtl", (Zone(None, "c300-mtl"), Zone("az1", "c300-mtl-az1"))),
+    )
 
 
 def test_a_variant_letter_is_another_node_type_and_a_name_off_the_grammar_is_its_own() -> None:

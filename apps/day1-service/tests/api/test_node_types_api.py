@@ -142,27 +142,30 @@ async def test_a_convention_node_type_is_spread_over_every_zone_of_the_site(
     ]
 
 
-async def test_an_unzoned_infra_env_is_its_own_node_type_with_or_without_the_hub(
+async def test_an_unzoned_infra_env_is_its_node_types_row_with_no_zone_hub_or_not(
     support: Any, gitlab: Any, identity: Any, clock: Any, auth: Auth
 ) -> None:
-    """``c300-mtl`` (workflows 037e7a8: servers that can't be zoned) is never spread."""
+    """``c300-mtl`` (037e7a8): its node type keeps its zones, and the unzoned InfraEnv is one
+    more row, first, with no zone (the user, 2026-12-17)."""
     unzoned = ZONED_FILE.replace("c200-kv2-az2", "c300-mtl")
     await support.push(gitlab, support.DAY1, branch="main", file=ZONED, content=unzoned)
-    hub = FakeHubApi(infra_envs={SITE1_A: {"inventory": ["c300-mtl", "c200-mtl-az1"]}})
+    hub = FakeHubApi(infra_envs={SITE1_A: {"inventory": ["c300-mtl", "c300-mtl-az1"]}})
+    alice = auth(support.ALICE)
     async for client in serve(build(support, gitlab, identity, clock, hub=hub)):
-        repo = await client.get(f"/api/day1/mces/{SITE2_A}/node-types", headers=auth(support.ALICE))
-        read = await client.get(f"/api/day1/mces/{SITE1_A}/node-types", headers=auth(support.ALICE))
-        zones = await client.get(f"/api/day1/mces/{SITE1_A}/zones", headers=auth(support.ALICE))
-    own = {"zone": None, "infra_env": "c300-mtl", "agents": None, "spares": None}
-    assert [(t["name"], t["zones"]) for t in repo.json()] == [
-        ("c300-mtl", [{**own, "confirmed": False}])
+        repo = await client.get(f"/api/day1/mces/{SITE2_A}/node-types", headers=alice)
+        read = await client.get(f"/api/day1/mces/{SITE1_A}/node-types", headers=alice)
+        zones = await client.get(f"/api/day1/mces/{SITE1_A}/zones", headers=alice)
+
+    def rows(response: httpx.Response) -> list[tuple[str, list[tuple[str | None, str]]]]:
+        return [
+            (t["name"], [(z["zone"], z["infra_env"]) for z in t["zones"]]) for t in response.json()
+        ]
+
+    assert rows(repo) == [
+        ("c300-mtl", [(None, "c300-mtl"), *((f"az{n}", f"c300-mtl-az{n}") for n in (1, 2, 3))])
     ]
-    assert [(t["name"], t["source"], t["zones"]) for t in read.json()][1] == (
-        "c300-mtl",
-        "hub",
-        [{**own, "confirmed": True, "spares": 0}],
-    )
-    assert [z["zone"] for z in zones.json()["zones"]] == ["az1"], "it serves no zone"
+    assert rows(read) == [("c300-mtl", [(None, "c300-mtl"), ("az1", "c300-mtl-az1")])]
+    assert [z["zone"] for z in zones.json()["zones"]] == ["az1"], "the unzoned one serves none"
 
 
 async def test_without_default_zones_a_site_has_the_zones_its_repo_shows(

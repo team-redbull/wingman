@@ -48,7 +48,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, cast
 
-from wingman_day1.domain.node_types import ZONE_LABEL, kubevirt_zone_problem, parse
+from wingman_day1.domain.node_types import ZONE_LABEL, parse
 from wingman_day1.domain.nodepool_names import entry_key, infra_env_of, rendered_name
 from wingman_day1.domain.zone_inputs import zone_entries
 from wingman_day1.domain.zone_selectors import INPUT as SELECTOR
@@ -175,22 +175,15 @@ def edit_problems(
     As ``nodepool_names.edit_problems``: an entry whose NodePool the file had
     (by either name shape) is never checked, whatever its labels; one it did not
     have is new, and a new NodePool of a convention InfraEnv labels its Nodes
-    with that InfraEnv's zone. A new NodePool never draws from an unzoned
-    KubeVirt InfraEnv (``c300-kv32``): create-vm makes no VM for it
-    (``node_types.kubevirt_zone_problem``). ``cluster_name`` is the chart's
-    ``clusterName``, when known.
+    with that InfraEnv's zone. ``cluster_name`` is the chart's ``clusterName``,
+    when known.
     """
     before = {entry_key(i, e, cluster_name) for i, e in _pools(old, "nodepool")}
     problems: list[str] = []
     for index, entry in _pools(new, "nodepool"):
-        if entry_key(index, entry, cluster_name) in before:
-            continue
         infra_env = infra_env_of(entry)
-        if infra_env is not None and (why := kubevirt_zone_problem(infra_env)):
-            problems.append(f"nodepool[{index}].infraEnvName: a new NodePool cannot use it: {why}")
-            continue
         zone = entry_zone(entry)
-        if zone is None:
+        if zone is None or entry_key(index, entry, cluster_name) in before:
             continue
         given = _mapping(entry.get(FILE_KEY)).get(ZONE_LABEL)
         where = f"nodepool[{index}].{FILE_KEY}"

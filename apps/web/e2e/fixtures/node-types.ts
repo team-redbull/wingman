@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { infraEnvName, parseInfraEnvName, splitInfraEnv } from "../../lib/node-types";
+import { infraEnvName, isUnzoned, kubevirtZoneProblem, parseInfraEnvName, splitInfraEnv } from "../../lib/node-types";
 import type { FleetNodeType, MceZones, NodeType, NodeTypeServers, ServerSupply } from "../../types";
 
 /**
@@ -23,11 +23,14 @@ const mceOf = (route: Route) => decodeURIComponent(pathOf(route).split("/")[4] ?
 
 /**
  * The node types `names` make, as day1 groups the hub's: by the name less its
- * zone, the zone from the name; `spares` gives an InfraEnv's free Agents (since 3.75.0).
+ * zone, the zone from the name, an unzoned InfraEnv (`c300-mtl`) its node type's
+ * row with no zone, first, an unzoned KubeVirt one none (ADR-0072's 2026-12-17
+ * amendment); `spares` gives an InfraEnv's free Agents (since 3.75.0).
  */
 function nodeTypesOf(names: readonly string[], spares: Readonly<Record<string, number>> = {}): NodeType[] {
   const types = new Map<string, NodeType>();
-  for (const name of names) {
+  const unzonedFirst = [...names].sort((a, b) => Number(!isUnzoned(a)) - Number(!isUnzoned(b)));
+  for (const name of unzonedFirst.filter((n) => !kubevirtZoneProblem(n))) {
     const { nodeType, zone } = splitInfraEnv(name);
     const type = types.get(nodeType) ?? { name: nodeType, zones: [], source: "hub" };
     type.zones.push({ zone, infra_env: name, confirmed: true, ...(name in spares ? { spares: spares[name] } : {}) });
@@ -55,19 +58,25 @@ export function infraEnvsBody(route: Route, names: readonly string[], spares?: R
 }
 
 /**
- * day1's node types without the hub: those `named` make, each of the convention
- * spread over `zones`, an unzoned or legacy InfraEnv its own (never spread), none confirmed.
+ * day1's node types without the hub: those `named` make, each of the convention spread over `zones`,
+ * an unzoned InfraEnv also its row with no zone, first (an unzoned KubeVirt one not), none confirmed.
  */
 function repoNodeTypes(named: readonly string[], zones: readonly string[]): NodeType[] {
-  const types = new Map<string, NodeType>();
-  for (const name of [...named].sort()) {
+  const own = new Set<string>();
+  const spread = new Set<string>();
+  for (const name of named) {
     const parsed = parseInfraEnvName(name);
-    const type = parsed?.zone ? `${parsed.flavor}-${parsed.size}` : name;
-    if (types.has(type)) continue;
-    const spread = parsed?.zone ? zones.map((z) => ({ zone: z, infra_env: infraEnvName(type, z), confirmed: false })) : [{ zone: null, infra_env: name, confirmed: false }];
-    types.set(type, { name: type, zones: spread, source: "day1" });
+    if (!parsed || (parsed.zone === null && !kubevirtZoneProblem(name))) own.add(name);
+    if (parsed) spread.add(`${parsed.flavor}-${parsed.size}`);
   }
-  return [...types.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...new Set([...own, ...spread])].sort().map((type) => ({
+    name: type,
+    source: "day1" as const,
+    zones: [
+      ...(own.has(type) ? [{ zone: null, infra_env: type, confirmed: false }] : []),
+      ...(spread.has(type) ? zones.map((z) => ({ zone: z, infra_env: infraEnvName(type, z), confirmed: false })) : []),
+    ],
+  }));
 }
 
 /**

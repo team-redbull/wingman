@@ -67,7 +67,7 @@ function typedOption(query: string, listed: readonly ComboboxOption[]): Combobox
   return { value: `${REFUSED}${query}`, label: query, description: `Cannot be preset. ${typed.description}` };
 }
 
-/** What a create does with the preset: a NodePool per zone (one on an MCE's unzoned InfraEnv of that name), or one on that InfraEnv off the convention. */
+/** What a create does with the preset: a NodePool per zone, or one on that InfraEnv off the convention. */
 function AtCreate({ index, value }: { index: number; value: string }) {
   const off = value !== "" && !isNodeTypeName(value);
   return (
@@ -78,7 +78,7 @@ function AtCreate({ index, value }: { index: number; value: string }) {
           NodePool on InfraEnv <span className="font-mono">{value}</span>.
         </>
       ) : (
-        "At create, one NodePool per zone of the chosen MCE, or one with no zone where it has an unzoned InfraEnv of this name."
+        "At create, one NodePool per zone of the chosen MCE, and one on its InfraEnv with no zone when the MCE has it and it gets nodes."
       )}
     </p>
   );

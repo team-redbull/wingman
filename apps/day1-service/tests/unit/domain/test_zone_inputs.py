@@ -143,14 +143,17 @@ def test_a_flavor_presets_a_node_type_never_zones_nor_an_infraenv_beside_it() ->
     ]
 
 
-def test_no_nodepool_draws_from_an_unzoned_kubevirt_infra_env_as_create_vm_refuses_it() -> None:
-    """``c300-kv32`` (workflows 037e7a8): no VM can be made for it; ``c300-mtl`` is fine."""
-    why = (
-        "InfraEnv c300-kv32 has no zone: a VM is made on one of its zone's KV clusters, so a "
-        "KubeVirt InfraEnv must be `<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`)"
-    )
-    zones = {"node_type": "c300-kv32", "zones": [{"infra_env": "c300-kv32", "replicas": 1}]}
-    assert input_problems(
-        inputs({"infra_env": "c300-kv32", "replicas": 2}, zones, {"infra_env": "c300-mtl"})
-    ) == [f"nodepools[0].infra_env: {why}", f"nodepools[1].zones[0].infra_env: {why}"]
-    assert input_problems(inputs({"infra_env": "c300-kv32-az1"}, {"infra_env": "c300-mtl"})) == []
+def test_the_node_types_unzoned_infra_env_is_a_nodepool_only_when_it_gets_nodes() -> None:
+    """ADR-0072, 2026-12-17: "empty nodepool should not be created"; the zones keep every one."""
+    zones = [{"infra_env": "c300-mtl", "replicas": 0}, {"infra_env": "c300-mtl-az1", "replicas": 0}]
+    zones.append({"infra_env": "c300-mtl-az2", "replicas": 2})
+    pool = {"node_type": "c300-mtl", "zones": zones}
+    assert input_problems(inputs(pool)) == []
+    written = cast("list[dict[str, Any]]", spread(inputs(pool))["nodepools"])
+    assert [(p["infra_env"], p["replicas"]) for p in written] == [
+        ("c300-mtl-az1", 0),
+        ("c300-mtl-az2", 2),
+    ]
+    zones[0]["replicas"] = 1
+    written = cast("list[dict[str, Any]]", spread(inputs(pool))["nodepools"])
+    assert [p["infra_env"] for p in written] == ["c300-mtl", "c300-mtl-az1", "c300-mtl-az2"]

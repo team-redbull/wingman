@@ -6,7 +6,7 @@ import { ZoneAgents } from "@/components/clusters/zone-split-note";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { uncheckedWhy } from "@/lib/node-type-choices";
-import { parseInfraEnvName, zoneLabel } from "@/lib/node-types";
+import { isUnzoned, parseInfraEnvName, zoneLabel } from "@/lib/node-types";
 import { composeName, SUFFIX_INPUT } from "@/lib/nodepool-names";
 import { cn, plural } from "@/lib/utils";
 import { setZoneReplicas, zoneBase, zoneCounts } from "@/lib/zone-form";
@@ -87,7 +87,9 @@ function NodePoolLine({ index, type, zone, suffix, mceZones }: {
 }
 
 /** The NodePools behind the rows, folded away: names, InfraEnvs and selectors are Wingman's business, shown on request. */
-function NodePoolsDisclosure({ index, type, suffix, mceZones }: { index: number; type: NodeType; suffix: string; mceZones: MceZones | null | undefined }) {
+function NodePoolsDisclosure({ index, type, written, suffix, mceZones }: {
+  index: number; type: NodeType; written: readonly NodeTypeZone[]; suffix: string; mceZones: MceZones | null | undefined;
+}) {
   const unzoned = type.unzoned_agents ?? 0;
   return (
     <Collapsible>
@@ -104,7 +106,7 @@ function NodePoolsDisclosure({ index, type, suffix, mceZones }: { index: number;
       <CollapsiblePanel>
         <div className="space-y-1.5 pt-1 pl-5 text-xs text-muted-foreground" data-testid={`nodepool-${index}-nodepools`}>
           <ul className="space-y-1">
-            {type.zones.map((zone) => (
+            {written.map((zone) => (
               <NodePoolLine key={zoneBase(type, zone)} index={index} type={type} zone={zone} suffix={suffix} mceZones={mceZones} />
             ))}
           </ul>
@@ -114,7 +116,10 @@ function NodePoolsDisclosure({ index, type, suffix, mceZones }: { index: number;
               {unzoned === 1 ? "it" : "them"}.
             </p>
           )}
-          <p>Each has this nodepool&apos;s configuration; a zone at 0 keeps its NodePool, to grow later.</p>
+          <p>
+            Each has this nodepool&apos;s configuration; a zone at 0 keeps its NodePool, to grow later.
+            {type.zones.some((z) => isUnzoned(z.infra_env)) && " The row with no zone gets a NodePool only with nodes."}
+          </p>
         </div>
       </CollapsiblePanel>
     </Collapsible>
@@ -139,6 +144,9 @@ export function ZoneRows({ index, pool, type, context, problem }: {
 }) {
   const counts = zoneCounts(pool, type);
   const total = counts.reduce<number>((sum, c) => sum + (c ?? 0), 0);
+  /** The zones day1 writes a NodePool for: all but the unzoned InfraEnv's row at 0. */
+  const written = type.zones.filter((z, j) => !(counts[j] === 0 && isUnzoned(z.infra_env)));
+  const unzoned = type.zones.find((z) => isUnzoned(z.infra_env));
   const view = supplyFor(type, context.supply);
   const statuses = zoneStatuses(type, context.needs.get(type.name) ?? new Map());
   const set = (key: string, value: number) => context.setPool(index, setZoneReplicas(pool, key, Number.isNaN(value) ? "" : value));
@@ -191,7 +199,8 @@ export function ZoneRows({ index, pool, type, context, problem }: {
       </table>
       <p className="flex flex-wrap items-baseline gap-x-1.5 border-t border-border/60 px-3 py-2 text-xs text-muted-foreground" data-testid={`nodepool-${index}-zones-total`}>
         <span className="font-medium text-foreground">
-          {plural(total, "node")} in {plural(type.zones.length, "zone")}
+          {plural(total, "node")} in {plural(type.zones.filter((z) => z.zone).length, "zone")}
+          {unzoned && <> and on <span className="font-mono">{unzoned.infra_env}</span></>}
         </span>
         <span aria-hidden>·</span>
         <span data-testid={`nodepool-${index}-supply`}>{supplyLine(view)}</span>
@@ -203,7 +212,7 @@ export function ZoneRows({ index, pool, type, context, problem }: {
           herzi orders no server for {type.zones[0]?.infra_env} while a NodePool selects one of its zones.
         </p>
       )}
-      <NodePoolsDisclosure index={index} type={type} suffix={text(pool[SUFFIX_INPUT])} mceZones={context.mceZones} />
+      <NodePoolsDisclosure index={index} type={type} written={written} suffix={text(pool[SUFFIX_INPUT])} mceZones={context.mceZones} />
       {problem && (
         <p role="alert" className="text-xs text-destructive" data-testid={`nodepool-${index}-zones-problem`}>
           {problem}

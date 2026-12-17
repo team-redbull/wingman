@@ -29,6 +29,7 @@ import yaml
 from yaml.constructor import ConstructorError
 from yaml.resolver import BaseResolver
 
+from wingman_core.domain.cluster_kinds import HostedClusterKind
 from wingman_core.domain.release_tags import is_release_tag
 from wingman_day1.domain.errors import InvalidClusterFileError
 from wingman_day1.domain.excluded_agent_labels import edit_problems as agent_label_problems
@@ -38,6 +39,7 @@ from wingman_day1.domain.nodepool_names import edit_problems as name_problems
 from wingman_day1.domain.nodepool_names import entry_key
 from wingman_day1.domain.replicas_ownership import replicas_problems
 from wingman_day1.domain.scale_down_policy import edit_problems as policy_problems
+from wingman_day1.domain.unzoned_pools import edit_problems as unzoned_problems
 from wingman_day1.domain.upgrades import version_problems
 from wingman_day1.domain.used_agents import used_labels
 from wingman_day1.domain.zone_labels import edit_problems as zone_label_problems
@@ -296,6 +298,7 @@ def edit_problems(
     owned: WorkflowKeys = NO_WORKFLOW_KEYS,
     main: str | None = None,
     cluster_name: str | None = None,
+    kind: HostedClusterKind = HostedClusterKind.TENANT,
 ) -> list[str]:
     """Why an edit of an existing cluster file may not be proposed; empty when it may.
 
@@ -311,7 +314,9 @@ def edit_problems(
     renamed (``nodepool_names.edit_problems``, ADR-0071; ``cluster_name`` is
     the chart's ``clusterName`` when the caller knows it); one of a convention
     InfraEnv labels its Nodes with its zone (``zone_labels.edit_problems``,
-    ADR-0072), and no NodePool's Agent selector changes (``zone_selectors``,
+    ADR-0072), none draws from an unzoned InfraEnv a ``kind`` cluster may not
+    (``unzoned_pools``, ADR-0072's 2026-12-17 amendment: an unzoned KubeVirt
+    one), and no NodePool's Agent selector changes (``zone_selectors``,
     ADR-0073).
     With ``owned.versions`` so must
     the version keys the upgrade workflow owns (``upgrades.version_problems``),
@@ -343,6 +348,7 @@ def edit_problems(
     if _parses(current):  # one that does not names no NodePool to tell the new ones from
         problems += name_problems(old, new, cluster_name=cluster_name)
         problems += zone_label_problems(old, new, cluster_name=cluster_name)
+        problems += unzoned_problems(old, new, kind=kind, cluster_name=cluster_name)
         problems += selector_problems(old, new, key=lambda i, e: entry_key(i, e, cluster_name))
     return problems + infra_env_problems(old, new, enabled=owned.infra_envs)
 

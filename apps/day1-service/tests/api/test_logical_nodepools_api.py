@@ -167,13 +167,54 @@ async def test_a_template_that_drops_a_zones_zero_refuses_the_create(
     assert GUIDE in problem
 
 
-async def test_a_create_on_an_unzoned_kubevirt_infra_env_is_refused_as_create_vm_refuses_it(
+async def test_a_create_writes_the_unzoned_row_only_when_it_gets_nodes(
     client: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:
-    """``c300-kv32`` (workflows 037e7a8): no VM can be made for it, so no NodePool on it."""
+    """``c300-mtl`` (037e7a8) is a row of node type c300-mtl, a NodePool with no zone label when
+    it gets nodes; ``c300-kv32`` is refused as create-vm refuses it (ADR-0072, 2026-12-17)."""
+    alice = auth(support.ALICE)
+
+    async def preview(unzoned: int) -> httpx.Response:
+        body = zoned(support, 1, spec="agent-standard")
+        zones = [{"infra_env": "c300-mtl", "replicas": unzoned}]
+        zones += [{"infra_env": f"c300-mtl-az{n}", "replicas": 1} for n in (1, 2)]
+        body["variables"]["nodepools"] = [{"node_type": "c300-mtl", "zones": zones}]
+        return await client.post("/api/day1/clusters/preview", json=body, headers=alice)
+
+    def written(response: httpx.Response) -> list[tuple[str, str, object]]:
+        assert response.status_code == 200, response.text
+        pools = yaml.safe_load(response.json()["yaml"])["nodepool"]
+        return [
+            (p["infraEnvName"], p["name"], (p.get("nodeLabels") or {}).get(ZONE)) for p in pools
+        ]
+
+    zoned_rows = [(f"c300-mtl-az{n}", f"c300-mtl-az{n}", f"az{n}") for n in (1, 2)]
+    assert written(await preview(0)) == zoned_rows, "no empty NodePool on it"
+    assert written(await preview(2)) == [("c300-mtl", "c300-mtl", None), *zoned_rows]
+
     body = zoned(support, 1, spec="agent-standard")
     body["variables"]["nodepools"] = [{"infra_env": "c300-kv32", "replicas": 2}]
-    alice = auth(support.ALICE)
     found = problems(await client.post("/api/day1/clusters/preview", json=body, headers=alice))
     why = "nodepools[0].infra_env: InfraEnv c300-kv32 has no zone: a VM is made on one of its "
     assert any(problem.startswith(why) for problem in found), found
+
+
+async def test_an_edit_adds_a_nodepool_on_an_unzoned_infra_env_but_never_a_kubevirt_one(
+    client: httpx.AsyncClient, auth: Auth, support: Any
+) -> None:
+    """A KV cluster and a customer's may draw from ``c300-mtl``; none from ``c300-kv32``."""
+    alice = auth(support.ALICE)
+
+    async def add(name: str, infra_env: str) -> httpx.Response:
+        cluster = (await client.get(f"/api/day1/clusters/{name}", headers=alice)).json()
+        values = yaml.safe_load(cluster["yaml"])
+        values["nodepool"].append({"infraEnvName": infra_env, "name": infra_env, "replicas": 1})
+        text = yaml.safe_dump(values, sort_keys=False)
+        body = {"updated_yaml": text, "last_commit_id": cluster["last_commit_id"]}
+        return await client.patch(f"/api/day1/clusters/{name}", json=body, headers=alice)
+
+    for name in ("ocp4-prod-kv-site1-az1-a", "ocp4-prod-heron-site1"):
+        added = await add(name, "c300-mtl")
+        assert added.status_code == 200, added.text
+    found = problems(await add("ocp4-prod-heron-site1", "c300-kv32"))
+    assert any("InfraEnv c300-kv32 has no zone: a VM is made" in p for p in found), found
