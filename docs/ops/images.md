@@ -38,6 +38,9 @@ Each pushed image carries:
 - Signed SLSA build provenance (Sigstore, `actions/attest`), stored by GitHub and
   pushed to the registry beside the image:
   `gh attestation verify oci://ghcr.io/<owner>/wingman-web:3.0.1 --owner <owner>`.
+  Only while the repository is public: GitHub stores attestations of a private
+  repository only on Enterprise Cloud, so a private repository's release skips
+  this step (ADR-0032's 2026-12-17 amendment).
 
 The build arguments `VERSION` (the release, `X.Y.Z`; `dev` by default) and
 `COMMIT` reach `wingman_build_info` (ADR-0010) and the labels. No file holds

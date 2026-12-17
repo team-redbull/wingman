@@ -1,7 +1,7 @@
 # ADR-0032: CI checks its own supply chain: zizmor-enforced SHA pins, checksum-verified tools, an npm audit that only shrinks
 
 Date: 2026-11-07
-Status: Accepted; amended 2026-11-13 (the mocked E2E suite runs on two runners of four workers; a flaky test is annotated and its trace kept)
+Status: Accepted; amended 2026-11-13 (the mocked E2E suite runs on two runners of four workers; a flaky test is annotated and its trace kept); amended 2026-12-17 (while the repository is private, the publish skips the signed provenance attestation)
 
 ## Context
 
@@ -111,3 +111,29 @@ Rejected:
   of work.
 - **A faster publish without the SBOM or the provenance**: they are the point
   of ADR-0030's publish.
+
+## Amendment (2026-12-17): a private repository skips the signed attestation
+
+The team-redbull organisation made its repositories private (on GitHub
+Free). The 3.80.7 release then failed in all three publish jobs at "Attest
+build provenance": "Failed to persist attestation: Feature not available for
+the team-redbull organization. To enable this feature, please upgrade the
+billing plan, or make this repository public." GitHub stores artifact
+attestations of a private repository only on Enterprise Cloud. The images
+had already been pushed; the failed job stopped the deploy.
+
+- The step runs only when `github.event.repository.private` is false. While
+  the repository is private, an image carries its SBOM and BuildKit's
+  provenance as attestation manifests in its index (unchanged), but no
+  Sigstore-signed provenance, so `gh attestation verify` finds none.
+- A private repository on GitHub Free also reads no organisation secret, so
+  the deploy job's `REDBULL_WRITE_TOKEN` must be the repository's own Actions
+  secret; its error says so.
+
+Rejected: `continue-on-error` on the step (it would hide a real failure while
+public), and dropping the step (it comes back with no change if the
+repository is public again or the plan allows it).
+
+Verified by the next release run: the publish jobs pass with the step
+skipped.
+

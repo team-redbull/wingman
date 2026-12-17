@@ -511,7 +511,12 @@ jobs:
       # Signed SLSA provenance, verifiable offline from the bundle or with
       # `gh attestation verify oci://<image>@<digest> --owner <owner>`.
       # Storage records exist only for organisation-owned repositories.
+      # GitHub stores attestations of a private repository only on Enterprise
+      # Cloud ("Feature not available for the team-redbull organization"), so
+      # while this repository is private the step is skipped; the SBOM and
+      # BuildKit's provenance above still travel in the image index.
       - name: Attest build provenance
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.image.outputs.name }}
@@ -590,7 +595,7 @@ jobs:
           REDBULL_WRITE_TOKEN: ${{ secrets.REDBULL_WRITE_TOKEN }}
         run: |
           if [[ -z "$REDBULL_WRITE_TOKEN" ]]; then
-            echo "::error::secrets.REDBULL_WRITE_TOKEN is not available to $GITHUB_REPOSITORY: add $GITHUB_REPOSITORY to the team-redbull organisation secret's repository access, then re-run this job. The release (tag, images, notes) is complete; only its deployment through redbull-platform waits."
+            echo "::error::secrets.REDBULL_WRITE_TOKEN is not available to $GITHUB_REPOSITORY: add $GITHUB_REPOSITORY to the team-redbull organisation secret's repository access (on GitHub Free a private repository reads no organisation secret: set it as this repository's own Actions secret), then re-run this job. The release (tag, images, notes) is complete; only its deployment through redbull-platform waits."
             exit 1
           fi
 

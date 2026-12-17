@@ -151,6 +151,7 @@ already have.
 | 3.80.4 | 3.80.5: code organisation, no change in behaviour ([docs/ideas/code-organisation.md](../ideas/code-organisation.md) step 5): the web's day1 types are all under `types/day1/`, Scale's and the upgrades' helpers are `lib/scale/` and `lib/upgrade/`, Approvals, the audit log and Clusters keep their filters, paging and sort in one `useListState` hook (the same URLs, defaults and first-page resets), and Approvals and the audit log are `components/approvals/list/` and `components/audit/`, their filters in tested models | Generic |
 | 3.80.5 | 3.80.6: documentation only (CLAUDE.md's where to continue, the session log) | Generic |
 | 3.80.6 | 3.80.7: the web's lockfile takes semver 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing, published 2026-12-15), in range, no package.json change; no change in behaviour | Generic |
+| 3.80.7 | 3.80.8: CI only: while the repository is private (GitHub Free), the publish skips the signed provenance attestation GitHub refuses to store, which failed 3.80.7's publish after its images were pushed; images still carry their SBOM and BuildKit provenance (ADR-0032's 2026-12-17 amendment) | Generic. The deploy through redbull-platform needs `REDBULL_WRITE_TOKEN` as this repository's own Actions secret while it is private |
 
 ### Skipping versions
 
