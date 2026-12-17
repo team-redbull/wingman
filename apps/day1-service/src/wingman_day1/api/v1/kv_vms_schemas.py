@@ -65,7 +65,7 @@ class KvVmOut(BaseModel):
     contested: bool
     contested_with: str | None
     node: str | None
-    """The KV cluster's node it runs on, when server-scan's list says (it does not yet)."""
+    """The KV cluster's node it runs on, from server-scan's list; null while the VM is stopped."""
     last_seen_at: str | None
 
     @classmethod

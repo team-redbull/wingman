@@ -943,6 +943,10 @@ This replaces the 3.54.0 amendment's "No zone" bullet and its rejected
   server" in the code and the pages. Wingman keeps no map from a run's
   failure type to a hint (the run's error is shown as the workflow wrote
   it), so these three need none.
+- **server-scan's map is synced to v8.1.0** (`docs/integrations/server-scan.yaml`,
+  was v6.6.0): the routes Wingman reads are unchanged for what it reads; the
+  texts that said server-scan records no zone, or lists no KV node
+  (`vm_host`), are corrected.
 - **The demo** (`dev/fleet-fixtures/inventory.yaml`): its servers carry
   zones (r760's four in az1, two in az2, one with none), so herzi's fake
   pool draws az1's only and the page shows `+1 no zone`.

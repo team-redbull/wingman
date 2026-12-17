@@ -11,8 +11,8 @@ not installed yet; the tenant cluster is matched to its file in the day1
 repo when it has one.
 
 Read only, through ``ServerInventory`` and its cache; one read per manager
-id, never one per VM (``vm_host``, the node a VM runs on, is shown when the
-list carries it, and it does not yet). server-scan failing fails the read
+id, never one per VM (the list carries ``vm_host``, the node a VM runs on,
+since server-scan 7.9.0). server-scan failing fails the read
 (``ServerScanUnavailableError``): the VMs are then unknown, never none. Only a
 KV cluster has VMs: any other cluster is refused.
 """

@@ -52,7 +52,7 @@ export interface KvVm {
   reachable: boolean;
   contested: boolean;
   contested_with: string | null;
-  /** The KV cluster's node it runs on, when server-scan's list says (it does not yet). */
+  /** The KV cluster's node it runs on, from server-scan's list; `null` while the VM is stopped. */
   node: string | null;
   last_seen_at: string | null;
 }

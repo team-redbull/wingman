@@ -5,7 +5,7 @@ The shapes are server-scan's ``ServerRowsResponse``, ``ServerDetail`` and
 team-redbull/server-scan): the last for one manager's servers, a KV
 cluster's VMs (ADR-0074).
 A row is read for what Wingman's features use: its identity, state and
-health, where it is (its site, and its zone once server-scan records one), its
+health, where it is (its site, and its zone, set by an admin), its
 maintenance, reservation and claims, its MACs. Read
 strictly:
 a missing required field or a value of the wrong type raises
@@ -26,8 +26,8 @@ from wingman_day1.domain.servers import ManagedServer, ServerDetail, ServerRow
 from wingman_day1.infrastructure.http import JSON, optional_text, required_text
 
 ZONE_KEY: Final = "zone"
-"""A row's availability zone, read when server-scan gives one: it records none yet (v6.9),
-and the counts per node type use it as soon as it does (``server_supply``)."""
+"""A row's availability zone (server-scan 7.10.0 and later, set by an admin, lowercase;
+null until set): a zoned InfraEnv's pool draw takes only its zone's (``Pool.draws``)."""
 
 
 def fleet_rows(raw: JSON) -> tuple[ServerRow, ...]:
@@ -102,8 +102,8 @@ def server_page(raw: JSON) -> tuple[tuple[ManagedServer, ...], str | None]:
 def managed_server(raw: JSON) -> ManagedServer:
     """One ``ServerSummary`` of ``GET /api/v1/servers``; a malformed one raises Type/Key/ValueError.
 
-    ``vm_host`` is on server-scan's summary since 7.9.0 (its PR #55); an older
-    release lists none, and the node is then unknown.
+    ``vm_host`` is on server-scan's summary since 7.9.0 (its PR #55); its
+    ``node_name`` is null while the VM is stopped.
     """
     if not isinstance(raw, dict):
         raise TypeError("a server is not an object")
