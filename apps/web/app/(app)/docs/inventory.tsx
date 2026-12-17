@@ -29,7 +29,7 @@ export function InventorySection() {
       <p className="text-sm text-muted-foreground leading-relaxed mb-4">
         A server reaches a hosted cluster in two steps. The platform&apos;s <InlineCode>add-server-to-mce</InlineCode>{" "}
         workflow makes it an Agent in one of an MCE&apos;s InfraEnv pools (the inventory); then any NodePool on that
-        InfraEnv that is short of nodes takes a free Agent, whatever its cluster. herzi, one per MCE hub, starts the same
+        InfraEnv that is short of nodes takes a free Agent, whatever its cluster (never a used one, below). herzi, one per MCE hub, starts the same
         workflow by itself to keep the pools topped up, so the customers&apos; demand is filled without them.{" "}
         <strong>Inventory Management</strong>, in the Infrastructure workspace&apos;s sidebar, shows both, for admins
         only; a seed is an MCE like any other, since herzi fills its pools too.

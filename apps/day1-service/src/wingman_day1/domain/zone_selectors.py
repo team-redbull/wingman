@@ -28,9 +28,10 @@ Agent selector**. With ``DAY1_ZONE_LABEL_SPLIT`` on:
   its InfraEnv and zone (:func:`edit_problems`).
 
 A convention InfraEnv (``r760-mtl-az1``) is never split: its name names its
-zone. herzi accepts a NodePool only when its selector is exactly the InfraEnv
-label (plus its own exclusion): until it accepts the zone label beside it, it
-reports a split NodePool and does not count its demand (the upgrade guide).
+zone. herzi (v2.0.1) accepts a NodePool only when its selector is exactly the
+InfraEnv label (plus its own claimed exclusion): until it accepts the zone
+label beside it, it reports a split NodePool and does not count its demand
+(the upgrade guide).
 """
 
 from __future__ import annotations

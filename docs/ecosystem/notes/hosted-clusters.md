@@ -26,6 +26,16 @@ The repo layout, values layering and ApplicationSet cascade are the same in both
 
 Source: `$ECO/herzi` (Go, controller-runtime, Kubebuilder scaffold). Key docs: `README.md`, `CLAUDE.md`, `docs/design/herzi-design.md`, `docs/ops/operating.md`.
 
+> **Update, 2026-12-17: herzi v2.0.1** (every environment runs it). This section was written against
+> v1.2.1; v2.0.1 adds a retirer (ADR-0057's and ADR-0065's 2026-12-17 amendments): it labels every Agent
+> bound to a tenant cluster `redbull.io/claimed: "true"` (patch on `agents`), whatever pause, ignore or dry
+> run say; a released labelled Agent is *retiring*, never supply again; and herzi starts
+> `remove-server-from-mce` (`server_names`, orchestrator v0.1.110+) for it once no Agent NodePool,
+> AgentMachineTemplate or waiting AgentMachine selector matches it, the pool is not paused and
+> `dryRunRemove` (default `true`) is off. A NodePool selector may be the InfraEnv label plus exactly the
+> claimed `DoesNotExist`. Ignore and exclude stop only supply and growth; their used servers are still
+> labelled and retired. Below, "add-only" and "any matchExpression blocks the pool" are v1.2.1's.
+
 ### 1.1 What it reconciles
 - **It owns no CRD and has no status subresource.** It watches three external kinds as unstructured objects (`internal/kube/types.go`):
   - `InfraEnv` (`agent-install.openshift.io/v1beta1`): the **pool**. Reconcile key = InfraEnv name in one `agentNamespace` (default `inventory`).
@@ -43,10 +53,10 @@ buffer  = max(minFree=2, (highPct=10 * demand + 50)/100)
 target  = demand + buffer;  need = target - supply
 need > 0 -> POST add-server-to-mce {infra_env, mce_cluster, namespace, count<=20}, at most 15 open runs per pool
 ```
-- **It is add-only.** Capacity is never reclaimed, and lowering demand only stops further additions.
+- **It is add-only** for supply: a spare is never reclaimed, and lowering demand only stops further additions. (Since v2.0.1 it retires used servers, above.)
 - Failure handling: an empty inventory puts the pool in probe mode (1 machine every 20 min). Unknown or errored reads block the pool. Zero pollers on any of the 3 Temporal queues blocks ordering.
 - **NodePool shape requirements**, a hard contract that Wingman's output must respect (`herzi-design.md`, Attribute stage):
-  - The selector must be exactly one matchLabel, `infraenvs.agent-install.openshift.io`. Any extra label or matchExpression makes it a **pool problem that blocks the whole pool**.
+  - The selector must be exactly one matchLabel, `infraenvs.agent-install.openshift.io`. Any extra label or matchExpression makes it a **pool problem that blocks the whole pool** (since v2.0.1, but the claimed `DoesNotExist`: "selector must be only the InfraEnv label, optionally with the claimed exclusion").
   - `replicas` must be set. Autoscaling NodePools count as a "no replicas" problem.
   - Paused or deleting NodePools are not counted as demand.
 - The chart's `nodepool.yaml` already renders exactly this shape, from `infraEnvName`.
@@ -74,15 +84,15 @@ need > 0 -> POST add-server-to-mce {infra_env, mce_cluster, namespace, count<=20
   3. **Temporal and orchestrator runs:** `GET /workflows/runs` and `GET /workflows/runs/{id}` on the orchestrator API, filtered to `add-server-to-mce-<mce>_<pool>_*`.
   4. Logs (a pool status line, "Would install" in dry run) and PrometheusRule alerts (`charts/herzi/files/alerts.rules.yaml`).
 - Backlog idea: an `InventoryPolicy` CRD with status (`herzi-design.md` §H). It does not exist yet.
-- **What Wingman reads of it (since 3.55.0):** the InfraEnv marks of item 2 and the `ignore` label and `paused` annotation of §1.1, from the InfraEnv list it already reads, shown on Inventory Management's pool rows (ADR-0057's 3.55.0 amendment); and, for herzi's planned retirement of used servers (§2.6), the free Agents labelled `redbull.io/claimed`, which placement counts as no free server and Inventory shows apart. Not its metrics, logs or ConfigMap (dry run, config-level pause and exclusion stay invisible).
+- **What Wingman reads of it (since 3.55.0):** the InfraEnv marks of item 2 and the `ignore` label and `paused` annotation of §1.1, from the InfraEnv list it already reads, shown on Inventory Management's pool rows (ADR-0057's 3.55.0 amendment); and, for herzi's retirement of used servers (§2.6; built in v2.0.1), the free Agents labelled `redbull.io/claimed`, which placement and the create form's zones count as no available server and Inventory shows apart. Not its metrics, logs or ConfigMap (dry run, config-level pause and exclusion stay invisible).
 
 ### 1.5 Operational state that matters for "will my cluster get nodes?"
 - **`dryRunGrow` defaults to true for every pool.** Going live is a manual, per-pool `dryRunGrow: false` in the herzi Helm values (`docs/ops/operating.md`).
-- Release gates are still open: herzi has not run on a real hub, and Temporal/workflows connectivity has not been verified live (`operating.md` "Integration status").
+- Release gates were open in 2026-11: herzi had not run on a real hub, and Temporal/workflows connectivity had not been verified live (`operating.md` "Integration status"). The team runs v2.0.1 everywhere since 2026-12-17.
 - If a pool is still in dry run or blocked, a new cluster's NodePools wait for Agents that nobody orders.
 - Helm values (`hack/chart/example-values.yaml`):
   - Required: `config.mceName` (canonical `ocp4-...`), `installURL`, `temporalAddress`, `image.repository`.
-  - Per-pool overrides: `highPct`, `minFree`, `maxOpenRunsPerPool`, `probeInterval`, `drawGrace`, `failureMemory`, `settlingMax`, `dryRunGrow`, `paused`.
+  - Per-pool overrides: `highPct`, `minFree`, `maxOpenRunsPerPool`, `probeInterval`, `drawGrace`, `failureMemory`, `settlingMax`, `dryRunGrow`, `dryRunRemove` (v2.0.1), `paused`.
 
 ---
 
@@ -264,9 +274,9 @@ Two keys Wingman needs are not on the chart's `main`. The change the chart's own
             operator: DoesNotExist
 ```
 
-- **Why `excludeAgentLabels`.** herzi's planned collector of used Agents: an uninstall or a scale-down does not return a used Agent to the inventory cleanly, so herzi is to label every Agent installed in a cluster as used and have a free Agent that carries the label removed (by starting `remove-server-from-mce`, never by its own delete). Every NodePool's `DoesNotExist` on that key keeps a freed used Agent from being bound again before then. **Not built** (2026-11-23): herzi `main` (`0ef4d2a`) is add-only, labels nothing and can only read Agents. Two proposals differed on the label's name: `redbull.io/claimed` (herzi PR #1, a draft, and the platform's naming convention) and `redbull.io/claimed` (the plan on herzi's branch `docs/retire-used-servers-plan`, no PR). **The user chose `redbull.io/claimed`** (2026-11-23, ADR-0065's amendment), unlike the convention's §5. The value stays a generic list of keys, empty with no default until herzi ships the label.
+- **Why `excludeAgentLabels`.** herzi's planned collector of used Agents: an uninstall or a scale-down does not return a used Agent to the inventory cleanly, so herzi is to label every Agent installed in a cluster as used and have a free Agent that carries the label removed (by starting `remove-server-from-mce`, never by its own delete). Every NodePool's `DoesNotExist` on that key keeps a freed used Agent from being bound again before then. **Not built** (2026-11-23): herzi `main` (`0ef4d2a`) is add-only, labels nothing and can only read Agents. **Built since:** herzi v2.0.1 labels `redbull.io/claimed` and retires used Agents (§1's update). Two proposals differed on the label's name: `redbull.io/claimed` (herzi PR #1, a draft, and the platform's naming convention) and `redbull.io/claimed` (the plan on herzi's branch `docs/retire-used-servers-plan`, no PR). **The user chose `redbull.io/claimed`** (2026-11-23, ADR-0065's amendment), unlike the convention's §5. The value stays a generic list of keys, empty with no default until herzi ships the label.
 - **Where to set it.** Per nodepool, in each cluster file, one merge request per cluster: Wingman's `DAY1_EXCLUDED_AGENT_LABELS` (ADR-0065) writes it on each new cluster's nodepools, and an existing cluster's through its own merge request; it never adds it to an existing `Replace` NodePool. The approved change has no chart-wide list. When to set the value (`["redbull.io/claimed"]`, that key only): `docs/upgrade/3.54-to-3.55.md` step 6; Inventory Management lists, per MCE, the NodePools still without it (since 3.55.0).
-- **What a changed selector does.** On an `InPlace` NodePool (the default) nothing to running nodes: the Agent provider reads the selector only when a new Machine claims an Agent. On a `Replace` NodePool, every node is replaced. herzi on `main` blocks the InfraEnv's pool (§1.2). The `docs/retire-used-servers-plan` plan would accept exactly the InfraEnv's own label plus one `DoesNotExist` on `redbull.io/claimed`, and still block a pool for any other key.
+- **What a changed selector does.** On an `InPlace` NodePool (the default) nothing to running nodes: the Agent provider reads the selector only when a new Machine claims an Agent. On a `Replace` NodePool, every node is replaced. herzi v1.2.1 blocked the InfraEnv's pool (§1.2); v2.0.1 accepts the claimed `DoesNotExist` and nothing else. The `docs/retire-used-servers-plan` plan would accept exactly the InfraEnv's own label plus one `DoesNotExist` on `redbull.io/claimed`, and still block a pool for any other key.
 - **Checked:** on the port, the patches' tests (`tests/test_nodepool_entry_keys.py`) and the chart's golden parity tests pass, and `helm lint` is clean.
 ---
 
