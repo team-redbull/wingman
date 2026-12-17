@@ -865,3 +865,20 @@ Decisions:
    every machine a `Replace` rollout replaces (herzi's `operating.md`).
    The docs page's list of how an Agent becomes used says so, in one line;
    nothing else changes.
+
+Rejected: reading the hub's live NodePools, AgentMachineTemplates and
+AgentMachines, or herzi's ConfigMap (its `dryRunRemove`, pauses and
+exclusions), to say exactly what holds each removal: new reads and grants
+for an extra (keep extras thin); herzi's own log and
+`herzi_retiring_agents{state}` say it. Counting the used Agents in the KV
+VMs view: it reads server-scan only, where a used VM is
+`INSTALLED_TO_INVENTORY` like an available one; telling them apart needs
+the hub read Inventory makes, so it stays as it is.
+
+Verification: `tests/unit/domain/test_agent_zones.py` and
+`tests/api/test_used_agents_api.py` (a used Agent is no zone's available
+server, by herzi's label or the setting's keys; placement's detail says
+"herzi retires"); `apps/web/lib/inventory/herzi.test.ts` (an ignored pool's
+used servers are still retired) and `used.test.ts` (removal only where it
+is on; what Wingman can see); `apps/web/e2e/tests/cluster-nodes.spec.ts`
+(the uninstall confirmation's words) and `inventory-used.spec.ts`.
