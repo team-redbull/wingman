@@ -1,6 +1,7 @@
 "use client";
 
-import { Edit2, Lock } from "lucide-react";
+import Link from "next/link";
+import { Edit2, Layers, Lock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProblemList } from "@/components/common/problem-list";
@@ -8,6 +9,7 @@ import { StaleAlert } from "@/components/common/stale-alert";
 import { ClusterFileEditor } from "@/components/clusters/cluster-file-editor";
 import { isApiError } from "@/lib/api-client";
 import { writeErrorTitle } from "@/lib/write-errors";
+import type { ClusterMetadata } from "@/types";
 import type { ClusterPageState } from "./use-cluster-page";
 import type { ClusterWrites } from "./use-cluster-writes";
 
@@ -26,14 +28,30 @@ export function WriteProblem({ writes }: { writes: ClusterWrites }) {
   );
 }
 
-/** While the file is edited: how to submit, and the keys automation owns. */
-export function EditingNotice({ automationKeys }: { automationKeys: string[] }) {
+/**
+ * While the file is edited: how to submit, the flavor whose locks the edit must
+ * keep (ADR-0075: day1 refuses one that breaks a lock), and the keys automation owns.
+ */
+export function EditingNotice({ automationKeys, metadata }: { automationKeys: string[]; metadata?: ClusterMetadata }) {
+  // Without a version the header links no locks to keep: day1 checks none
+  const flavor = metadata?.spec_name && metadata.spec_version ? { name: metadata.spec_name, version: metadata.spec_version } : null;
   return (
     <div className="rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5 text-xs text-primary space-y-1">
       <p className="flex items-center gap-2">
         <Edit2 className="h-3.5 w-3.5 shrink-0" />
         Editing the cluster file — use <strong>Review &amp; Submit</strong> to open a merge request.
       </p>
+      {flavor && (
+        <p className="flex items-center gap-2 text-muted-foreground" data-testid="editing-flavor">
+          <Layers className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            This cluster follows flavor{" "}
+            <Link href={`/specs/${encodeURIComponent(flavor.name)}`} className="font-medium text-primary hover:underline">{flavor.name}</Link>{" "}
+            at v{flavor.version}; its locked values can&apos;t be changed here. Change the flavor instead: a new version
+            reaches this cluster through its own merge request.
+          </span>
+        </p>
+      )}
       {automationKeys.length > 0 && (
         <p className="flex items-center gap-2 text-muted-foreground">
           <Lock className="h-3.5 w-3.5 shrink-0" />

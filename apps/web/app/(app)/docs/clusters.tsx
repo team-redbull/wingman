@@ -232,7 +232,12 @@ function ClusterPageDocs() {
               <strong>Add its zone label</strong> writes it, and the MR is refused without it. An existing NodePool is
               never relabelled, which could roll its nodes: one made before Wingman labelled zones keeps its Nodes
               unlabelled, and a new NodePool is the way to Nodes labelled with their zone.
-              Keep the automation keys as they are. If the file changed since you opened it (CI or the workflow
+              Keep the automation keys as they are. A cluster that follows a flavor keeps what its version locks:
+              the notice above the file names the flavor and version, and an edit that changes a locked value (or
+              the header&apos;s <InlineCode># specName</InlineCode> and <InlineCode># specVersion</InlineCode>) is
+              refused, each lock listed with the flavor&apos;s value. Change the flavor instead; its new version reaches
+              the cluster through its own MR. A value that already differs (changed outside Wingman) blocks no
+              other edit, and replicas are never locked. If the file changed since you opened it (CI or the workflow
               committed), the MR is refused and nothing is overwritten: <strong>Reload</strong> and edit again.
               Where nodepools may draw from several node types or zones, <strong>Node types per nodepool</strong> above the
               file adds and removes the others; a nodepool&apos;s own names its NodePool and stays, and

@@ -347,6 +347,36 @@ test.describe("Cluster detail", () => {
     await expect(page.getByLabel("Cluster file")).not.toBeVisible();
   });
 
+  // ADR-0075: day1 refuses an edit that breaks a lock of the cluster's flavor, one problem per lock
+  test("an edit that breaks the flavor's locks is refused, each lock listed, and the edit kept", async ({ page }) => {
+    const locks = [
+      'owner.anaf: flavor agent-standard v1.0.0 locks it to "2"; change the flavor instead (a new version reaches this cluster through its own merge request)',
+      "nodepool[0].configs (prod-herzi-site1-dell): flavor agent-standard v1.0.0 locks it to [worker-chrony]; change the flavor instead (a new version reaches this cluster through its own merge request)",
+    ];
+    await openDetail(page);
+    await page.route(`**/api/day1/clusters/${NAME}?**`, async (r: Route) => {
+      if (r.request().method() === "PATCH") {
+        await fulfillProblem(r, 422, "VALIDATION_ERROR", "the edit is not valid", { problems: locks });
+      } else {
+        await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(DETAIL) });
+      }
+    });
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    const notice = page.getByTestId("editing-flavor");
+    await expect(notice).toContainText("This cluster follows flavor agent-standard at v1.0.0; its locked values can't be changed here.");
+    await expect(notice.getByRole("link", { name: "agent-standard" })).toHaveAttribute("href", "/specs/agent-standard");
+    const edited = YAML.replace('merkaz: "1"', 'merkaz: "1"\n  anaf: "9"');
+    await page.getByLabel("Cluster file").fill(edited);
+    await page.getByRole("button", { name: /review & submit/i }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
+
+    const alert = page.getByRole("alert").filter({ hasText: "The change was refused" });
+    await expect(alert).toBeVisible();
+    for (const line of locks) await expect(alert.getByText(line)).toBeVisible();
+    await expect(page.getByLabel("Cluster file")).toHaveValue(edited);
+  });
+
   test("a delete carries last_commit_id", async ({ page }) => {
     await openDetail(page);
     const del = page.waitForRequest((req: Request) => req.method() === "DELETE");

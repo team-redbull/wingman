@@ -24,6 +24,7 @@ from wingman_day1.application.audit import AuditService
 from wingman_day1.application.auth import AuthService
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.drift import DriftService
+from wingman_day1.application.flavor_locks import FlavorLocks
 from wingman_day1.application.imports.service import ImportService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
@@ -180,7 +181,9 @@ def build_context(
         clusters=clusters,
         sites=sites,
         specs=specs,
-        approvals=ApprovalService(gitlab, repos, owned=owned),
+        approvals=ApprovalService(
+            gitlab, repos, locks=FlavorLocks(specs, machine_configs, naming), owned=owned
+        ),
         audit=AuditService(repos),
         drift=drift,
         imports=imports,

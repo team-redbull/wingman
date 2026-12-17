@@ -8,7 +8,8 @@ than merging what nobody saw (ADR-0006).
 Editing an MR's files adds a commit on top of its branch, never a force-push,
 guarded per file by the revision the reviewer saw. A cluster file edited this
 way must keep every automation-owned key as the branch has it, and, with
-``DAY1_UPGRADES`` on, its versions too (ADR-0055).
+``DAY1_UPGRADES`` on, its versions too (ADR-0055). An edit of a flavor
+cluster's file keeps its flavor's locks (``FlavorLocks``, ADR-0075).
 
 The list also shows the provision-cluster workflow's open day1 MRs, marked
 as the workflow's; they are reviewed and merged in GitLab, never here: the
@@ -32,6 +33,7 @@ from wingman_core.domain.merge_request import MergeRequest, MergeRequestRef, MRS
 from wingman_core.domain.mr_conventions import WINGMAN_LABEL
 from wingman_core.domain.users import User
 from wingman_core.ports.gitlab import GitLabPort
+from wingman_day1.application.flavor_locks import FlavorLocks
 from wingman_day1.application.provision_mrs import provision_merge_requests
 from wingman_day1.domain import paths
 from wingman_day1.domain.cluster_file import NO_WORKFLOW_KEYS, WorkflowKeys, edit_problems
@@ -76,18 +78,21 @@ class ApprovalService:
         gitlab: GitLabPort,
         repos: Mapping[RepoKey, RepoReads],
         *,
+        locks: FlavorLocks,
         owned: WorkflowKeys = NO_WORKFLOW_KEYS,
     ) -> None:
         """Act through ``gitlab``; ``repos`` give each project and its cached MR lists.
 
-        ``owned``: the keys a workflow owns, which a review edit of a cluster
-        already on the target branch may not change: its versions
-        (``DAY1_UPGRADES``, ADR-0055), its NodePools' replicas as the target
-        branch has them (``DAY1_SCALE_NODEPOOLS``, ADR-0062).
+        ``locks``: a review edit of a flavor cluster's file may not break its
+        flavor (ADR-0075). ``owned``: the keys a workflow owns, which a review
+        edit of a cluster already on the target branch may not change: its
+        versions (``DAY1_UPGRADES``, ADR-0055), its NodePools' replicas as the
+        target branch has them (``DAY1_SCALE_NODEPOOLS``, ADR-0062).
         """
         self._gitlab = gitlab
         self._approvals = Approvals(gitlab)
         self._repos = dict(repos)
+        self._locks = locks
         self._owned = owned
 
     async def pending(self) -> list[Change]:
@@ -247,6 +252,8 @@ class ApprovalService:
             problems = edit_problems(
                 current.content, content, owned=self._owned, main=main, kind=kind
             )
+            if not problems and entry.cluster is not None:
+                problems = await self._locks.problems(entry.cluster.name, current.content, content)
             if problems:
                 raise InvalidInputError(f"the edit of {path} is not valid", problems)
         if repo is RepoKey.SPECS and str(path).endswith(paths.SPEC_SUFFIX):

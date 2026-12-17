@@ -148,6 +148,14 @@ class SpecCatalog:
         """Commits that changed a spec's file."""
         return await self._specs.history(self._path(name))
 
+    async def exists(self, name: str) -> bool:
+        """Whether the flavor's file is on main: a deleted one's clusters are no longer linked."""
+        try:
+            await self._specs.read(self._path(name))
+        except (NotFoundError, ResourceNotFoundError):
+            return False
+        return True
+
     async def at_version(self, name: str, version: str) -> ClusterSpec | None:
         """The flavor as it was at ``version``, with the template; ``None`` when it never was.
 
