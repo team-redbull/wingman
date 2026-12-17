@@ -150,6 +150,7 @@ test.describe("The create form without live status", () => {
 
   test("an unzoned InfraEnv the MCE's clusters use is its own node type: one NodePool on it, no zone", async ({ page }) => {
     const { form, previews } = await openCreate(page, { off: true, named: [UNZONED] });
+    await expect(page.getByTestId("node-types-source")).toContainText(`an InfraEnv its clusters use with no zone in its name, like ${UNZONED}, stays one NodePool on it`);
     await form.nodeType(0).click();
     await expect(form.option(/^c300-mtl/)).toContainText("bare metal · no zone");
     await form.option(/^c300-mtl/).click();
@@ -216,7 +217,7 @@ test.describe("The flavor editor's node type", () => {
     await page.getByRole("option", { name: /^c200-mtl/ }).click();
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(picker).toContainText("c200-mtl");
-    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE.");
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE, or one with no zone where it has an unzoned InfraEnv of this name.");
 
     const search = page.getByRole("combobox", { name: "Search or type a node type…" });
     await picker.click();
@@ -224,7 +225,7 @@ test.describe("The flavor editor's node type", () => {
     await page.getByRole("option", { name: /^c220-kv4/ }).click();
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(picker).toContainText("c220-kv4");
-    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE.");
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE, or one with no zone where it has an unzoned InfraEnv of this name.");
 
     await picker.click();
     await search.fill(LEGACY);

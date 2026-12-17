@@ -176,7 +176,7 @@ export function NodeTypesSource({ zones }: { zones: MceZones | null | undefined 
       <span>
         Node types not checked on the MCE ({uncheckedWhy(zones)}): those its clusters already use, or type one like c200-mtl.{" "}
         {where
-          ? `Each gets one NodePool in every zone of ${zones.site ?? "the site"} (${where}), on InfraEnv <node type>-<zone>.`
+          ? `A node type of the convention gets one NodePool in every zone of ${zones.site ?? "the site"} (${where}), on InfraEnv <node type>-<zone>; an InfraEnv its clusters use with no zone in its name, like c300-mtl, stays one NodePool on it.`
           : "No zone is known for this site: type a node type with its zone, like c200-mtl-az1."}
       </span>
     </p>

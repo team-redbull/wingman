@@ -739,11 +739,18 @@ spread over every zone of the site when typed.
    (`c300-mtl-az1`...), unless the day1 repo lists an InfraEnv of exactly
    that name on the MCE (then the listed one, one NodePool, is taken). The
    typed name cannot tell the two apart, and no new choice is added to the
-   form for it.
+   form for it. The texts say so: the create form's line on node types not
+   checked on the MCE ("an InfraEnv its clusters use with no zone in its
+   name, like c300-mtl, stays one NodePool on it"; it said every node type
+   got a NodePool in every zone) and the flavor editor's "At create, one
+   NodePool per zone of the chosen MCE, or one with no zone where it has an
+   unzoned InfraEnv of this name".
 
 Verified by `test_node_types.py`, `test_site_zones.py`,
 `test_zone_selectors.py`, `test_agent_zones.py`, `test_logical_pools.py`,
 `test_kv_create.py` and `test_node_types_api.py` (an unzoned InfraEnv from the
-repo and the hub); in the web by `lib/node-types.test.ts` and
-`lib/inventory/pool-filter.test.ts`, and the mocked Playwright
-`node-types-from-day1.spec.ts` (from the repo and from the hub).
+repo and the hub); in the web by `lib/node-types.test.ts`,
+`lib/node-type-choices.test.ts` (a typed `c300-mtl` spread, the repo's own
+kept) and `lib/inventory/pool-filter.test.ts`, and the mocked Playwright
+`node-types-from-day1.spec.ts` (from the repo and from the hub) and
+`flavor-editor.spec.ts`.
