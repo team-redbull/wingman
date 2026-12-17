@@ -13,6 +13,10 @@ Auth = Callable[[User], dict[str, str]]
 
 
 def flavor(name: str = "agent-flavor", **day1: Any) -> dict[str, Any]:
+    pools = day1.get("values", {}).get("nodepools")
+    if isinstance(pools, list):  # each its logical nodepool's name (ADR-0075)
+        named = [{"name_suffix": f"pool{i}", **p} for i, p in enumerate(pools)]
+        day1 = {**day1, "values": {**day1["values"], "nodepools": named}}
     return {
         "apiVersion": "wingman.io/v1",
         "kind": "ClusterSpec",

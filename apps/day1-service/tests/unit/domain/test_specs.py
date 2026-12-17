@@ -239,7 +239,13 @@ def test_every_fixture_spec_meets_the_flavor_rules(path: Path) -> None:
         if f.is_file()
     )
     spec = parse_spec(path.read_text(encoding="utf-8"), expected_name=path.stem)
-    assert rule_problems(spec) == []
+    unnamed = [  # agent-standard: a flavor saved before its nodepools had names (ADR-0075)
+        f"nodepools[{i}].name_suffix: a flavor's nodepool needs a name: its NodePools are named "
+        "<InfraEnv>-<name> (ADR-0075)"
+        for i in range(2)
+        if path.stem == "agent-standard"
+    ]
+    assert rule_problems(spec) == unnamed
     assert flavor_config_problems(spec.spec.day1.values, catalog) == []
 
 

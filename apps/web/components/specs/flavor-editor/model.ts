@@ -395,7 +395,7 @@ export function otherTopInputs(schema: TemplateField[], values: Values): OtherIn
  */
 export function otherPoolInputs(schema: TemplateField[], pool: Values): OtherInput[] {
   const fields = schema.find((f) => f.name === "nodepools")?.fields ?? [];
-  const lockable = new Set<string>([...NODEPOOL_LOCKABLE, TUNING, "node_type", REPLICAS]);
+  const lockable = new Set<string>([...NODEPOOL_LOCKABLE, TUNING, "node_type", REPLICAS, "name_suffix"]); // the name: its own field (ADR-0075)
   const fromSchema = fields
     .filter((f) => !lockable.has(f.name) && (f.name !== "infra_env" || pool.infra_env !== undefined))
     .map((f) => ({ name: f.name, type: f.type, example: f.example, unread: false }));
@@ -549,7 +549,7 @@ export function pathLabel(path: string): string {
   return inputLabel(path);
 }
 
-const INPUT_LABELS: Record<string, string> = { configs: "Machine configs", [TUNING]: "Tuning profiles", additional_infra_envs: "Also draws from", scale_down_policy: "Scale-down policy" };
+const INPUT_LABELS: Record<string, string> = { configs: "Machine configs", [TUNING]: "Tuning profiles", additional_infra_envs: "Also draws from", scale_down_policy: "Scale-down policy", name_suffix: "Name" };
 /** `node_labels` → `Node labels`. */
 export function inputLabel(name: string): string {
   if (name in INPUT_LABELS) return INPUT_LABELS[name];

@@ -12,5 +12,9 @@ spec:
       nodepools:
         - {}
     immutable_paths: []
+    # The logical nodepool's name (ADR-0075): its NodePools are <InfraEnv>-workers.
+    values:
+      nodepools:
+        - name_suffix: workers
   day2:
     addons: []

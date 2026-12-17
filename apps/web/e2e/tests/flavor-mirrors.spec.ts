@@ -10,6 +10,7 @@
 
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMR } from "../fixtures/api-handlers";
+import { nameNodepools } from "../fixtures/flavor-names";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterPreview, ClusterSpec, CreateClusterRequest, ErrorCode, Mce, SpecDetail, SpecEntry, TemplateField } from "../../types";
 
@@ -69,7 +70,7 @@ function flavor(name: string, day1: Partial<SpecEntry["spec"]["day1"]>): SpecDet
 
 /** Its own mirrors as a preset; the MCE's defaults dropped, as a preset too. */
 const OWN = flavor("own-mirrors", {
-  values: { nodepools: [{ configs: STATIC }], image_content_sources: [OPERATORS, RELEASE], disable_idms_merge: true },
+  values: { nodepools: [{ name_suffix: "workers", configs: STATIC }], image_content_sources: [OPERATORS, RELEASE], disable_idms_merge: true },
 });
 /** Both locked: every cluster gets exactly these mirrors, and keeps the MCE's. */
 const FIXED = flavor("fixed-mirrors", {
@@ -132,6 +133,7 @@ async function newFlavor(page: Page, onSave: (route: Route) => Promise<void> = (
   await page.getByTestId("nodepool-0-configs").getByRole("combobox", { name: /entry 1 hardware type$/ }).click();
   await page.getByRole("option").filter({ has: page.getByText("dell", { exact: true }) }).click();
   await expect(page.getByRole("option")).toHaveCount(0);
+  await nameNodepools(page); // a nodepool needs a name (ADR-0075)
   return writes;
 }
 

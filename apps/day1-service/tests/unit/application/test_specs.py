@@ -17,12 +17,15 @@ from wingman_day1.domain.errors import (
 )
 from wingman_day1.domain.specs import ClusterSpec, validate_spec
 
+WORKERS = {"name_suffix": "workers", "replicas": 1}
+"""Its one logical nodepool, named as a flavor's must be (ADR-0075)."""
+
 
 def spec(name: str = "agent-mini", version: str = "1.0.0", **body: Any) -> ClusterSpec:
     return validate_spec(
         {
             "metadata": {"name": name, "version": version, "description": "small"},
-            "spec": {"day1": {"values": {"nodepools": [{"replicas": 1}]}, **body}},
+            "spec": {"day1": {"values": {"nodepools": [WORKERS]}, **body}},
         }
     )
 

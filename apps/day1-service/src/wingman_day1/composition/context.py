@@ -182,7 +182,11 @@ def build_context(
         sites=sites,
         specs=specs,
         approvals=ApprovalService(
-            gitlab, repos, locks=FlavorLocks(specs, machine_configs, naming), owned=owned
+            gitlab,
+            repos,
+            locks=FlavorLocks(specs, machine_configs, naming),
+            owned=owned,
+            specs=specs,
         ),
         audit=AuditService(repos),
         drift=drift,

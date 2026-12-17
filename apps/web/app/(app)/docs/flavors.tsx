@@ -41,6 +41,56 @@ function AddingExistingClusters() {
 }
 
 /** The docs page's "Flavors" section, `#specs`. */
+/** Step 2 of a new flavor: its nodepools, each a named logical nodepool (ADR-0075). */
+function NodepoolsStep() {
+  return (
+    <Step n={2} title="Nodepools">
+      Add nodepools: each starts with the team&apos;s defaults (<InlineCode>nodepool-defaults.yaml</InlineCode>{" "}
+      in the specs repo). Then choose how machine configs and tuning profiles work:{" "}
+      <strong>Each nodepool its own</strong> (configs per nodepool, preset or locked by position, and tuning
+      profiles per nodepool), or <strong>The same on every nodepool</strong>: one panel,{" "}
+      <strong>On every nodepool</strong>, with one list of configs locked as a rule, so every nodepool of every
+      cluster has exactly these configs, whatever its number or order, and, while its tuning switch is on, the
+      tuning profiles every nodepool gets, locked the same way. Configs come from the picker: a file of{" "}
+      <InlineCode>mc-files/</InlineCode> by name, or{" "}
+      <InlineCode>nm-conf</InlineCode>, the cluster&apos;s own network config, with a hardware type (under
+      the rule, each nodepool picks its own). The type starts at <strong>generic</strong> when the day1 repo has
+      the generic template (<InlineCode>nm-conf-template.bu</InlineCode>, for any hardware, written as plain{" "}
+      <InlineCode>nm-conf</InlineCode>). Each nodepool has a <strong>Name</strong>, required and unique in the
+      flavor (<InlineCode>primary</InlineCode>, <InlineCode>replicas</InlineCode>): it is a logical nodepool, and on
+      every cluster its NodePools are <InlineCode>{"<node type>-<zone>-<name>"}</InlineCode>, whatever node types
+      the cluster picks; a cluster never adds a nodepool of its own, so a new one is a flavor change. A flavor
+      saved before names were required still works (its nodepool&apos;s NodePools keep{" "}
+      <InlineCode>{"<node type>-<zone>"}</InlineCode>), and its next save asks for one. Each nodepool presets its{" "}
+      <strong>Node type</strong>{" "}
+      (<InlineCode>r760-mtl</InlineCode>, never a zone): a cluster gets one NodePool of it in every zone its MCE has,
+      each with the nodepool&apos;s configuration and its own zone label. The picker lists the fleet&apos;s node
+      types, <InlineCode>&lt;flavor&gt;-&lt;mtl|kv&lt;cpu&gt;&gt;</InlineCode> and never a site: those the MCEs&apos;
+      InfraEnvs make and those server-scan has servers of (every server is named{" "}
+      <InlineCode>ocp-&lt;flavor&gt;-&lt;size&gt;-&lt;site&gt;-&lt;serial&gt;</InlineCode>), each saying bare metal or a
+      VM&apos;s vCPUs, the sites with how many servers and how many herzi could install, and the MCEs that have it.
+      One the fleet does not have yet may be typed when it follows the convention (<InlineCode>c220-kv4</InlineCode>);
+      an older name off it (<InlineCode>hp-gen11-site1-64c</InlineCode>) only from the list, and it is one NodePool on
+      that InfraEnv; the node type is only where a cluster starts, and a cluster may add others to the nodepool.
+      A collapsed nodepool&apos;s line starts with its name, then its node type. Its
+      node labels never set <InlineCode>topology.kubernetes.io/zone</InlineCode>: that one is each zone&apos;s. A nodepool saved with an
+      InfraEnv instead is one NodePool in that zone; <strong>Preset node type</strong> turns it into its node type.
+      Node labels are preset or locked per nodepool, a lock holding in every zone. A flavor never sets replicas:
+      what a cluster is belongs to the flavor, how big it is to each cluster, which sets its replicas per zone at
+      create and changes them over its life. A flavor saved before 3.75.0 may still set them (a preset, a lock, a
+      ratio): the editor says so, a create takes them only as each zone&apos;s starting number (never a lock, never
+      drift), and the next save drops them.
+      <strong> Tuning profiles</strong> come from <InlineCode>tuning/</InlineCode> in the day1 repo (see Tuning
+      profiles below); locking them locks the same profiles on every nodepool. Where your operator turns it
+      on, <strong>Other inputs</strong> has <strong>Also draws from</strong>: node types and zones a nodepool
+      may take nodes from beside its own, as a preset each cluster may change. Where the specs project&apos;s template
+      writes it, a nodepool&apos;s <strong>Scale-down policy</strong> (which nodes leave first when it scales
+      down) is a preset or locked; a lock fixes a policy, never the platform default. Each nodepool&apos;s card
+      collapses to its name, its node type, InfraEnv or hardware and its number of machine configs; a new one opens.
+    </Step>
+  );
+}
+
 export function FlavorsSection() {
   return (
     <section>
@@ -80,43 +130,7 @@ export function FlavorsSection() {
           cluster fills it in. <strong>Image mirrors</strong>, optional, are the cluster&apos;s own registry mirrors
           (see Image mirrors below). Other template inputs can be preset too, in the collapsed group below.
         </Step>
-        <Step n={2} title="Nodepools">
-          Add nodepools: each starts with the team&apos;s defaults (<InlineCode>nodepool-defaults.yaml</InlineCode>{" "}
-          in the specs repo). Then choose how machine configs and tuning profiles work:{" "}
-          <strong>Each nodepool its own</strong> (configs per nodepool, preset or locked by position, and tuning
-          profiles per nodepool), or <strong>The same on every nodepool</strong>: one panel,{" "}
-          <strong>On every nodepool</strong>, with one list of configs locked as a rule, so every nodepool of every
-          cluster has exactly these configs, whatever its number or order, and, while its tuning switch is on, the
-          tuning profiles every nodepool gets, locked the same way. Configs come from the picker: a file of{" "}
-          <InlineCode>mc-files/</InlineCode> by name, or{" "}
-          <InlineCode>nm-conf</InlineCode>, the cluster&apos;s own network config, with a hardware type (under
-          the rule, each nodepool picks its own). The type starts at <strong>generic</strong> when the day1 repo has
-          the generic template (<InlineCode>nm-conf-template.bu</InlineCode>, for any hardware, written as plain{" "}
-          <InlineCode>nm-conf</InlineCode>). Each nodepool presets its <strong>Node type</strong>{" "}
-          (<InlineCode>r760-mtl</InlineCode>, never a zone): a cluster gets one NodePool of it in every zone its MCE has,
-          each with the nodepool&apos;s configuration and its own zone label. The picker lists the fleet&apos;s node
-          types, <InlineCode>&lt;flavor&gt;-&lt;mtl|kv&lt;cpu&gt;&gt;</InlineCode> and never a site: those the MCEs&apos;
-          InfraEnvs make and those server-scan has servers of (every server is named{" "}
-          <InlineCode>ocp-&lt;flavor&gt;-&lt;size&gt;-&lt;site&gt;-&lt;serial&gt;</InlineCode>), each saying bare metal or a
-          VM&apos;s vCPUs, the sites with how many servers and how many herzi could install, and the MCEs that have it.
-          One the fleet does not have yet may be typed when it follows the convention (<InlineCode>c220-kv4</InlineCode>);
-          an older name off it (<InlineCode>hp-gen11-site1-64c</InlineCode>) only from the list, and it is one NodePool on
-          that InfraEnv. A collapsed nodepool&apos;s line starts with its node type. Its
-          node labels never set <InlineCode>topology.kubernetes.io/zone</InlineCode>: that one is each zone&apos;s. A nodepool saved with an
-          InfraEnv instead is one NodePool in that zone; <strong>Preset node type</strong> turns it into its node type.
-          Node labels are preset or locked per nodepool, a lock holding in every zone. A flavor never sets replicas:
-          what a cluster is belongs to the flavor, how big it is to each cluster, which sets its replicas per zone at
-          create and changes them over its life. A flavor saved before 3.75.0 may still set them (a preset, a lock, a
-          ratio): the editor says so, a create takes them only as each zone&apos;s starting number (never a lock, never
-          drift), and the next save drops them.
-          <strong> Tuning profiles</strong> come from <InlineCode>tuning/</InlineCode> in the day1 repo (see Tuning
-          profiles below); locking them locks the same profiles on every nodepool. Where your operator turns it
-          on, <strong>Other inputs</strong> has <strong>Also draws from</strong>: node types and zones a nodepool
-          may take nodes from beside its own, as a preset each cluster may change. Where the specs project&apos;s template
-          writes it, a nodepool&apos;s <strong>Scale-down policy</strong> (which nodes leave first when it scales
-          down) is a preset or locked; a lock fixes a policy, never the platform default. Each nodepool&apos;s card
-          collapses to its node type, InfraEnv or hardware and its number of machine configs; a new one opens.
-        </Step>
+        <NodepoolsStep />
         <Step n={3} title="Add-ons">
           Move charts from <strong>Available</strong> (the catalog, by team) to <strong>Selected</strong>, the arrow
           between them: <strong>Add</strong> takes a chart out of Available, and removing it from Selected puts it

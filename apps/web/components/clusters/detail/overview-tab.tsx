@@ -44,6 +44,7 @@ export function OverviewTab({ name, page }: { name: string; page: ClusterPageSta
       {cluster.values && (
         <NodePoolsCard
           values={cluster.values}
+          flavor={cluster.metadata.spec_name}
           nodes={isAdmin ? {
             name,
             where,

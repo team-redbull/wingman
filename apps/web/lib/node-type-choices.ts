@@ -44,9 +44,11 @@ export function typedNodeType(name: string, zones: MceZones | null | undefined):
   return { name, source: "day1", zones: spread };
 }
 
-/** Each nodepool's `node_type`, as the form holds it. */
+/** Each nodepool's `node_type` and the other node types it spans (`more_node_types`, ADR-0075), as the form holds them. */
 export const nodepoolTypes = (form: Record<string, unknown>): string[] =>
-  (Array.isArray(form.nodepools) ? form.nodepools : []).map((p) => (isMap(p) ? text(p.node_type) : "")).filter(Boolean);
+  (Array.isArray(form.nodepools) ? form.nodepools : [])
+    .flatMap((p) => (isMap(p) ? [text(p.node_type), ...(Array.isArray(p.more_node_types) ? p.more_node_types.map(text) : [])] : []))
+    .filter(Boolean);
 
 /**
  * The node types the form works with: the MCE's as listed, and each node type

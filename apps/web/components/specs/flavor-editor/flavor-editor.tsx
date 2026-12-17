@@ -56,6 +56,8 @@ import { reveal, useActiveSection } from "./reveal";
 import { ReviewSection } from "./review-section";
 import { SaveProblems } from "./save-problems";
 import { tuningFields, tuningIssues } from "./tuning-model";
+import { nameIssues } from "./pool-names";
+import { SUFFIX_INPUT } from "@/lib/nodepool-names";
 import { useDisclosure } from "./use-disclosure";
 
 const dump = (spec: ClusterSpec) => jsYaml.dump(storedForm(spec), { lineWidth: 120, quotingType: '"', noRefs: true });
@@ -131,6 +133,7 @@ export function FlavorEditor({
       }),
       ...tuningIssues(draft, tuning),
       ...mirrorIssues(draft.values),
+      ...nameIssues(draft),
     ],
     [draft, catalog, tuning, isNew, spec]
   );
@@ -141,7 +144,7 @@ export function FlavorEditor({
     if (isNew) list.push("metadata.name");
     list.push(...(configsMode(draft) === "rule" ? [CONFIGS_RULE] : []), ...tuningFields(draft));
     for (let i = 0; i < nodepoolCount(draft); i++) {
-      list.push(nodepoolPath(i, "configs"), nodepoolPath(i, "node_labels"), nodepoolPath(i, "scale_down_policy"));
+      list.push(nodepoolPath(i, "configs"), nodepoolPath(i, "node_labels"), nodepoolPath(i, "scale_down_policy"), nodepoolPath(i, SUFFIX_INPUT));
       for (const input of otherPoolInputs(schema ?? [], nodepoolValues(draft, i))) list.push(nodepoolPath(i, input.name));
     }
     return list;

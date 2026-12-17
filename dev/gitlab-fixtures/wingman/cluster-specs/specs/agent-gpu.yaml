@@ -14,7 +14,9 @@ spec:
       - nodepools[*].tuning_config
     values:
       nodepools:
-        - replicas: 2
+        # The logical nodepool's name (ADR-0075): its NodePools are <InfraEnv>-gpu.
+        - name_suffix: gpu
+          replicas: 2
           configs:
             - name: nm-conf
               hardware: generic

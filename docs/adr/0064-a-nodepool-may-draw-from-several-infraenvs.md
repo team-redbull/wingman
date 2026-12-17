@@ -284,3 +284,15 @@ for now; they will add it later. So the feature is parked, not removed:
 To bring it back: the chart change (the 2026-11-19 amendment's shape, made
 again on the current patches), the template block of decision 3 in the
 specs project, a herzi rule for such a NodePool's demand, then the setting.
+
+## Amendment (2026-12-18): replacing a nodepool needs the old one empty (ADR-0075)
+
+Decision 5 left replacing a single-InfraEnv nodepool (removing its entry and
+adding another) to the person. ADR-0075 point 6 lets Wingman delete only an
+empty NodePool: every edit that removes a NodePool whose old entry has
+replicas other than 0 is now refused (`empty_nodepools.removal_problems`),
+whatever the setting, so a replacement is done in two merges: the old
+nodepool scaled to 0, then removed once it has no node. Decision 5's own
+refusal (the first InfraEnv of a multi-InfraEnv nodepool changed) is
+unchanged. Verified by `test_nodepool_infra_envs.py` and
+`test_nodepool_infra_envs_api.py`.

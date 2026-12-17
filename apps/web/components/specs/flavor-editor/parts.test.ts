@@ -75,13 +75,15 @@ describe("a collapsed part's line", () => {
     expect(nodepoolsSummary({ ...newDraft([]), structure: {}, keys: [] })).toBe("No nodepools: each cluster adds its own");
   });
 
-  it("gives a nodepool's node type, else its InfraEnv or network hardware, and its machine configs", () => {
+  it("gives a nodepool's name, its node type, else its InfraEnv or network hardware, and its machine configs", () => {
     const draft = draftOf(undefined);
-    expect(nodepoolSummary(draft, 0)).toBe("dell · 2 machine configs");
-    expect(nodepoolSummary(setNodepoolValue(draft, 0, "infra_env", "dell-r660-site1"), 0)).toBe("dell-r660-site1 · 2 machine configs");
-    // A node type is what a customer picks (ADR-0072): it names the nodepool first
-    expect(nodepoolSummary(setNodepoolValue(draft, 0, "node_type", "c200-mtl"), 0)).toBe("c200-mtl · 2 machine configs");
-    expect(nodepoolSummary(newDraft([]), 0)).toBe("no machine configs");
+    expect(nodepoolSummary(draft, 0)).toBe("no name yet · dell · 2 machine configs");
+    const named = setNodepoolValue(draft, 0, "name_suffix", "primary");
+    expect(nodepoolSummary(named, 0)).toBe("primary · dell · 2 machine configs");
+    expect(nodepoolSummary(setNodepoolValue(named, 0, "infra_env", "dell-r660-site1"), 0)).toBe("primary · dell-r660-site1 · 2 machine configs");
+    // A node type is what a customer picks first (ADR-0072), after the nodepool's name (ADR-0075)
+    expect(nodepoolSummary(setNodepoolValue(named, 0, "node_type", "c200-mtl"), 0)).toBe("primary · c200-mtl · 2 machine configs");
+    expect(nodepoolSummary(newDraft([]), 0)).toBe("no name yet · no machine configs");
   });
 
   it("lists the add-ons in install order", () => {

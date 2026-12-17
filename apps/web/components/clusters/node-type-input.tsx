@@ -7,9 +7,10 @@ import type { FieldInputContext, FormValues } from "@/components/clusters/dynami
 import { takesTyped, typeable, typedNodeType, uncheckedWhy } from "@/lib/node-type-choices";
 import { describeNodeType, isNodeTypeName, nodeTypeFor, parseInfraEnvName, placedLabel, zoneLabel } from "@/lib/node-types";
 import { ZONE_LABEL } from "@/lib/zone-labels";
-import { NODE_TYPE, chooseNodeType, formPools, listedType, spreadOverZones, spreadType } from "@/lib/zone-form";
+import { NODE_TYPE, chooseNodeType, formPools, listedType, rowTypes, spreadOverZones } from "@/lib/zone-form";
 import { OneNodePoolWhy } from "@/components/clusters/zone-split-note";
-import { ZoneRows, type ZoneRowsContext } from "@/components/clusters/zone-rows";
+import { AddNodeType, NodeTypeRows } from "@/components/clusters/node-type-rows";
+import type { ZoneRowsContext } from "@/components/clusters/zone-rows";
 import type { MceZones, NodeType } from "@/types";
 
 /** What the create form knows of the MCE's node types, server-scan's servers and the cluster's needs. */
@@ -28,11 +29,13 @@ const POOL_PATH = /^nodepools\[(\d+)\]\.(infra_env|replicas)$/;
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 /**
- * The create form's node type and nodes per zone (ADR-0072): at a nodepool's
- * `infra_env`, the **Node type** picker (disabled until Wingman picks the
- * MCE), and at its `replicas`, a row per zone of that node type (its nodes,
- * spares and whether it can be filled, `ZoneRows`). `undefined` for any other
- * field, and for a nodepool's replicas while it is one NodePool.
+ * The create form's node types and nodes per zone (ADR-0072, ADR-0075): at a
+ * nodepool's `infra_env`, the **Node type** picker (disabled until Wingman
+ * picks the MCE), and at its `replicas`, a row per zone of each node type the
+ * nodepool spans (its nodes, available servers and whether they cover it,
+ * `ZoneRows`) and **Add node type**. `undefined` for any other field, and for
+ * a nodepool's replicas while it is one NodePool (its Add node type is then
+ * under the picker).
  */
 export function zoneCreateInput(context: FieldInputContext, form: FormValues, zones: ZoneContext): ReactNode | undefined {
   const match = POOL_PATH.exec(context.path);
@@ -40,9 +43,10 @@ export function zoneCreateInput(context: FieldInputContext, form: FormValues, zo
   const index = Number(match[1]);
   const pool = formPools(form)[index] ?? {};
   if (match[2] === "replicas") {
-    const type = spreadType(pool, zones.nodeTypes);
+    const types = rowTypes(pool, zones.nodeTypes);
     const problem = zones.problems[index];
-    return type ? <ZoneRows index={index} pool={pool} type={type} context={zones} problem={problem && !/node type/.test(problem) ? problem : undefined} /> : undefined;
+    const shown = problem && !/node type/.test(problem) ? problem : undefined;
+    return types ? <NodeTypeRows index={index} pool={pool} types={types} context={zones} problem={shown} /> : undefined;
   }
   return <NodeTypeInput index={index} pool={pool} zones={zones} />;
 }
@@ -79,7 +83,7 @@ function typedOption(query: string, mceZones: MceZones | null | undefined): Comb
 function ZonesNote({ index, pool, zones }: { index: number; pool: Record<string, unknown>; zones: ZoneContext }) {
   const type = listedType(pool, zones.nodeTypes);
   const own = text(pool.infra_env);
-  if (type && spreadType(pool, zones.nodeTypes)) return null;
+  if (type && rowTypes(pool, zones.nodeTypes)) return null; // its rows say it
   if (type && type.zones.length > 0) {
     const where = type.zones.map((z) => zoneLabel(z.zone, z.infra_env)).join(", ");
     const checked = type.zones.every((z) => z.confirmed);
@@ -153,6 +157,7 @@ function NodeTypeInput({ index, pool, zones }: { index: number; pool: Record<str
       />
       <ZonesNote index={index} pool={pool} zones={zones} />
       <ProblemLine problem={problem && /node type/.test(problem) ? problem : undefined} testId={`nodepool-${index}-node-type-problem`} />
+      {!rowTypes(pool, zones.nodeTypes) && <AddNodeType index={index} pool={pool} context={zones} />}
     </div>
   );
 }

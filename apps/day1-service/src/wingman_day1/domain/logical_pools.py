@@ -1,4 +1,4 @@
-"""A cluster file's NodePools as logical nodepools: one node type and suffix, a NodePool per zone.
+"""A file's NodePools as logical nodepools: by its flavor's names, else by node type and suffix.
 
 ADR-0072: a logical nodepool a customer creates is one physical NodePool per
 zone of its node type, every one with the same config. The cluster file has
@@ -17,10 +17,18 @@ They never group with a NodePool of that InfraEnv that has no zone (it takes
 Agents of every zone).
 
 A flavor's positions (``nodepools[0]``) are logical: :func:`flavor_positions`
-maps each to the file entries it means. A cluster created before logical
-nodepools from a flavor that preset one InfraEnv per position (``r760-mtl-az1`` at 0,
-``-az2`` at 1) has fewer groups than the flavor has nodepools: its positions
-stay one entry each, as before.
+maps each to the file entries it means. ADR-0075: a flavor's logical nodepool
+is recognised by its **name** (the flavor nodepool's ``name_suffix``, the empty
+name for one saved before names were required): its NodePools are the file's
+entries named ``<InfraEnv>-<name>`` (``<InfraEnv>`` for the empty name), of
+any node type and any number (:func:`by_name`). A flavor nodepool with no
+NodePools there (every row at 0, ADR-0075 point 5) means none. Only a file
+whose every entry is named by the rule after one of the flavor's names is
+read so; any other (a derived name, an older name, a NodePool of no flavor
+nodepool, names a flavor gives twice) keeps the reading by position below. A
+cluster created before logical nodepools from a flavor that preset one
+InfraEnv per position (``r760-mtl-az1`` at 0, ``-az2`` at 1) has fewer groups
+than the flavor has nodepools: its positions stay one entry each, as before.
 """
 
 from __future__ import annotations
@@ -103,15 +111,65 @@ def logical_pools(entries: Sequence[object]) -> tuple[LogicalPool, ...]:
     )
 
 
+def name_of(entry: Mapping[str, object]) -> str | None:
+    """The logical nodepool a file entry's written name says it is of (ADR-0075).
+
+    What follows ``<InfraEnv>-`` (or ``<InfraEnv>-<zone>-`` on a shared
+    InfraEnv, ADR-0073), ``""`` for a name that is the InfraEnv alone;
+    ``None`` for an entry that names none: no written ``name`` (the chart
+    derives ``<clusterName>-<InfraEnv>``), a name off the rule, no InfraEnv.
+    """
+    infra_env, name = infra_env_of(entry), entry.get(FILE_KEY)
+    if infra_env is None or not isinstance(name, str) or not name:
+        return None
+    base = _base(entry, infra_env)
+    if name == base:
+        return ""
+    return name[len(base) + 1 :] if follows_rule(name, base) else None
+
+
+def by_name(
+    entries: Sequence[object], names: Sequence[str | None]
+) -> dict[int, tuple[int, ...]] | None:
+    """Each flavor position's file entries by its logical nodepool's name (ADR-0075).
+
+    ``names`` are the flavor's nodepools' names in order (``None`` for an
+    unnamed one, read as the empty name). Every position is in the answer,
+    one with no NodePools as ``()``. ``None`` when the file is not read by
+    name: names given twice, no entry, or an entry that is not named
+    ``<InfraEnv>[-<name>]`` for one of ``names``.
+    """
+    wanted = [name or "" for name in names]
+    if not entries or len(set(wanted)) != len(wanted):
+        return None
+    position = {name: i for i, name in enumerate(wanted)}
+    found: dict[int, list[int]] = {i: [] for i in range(len(wanted))}
+    for index, entry in enumerate(entries):
+        name = name_of(cast("Mapping[str, object]", entry)) if isinstance(entry, Mapping) else None
+        if name is None or name not in position:
+            return None
+        found[position[name]].append(index)
+    return {i: tuple(indexes) for i, indexes in found.items()}
+
+
 def flavor_positions(
-    entries: Sequence[object], nodepools: int | None
+    entries: Sequence[object], flavor: Sequence[str | None] | int | None
 ) -> dict[int, tuple[int, ...]]:
     """Which file entries each of a flavor's ``nodepools`` positions means.
 
-    The ``i``-th logical nodepool's entries while the file has at least as
-    many groups as the flavor has nodepools; else (a cluster made before
-    logical nodepools, or ``nodepools`` unknown) the ``i``-th entry alone.
+    ``flavor`` is its nodepools' names (``ClusterSpec.nodepool_names``), or
+    only how many it has. By name (:func:`by_name`) when the file reads so:
+    every position is then in the answer, one with no NodePools as ``()``.
+    Else by position: the ``i``-th logical nodepool's entries while the file
+    has at least as many groups as the flavor has nodepools; else (a cluster
+    made before logical nodepools, or the flavor unknown) the ``i``-th entry
+    alone, and a position past the file's entries is not in the answer.
     """
+    if flavor is not None and not isinstance(flavor, int):
+        found = by_name(entries, flavor)
+        if found is not None:
+            return found
+    nodepools = flavor if flavor is None or isinstance(flavor, int) else len(flavor)
     groups = logical_pools(entries)
     if nodepools is not None and len(groups) >= nodepools:
         return {i: group.indexes for i, group in enumerate(groups)}

@@ -73,6 +73,7 @@ def test_each_zone_is_a_nodepool_on_the_infra_env_selecting_its_zone_and_named_a
             "nodepool_name": f"{HP}-{z}-gpu",
         }
         for z, r in zip(ZONES, (2, 0, 1), strict=True)
+        if r  # a zone at 0 writes no NodePool (ADR-0075)
     ]
     assert [p["nodepool_name"] for p in ready(by_label(1, 1))] == [f"{HP}-az1", f"{HP}-az2"]
 
@@ -117,7 +118,8 @@ def test_a_zone_is_a_name_part_given_once_and_the_selector_is_never_sent() -> No
 
 def test_the_zone_inputs_and_names_rules_hold_on_a_split() -> None:
     assert zone_problems(inputs(by_label(0, 0, 0))) == [
-        "nodepools[0].zones: every zone has 0 replicas; a nodepool needs one at least"
+        "nodepools: every nodepool is at 0 nodes; a row at 0 writes no NodePool, and a cluster "
+        "needs one node at least"
     ]
     assert zone_problems(inputs(by_label(1, 1, 1))) == [], "one InfraEnv in every zone is no twice"
     long = by_label(1, name_suffix="x" * 41)

@@ -137,10 +137,11 @@ test.describe("A NodePool's name on the create form", () => {
     ]);
   });
 
-  test("starts from a flavor's preset suffix", async ({ page }) => {
+  test("takes a flavor's nodepool name as it is: the logical nodepool's, never changed here (ADR-0075)", async ({ page }) => {
     const { form, previews } = await openCreate(page, flavor([{ name_suffix: "storage" }]));
-    await expect(name(page, 0).getByLabel("Nodepool 1 name suffix")).toHaveValue("storage");
-    await expect(name(page, 0).getByTestId("nodepool-0-name-preview")).toContainText(`NodePool ${DELL}-storage:`);
+    await expect(name(page, 0).getByLabel("Nodepool 1 name suffix")).toHaveCount(0);
+    await expect(name(page, 0).getByTestId("nodepool-0-name-pool")).toHaveText("storage");
+    await expect(name(page, 0).getByTestId("nodepool-0-name-preview")).toContainText("-storage");
     await form.review();
     await expect(form.reviewDialog).toBeVisible();
     expect(sentPools(previews)[0].name_suffix).toBe("storage");
@@ -239,10 +240,13 @@ test.describe("NodePool names in Edit cluster", () => {
     expect((await patch).postDataJSON().updated_yaml).toBe(suffixed);
   });
 
-  test("says that merging deletes a NodePool the text renames", async ({ page }) => {
+  test("says that day1 refuses removing a NodePool with replicas that the text renames (ADR-0075)", async ({ page }) => {
     await openEdit(page);
     await page.getByLabel("Cluster file").fill(YAML.replace("- name: storage\n", "- name: dell-r760-site1-64c-512gb-20tb\n"));
-    await expect(page.getByTestId("edit-nodepool-names-removed")).toHaveText("Merging deletes NodePool storage and its nodes.");
+    await expect(page.getByTestId("edit-nodepool-names-removed-refused")).toHaveText(
+      "NodePool storage: Wingman deletes only an empty NodePool, so day1 refuses removing one with replicas. Scale it to 0 first, then delete it."
+    );
+    await expect(page.getByTestId("edit-nodepool-names-removed")).toHaveCount(0);
     await expect(page.getByTestId("edit-nodepool-name-1")).toHaveAttribute("data-added", "");
   });
 });

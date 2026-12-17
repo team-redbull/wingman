@@ -36,7 +36,7 @@ const AGENT_DELL: SpecDetail = {
       structure: { nodepools: [{}] },
       locked_paths: [],
       template: "owner: {}\n",
-      values: { nodepools: [{ configs: [{ name: "nm-conf", hardware: "dell" }, { name: "nic-ring-buffer" }] }] },
+      values: { nodepools: [{ name_suffix: "workers", configs: [{ name: "nm-conf", hardware: "dell" }, { name: "nic-ring-buffer" }] }] },
     },
     day2: { addons: [{ team: "platform", name: "cert-manager", version: "HEAD", overrideable: [] }] },
   },
@@ -122,8 +122,8 @@ test.describe("Flavor editor: collapsible parts", () => {
     await toggle(page, "Basics").click();
     await toggle(page, "Nodepools").click();
 
-    // Nothing typed yet: the name's rule shows once a save is tried, the hardware's at once
-    await expect(part(page, "Nodepools").locator("header").getByLabel("1 to fix")).toBeVisible();
+    // Nothing typed yet: the name's rule shows once a save is tried; the hardware's and the nodepool's name (ADR-0075) at once
+    await expect(part(page, "Nodepools").locator("header").getByLabel("2 to fix")).toBeVisible();
     await page.getByRole("button", { name: /review & create/i }).click();
 
     // The first problem is the name: Basics opens, the cursor in the field
@@ -132,7 +132,7 @@ test.describe("Flavor editor: collapsible parts", () => {
 
     // The nodepool's, from the list at the top: its part and its card open
     const problems = page.getByRole("alert").filter({ hasText: "before saving" });
-    await problems.getByRole("button", { name: /^Nodepool 1/ }).click();
+    await problems.getByRole("button", { name: /^Nodepool 1 · Machine configs/ }).click();
     await expect(toggle(page, "Nodepools")).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("nodepool-0-toggle")).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("nodepool-0-configs")).toBeInViewport();
@@ -143,9 +143,9 @@ test.describe("Flavor editor: collapsible parts", () => {
     const pool = page.getByTestId("nodepool-0");
     await page.getByTestId("nodepool-0-toggle").click();
     await expect(page.getByTestId("nodepool-0-toggle")).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("nodepool-0-line")).toHaveText("3 machine configs");
-    // nm-conf has no hardware yet
-    await expect(page.getByTestId("nodepool-0-toggle").getByLabel("1 to fix")).toBeVisible();
+    await expect(page.getByTestId("nodepool-0-line")).toHaveText("no name yet · 3 machine configs");
+    // nm-conf has no hardware yet, and the nodepool no name (ADR-0075)
+    await expect(page.getByTestId("nodepool-0-toggle").getByLabel("2 to fix")).toBeVisible();
     await expect(pool.getByRole("button", { name: "Remove nodepool 1" })).toBeVisible();
 
     await page.getByRole("button", { name: "Add nodepool" }).click();
@@ -162,7 +162,7 @@ test.describe("Flavor editor: collapsible parts", () => {
     await page.reload();
     await expect(toggle(page, "Add-ons")).toHaveAttribute("aria-expanded", "false");
     await expect(toggle(page, "Basics")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("nodepool-0-line")).toHaveText("dell · 2 machine configs");
+    await expect(page.getByTestId("nodepool-0-line")).toHaveText("workers · dell · 2 machine configs");
 
     await go(page, "/specs/new");
     await expect(toggle(page, "Add-ons")).toHaveAttribute("aria-expanded", "true");

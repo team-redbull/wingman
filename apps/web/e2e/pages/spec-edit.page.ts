@@ -1,4 +1,5 @@
 import { Page, Locator } from "@playwright/test";
+import { nameNodepools } from "../fixtures/flavor-names";
 
 export class SpecEditPage {
   readonly page: Page;
@@ -48,6 +49,7 @@ export class SpecEditPage {
 
   /** Open the review dialog and confirm the update MR. */
   async reviewAndConfirm() {
+    await nameNodepools(this.page); // a flavor's nodepool needs a name (ADR-0075)
     await this.reviewButton.click();
     await this.page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
   }

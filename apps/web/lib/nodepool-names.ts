@@ -123,12 +123,17 @@ export function fileNames(content: string, base: string, clusterName: string): F
   });
 }
 
-/** The NodePools `base` has and `text` no longer does: merging deletes them, and their nodes. */
-export function removedNames(content: string, base: string, clusterName: string): string[] {
+/**
+ * The NodePools `base` has and `text` no longer does, each with whether it is
+ * at 0 replicas in `base`: day1 refuses removing any other (ADR-0075: Wingman
+ * deletes only an empty NodePool; a missing `replicas` is the template's 2).
+ */
+export function removedPools(content: string, base: string, clusterName: string): { name: string; empty: boolean }[] {
   const now = new Set(entries(load(content)).map((e) => renderedName(e, clusterName)));
-  return entries(load(base))
-    .map((e) => renderedName(e, clusterName))
-    .filter((n): n is string => n !== null && !now.has(n));
+  return entries(load(base)).flatMap((e) => {
+    const name = renderedName(e, clusterName);
+    return name !== null && !now.has(name) ? [{ name, empty: e.replicas === 0 }] : [];
+  });
 }
 
 /**

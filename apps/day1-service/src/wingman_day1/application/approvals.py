@@ -33,8 +33,10 @@ from wingman_core.domain.merge_request import MergeRequest, MergeRequestRef, MRS
 from wingman_core.domain.mr_conventions import WINGMAN_LABEL
 from wingman_core.domain.users import User
 from wingman_core.ports.gitlab import GitLabPort
+from wingman_day1.application.cluster_flavor import logical_nodepool_problems
 from wingman_day1.application.flavor_locks import FlavorLocks
 from wingman_day1.application.provision_mrs import provision_merge_requests
+from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.domain import paths
 from wingman_day1.domain.cluster_file import NO_WORKFLOW_KEYS, WorkflowKeys, edit_problems
 from wingman_day1.domain.errors import InvalidInputError, InvalidSpecError, StaleError
@@ -80,6 +82,7 @@ class ApprovalService:
         *,
         locks: FlavorLocks,
         owned: WorkflowKeys = NO_WORKFLOW_KEYS,
+        specs: SpecCatalog | None = None,
     ) -> None:
         """Act through ``gitlab``; ``repos`` give each project and its cached MR lists.
 
@@ -87,13 +90,16 @@ class ApprovalService:
         flavor (ADR-0075). ``owned``: the keys a workflow owns, which a review
         edit of a cluster already on the target branch may not change: its
         versions (``DAY1_UPGRADES``, ADR-0055), its NodePools' replicas as the
-        target branch has them (``DAY1_SCALE_NODEPOOLS``, ADR-0062).
+        target branch has them (``DAY1_SCALE_NODEPOOLS``, ADR-0062). With ``specs``,
+        a review edit of a flavor cluster adds no NodePool of a logical
+        nodepool its flavor lacks (ADR-0075).
         """
         self._gitlab = gitlab
         self._approvals = Approvals(gitlab)
         self._repos = dict(repos)
         self._locks = locks
         self._owned = owned
+        self._specs = specs
 
     async def pending(self) -> list[Change]:
         """Open Wingman MRs in both projects, newest first, whatever branch they target.
@@ -254,6 +260,8 @@ class ApprovalService:
             )
             if not problems and entry.cluster is not None:
                 problems = await self._locks.problems(entry.cluster.name, current.content, content)
+            if not problems and self._specs is not None:
+                problems = await logical_nodepool_problems(self._specs, current.content, content)
             if problems:
                 raise InvalidInputError(f"the edit of {path} is not valid", problems)
         if repo is RepoKey.SPECS and str(path).endswith(paths.SPEC_SUFFIX):

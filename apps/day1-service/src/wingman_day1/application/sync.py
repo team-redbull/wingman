@@ -214,7 +214,7 @@ class SyncService:
         name = spec.metadata.name
         values = values_or_refuse(cluster.content)
         cluster_name = cluster.hosted_cluster.cluster_name
-        count = spec.nodepool_count()  # a position is a logical nodepool (ADR-0072)
+        count = spec.nodepool_names()  # a logical nodepool, by name or position (ADR-0072, 0075)
         plain = value_drift(
             spec.locks(), values, cluster_name=cluster_name, catalog=catalog, flavor_nodepools=count
         )

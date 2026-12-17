@@ -26,6 +26,44 @@ function FeaturePanel({ icon: Icon, tint, title, where, children }: {
 }
 
 /** The docs page's "Special Features" section, `#special-features`. */
+/** NodePool names (ADR-0071), each a logical nodepool's name after its node type and zone (ADR-0075). */
+function NodePoolNamesFeature() {
+  return (
+    <FeaturePanel icon={Tag} tint="bg-sky-500/10 text-sky-500" title="NodePool names" where="New Cluster → nodepool fields, a flavor's nodepools, Edit cluster">
+      <p>
+        A new NodePool is named after the node type and zone it draws from:{" "}
+        <InlineCode>{"<node type>-<zone>"}</InlineCode>, or <InlineCode>{"<node type>-<zone>-<suffix>"}</InlineCode>; one on an
+        InfraEnv with no zone in its name (<InlineCode>dell-r660-site1-128c-1024gb-5tb</InlineCode>) is named after that
+        InfraEnv. That part is fixed; the suffix is the name of the flavor&apos;s nodepool it belongs to
+        (<InlineCode>primary</InlineCode>), which lets several NodePools draw from one node type in one zone. A flavor
+        saved before its nodepools had names leaves the <strong>Name suffix</strong> to you, as before. The form shows the whole
+        name as you type. There is no cluster prefix: each cluster&apos;s NodePools sit in its own namespace,{" "}
+        <InlineCode>{"hcp-<clusterName>"}</InlineCode>.
+      </p>
+      <CodeBlock language="Three NodePools of one node type in one zone">
+{`nodepool:
+  - infraEnvName: c200-mtl-az1
+name: c200-mtl-az1          # no suffix
+  - infraEnvName: c200-mtl-az1
+name: c200-mtl-az1-gpu      # suffix gpu
+  - infraEnvName: c200-mtl-az1
+name: c200-mtl-az1-b        # suffix b`}
+      </CodeBlock>
+      <p>
+        A suffix is lowercase letters, digits and <InlineCode>-</InlineCode>, not starting or ending with one; the
+        whole name is at most 63 characters (it labels each of the NodePool&apos;s nodes), and no two NodePools of a
+        cluster share one. A flavor names each of its nodepools, never a whole NodePool.
+      </p>
+      <Callout type="tip" title="Existing NodePools keep their names">
+        Renaming a NodePool deletes it and creates a new one with new nodes, so Wingman never renames one. Edit
+        cluster lists every NodePool: an existing one read-only, by the name it has (the chart&apos;s{" "}
+        <InlineCode>{"<clusterName>-<infraEnvName>"}</InlineCode>, or one written in the file, marked{" "}
+        <strong>older name</strong> when it does not follow the rule), and one you add with its own suffix.
+      </Callout>
+    </FeaturePanel>
+  );
+}
+
 export function SpecialFeaturesSection() {
   return (
     <section>
@@ -202,37 +240,7 @@ maxConcurrentControlPlanes: 1`}
           </Callout>
         </FeaturePanel>
 
-        <FeaturePanel icon={Tag} tint="bg-sky-500/10 text-sky-500" title="NodePool names" where="New Cluster → nodepool fields, a flavor's nodepools, Edit cluster">
-          <p>
-            A new NodePool is named after the node type and zone it draws from:{" "}
-            <InlineCode>{"<node type>-<zone>"}</InlineCode>, or <InlineCode>{"<node type>-<zone>-<suffix>"}</InlineCode>; one on an
-            InfraEnv with no zone in its name (<InlineCode>dell-r660-site1-128c-1024gb-5tb</InlineCode>) is named after that
-            InfraEnv. That part is fixed; the <strong>Name suffix</strong> beside it is yours, and lets several NodePools draw from one
-            node type in one zone. The form shows the whole
-            name as you type. There is no cluster prefix: each cluster&apos;s NodePools sit in its own namespace,{" "}
-            <InlineCode>{"hcp-<clusterName>"}</InlineCode>.
-          </p>
-          <CodeBlock language="Three NodePools of one node type in one zone">
-{`nodepool:
-  - infraEnvName: c200-mtl-az1
-    name: c200-mtl-az1          # no suffix
-  - infraEnvName: c200-mtl-az1
-    name: c200-mtl-az1-gpu      # suffix gpu
-  - infraEnvName: c200-mtl-az1
-    name: c200-mtl-az1-b        # suffix b`}
-          </CodeBlock>
-          <p>
-            A suffix is lowercase letters, digits and <InlineCode>-</InlineCode>, not starting or ending with one; the
-            whole name is at most 63 characters (it labels each of the NodePool&apos;s nodes), and no two NodePools of a
-            cluster share one. A flavor may preset the suffix, never a whole name.
-          </p>
-          <Callout type="tip" title="Existing NodePools keep their names">
-            Renaming a NodePool deletes it and creates a new one with new nodes, so Wingman never renames one. Edit
-            cluster lists every NodePool: an existing one read-only, by the name it has (the chart&apos;s{" "}
-            <InlineCode>{"<clusterName>-<infraEnvName>"}</InlineCode>, or one written in the file, marked{" "}
-            <strong>older name</strong> when it does not follow the rule), and one you add with its own suffix.
-          </Callout>
-        </FeaturePanel>
+        <NodePoolNamesFeature />
 
       </div>
     </section>

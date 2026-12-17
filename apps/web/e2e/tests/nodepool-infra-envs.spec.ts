@@ -16,6 +16,7 @@ import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMR, pla
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterDetail, ClusterPreview, ClusterSpec, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
 import { INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
+import { nameNodepools } from "../fixtures/flavor-names";
 
 const DELL = "dell-r660-site1-128c-1024gb-5tb";
 const DELL7 = "dell-r760-site1-64c-512gb-20tb";
@@ -180,6 +181,7 @@ test.describe("A nodepool's other InfraEnvs in the flavor editor", () => {
     await expect(preset.getByTestId(`nodepool-0-infra-envs-${HP}`)).toBeVisible();
     await expect(typed).toHaveValue("");
 
+    await nameNodepools(page); // a flavor's nodepool needs a name (ADR-0075)
     await page.getByRole("button", { name: /review & create/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
     await expect.poll(() => writes.length).toBe(1);

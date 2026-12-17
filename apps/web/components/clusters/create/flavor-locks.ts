@@ -5,6 +5,7 @@
  */
 
 import { NETWORK_CONFIG } from "@/lib/machine-configs";
+import { SUFFIX_INPUT } from "@/lib/nodepool-names";
 import { TUNING_RULE, tuningPath, tuningRuleNames } from "@/lib/tuning-profiles";
 import type { ConfigEntry, SpecEntry } from "@/types";
 import { CONFIGS, NODEPOOLS, isConfigsPath, isMap, lookup, nodepoolConfigsPath } from "./form-paths";
@@ -25,7 +26,7 @@ const LOCKABLE = [
 ];
 
 export interface FlavorLocks {
-  /** Each positional lock day1 enforces, with the flavor's value (sent as it is). */
+  /** Each positional lock day1 enforces, with the flavor's value (sent as it is), and each nodepool's name (ADR-0075). */
   values: ReadonlyMap<string, unknown>;
   /** The configs rule's entries (`{name}` each; `nm-conf` is each nodepool's own); `null` without a rule day1 enforces. */
   rule: ConfigEntry[] | null;
@@ -76,7 +77,21 @@ export function flavorLocks(spec: SpecEntry): FlavorLocks {
   }
   // The rule covers every nodepool: a position's configs lock beside it is not enforced
   if (rule) for (const path of [...locked.keys()]) if (isConfigsPath(path)) locked.delete(path);
+  for (const [path, name] of poolNames(values)) locked.set(path, name);
   return { values: locked, rule, tuning };
+}
+
+/**
+ * Each named flavor nodepool's name (ADR-0075): a logical nodepool is the
+ * flavor's, so its name is never changed at create (day1 refuses another).
+ * One without a name (saved before names were required) is named here, as before.
+ */
+function poolNames(values: Record<string, unknown>): [string, string][] {
+  const pools = Array.isArray(values[NODEPOOLS]) ? values[NODEPOOLS] : [];
+  return pools.flatMap((pool, i): [string, string][] => {
+    const name = isMap(pool) && typeof pool[SUFFIX_INPUT] === "string" ? pool[SUFFIX_INPUT].trim() : "";
+    return name ? [[`${NODEPOOLS}[${i}].${SUFFIX_INPUT}`, name]] : [];
+  });
 }
 
 /** The badge under each rule-locked field: configs whose names are fixed, tuning fixed on every nodepool. */

@@ -71,9 +71,16 @@ export function ClustersSection() {
           MCE. A nodepool of a node type the MCE has in several zones is one <strong>NodePool per zone</strong>, every one
           with the nodepool&apos;s configuration (configs, node labels, tuning profiles, scale-down policy, name
           suffix), and you set <strong>each zone&apos;s nodes</strong> with its − and + (or type the number, or the
-          arrow keys): they start at 2 (an older flavor&apos;s replicas, when it still has some), a zone may have 0 and
-          keeps its NodePool, and the nodepool needs one node at least. A flavor never sets them: how big a cluster is
-          is yours. Beside each zone are its <strong>available servers</strong>: the free Agents in that zone&apos;s
+          arrow keys): they start at 2 (an older flavor&apos;s replicas, when it still has some). A zone at 0 writes
+          no NodePool (raise it later in Edit cluster to add one), a nodepool may be at 0 in every zone, and the cluster
+          needs one node at least. A flavor never sets them: how big a cluster is is yours. Each of the
+          flavor&apos;s nodepools has a <strong>name</strong> (<InlineCode>primary</InlineCode>): its NodePools are{" "}
+          <InlineCode>{"<node type>-<zone>-<name>"}</InlineCode>, and the name is the flavor&apos;s, never changed
+          here. <strong>Add node type</strong> spreads the nodepool over another node type too, its zones starting at
+          0: every NodePool of every node type has the nodepool&apos;s one configuration, so put node types that need
+          another (a GPU profile, another network config) in another of the flavor&apos;s nodepools. When the flavor names
+          every nodepool the form never adds one: a new one comes from the flavor (an older flavor with an
+          unnamed nodepool leaves its Name suffix to you and lets you add nodepools, as before). Beside each zone are its <strong>available servers</strong>: the free Agents in that zone&apos;s
           InfraEnv on the MCE, herzi&apos;s buffer, never one herzi labelled used (a dash when the MCE is not read), and a dot saying whether they
           cover the zone&apos;s nodes: <strong>green</strong> when they do, <strong>red</strong> when they do not,{" "}
           <strong>grey</strong> when they were not read; hover or focus a dot for why. The line under the zones counts the nodepool&apos;s nodes and server-scan&apos;s servers of the node type
@@ -206,8 +213,9 @@ function ClusterPageDocs() {
     <>
       <h3 className="text-base font-semibold mt-6 mb-3">The cluster page</h3>
       <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-        The tabs are <strong>Overview</strong> (the cluster, its HostedCluster and network, nodepools (a nodepool
-        spread over zones as one row with each zone&apos;s replicas, its NodePools under it), flavor and,
+        The tabs are <strong>Overview</strong> (the cluster, its HostedCluster and network, nodepools (each of the
+        flavor&apos;s nodepools by name and node type, a row with each zone&apos;s replicas and its NodePools under
+        it; one at 0 with no node marked <strong>empty</strong>, which Edit cluster may delete), flavor and,
         when it is on, live status), <strong>Nodes</strong> (below; admins only), <strong>YAML</strong>, <strong>Drift</strong> and <strong>History</strong>{" "}
         (the cluster file&apos;s commits in the day1 repo, and its chart values&apos; commits in the team repos).
         The header has <strong>GitLab</strong> (the file), <strong>Addons</strong> (its charts) and, for admins,{" "}
@@ -224,9 +232,14 @@ function ClusterPageDocs() {
             <p className="text-sm font-semibold mb-1">Edit</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
               Edit the file as YAML, then <strong>Review &amp; Submit</strong> shows the diff and opens a modify MR.
-              <strong> Nodepools by node type</strong> above the file shows each nodepool spread over zones (its
-              NodePools of one node type and suffix) with each zone&apos;s replicas, and says when a zone&apos;s
-              configuration is no longer the others&apos;: the text edits each NodePool, so change every zone alike.
+              <strong> Nodepools</strong> above the file shows each of the flavor&apos;s nodepools by its name, its
+              node types and a row per zone with its nodes: a stepper writes that NodePool&apos;s replicas; a zone at 0
+              has no NodePool, and raising it adds one with the nodepool&apos;s configuration; <strong>Add node
+              type</strong> gives the nodepool another node type&apos;s zones. A nodepool the flavor does not declare
+              is never added: the MR is refused. <strong>Delete NodePool</strong> is offered only for an empty one, at
+              0 replicas with no node on the MCE (never without live status), and the MR is refused for a NodePool
+              that still has replicas: scale it to 0 first. It says when a NodePool&apos;s configuration is no longer
+              the others&apos;: the text edits each NodePool, so change every one alike.
               A NodePool you add labels its Nodes with its zone (<InlineCode>topology.kubernetes.io/zone</InlineCode>{" "}
               in its <InlineCode>nodeLabels</InlineCode>): <strong>NodePool names</strong> says so and{" "}
               <strong>Add its zone label</strong> writes it, and the MR is refused without it. An existing NodePool is

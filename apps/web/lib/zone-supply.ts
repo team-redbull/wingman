@@ -22,7 +22,7 @@
 
 import { isNodeTypeName, isUnzoned } from "@/lib/node-types";
 import { plural } from "@/lib/utils";
-import { formPools, listedType, spreadType, zoneCounts } from "@/lib/zone-form";
+import { formPools, listedType, rowTypes, zoneCounts } from "@/lib/zone-form";
 import type { NodeType, NodeTypeServers, NodeTypeZone, ServerSupply } from "@/types";
 
 export type ZoneFill = "covered" | "short" | "unknown";
@@ -75,10 +75,12 @@ export function clusterNeeds(form: Record<string, unknown>, nodeTypes: readonly 
     needs.set(type, zones);
   };
   for (const pool of formPools(form)) {
-    const spread = spreadType(pool, nodeTypes);
-    if (spread) {
-      const counts = zoneCounts(pool, spread);
-      spread.zones.forEach((zone, j) => add(spread.name, zone.zone, counts[j]));
+    const types = rowTypes(pool, nodeTypes); // every node type of a logical nodepool (ADR-0075)
+    if (types) {
+      for (const type of types) {
+        const counts = zoneCounts(pool, type);
+        type.zones.forEach((zone, j) => add(type.name, zone.zone, counts[j]));
+      }
       continue;
     }
     const listed = listedType(pool, nodeTypes);

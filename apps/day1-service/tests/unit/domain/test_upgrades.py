@@ -81,8 +81,9 @@ def test_everything_else_and_a_new_pool_at_the_cluster_version_stay_editable() -
     assert problems(FILE + new_pool.replace("4.18.22-x86_64", "4.18.22")) == []
     assert problems(FILE + new_pool.replace("x86_64", "multi")) == [], "the same release"
     assert problems(FILE + "- infraEnvName: cisco\n  name: cisco\n  replicas: 1\n") == []
+    empty = FILE.replace("hp\n  replicas: 2", "hp\n  replicas: 0")
     removed = FILE.replace("- infraEnvName: hp\n  replicas: 2\n", "")
-    assert problems(removed) == [], "removing a NodePool is not a version change"
+    assert problems(removed, current=empty) == [], "removing a NodePool is not a version change"
 
 
 @pytest.mark.parametrize("workertag", ["4.17.58-x86_64", "4.18.22-rc.1-x86_64"])

@@ -121,7 +121,18 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
     zone of that node type; `replicas` whole, 0 allowed, one at least in all)
     instead of `infra_env`: day1 writes one NodePool per zone with the entry's
     other inputs. A flavor's `spec.day1.values.nodepools[]` may preset
-    `node_type`, never `zones`.
+    `node_type`, never `zones`. **Changed (3.83.0, ADR-0075):** `zones` may
+    hold the rows of several node types (a logical nodepool spans node
+    types; `node_type` is its first), a row at 0 writes no NodePool, a
+    nodepool may be 0 in every row and the request is refused only when every
+    nodepool is (`nodepools: every nodepool is at 0 nodes; ...`). A flavor's
+    nodepool must preset `name_suffix` (its logical nodepool's name, unique);
+    a create sends that suffix or none (refused at
+    `nodepools[i].name_suffix` otherwise) and, from a flavor that names every
+    nodepool, no more nodepools than it declares (refused at `nodepools[k]`).
+    `PATCH /clusters/{name}` and a review edit refuse removing a NodePool the
+    file gives replicas, and on such a flavor's cluster adding one of no
+    logical nodepool it has.
 9f. **New (3.74.0, 2026-12-02, ADR-0073): a zone by Agent label.** With
     `DAY1_ZONE_LABEL_SPLIT` on, a logical nodepool whose node type is an
     InfraEnv off the convention gives each zone as `{infra_env: <that

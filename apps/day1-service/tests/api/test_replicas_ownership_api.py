@@ -167,7 +167,7 @@ async def test_on_an_edit_that_changes_an_existing_nodepools_replicas_points_to_
     assert edited.json()["details"]["problems"] == [REFUSED]
 
 
-async def test_on_an_edit_may_add_a_nodepool_with_replicas_or_remove_one(
+async def test_on_an_edit_may_add_a_nodepool_with_replicas_or_remove_an_empty_one(
     on: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:
     alice = auth(support.ALICE)
@@ -181,10 +181,12 @@ async def test_on_an_edit_may_add_a_nodepool_with_replicas_or_remove_one(
         ),
     )
     assert added.status_code == 200, added.text
-    removed = await modify(
-        on, alice, lambda y: y[: y.index("# Storage nodes")] + y[y.index("vlanId: 1412") :]
-    )
-    assert removed.status_code == 200, removed.text
+
+    def remove(text: str) -> str:
+        return text[: text.index("# Storage nodes")] + text[text.index("vlanId: 1412") :]
+
+    (refused,) = (await modify(on, alice, remove)).json()["details"]["problems"]
+    assert "Wingman deletes only an empty NodePool" in refused, "it has replicas (ADR-0075)"
 
 
 async def test_a_review_edit_is_held_to_main(

@@ -49,7 +49,7 @@ NODEPOOLS = [
     },
     {
         "infra_env": "hp-gen11-site1-64c",
-        "replicas": 0,
+        "replicas": 1,
         "configs": [{"name": "worker-kubeletconfig-reserved"}],
     },
 ]
@@ -100,7 +100,7 @@ async def test_a_rendered_agent_cluster_has_only_the_keys_people_write(
     assert spare == {
         "infraEnvName": "hp-gen11-site1-64c",
         "name": "hp-gen11-site1-64c",
-        "replicas": 0,
+        "replicas": 1,
         "labels": {"allowDeletion": False},
         "configs": [{"name": "worker-kubeletconfig-reserved"}],
     }

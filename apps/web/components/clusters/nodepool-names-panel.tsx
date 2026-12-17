@@ -10,7 +10,7 @@ import {
   fileNames,
   followsRule,
   nameProblem,
-  removedNames,
+  removedPools,
   suffixProblem,
   withName,
   type FileName,
@@ -111,7 +111,8 @@ function AddedRow({ pool, twice, onName, onZone }: { pool: FileName; twice: bool
  * is marked, never renamed); one the edit adds is named `<InfraEnv>` or
  * `<InfraEnv>-<suffix>` from a suffix written as its `name`, every other line
  * kept, and labels its Nodes with its zone (ADR-0072: **Add its zone label**
- * writes it). One the edit removes is named: merging deletes it and its nodes.
+ * writes it). One the edit removes is named: merging deletes an empty one (0
+ * replicas), and day1 refuses removing any other (ADR-0075).
  */
 export function NodePoolNamesPanel({ text, base, clusterName, onChange }: {
   text: string;
@@ -122,7 +123,7 @@ export function NodePoolNamesPanel({ text, base, clusterName, onChange }: {
   onChange: (text: string) => void;
 }) {
   const names = useMemo(() => fileNames(text, base, clusterName), [text, base, clusterName]);
-  const removed = useMemo(() => removedNames(text, base, clusterName), [text, base, clusterName]);
+  const removed = useMemo(() => removedPools(text, base, clusterName), [text, base, clusterName]);
   const [refused, setRefused] = useState<string | null>(null);
   if (!names || names.length === 0) return null;
   const counts = new Map<string, number>();
@@ -156,10 +157,17 @@ export function NodePoolNamesPanel({ text, base, clusterName, onChange }: {
           )
         )}
       </ul>
-      {removed.length > 0 && (
+      {removed.some((p) => p.empty) && (
         <p role="status" className="flex items-start gap-1.5 px-3 pb-2 text-xs text-status-warning-fg" data-testid="edit-nodepool-names-removed">
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-          Merging deletes {removed.map((n) => `NodePool ${n}`).join(", ")} and its nodes.
+          Merging deletes {removed.filter((p) => p.empty).map((p) => `NodePool ${p.name}`).join(", ")}: at 0 replicas, so empty.
+        </p>
+      )}
+      {removed.some((p) => !p.empty) && (
+        <p role="alert" className="flex items-start gap-1.5 px-3 pb-2 text-xs text-destructive" data-testid="edit-nodepool-names-removed-refused">
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+          {removed.filter((p) => !p.empty).map((p) => `NodePool ${p.name}`).join(", ")}: Wingman deletes only an empty NodePool, so
+          day1 refuses removing one with replicas. Scale it to 0 first, then delete it.
         </p>
       )}
       {refused !== null && (

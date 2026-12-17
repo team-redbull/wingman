@@ -92,7 +92,9 @@ What there was:
    that does not follow the rule), and the rule is never applied to it. A
    person's text that removes a NodePool and adds another is the review's to
    see, as ADR-0064 left it; the panel says that merging deletes the one
-   removed, and the one added follows the rule.
+   removed, and the one added follows the rule. *(Since 2026-12-18 only an
+   empty NodePool may be removed, ADR-0075 point 6: the 2026-12-18
+   amendment.)*
 6. **Both shapes are found by one rule.** `nodepool_names.rendered_name`
    (`name`, else `<clusterName>-<InfraEnv>`) is what drift, the excluded
    Agent labels' merge request, used Agents, Scale and update-nodepool use.
@@ -191,3 +193,36 @@ all have one name.
 Verified by `test_zone_selectors.py` (the names, the 63 limit, a clash, the
 edit, the grouping) and `test_zone_label_split_api.py` (a create's names); in
 the web by `lib/zone-label-split.test.ts` and `zone-label-split.spec.ts`.
+
+## Amendment (2026-12-18): the suffix is the logical nodepool's name, and only an empty NodePool goes (ADR-0075)
+
+ADR-0075 makes a flavor's nodepool a **logical nodepool**, recognised by its
+name across node types, and lets Wingman delete only an empty NodePool.
+
+1. **The suffix is the flavor's name for the logical nodepool.** A flavor's
+   nodepool must preset its `name_suffix`, unique in the flavor, and its
+   NodePools are `<InfraEnv>-<name>` on every node type and zone
+   (`c200-mtl-az1-primary`, `c203-mtl-az1-primary`). At create a named
+   nodepool's suffix is the flavor's, written by day1 when the request
+   leaves it out and refused when it sends another
+   (`flavor_nodepools.create_problems`); the create form shows it read-only.
+   A flavor saved before names were required keeps the person's suffix at
+   create, as decision 4 says (ADR-0072's 2026-12-18 amendment, item 6).
+   Decisions 1 to 3 and 6 are unchanged: the name is still `<InfraEnv>` and
+   a suffix, at most 63 characters, unique in the cluster.
+2. **A NodePool an edit adds belongs to a logical nodepool the cluster
+   has** (beside decision 4's Edit cluster bullet): on a cluster of a flavor
+   that names every nodepool, its suffix is one of the flavor's names or of
+   the NodePools the file already has; any other is refused, since a new
+   logical nodepool comes only from the flavor.
+3. **Only an empty NodePool is removed** (supersedes decision 5's "a
+   person's text that removes a NodePool ... is the review's to see"): an
+   edit that removes a NodePool, a rename included (by `entry_key`), is
+   refused unless the old file gives it `replicas: 0`
+   (`empty_nodepools.removal_problems`, in `cluster_file.edit_problems`).
+   The **NodePool names** panel says so; Edit cluster offers **Delete
+   NodePool** for an empty one, with live status, when it has no node.
+
+Verified by `test_flavor_nodepools.py`, `test_flavor_logical_nodepools_api.py`
+and the updated `test_nodepool_names_api.py` (heron's rename is also a
+removal, refused).

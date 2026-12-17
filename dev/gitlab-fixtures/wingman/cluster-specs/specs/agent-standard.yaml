@@ -8,7 +8,9 @@ metadata:
     platform: agent
 spec:
   day1:
-    # Two nodepools; their fields are filled in at cluster-create time.
+    # Two nodepools; their fields are filled in at cluster-create time. Saved
+    # before a flavor's nodepools had names (ADR-0075): each is the logical
+    # nodepool with the empty name, and the create's suffix names it, as before.
     structure:
       nodepools:
         - configs:

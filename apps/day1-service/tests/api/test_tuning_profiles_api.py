@@ -40,7 +40,12 @@ def flavor(pools: list[dict[str, Any]], locked: list[str] | None = None) -> dict
         "kind": "ClusterSpec",
         "metadata": {"name": "agent-tuned", "version": "1.0.0"},
         "spec": {
-            "day1": {"values": {"nodepools": pools}, "locked_paths": locked or []},
+            "day1": {
+                "values": {
+                    "nodepools": [{"name_suffix": f"pool{i}", **p} for i, p in enumerate(pools)]
+                },
+                "locked_paths": locked or [],
+            },
             "day2": {"addons": []},
         },
     }
@@ -389,10 +394,11 @@ async def test_a_create_from_the_gpu_flavor_gets_its_locked_profiles_on_every_no
 ) -> None:
     """``agent-gpu`` locks the H200 PerformanceProfile, its Tuned and the read-ahead raise."""
     body = support.create_body(spec_name="agent-gpu")
-    body["variables"]["nodepools"] = [
+    rows = [  # its one logical nodepool, gpu, on two node types (ADR-0075)
         {"infra_env": "dell-r660-site1-128c-1024gb-5tb", "replicas": 2},
         {"infra_env": "hp-gen11-site1-64c", "replicas": 1},
     ]
+    body["variables"]["nodepools"] = [{"zones": rows}]
     response = await client.post(
         "/api/day1/clusters/preview", json=body, headers=auth(support.ALICE)
     )
@@ -402,10 +408,10 @@ async def test_a_create_from_the_gpu_flavor_gets_its_locked_profiles_on_every_no
         ["performance-gpu-h200", "tuned-gpu-h200", "tuned-readahead"]
     ] * 2
 
-    body["variables"]["nodepools"][1]["tuning_config"] = ["performance-gpu-b200"]
+    body["variables"]["nodepools"][0]["tuning_config"] = ["performance-gpu-b200"]
     refused = await client.post("/api/day1/clusters", json=body, headers=auth(support.ALICE))
     assert await problems(refused) == [
-        "nodepools[1].tuning_config: locked by flavor agent-gpu: every nodepool has "
+        "nodepools[0].tuning_config: locked by flavor agent-gpu: every nodepool has "
         '["performance-gpu-h200", "tuned-gpu-h200", "tuned-readahead"], in any order; the '
         'request sends ["performance-gpu-b200"]'
     ]
