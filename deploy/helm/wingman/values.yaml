@@ -184,10 +184,14 @@ day1:
   # (segmentsManager.uiUrl and serverScan.uiUrl, else their url). A values file
   # that still sets them is accepted and ignored (docs/upgrade/3.52.0-to-3.52.1.md).
   # Agent label keys every agent NodePool excludes (ADR-0065): herzi's label for
-  # used Agents, ["redbull.io/claimed"] and nothing else (herzi v2.0.1
-  # accepts that one DoesNotExist beside the InfraEnv label). Each new
-  # cluster's nodepools get excludeAgentLabels (a DoesNotExist each); an
-  # existing cluster takes them through its own merge request. Set it where
+  # used Agents, ["redbull.io/claimed"] and nothing else: herzi v2.0.1
+  # accepts that one DoesNotExist beside the InfraEnv label, and any other
+  # key, or a second one, makes herzi refuse to grow the pool of every
+  # NodePool that carries it ("selector must be only the InfraEnv label,
+  # optionally with the claimed exclusion"). The schema still takes up to 16
+  # label keys of any name. Each new cluster's nodepools get
+  # excludeAgentLabels (a DoesNotExist each); an existing cluster takes them
+  # through its own merge request. Set it where
   # herzi v2.0.1 or later runs on every MCE (it sends remove-server-from-mce
   # server_names: workflows orchestrator v0.1.110 or later), with the
   # hostedclusters-setup chart change (patch 0002) and the specs-project
