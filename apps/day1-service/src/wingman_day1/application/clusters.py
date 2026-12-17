@@ -16,6 +16,7 @@ from wingman_core.domain.errors import NotFoundError
 from wingman_core.domain.git import Commit, FileContent
 from wingman_core.domain.users import User
 from wingman_day1.application.cluster_create import ClusterCreation, CreateCluster, RenderedCluster
+from wingman_day1.application.flavor_locks import FlavorLocks
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.parsed_files import ParsedFiles
 from wingman_day1.application.placement import PlacementService
@@ -94,6 +95,8 @@ class ClusterService:
         With ``placement``, a new cluster's MCE must pass the placement rule
         (ADR-0050). With ``owned``, a modify may not change the keys a
         workflow owns: versions (ADR-0055), NodePool replicas (ADR-0062).
+        A modify keeps the locks of the cluster's flavor (ADR-0075), read
+        through ``specs`` and ``machine_configs``.
         """
         self._day1 = day1
         self._provisioner = provisioner
@@ -101,6 +104,7 @@ class ClusterService:
         self._naming = naming
         self._parsed = ParsedFiles()
         self._owned = owned
+        self._locks = FlavorLocks(specs, machine_configs, naming)
         self._create = ClusterCreation(
             day1,
             sites,
@@ -214,7 +218,11 @@ class ClusterService:
         summary: str,
         last_commit_id: str | None = None,
     ) -> ProvisionResult:
-        """Propose a new content for an existing file, guarded by the revision it was read at."""
+        """Propose a new content for an existing file, guarded by the revision it was read at.
+
+        Refused when it breaks a rule of the file (``edit_problems``) or of its
+        tuning profiles, or a lock of the cluster's flavor (``FlavorLocks``, ADR-0075).
+        """
         current = await self._read(ref)
         expected = await self._expect(ref, current, last_commit_id)
         if content == current.content:
@@ -226,6 +234,7 @@ class ClusterService:
         if not problems:
             tuning = await self._machine_configs.tuning()
             problems = edit_text_problems(current.content, content, tuning, cluster_name=name)
+            problems += await self._locks.problems(ref.name, current.content, content)
         require_valid(problems, message="the edit is not valid")
         return await self._provisioner.apply(
             ClusterChange(

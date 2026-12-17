@@ -1,7 +1,7 @@
 # ADR-0026: A flavor lock is a fixed value the flavor enforces
 
 Date: 2026-11-08
-Status: Accepted; superseded in part by ADR-0029 (a configs rule for every nodepool, beside the positional locks); amended by ADR-0063 (the image mirrors are lockable) and ADR-0062 (a nodepool's scale-down policy is lockable); amended 2026-12-03 (a lock on `nodepools[<i>].replicas` is parsed and saved, never enforced)
+Status: Accepted; superseded in part by ADR-0029 (a configs rule for every nodepool, beside the positional locks); amended by ADR-0063 (the image mirrors are lockable) and ADR-0062 (a nodepool's scale-down policy is lockable); amended 2026-12-03 (a lock on `nodepools[<i>].replicas` is parsed and saved, never enforced); amended 2026-12-17 by ADR-0075 (an edit in Wingman may not break a lock)
 
 ## Context
 
@@ -137,3 +137,49 @@ each zone, is each cluster's, set at create and changed over its life.
 
 Verified by `tests/unit/domain/test_locks.py` (saved as before, never
 enforced, never put back) and `tests/unit/application/test_flavor_rules.py`.
+
+## Amendment (2026-12-17): an edit in Wingman may not break a lock
+
+ADR-0075, point 2 (the user, 2026-12-17: "Let's start building it, I am
+approving"). The Context's "a later edit that changes it shows as drift" is
+replaced for edits made in Wingman: such an edit is refused. Drift (ADR-0036)
+stays the record of changes made outside Wingman (a push to GitLab, a file
+written before the cluster joined its flavor).
+
+- **What is checked.** Every write of an existing flavor cluster's file that
+  a person proposes in Wingman: Edit cluster (`PATCH /clusters/{name}`,
+  `ClusterService.modify`, and the excluded-Agent-labels MR that goes through
+  it) and the edit of a pending merge request (`PUT /approvals/{iid}`). A
+  flavor's sync and rollout move a cluster toward its flavor and are not
+  checked (`application/flavor_locks.py`).
+- **How.** Drift's own comparison (`value_drift`) against the flavor at the
+  version the header names (ADR-0044), on the file before the edit and after
+  it. A lock the file held before and does not hold after is refused, one RFC
+  9457 problem line each, naming the file key (and the NodePool), the
+  flavor's value and the way out: `owner.anaf: flavor gold v1.2.0 locks it to
+  "56"; change the flavor instead (a new version reaches this cluster through
+  its own merge request)` (`domain/edit_locks.py`). A lock already drifted
+  before the edit blocks no unrelated edit, and is not refused when the edit
+  leaves it drifted.
+- **Per NodePool.** A position's lock holds on each NodePool of the flavor's
+  logical nodepool there (ADR-0072), the configs and tuning rules on every
+  NodePool; each is matched by the name the chart renders, so adding,
+  removing or reordering another NodePool moves no lock, and a NodePool the
+  edit adds must hold what the flavor locks there. Removing a flavor's
+  nodepool is not refused (ADR-0075 rejects that alternative); drift reports
+  it as before. Replicas are never a lock (the 2026-12-03 amendment).
+- **The link.** An edit may not change the header's `# specName` or `#
+  specVersion`: a new version comes through its own merge request (Sync to
+  flavor, a rollout), another flavor through its import.
+- **Not checked**, as before: a cluster whose header names no flavor, or no
+  version, and one whose flavor was deleted (its clusters are no longer
+  linked). A version the specs repo's history lacks is refused, since its
+  locks cannot be read (`# specVersion: ... Sync to flavor first`); a GitLab
+  error while reading the flavor is raised as GitLab's (503), never passed
+  (ADR-0004).
+
+Verified by `tests/unit/domain/test_edit_locks.py` (held, drifted before,
+per NodePool by name, a NodePool added, a nodepool removed, replicas, zones,
+the header) and `tests/api/test_edit_flavor_locks_api.py` (Edit cluster and
+the pending-MR edit refused and allowed, no flavor, no version, a deleted
+flavor, a version history lacks, GitLab down).

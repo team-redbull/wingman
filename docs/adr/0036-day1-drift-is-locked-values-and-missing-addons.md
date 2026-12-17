@@ -1,7 +1,7 @@
 # ADR-0036: Day1 drift is the flavor's locked values the file does not hold, and its missing add-ons
 
 Date: 2026-11-08
-Status: Accepted (supersedes in part ADR-0016 and ADR-0025); superseded in part by ADR-0044 (a cluster is compared with the flavor version it is on); amended 2026-12-03 (replicas are never drift: a flavor sets none)
+Status: Accepted (supersedes in part ADR-0016 and ADR-0025); superseded in part by ADR-0044 (a cluster is compared with the flavor version it is on); amended 2026-12-03 (replicas are never drift: a flavor sets none); amended 2026-12-17 (an edit in Wingman that would drift is refused)
 
 Since ADR-0044 (2026-11-12) drift compares a linked cluster with the flavor
 as it was at the version its header names, read from the specs repo's
@@ -116,3 +116,13 @@ Verified by `tests/unit/domain/test_value_drift.py` (replicas never drift),
 `tests/unit/domain/test_zone_selectors.py` (a split zone's other replicas are
 no drift) and `tests/api/test_replicas_ownership_api.py` (an older locked
 flavor's cluster shows no drift).
+
+## Amendment (2026-12-17): an edit in Wingman that would drift is refused
+
+ADR-0075, point 2, and ADR-0026's 2026-12-17 amendment: Edit cluster and the
+edit of a pending merge request run this comparison on the file before and
+after the edit, and refuse each lock the edit breaks. The Consequences' "a
+cluster created from a flavor and edited by hand where it is locked shows as
+`drifted`" now holds for a change made outside Wingman (a push to GitLab, a
+file written before the cluster joined its flavor). What drift compares, and
+how, is unchanged.

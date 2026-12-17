@@ -9,12 +9,12 @@ export function DriftSection() {
       <p className="text-sm text-muted-foreground leading-relaxed mb-5">
         A cluster&apos;s header names its flavor and the version it is on, and drift compares the cluster with{" "}
         <strong>that version</strong>. It is <strong>drifted</strong> when its file does not hold a value the
-        version <strong>locks</strong> (someone edited it by hand, or the cluster was written before it joined
-        the flavor), or when an add-on the version lists is not installed on it, as Day2 reports. Presets never
-        drift: changing them is allowed. A newer version of the flavor is an <strong>update</strong>, never drift.
-        An add-on installed at another version than the flavor names is not drift either: Wingman lists it as
-        information and never changes it. The cluster list, the flavor&apos;s pages and the cluster&apos;s page show,
-        in this order:
+        version <strong>locks</strong> (someone changed it outside Wingman, or the cluster was written before it
+        joined the flavor: Edit cluster refuses a change to a locked value), or when an add-on the version lists
+        is not installed on it, as Day2 reports. Presets never drift: changing them is allowed. A newer version of
+        the flavor is an <strong>update</strong>, never drift. An add-on installed at another version than the
+        flavor names is not drift either: Wingman lists it as information and never changes it. The cluster
+        list, the flavor&apos;s pages and the cluster&apos;s page show, in this order:
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
         {[
