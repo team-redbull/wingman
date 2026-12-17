@@ -172,3 +172,9 @@ uninstall.
 ## Verification
 
 To be named per stage as it is built.
+
+- (d), point 9, the add-on uninstall guard (3.81.0): day1's
+  `GET /api/day1/clusters/{name}/flavor-addons` and day2's refusal of a
+  flavor add-on's removal, with the web's disabled **Remove from this
+  cluster**; the tests are listed in
+  [ADR-0016's 2026-12-17 amendment](0016-day1-records-addons-and-drift-is-addon-drift.md#amendment-2026-12-17-a-flavors-add-ons-stay-on-its-clusters-adr-0075-point-9).

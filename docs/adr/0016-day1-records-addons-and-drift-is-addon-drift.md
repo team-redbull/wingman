@@ -67,8 +67,9 @@ addon-override regression tests in
 
 ## Amendment (2026-12-17): a flavor's add-ons stay on its clusters (ADR-0075, point 9)
 
-ADR-0075 (accepted by the user, 2026-12-17) says who owns an add-on on a
-flavor cluster: the add-ons the flavor lists are the flavor's, every other one
+[ADR-0075](0075-a-flavor-owns-what-it-declares-and-a-logical-nodepool-spans-node-types.md)
+(accepted by the user, 2026-12-17) says who owns an add-on on a flavor
+cluster: the add-ons the flavor lists are the flavor's, every other one
 is the customer's. So day2 refuses to remove from a hosted cluster an add-on
 its flavor lists at the version the cluster is on, matched by `team/name` as
 drift matches them (whatever version is installed, ADR-0025). The refusal names
@@ -118,11 +119,19 @@ Every other day2 path that could take an add-on off a cluster, checked:
   this rule can still be approved. The rule applies when a removal is
   opened.
 
+The web shows it where the removal is offered, on no new page: a hosted
+cluster's charts page reads the same day1 answer for an admin, and a flavor
+add-on's **Remove from this cluster** is disabled, its reason (the flavor
+and version) beside it and as its tooltip. A read that fails blocks nothing
+there: day2 is the guard.
+
 Verification: `apps/day1-service/tests/api/test_flavor_addons_api.py` (the
 version the header names, not the newest; unknown is `null`, never `[]`;
 who may read it), `apps/day2-service/tests/unit/application/changes/test_remove.py`
 and `tests/api/test_flavor_addon_removal_api.py` (the refusals, nothing
 opened, asked in the admin's name, day1 not asked for an MCE hub),
 `tests/unit/infrastructure/test_day1_service.py` (the adapter, its failures
-and metrics), and `tests/repo/test_day1_flavors_contract.py` (day2's adapter
-and session against day1's app).
+and metrics), `tests/repo/test_day1_flavors_contract.py` (day2's adapter
+and session against day1's app), `apps/web/components/addons/destination/model.test.ts`
+(the reason) and `apps/web/e2e/tests/day2-charts.spec.ts` (the disabled
+remove, and another add-on's still offered).

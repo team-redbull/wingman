@@ -100,7 +100,12 @@ with `details.rule`.
   unless `emergency_pin`; setting the inherited version removes a pin. A
   no-op is 422 `no-change`. Title `[Wingman/Day2] Update addon <team>/<chart> on <cluster>`.
 - **Remove** `DELETE ...[?last_commit_id=]`: a fleet default is 422
-  `fleet-default-remove` (exclude it instead).
+  `fleet-default-remove` (exclude it instead). Since 3.81.0 (ADR-0075, point
+  9), on a hosted cluster an add-on its flavor lists is 422 `flavor-addon`
+  (`details`: `cluster`, `addon`, `flavor`, `version`), and when day1 cannot
+  tell, 422 `flavor-unknown` (day1 cannot read that flavor version) or 502
+  `DEPENDENCY_UNAVAILABLE` (day1 did not answer); nothing is opened. Day1's
+  `GET /api/day1/clusters/{name}/flavor-addons` says beforehand.
 - **Bulk** `POST /clusters/{id}/addons/bulk`: items may come from several
   teams; the response is now `{merge_requests: [...], failed: [{team, error,
   detail}]}` (was one `MRDetail`); one refused item refuses all (422 `bulk`,

@@ -22,6 +22,7 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["clusters.detail", day1Keys.clusters.detail(name), ["clusters", name, "detail"]],
   ["clusters.liveStatus", day1Keys.clusters.liveStatus(name, "mce-prod-1"), ["clusters", name, "live-status", "mce-prod-1"]],
   ["clusters.drift", day1Keys.clusters.drift(name), ["clusters", name, "drift"]],
+  ["clusters.flavorAddons", day1Keys.clusters.flavorAddons(name), ["clusters", name, "flavor-addons"]],
   ["clusters.histories", day1Keys.clusters.histories(name), ["clusters", name, "history"]],
   ["clusters.history", day1Keys.clusters.history(name), ["clusters", name, "history", "day1"]],
   ["clusters.network", day1Keys.clusters.network(name), ["clusters", name, "network"]],

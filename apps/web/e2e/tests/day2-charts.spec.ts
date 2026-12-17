@@ -147,6 +147,43 @@ test.describe("A destination's charts", () => {
     await expect(page.getByRole("button", { name: /Remove from/ })).toHaveCount(0);
   });
 
+  test("a flavor's add-on stays: its remove is disabled, naming the flavor (ADR-0075)", async ({ page }) => {
+    const asked: string[] = [];
+    await page.route("**/api/day1/clusters/*/flavor-addons**", (route) => {
+      asked.push(route.request().url());
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          cluster: HOSTED_NAME,
+          flavor: "gold",
+          version: "3",
+          addons: [{ team: "platform", name: "cert-manager", version: "main" }],
+          error: null,
+        }),
+      });
+    });
+    await go(page, HOSTED_PAGE);
+
+    await installedCard(page, "platform", "cert-manager").getByRole("button", { name: "Actions for cert-manager" }).click();
+    const remove = page.getByRole("button", { name: /Remove from this cluster/ });
+    await expect(remove).toBeDisabled();
+    const reason =
+      "platform/cert-manager comes from this cluster's flavor gold v3, so it stays on the cluster: remove it from the flavor instead. Its values here are yours to change.";
+    await expect(page.getByText(reason)).toBeVisible();
+    await expect(page.getByTestId("remove-blocked")).toHaveAttribute("title", reason);
+    // Asked of day1 by the cluster's name and folders (an admin's read)
+    expect(new URL(asked[0]).pathname).toBe(`/api/day1/clusters/${HOSTED_NAME}/flavor-addons`);
+    expect(new URL(asked[0]).searchParams.get("mce")).toBe("mce-a");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("remove-blocked")).toBeHidden();
+
+    // An add-on the flavor does not list is the customer's to remove
+    await installedCard(page, "observability", "prometheus").getByRole("button", { name: "Actions for prometheus" }).click();
+    await expect(page.getByRole("button", { name: /Remove from this cluster/ })).toBeEnabled();
+    expect(requests.writes.filter((w) => w.method === "DELETE")).toEqual([]);
+  });
+
   test("an install writes only the values set, with no version pin", async ({ page }) => {
     await go(page, HOSTED_PAGE);
     const card = availableCard(page, "observability", "grafana");

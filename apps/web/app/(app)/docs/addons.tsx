@@ -205,7 +205,15 @@ function AddonChartsDocs() {
               <strong>Open removal MR</strong>). That deletes its ArgoCD Application, but ArgoCD{" "}
               <strong>orphans the workload: it keeps running</strong>. A teardown needs{" "}
               <InlineCode>argocd app delete {"<app>"} --cascade</InlineCode> after the merge. Admin-only; a fleet
-              default shows how to exclude it instead.
+              default is not removed per cluster, and points at its add-on page instead.
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+              <strong>A flavor&apos;s add-ons stay.</strong> On a cluster created from a flavor, an add-on the flavor
+              lists (the same team and name, at the flavor version the cluster is on) is not removed: its{" "}
+              <strong>Remove from this cluster</strong> is disabled, naming the flavor and version, and Wingman refuses
+              the removal too. Remove it from the flavor instead. Its values on the cluster are still yours to change,
+              and every other add-on is yours to install and remove. When Wingman cannot read the cluster&apos;s flavor,
+              it removes no add-on from that cluster until it can.
             </p>
           </div>
         </div>

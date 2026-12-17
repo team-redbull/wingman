@@ -146,3 +146,28 @@ export interface SpecDrift {
   error: string | null;
   update: FlavorUpdate | null;
 }
+
+// ── A flavor's add-ons (ADR-0075, point 9) ─────────────────────────────────
+
+/** An add-on a cluster's flavor lists, matched by `team/name` (ADR-0016). */
+export interface FlavorAddon {
+  team: string;
+  name: string;
+  /** The version the flavor names; the cluster may run another (ADR-0025). */
+  version: string;
+}
+
+/**
+ * `GET /api/day1/clusters/{name}/flavor-addons`: what the cluster's flavor
+ * lists, at the version its header names. A flavor's add-ons stay on its
+ * clusters: day2 refuses to remove one of them, and the charts page says so.
+ */
+export interface FlavorAddons {
+  cluster: string;
+  /** `null`: the cluster follows no flavor. */
+  flavor: string | null;
+  version: string | null;
+  /** `null` when that flavor version cannot be read (`error` says why); never `[]` then. */
+  addons: FlavorAddon[] | null;
+  error: string | null;
+}

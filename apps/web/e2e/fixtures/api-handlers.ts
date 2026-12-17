@@ -625,6 +625,11 @@ export async function mockDashboardApis(page: Page) {
   await page.route("**/api/day1/clusters/*/network**", (route: Route) =>
     json(route, { vlan_id: null, segment: null, epg: null, ledger: null, problems: [], ledger_error: null })
   );
+  // No cluster follows a flavor unless a test says so (day2-charts.spec.ts, ADR-0075): every add-on may be removed
+  await page.route("**/api/day1/clusters/*/flavor-addons**", (route: Route) => {
+    const cluster = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-2) ?? "");
+    return json(route, { cluster, flavor: null, version: null, addons: [], error: null });
+  });
   // day1 lists no system beside Wingman unless a test says so (platforms-apart.spec.ts): no link out
   await page.route("**/api/day1/platforms", (route: Route) => json(route, { platforms: [] }));
   // Inventory Management is off unless a test turns it on (e2e/fixtures/inventory.ts): the Overview's Free Servers says so

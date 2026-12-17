@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { FlavorAddons } from "@/types";
 import type { Destination } from "@/types/day2";
-import { candidatesFor, groupByTeam, homeOf, retryUnlessRefused } from "./model";
+import { candidatesFor, flavorRemoveBlock, groupByTeam, homeOf, retryUnlessRefused } from "./model";
 
 describe("retryUnlessRefused", () => {
   it("never retries what the service refused", () => {
@@ -62,5 +63,39 @@ describe("candidatesFor", () => {
     expect(candidatesFor(error, all, "web", undefined)).toEqual(["hosted:a", "hosted:b"]);
     expect(candidatesFor(error, all, "web", "mce-b")).toEqual(["hosted:b"]);
     expect(candidatesFor(error, undefined, "web", undefined)).toEqual([]);
+  });
+});
+
+describe("flavorRemoveBlock", () => {
+  const gold: FlavorAddons = {
+    cluster: "ocp4-prod-lark-site1",
+    flavor: "gold",
+    version: "3",
+    addons: [{ team: "platform", name: "cert-manager", version: "main" }],
+    error: null,
+  };
+  const own = (team: string, name: string) => ({ team, name, source: "cluster" });
+
+  it("names the flavor and its version for an add-on the flavor lists, by team and name", () => {
+    expect(flavorRemoveBlock(gold, own("platform", "cert-manager"))).toBe(
+      "platform/cert-manager comes from this cluster's flavor gold v3, so it stays on the cluster: remove it from the flavor instead. Its values here are yours to change.",
+    );
+    // Another team's chart of that name is not the flavor's
+    expect(flavorRemoveBlock(gold, own("observability", "cert-manager"))).toBeNull();
+    expect(flavorRemoveBlock(gold, own("platform", "grafana"))).toBeNull();
+  });
+
+  it("blocks nothing for a cluster with no flavor, before day1 answers, or for a fleet default", () => {
+    const none: FlavorAddons = { ...gold, flavor: null, version: null, addons: [] };
+    expect(flavorRemoveBlock(none, own("platform", "cert-manager"))).toBeNull();
+    expect(flavorRemoveBlock(undefined, own("platform", "cert-manager"))).toBeNull();
+    expect(flavorRemoveBlock(gold, { team: "platform", name: "cert-manager", source: "fleet-default" })).toBeNull();
+  });
+
+  it("blocks every removal when day1 cannot read what the flavor lists, with its reason", () => {
+    const unknown: FlavorAddons = { ...gold, addons: null, error: "flavor 'gold' v3 is not in the specs repo" };
+    expect(flavorRemoveBlock(unknown, own("platform", "grafana"))).toBe(
+      "Wingman cannot check whether this cluster's flavor gold v3 lists platform/grafana, so it is not removed: flavor 'gold' v3 is not in the specs repo",
+    );
   });
 });
