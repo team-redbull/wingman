@@ -100,7 +100,7 @@ with `details.rule`.
   unless `emergency_pin`; setting the inherited version removes a pin. A
   no-op is 422 `no-change`. Title `[Wingman/Day2] Update addon <team>/<chart> on <cluster>`.
 - **Remove** `DELETE ...[?last_commit_id=]`: a fleet default is 422
-  `fleet-default-remove` (exclude it instead). Since 3.81.0 (ADR-0075, point
+  `fleet-default-remove` (exclude it instead). Since 3.82.0 (ADR-0075, point
   9), on a hosted cluster an add-on its flavor lists is 422 `flavor-addon`
   (`details`: `cluster`, `addon`, `flavor`, `version`), and when day1 cannot
   tell, 422 `flavor-unknown` (day1 cannot read that flavor version) or 502

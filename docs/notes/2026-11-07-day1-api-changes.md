@@ -214,7 +214,7 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
     fix: show it as information.
 17. **`GET /clusters/drift-summary`** items gain `site`, `mce`, `state`,
     `error`; `is_drifted` may be `null`. Count unknowns separately.
-17b. **New (3.81.0, 2026-12-17, ADR-0075 point 9): `GET
+17b. **New (3.82.0, 2026-12-17, ADR-0075 point 9): `GET
     /clusters/{name}/flavor-addons`**: `{cluster, flavor, version, addons:
     [{team, name, version}] | null, error}`, the add-ons the flavor the
     file's header names lists at the version the header names. `flavor:
