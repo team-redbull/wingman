@@ -144,7 +144,10 @@ async def test_a_flavor_never_gives_the_input(
         "metadata": {"name": "agent-used", "version": "1.0.0"},
         "spec": {
             "day1": {
-                "values": {"excluded_agent_labels": [USED], "nodepools": [{"infra_env": DELL}]}
+                "values": {
+                    "excluded_agent_labels": [USED],
+                    "nodepools": [{"infra_env": DELL, "name_suffix": "workers"}],
+                }
             },
             "day2": {"addons": []},
         },

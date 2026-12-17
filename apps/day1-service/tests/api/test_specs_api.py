@@ -26,6 +26,7 @@ WEB_SPEC = {
         "day1": {
             "variables": [],
             "structure": {"nodepools": [{}]},
+            "values": {"nodepools": [{"name_suffix": "workers"}]},
             "immutable_paths": [],
             "template": "",
         },

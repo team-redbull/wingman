@@ -67,7 +67,10 @@ What there was:
    config (configs, node labels, tuning profiles, scale-down policy, name
    suffix), `infraEnvName` its zone's InfraEnv, and its own replicas. Each is
    named `<InfraEnv>[-<suffix>]` (ADR-0071), the suffix the group's:
-   `r760-mtl-az1-gpu`, `r760-mtl-az2-gpu`, ...
+   `r760-mtl-az1-gpu`, `r760-mtl-az2-gpu`, ... *(Extended 2026-12-18 by
+   ADR-0075: a logical nodepool is a name, one config and one or more node
+   types; the suffix is the flavor's name for it. See the 2026-12-18
+   amendment.)*
 8. **The create request carries it; day1 spreads it.** A create's
    `nodepools[i]` may give `node_type` and `zones: [{infra_env, replicas}]`
    (`wingman_day1.domain.zone_inputs`). The flavor's positions, presets,
@@ -78,14 +81,17 @@ What there was:
    across nodepools, then spreads it into physical nodepools in zone order
    before the render. The template and the cluster file see physical
    nodepools only: **no new key in the cluster file**. A nodepool without
-   `zones` is physical, as before.
+   `zones` is physical, as before. *(Since 2026-12-18 the zones may be of
+   several node types, and a logical nodepool may be 0 in every zone; the
+   cluster needs one node in all. The 2026-12-18 amendment.)*
 9. **Every zone is written, 0 replicas allowed.** The specs template writes
    `replicas: 0` as given (`default(2)` applies only to a missing key),
    placement leaves a 0 out of its needs (the web's `need` and day1's
    `file_needs`), the provision-cluster workflow checks a nodepool's list and
    configs but not its replicas, and HyperShift runs a NodePool at 0. So the
    group always has its full shape, and a zone can grow later without adding
-   a NodePool.
+   a NodePool. *(Superseded 2026-12-18 by ADR-0075 point 5: a zone at 0
+   writes no NodePool; raising it later adds one. The 2026-12-18 amendment.)*
 10. **Locks and the ratio hold per zone.** A flavor's locked `replicas` on a
     logical nodepool fixes every zone's (`zone_inputs.lock_conflicts`); its
     configs, node labels and scale-down policy are the group's one config. A
@@ -112,7 +118,10 @@ What there was:
     alike and keeps the group's shape (it adds and removes no NodePool). While
     the file has fewer groups than the flavor has nodepools (a cluster made
     before node types from a flavor that preset one zone's InfraEnv per
-    position), each position stays one entry, as before.
+    position), each position stays one entry, as before. *(Since 2026-12-18
+    a file named after its flavor's logical nodepools is read by name first,
+    across node types; this reading is the fallback. The 2026-12-18
+    amendment.)*
 13. **The create form.** A nodepool's **Node type** picker lists the MCE's
     node types with their zones; a node type in several zones gives a row per
     zone with its replicas (starting at the nodepool's, 0 allowed, read-only
@@ -735,7 +744,7 @@ node type of its own, never spread: "not good"):
    web's request (`zonedRequest`) and its list of the NodePools Wingman
    writes. The zone rows keep today's rule (a NodePool for every zone, 0
    included) until a separate change applies "no empty NodePools" to every
-   row. A node type with that row alone is still shown as rows. The same rows
+   row. *(Done 2026-12-18 by ADR-0075: the next amendment, item 2.)* A node type with that row alone is still shown as rows. The same rows
    are in the create form, and Edit cluster's nodepools panel says "no zone"
    for that NodePool; the flavor editor shows no rows, and its "At create"
    line says a NodePool goes on the unzoned InfraEnv when the MCE has it and
@@ -776,3 +785,94 @@ nodes, no zone label; Edit cluster adds one to a KV and a tenant cluster;
 `lib/inventory/pool-filter.test.ts`, and the mocked Playwright
 `node-types-from-day1.spec.ts` (from the repo and from the hub) and
 `flavor-editor.spec.ts`.
+
+## Amendment (2026-12-18): a logical nodepool spans node types, by name, with no empty NodePool (ADR-0075)
+
+ADR-0075 (accepted by the user, 2026-12-17) builds on decisions 7 to 14 in
+two stages, both here: (b) no empty NodePool, and Wingman deletes only an
+empty one; (c) a logical nodepool spans node types, is recognised by its name,
+and comes only from the flavor. The user's picture: `Nodepool primary` with
+node types `c200-mtl` (`c200-mtl-az1 − 2 +`, `-az2 − 2 +`, `-az3 − 0 +`) and
+`c203-mtl` (`c203-mtl-az1 − 1 +`, ...), one configuration for every NodePool
+above.
+
+1. **A logical nodepool is a name, one configuration and one or more node
+   types** (extends decision 7). Its name is the flavor nodepool's
+   `name_suffix`; every NodePool of it is `<InfraEnv>-<name>` (ADR-0071), on
+   whichever node type, with its configuration and its zone's label. A
+   create's `zones` may now hold the rows of several node types
+   (`c200-mtl-az1`, ..., `c203-mtl-az1`): `zone_inputs` no longer refuses a
+   row of another node type, and `node_type` is the first node type, a
+   pre-fill (ADR-0075 point 3). No new key in the cluster file.
+2. **No empty NodePool** (supersedes decision 9). A row at 0 writes no
+   NodePool: `zone_inputs.spread` drops it, and a physical nodepool at 0 too.
+   A logical nodepool may be 0 in every row (it writes none); a create where
+   every nodepool is at 0 is refused (`nodepools: every nodepool is at 0
+   nodes; ... a cluster needs one node at least`, replacing the per-nodepool
+   "every zone has 0 replicas"). Raising a row from 0 later is Edit cluster
+   adding its NodePool. Since no 0 reaches the template, 3.70.0's guard
+   against a template that drops a 0 (`zone_inputs.rendered_problems`,
+   `docs/upgrade/3.69-to-3.70.md`) is gone: such a template writes what it is
+   given. A sync and a rollout set drifted values only (`sync_effects`), so a
+   NodePool scaled to 0 stays. This applies to every row what the 2026-12-17
+   amendment (item 3) did for the unzoned InfraEnv's row alone.
+3. **Wingman deletes only an empty NodePool** (ADR-0075 point 6). Every
+   write of an existing cluster file (`cluster_file.edit_problems`) refuses
+   an edit that removes a NodePool (by `entry_key`, so a rename removes one)
+   whose old entry has replicas other than 0, a missing key being the
+   chart's 1 (`domain/empty_nodepools.py`). Edit cluster offers **Delete
+   NodePool** only for a NodePool at 0 in the file with no node on the hub,
+   and only with live status, which shows the nodes; the delete is that edit,
+   proposed as any other.
+4. **Read by name** (extends decision 12; ADR-0075 point 8). Drift, sync,
+   import and a rollout read the file by the flavor's names first
+   (`logical_pools.by_name`, `flavor_positions` given
+   `ClusterSpec.nodepool_names()`): when the names are unique and every entry
+   is named `<InfraEnv>[-<name>]` for one of them, a flavor position is every
+   NodePool named after it, of any node type, and a position with no
+   NodePools (every row at 0) is **not drift** (`value_drift` skips it; by
+   position it stays "the cluster has no nodepool[i]"). Any other file (a
+   derived or older name, a NodePool of no flavor nodepool, names a flavor
+   gives twice) keeps decision 12's reading by node type and suffix. The
+   configs and tuning rules keep covering every NodePool.
+5. **Logical nodepools come only from the flavor** (ADR-0075 point 1a;
+   `domain/flavor_nodepools.py`). A flavor's save needs every nodepool's
+   name, unique in it (`specs.rule_problems`). A create takes each named
+   nodepool's name from the flavor (another one sent is refused at
+   `nodepools[i].name_suffix`) and, from a flavor that names every nodepool,
+   no more nodepools than it declares (refused at `nodepools[k]`). Edit
+   cluster and the edit of a pending merge request refuse a NodePool added
+   to such a flavor's cluster whose name is of no flavor nodepool and of no
+   group the file already has (`application/cluster_flavor.py`, the flavor at
+   the cluster's version, else its current one).
+6. **A flavor saved before names** (one nodepool without `name_suffix`)
+   loads with one warning per unnamed nodepool and works as before until a
+   save names them: its unnamed nodepool is the logical nodepool with the
+   empty name (NodePools `<InfraEnv>`, read by name when that is unique, else
+   by position), the create's suffix stays the person's, and neither the
+   create nor an edit is held to its nodepools. Naming it changes only the
+   NodePools created after: an existing cluster keeps its NodePools, read by
+   position, and Edit cluster may still add NodePools to the groups it has.
+   The fixtures keep `agent-standard` so; the others now name theirs
+   (`agent-baseline` and `agent-dell` gained an `infra` nodepool).
+7. **The pages** (the web; decisions 13 and 14 extended): the create form
+   lists each logical nodepool by its name with its node types, each with its
+   zone rows, and **Add node type**; the flavor editor asks each nodepool's
+   **Name**; Edit cluster lists each logical nodepool's node types and rows,
+   sets a NodePool's replicas, raises a row from 0 (a new NodePool cloned from
+   the logical nodepool's configuration), adds a node type and offers **Delete
+   NodePool** as item 3 says; the Node pools card groups NodePools by logical
+   nodepool and node type.
+
+Verified by `test_zone_inputs.py` (rows across node types, a row at 0, a
+nodepool at 0 everywhere, the cluster's one node), `test_logical_pools.py`
+(the name read, a logical nodepool across node types, an empty one not drift,
+the fallback), `test_flavor_nodepools.py` (the flavor's names, a create's
+names and count, an older flavor, an edit's added NodePool, an empty
+NodePool's removal), `test_flavor_logical_nodepools_api.py` (a flavor without
+names refused; a create across node types with a nodepool at 0 everywhere, in
+sync, a lock held on both node types; a create's refusals; an edit and a
+review edit that add a NodePool; a removal refused until 0; a sync that keeps
+a NodePool at 0), and the updated `test_logical_nodepools_api.py`,
+`test_zone_selectors.py`, `test_zone_label_split_api.py`; in the web by the
+vitest and mocked Playwright specs the web commits name.

@@ -44,7 +44,10 @@ def flavor(pool: dict[str, Any]) -> dict[str, Any]:
         "apiVersion": "wingman.io/v1",
         "kind": "ClusterSpec",
         "metadata": {"name": "agent-zoned", "version": "1.0.0"},
-        "spec": {"day1": {"values": {"nodepools": [pool]}}, "day2": {"addons": []}},
+        "spec": {
+            "day1": {"values": {"nodepools": [{SUFFIX_INPUT: "zoned", **pool}]}},
+            "day2": {"addons": []},
+        },
     }
 
 
@@ -185,5 +188,6 @@ async def test_an_edit_keeps_an_existing_name_that_does_not_follow_the_rule(
     other = await modify(
         client, alice, HERON, lambda y: y.replace("prod-heron-site1-dell-b", "heron-dell-b")
     )
-    (problem,) = problems(other)
+    problem, removed = problems(other)
     assert problem.startswith("nodepool[1].name: 'heron-dell-b' is not <InfraEnv> or")
+    assert "Wingman deletes only an empty NodePool" in removed, "a rename removes one (ADR-0075)"

@@ -31,7 +31,10 @@ def flavor(pool: dict[str, Any], *locked: str) -> dict[str, Any]:
         "kind": "ClusterSpec",
         "metadata": {"name": "agent-labelled", "version": "1.0.0"},
         "spec": {
-            "day1": {"values": {"nodepools": [pool]}, "locked_paths": list(locked)},
+            "day1": {
+                "values": {"nodepools": [{"name_suffix": "zoned", **pool}]},
+                "locked_paths": list(locked),
+            },
             "day2": {"addons": []},
         },
     }

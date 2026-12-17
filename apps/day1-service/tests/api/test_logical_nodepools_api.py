@@ -1,9 +1,10 @@
-"""Logical nodepools over HTTP (ADR-0072): a flavor's node type, a create per zone, drift, sync.
+"""Logical nodepools over HTTP (ADR-0072, 0075): a flavor's node type, a create per zone, drift.
 
 A flavor presets a node type; a create sends the nodepool's zones, each with
-its replicas, and day1 writes one NodePool per zone with the same config. The
-file then measures against the flavor by its logical nodepools: no drift
-while every zone holds the lock, one zone's difference when one does not.
+its replicas, and day1 writes one NodePool per zone above 0 with the same
+config (a zone at 0 writes none, ADR-0075). The file then measures against
+the flavor by its logical nodepools: no drift while every NodePool holds the
+lock, one NodePool's difference when one does not.
 """
 
 from __future__ import annotations
@@ -18,7 +19,6 @@ from wingman_core.domain.git import RepoPath
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_core.testing.fixtures import default_fixture_root
-from wingman_day1.domain.zone_inputs import GUIDE
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
 
 Auth = Callable[[User], dict[str, str]]
@@ -35,7 +35,10 @@ def flavor(pool: dict[str, Any], *locked: str, name: str = "agent-zoned") -> dic
         "kind": "ClusterSpec",
         "metadata": {"name": name, "version": "1.0.0"},
         "spec": {
-            "day1": {"values": {"nodepools": [pool]}, "locked_paths": list(locked)},
+            "day1": {
+                "values": {"nodepools": [{"name_suffix": "gpu", **pool}]},
+                "locked_paths": list(locked),
+            },
             "day2": {"addons": []},
         },
     }
@@ -92,17 +95,16 @@ async def test_a_create_writes_one_nodepool_per_zone_with_one_config_and_each_zo
     alice = auth(support.ALICE)
     stored = flavor({"node_type": "r760-mtl", "configs": KUBELET}, "nodepools[0].configs")
     await push(client, support, gitlab, "specs/agent-zoned.yaml", yaml.safe_dump(stored))
-    body = zoned(support, 2, 0, 1, name_suffix="gpu", node_labels={"tier": "gpu"})
+    body = zoned(support, 2, 0, 1, node_labels={"tier": "gpu"})  # named gpu by the flavor
     created = await client.post("/api/day1/clusters", json=body, headers=alice)
     assert created.status_code == 202, created.text
     written = yaml.safe_load(provision.starts[-1]["content"])["nodepool"]
     assert [(p["infraEnvName"], p["name"], p["replicas"]) for p in written] == [
         (AZ[0], f"{AZ[0]}-gpu", 2),
-        (AZ[1], f"{AZ[1]}-gpu", 0),
         (AZ[2], f"{AZ[2]}-gpu", 1),
-    ]
+    ], "az2 at 0 writes no NodePool (ADR-0075)"
     assert [p["nodeLabels"] for p in written] == [
-        {"tier": "gpu", ZONE: zone} for zone in ("az1", "az2", "az3")
+        {"tier": "gpu", ZONE: zone} for zone in ("az1", "az3")
     ], "one configuration, each NodePool labelling its Nodes with its own zone"
     assert all(p["configs"] == KUBELET for p in written)
     assert not any("zones" in p or "node_type" in p for p in written)
@@ -116,17 +118,14 @@ async def test_a_create_writes_one_nodepool_per_zone_with_one_config_and_each_zo
     await push(client, support, gitlab, file, text)  # the merge, as the webhook tells it
     viewer = auth(support.VIEWER)
     drift = (await client.get(f"/api/day1/clusters/{NAME}/drift", headers=viewer)).json()
-    assert (drift["state"], drift["value_drift"]) == ("in_sync", []), "three zones, one lock"
+    assert (drift["state"], drift["value_drift"]) == ("in_sync", []), "two zones, one lock"
 
-    edited = text.replace(
-        f"name: {AZ[1]}-gpu", f"name: {AZ[1]}-gpu\n    tuningConfig: x", 1
-    ).replace("worker-kubeletconfig-reserved", "nic-ring-buffer", 2)
+    edited = text.replace("worker-kubeletconfig-reserved", "nic-ring-buffer", 1)
     await push(client, support, gitlab, file, edited)
     drift = (await client.get(f"/api/day1/clusters/{NAME}/drift", headers=viewer)).json()
     assert [(d["file_key"], d["nodepool"]["name"]) for d in drift["value_drift"]] == [
         ("nodepool[0].configs", f"{AZ[0]}-gpu"),
-        ("nodepool[1].configs", f"{AZ[1]}-gpu"),
-    ], "the zones that left the lock, each by its NodePool"
+    ], "the NodePool that left the lock, by its name"
     preview = await client.post(f"/api/day1/clusters/{NAME}/sync/preview", json={}, headers=alice)
     assert preview.status_code == 200, preview.text
     assert preview.json()["can_sync"] is True
@@ -143,16 +142,18 @@ async def test_a_flavors_replicas_never_hold_a_zone_and_a_zone_set_cluster_needs
     preview = await client.post("/api/day1/clusters/preview", json=uneven, headers=alice)
     assert preview.status_code == 200, preview.text
     written = yaml.safe_load(preview.json()["yaml"])["nodepool"]
-    assert [p["replicas"] for p in written] == [3, 2, 0], "each zone as the person set it"
+    assert [p["replicas"] for p in written] == [3, 2], "each zone as set, the one at 0 none"
     none = zoned(support, 0, 0, 0, spec="agent-standard")
-    assert "nodepools[0].zones: every zone has 0 replicas; a nodepool needs one at least" in (
-        problems(await client.post("/api/day1/clusters/preview", json=none, headers=alice))
-    )
+    assert problems(await client.post("/api/day1/clusters/preview", json=none, headers=alice)) == [
+        "nodepools: every nodepool is at 0 nodes; a row at 0 writes no NodePool, and a cluster "
+        "needs one node at least"
+    ]
 
 
-async def test_a_template_that_drops_a_zones_zero_refuses_the_create(
+async def test_a_template_that_drops_a_zero_creates_as_written_since_no_zero_is_written(
     client: httpx.AsyncClient, auth: Auth, support: Any, gitlab: InMemoryGitLab
 ) -> None:
+    """3.70.0 refused such a template (a zone at 0 would get its 2); a 0 writes nothing now."""
     old = TEMPLATE.replace(
         "replicas: {{ np.replicas | default(2) }}", "replicas: {{ np.replicas | default(2, true) }}"
     )
@@ -161,10 +162,12 @@ async def test_a_template_that_drops_a_zones_zero_refuses_the_create(
     stored = flavor({"node_type": "r760-mtl"})
     await push(client, support, gitlab, "specs/agent-zoned.yaml", yaml.safe_dump(stored))
     alice = auth(support.ALICE)
-    body = zoned(support, 2, 0, 1)
-    (problem,) = problems(await client.post("/api/day1/clusters/preview", json=body, headers=alice))
-    assert problem.startswith("nodepool[1].replicas: the template wrote 2 for 0")
-    assert GUIDE in problem
+    preview = await client.post(
+        "/api/day1/clusters/preview", json=zoned(support, 2, 0, 1), headers=alice
+    )
+    assert preview.status_code == 200, preview.text
+    written = yaml.safe_load(preview.json()["yaml"])["nodepool"]
+    assert [(p["infraEnvName"], p["replicas"]) for p in written] == [(AZ[0], 2), (AZ[2], 1)]
 
 
 async def test_a_create_writes_the_unzoned_row_only_when_it_gets_nodes(

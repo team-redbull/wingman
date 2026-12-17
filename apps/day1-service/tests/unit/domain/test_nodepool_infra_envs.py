@@ -223,8 +223,13 @@ def test_on_the_new_names_are_checked_as_the_chart_checks_them() -> None:
     )
 
 
+def empty(text: str) -> str:
+    """An entry at 0 replicas: one Wingman may delete (ADR-0075)."""
+    return text.replace("replicas: 2", "replicas: 0")
+
+
 def test_making_another_infraenv_first_would_replace_the_nodepool_and_is_refused() -> None:
-    (problem,) = edit(entry(DELL, HP, DELL7), entry(HP, DELL7, name=HP))
+    (problem,) = edit(empty(entry(DELL, HP, DELL7)), entry(HP, DELL7, name=HP))
     assert problem.startswith(
         f"nodepool[0]: its first InfraEnv is {HP}, but the NodePool it replaces is named after "
         f"{DELL}"
@@ -239,10 +244,13 @@ def test_an_explicit_name_keeps_the_nodepool_whatever_comes_first() -> None:
     assert edit(named, entry(HP, DELL, name="lark-workers")) == []
 
 
-def test_replacing_a_single_infraenv_nodepool_by_another_is_still_a_person_s_choice() -> None:
+def test_replacing_an_empty_single_infraenv_nodepool_by_another_is_a_person_s_choice() -> None:
     new = entry(HP, name=HP)  # a new NodePool, named by ADR-0071's rule
-    assert edit(entry(DELL), new) == [], "no other InfraEnv: today's edit, a new NodePool"
-    assert edit(f"{entry(DELL)}\n{entry(HP)}", entry(HP, DELL)) == [], "the old HP pool kept"
+    assert edit(empty(entry(DELL)), new) == [], "no other InfraEnv: today's edit, a new NodePool"
+    found = edit(f"{empty(entry(DELL))}\n{entry(HP)}", entry(HP, DELL))
+    assert found == [], "the old HP pool kept"
+    (problem,) = edit(entry(DELL), new)
+    assert "Wingman deletes only an empty NodePool" in problem, "one with replicas (ADR-0075)"
 
 
 def test_a_replace_nodepool_keeps_the_infraenvs_it_draws_from() -> None:

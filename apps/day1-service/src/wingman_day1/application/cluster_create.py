@@ -13,7 +13,8 @@ name the CI reads before the template renders (ADR-0027). Tuning profiles
 must be in ``tuning/`` (ADR-0061), image mirrors usable (ADR-0063), other
 InfraEnvs allowed (ADR-0064), scale-down policies known (ADR-0062), excluded
 Agent labels the deployment's (ADR-0065), each written as given
-(``rendered_file``).
+(``rendered_file``). The nodepools are the flavor's logical nodepools, each
+named as the flavor names it (ADR-0075, ``flavor_nodepools``).
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from wingman_day1.application.provision_mrs import provision_merge_requests
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.tree import read_tree
-from wingman_day1.domain import rendered_file
+from wingman_day1.domain import flavor_nodepools, rendered_file
 from wingman_day1.domain.cluster_file import NO_WORKFLOW_KEYS, WorkflowKeys, load_values
 from wingman_day1.domain.cluster_header import Provenance, with_provenance
 from wingman_day1.domain.errors import (
@@ -223,6 +224,8 @@ class ClusterCreation:
     ) -> str:
         locks = spec.locks()  # never replicas: a flavor sets none (ADR-0040's 2026-12-03 amendment)
         conflicts = lock_conflicts(variables, locks, flavor=spec.metadata.name)
+        names = spec.nodepool_names()  # its logical nodepools (ADR-0075)
+        conflicts += flavor_nodepools.create_problems(variables, names, flavor=spec.metadata.name)
         inputs = build_inputs(
             variables=variables,
             cluster_name=ref.name,
@@ -232,6 +235,7 @@ class ClusterCreation:
             presets=spec.presets(),
         )
         inputs, missing = apply_locks(inputs, locks)
+        inputs = flavor_nodepools.with_flavor_names(inputs, names)
         problems = check_inputs(inputs)
         if problems:
             raise InvalidInputError("the cluster's inputs are not acceptable", problems)

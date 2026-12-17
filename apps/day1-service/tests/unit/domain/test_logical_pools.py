@@ -1,4 +1,4 @@
-"""A cluster file's NodePools as logical nodepools, and a flavor's drift on them (ADR-0072)."""
+"""A cluster file's NodePools as logical nodepools, and a flavor's drift on them (ADR-0072/0075)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,11 @@ from wingman_core.testing.fixtures import default_fixture_root
 from wingman_day1.domain.locks import InputPath, Lock
 from wingman_day1.domain.logical_pools import (
     LogicalPool,
+    by_name,
     flavor_positions,
     logical_key,
     logical_pools,
+    name_of,
 )
 from wingman_day1.domain.machine_configs import MachineConfigCatalog
 from wingman_day1.domain.value_drift import ValueDrift, value_drift
@@ -116,3 +118,59 @@ def test_a_cluster_made_before_logical_nodepools_keeps_one_entry_per_position() 
     assert [d.needs_decision for d in missing] == [
         "the cluster has no nodepool[3]; sync does not add nodepools"
     ]
+
+
+# ── By name (ADR-0075) ───────────────────────────────────────────────────────
+
+C203 = ["c203-mtl-az1", "c203-mtl-az2"]
+
+
+def named(suffix: str, *infra_envs: str, **keys: Any) -> list[dict[str, Any]]:
+    return [entry(z, f"{z}-{suffix}" if suffix else z, **keys) for z in infra_envs]
+
+
+def test_a_nodepool_names_the_logical_nodepool_it_is_of() -> None:
+    assert name_of(entry(AZ[0], f"{AZ[0]}-primary")) == "primary"
+    assert name_of(entry(AZ[0], AZ[0])) == "", "the InfraEnv alone: the empty name"
+    assert name_of(entry(AZ[0])) is None, "a derived name names none"
+    assert name_of(entry(AZ[0], "prod-heron-site1-dell-b")) is None, "off the rule"
+
+
+def test_a_logical_nodepool_is_every_nodepool_named_after_it_of_any_node_type() -> None:
+    pools = [*named("primary", *AZ[:2]), *named("primary", *C203), *named("replicas", AZ[2])]
+    assert by_name(pools, ["primary", "replicas", "spare"]) == {
+        0: (0, 1, 2, 3),
+        1: (4,),
+        2: (),
+    }, "spare: every row at 0, no NodePool"
+    assert flavor_positions(pools, ["primary", "replicas", "spare"])[2] == ()
+    assert by_name(named("", *AZ), [None]) == {0: (0, 1, 2)}, "an older flavor's unnamed one"
+
+
+def test_a_file_not_named_after_the_flavor_is_read_by_position() -> None:
+    gpu = [*named("primary", AZ[0]), *named("gpu", AZ[1])]
+    assert by_name(gpu, ["primary"]) is None, "a NodePool of no flavor nodepool"
+    assert by_name([entry(AZ[0])], [None]) is None, "a derived name"
+    assert by_name(named("", AZ[0]), [None, None]) is None, "names given twice"
+    assert by_name([], ["primary"]) is None
+    assert flavor_positions([*spread(), entry("g12-mtl-az1")], [None, None]) == {
+        0: (0, 1, 2),
+        1: (3,),
+    }, "two unnamed: by position, as before"
+
+
+def test_a_lock_holds_on_every_node_type_and_an_empty_nodepool_is_not_drift() -> None:
+    labels = {"tier": "solr"}
+    locks = [lock("nodepools[0].node_labels", labels), lock("nodepools[1].configs", KUBELET)]
+    pools = [*named("primary", *AZ[:2], nodeLabels=labels), *named("primary", *C203)]
+    found = value_drift(
+        locks,
+        {"nodepool": pools},
+        cluster_name="prod-x-site1",
+        catalog=CATALOG,
+        flavor_nodepools=("primary", "replicas"),
+    )
+    assert [(str(d.file_key), d.nodepool.name if d.nodepool else None) for d in found] == [
+        ("nodepool[2].nodeLabels", f"{C203[0]}-primary"),
+        ("nodepool[3].nodeLabels", f"{C203[1]}-primary"),
+    ], "c203's NodePools are primary's too; replicas has none, which is no drift"

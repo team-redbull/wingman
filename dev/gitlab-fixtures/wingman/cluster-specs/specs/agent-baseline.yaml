@@ -21,7 +21,15 @@ spec:
       - nodepools[*].configs
     values:
       nodepools:
-        - configs:
+        # Each logical nodepool's name (ADR-0075): its NodePools are <InfraEnv>-<name>.
+        - name_suffix: workers
+          configs:
+            - name: nm-conf
+              hardware: dell
+            - name: workers-chrony-configuration
+            - name: nic-ring-buffer
+        - name_suffix: infra
+          configs:
             - name: nm-conf
               hardware: dell
             - name: workers-chrony-configuration

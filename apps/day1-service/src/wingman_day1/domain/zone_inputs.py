@@ -1,4 +1,4 @@
-"""A logical nodepool on the create form: one node type, one config, a NodePool per zone (ADR-0072).
+"""A logical nodepool at create: node types, one config, a NodePool per row (ADR-0072, 0075).
 
 The user (2026-11-27): "the person should select and be given 3 different
 nodepools, 1 for each zone, where each one contains the same config exactly
@@ -7,20 +7,23 @@ physical nodepools." A create's ``nodepools[i]`` may therefore be **logical**:
 
 - ``node_type``: the node type (``r760-mtl``), a flavor's preset or the
   person's pick;
-- ``zones``: ``[{infra_env, replicas}]``, one entry per zone of that node type
-  on the MCE (``r760-mtl-az1``, ...), each with its own replicas; a zone
-  without ``replicas`` takes the nodepool's.
+- ``zones``: ``[{infra_env, replicas}]``, one entry (a **row**) per zone of
+  each node type it uses on the MCE (``r760-mtl-az1``, ...; ADR-0075: a
+  logical nodepool may span node types, ``c200-mtl-az1`` beside
+  ``c203-mtl-az1``), each with its own replicas; a row without ``replicas``
+  takes the nodepool's.
 
 Everything else in the nodepool (configs, node labels, tuning profiles, the
 scale-down policy, the name suffix) is its one config. :func:`spread` turns
-each logical nodepool into one **physical** nodepool per zone, in zone order,
-each with that config, ``infra_env`` its zone's and its own replicas, before
+each logical nodepool into one **physical** nodepool per row, in row order,
+each with that config, ``infra_env`` its row's and its own replicas, before
 the render: the template and the cluster file see physical nodepools only,
-and no new key is written. A zone may have 0 replicas, so the group always
-has its full shape; the nodepool needs at least one replica in all. The
-node type's unzoned InfraEnv (``c300-mtl``, its zone ``None``; ADR-0072's
-2026-12-17 amendment) is a NodePool only when it gets nodes: at 0 it is left
-out (the user: "empty nodepool should not be created").
+and no new key is written. **A row at 0 writes no NodePool** (ADR-0075 point
+5, which replaces ADR-0072's "every zone even at 0"), the node type's
+unzoned InfraEnv's row (``c300-mtl``, its zone ``None``; ADR-0072's
+2026-12-17 amendment) included: raising it later adds its NodePool in Edit
+cluster. A logical nodepool may be 0 in every row (it writes none); the
+cluster needs one node at least in all.
 
 A node type off the convention (an InfraEnv named per hardware type) may be
 split by its Agents' zone labels (``DAY1_ZONE_LABEL_SPLIT``, ADR-0073): its
@@ -30,8 +33,9 @@ nodepool selects the zone's Agents (``zone_selectors``).
 The positions a flavor's locks name are the logical ones. A flavor sets no
 replicas (ADR-0040's 2026-12-03 amendment): each zone's are the person's, a
 flavor's older preset only the form's starting number. A nodepool without
-``zones`` is physical, as before. A flavor may preset ``node_type``, never
-``zones`` (it knows no MCE): :func:`flavor_problems`.
+``zones`` is physical, as before, and writes nothing at 0 either. A flavor
+may preset ``node_type`` (its first node type, a pre-fill, ADR-0075 point 3),
+never ``zones`` (it knows no MCE): :func:`flavor_problems`.
 """
 
 from __future__ import annotations
@@ -40,7 +44,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final, cast
 
 from wingman_day1.domain.names import dns_label_problems
-from wingman_day1.domain.node_types import is_unzoned, node_type_of
+from wingman_day1.domain.node_types import node_type_of
 from wingman_day1.domain.zone_selectors import INPUT as SELECTOR
 from wingman_day1.domain.zone_selectors import ZONE, selector
 
@@ -120,7 +124,7 @@ def zone_replicas(pool: Mapping[str, object]) -> list[int | None] | None:
     return found
 
 
-def _zone_problems(where: str, index: int, zone: object, node_type: str | None) -> list[str]:
+def _zone_problems(where: str, index: int, zone: object) -> list[str]:
     at = f"{where}.{ZONES_INPUT}[{index}]"
     if not isinstance(zone, Mapping):
         return [f"{at}: must be a mapping with infra_env and replicas"]
@@ -136,11 +140,6 @@ def _zone_problems(where: str, index: int, zone: object, node_type: str | None) 
         problems += [
             f"{at}.{INFRA_ENV}: {p}" for p in dns_label_problems(infra_env, what="InfraEnv")
         ]
-        if node_type is not None and node_type_of(infra_env) != node_type:
-            problems.append(
-                f"{at}.{INFRA_ENV}: {infra_env} is node type {node_type_of(infra_env)}, "
-                f"not {node_type}; every zone of a nodepool is one node type"
-            )
     replicas = entry.get(REPLICAS)
     if replicas is not None and (_whole(replicas) is None or cast("int", _whole(replicas)) < 0):
         problems.append(f"{at}.{REPLICAS}: must be a whole number of at least 0")
@@ -148,12 +147,8 @@ def _zone_problems(where: str, index: int, zone: object, node_type: str | None) 
 
 
 def _logical_problems(where: str, pool: Mapping[str, object], zones: list[object]) -> list[str]:
-    given = pool.get(NODE_TYPE_INPUT)
-    node_type = given if isinstance(given, str) and given else None
     entries = zone_entries(pool) or []
     names = [name for name, _ in entries]
-    if node_type is None and names:
-        node_type = node_type_of(names[0])
     problems: list[str] = []
     if not zones:
         problems.append(f"{where}.{ZONES_INPUT}: a nodepool spread over zones needs one at least")
@@ -167,28 +162,48 @@ def _logical_problems(where: str, pool: Mapping[str, object], zones: list[object
             f"{where}.{OTHER_INFRA_ENVS}: a nodepool spread over zones draws from its zones only"
         )
     for i, zone in enumerate(zones):
-        problems += _zone_problems(where, i, zone, node_type)
+        problems += _zone_problems(where, i, zone)
     twice = sorted({n for n, z in entries if z is None and names.count(n) > 1})
     if twice:
         problems.append(f"{where}.{ZONES_INPUT}: {', '.join(twice)} listed twice")
-    counts = zone_replicas(pool) or []
-    if zones and all(c is not None for c in counts) and sum(c or 0 for c in counts) < 1:
-        problems.append(
-            f"{where}.{ZONES_INPUT}: every zone has 0 replicas; a nodepool needs one at least"
-        )
     return problems
+
+
+def _nodes(pool: Mapping[str, object]) -> int | None:
+    """How many nodes a nodepool asks for; ``None`` when not all of it is a whole number.
+
+    A physical nodepool without ``replicas`` gets the template's, so it is not 0.
+    """
+    counts = zone_replicas(pool)
+    if counts is None:
+        given = pool.get(REPLICAS)
+        return 1 if given is None else _whole(given)
+    if not counts or any(c is None for c in counts):
+        return None  # its own problem (no zone, a bad count)
+    return sum(cast("list[int]", counts))
+
+
+def cluster_problems(inputs: Mapping[str, object]) -> list[str]:
+    """Why the create asks for no node at all: every nodepool, every row, at 0 (ADR-0075)."""
+    found = [_nodes(pool) for _, pool in _pools(inputs)]
+    if found and all(n == 0 for n in found):
+        return [
+            "nodepools: every nodepool is at 0 nodes; a row at 0 writes no NodePool, and a "
+            "cluster needs one node at least"
+        ]
+    return []
 
 
 def input_problems(inputs: Mapping[str, object]) -> list[str]:
     """Why a create's nodepools' node types and zones may not be used; empty when they may.
 
-    A logical nodepool's zones are InfraEnvs of one node type (``node_type``
-    when given), each once, with whole replicas of at least 0 and one at
-    least in all; it names no ``infra_env`` of its own and draws from no
-    other InfraEnvs. A physical one may give ``node_type`` only as its
-    ``infra_env``'s.
+    A logical nodepool's rows are InfraEnvs of one or more node types, each
+    once, with whole replicas of at least 0 (ADR-0075: a logical nodepool may
+    be 0 in every row, the cluster needs one node in all); it names no
+    ``infra_env`` of its own and draws from no other InfraEnvs. A physical
+    one may give ``node_type`` only as its ``infra_env``'s.
     """
-    problems: list[str] = []
+    problems: list[str] = cluster_problems(inputs)
     for index, pool in _pools(inputs):
         where = f"nodepools[{index}]"
         zones = _zones(pool)
@@ -212,13 +227,14 @@ def input_problems(inputs: Mapping[str, object]) -> list[str]:
 
 
 def spread(inputs: Mapping[str, object]) -> dict[str, object]:
-    """The render's inputs: each logical nodepool as one physical nodepool per zone, in order.
+    """The render's inputs: each logical nodepool as one physical nodepool per row, in order.
 
-    Each gets the nodepool's config as it is, its zone's ``infra_env``, its
-    zone's replicas (the nodepool's where the zone gives none) and, for a zone
+    Each gets the nodepool's config as it is, its row's ``infra_env``, its
+    row's replicas (the nodepool's where the row gives none) and, for a zone
     by Agent label, the selector of its zone (``match_agent_labels``);
     ``node_type`` and ``zones`` are dropped, and a physical nodepool loses
-    only ``node_type``. An unzoned InfraEnv's zone at 0 replicas is no NodePool.
+    only ``node_type``. A row at 0 (an unzoned InfraEnv's too), and a
+    physical nodepool at 0, write nothing: no empty NodePool (ADR-0075).
     """
     raw = inputs.get("nodepools")
     if not isinstance(raw, (list, tuple)):
@@ -232,16 +248,17 @@ def spread(inputs: Mapping[str, object]) -> dict[str, object]:
         config = {k: v for k, v in pool.items() if k not in _FORM_ONLY}
         zones = _zones(pool)
         if zones is None:
-            out.append(config)
+            if _whole(pool.get(REPLICAS)) != 0:
+                out.append(config)
             continue
         for zone, replicas in zip(zones, zone_replicas(pool) or [], strict=True):
+            if replicas == 0:
+                continue  # no empty NodePool (ADR-0075)
             infra_env = (
                 cast("Mapping[str, object]", zone).get(INFRA_ENV)
                 if isinstance(zone, Mapping)
                 else None
             )
-            if replicas == 0 and isinstance(infra_env, str) and is_unzoned(infra_env):
-                continue  # no empty NodePool on the node type's unzoned InfraEnv
             physical = {**config, INFRA_ENV: infra_env}
             label = (
                 cast("Mapping[str, object]", zone).get(ZONE) if isinstance(zone, Mapping) else None
@@ -252,29 +269,6 @@ def spread(inputs: Mapping[str, object]) -> dict[str, object]:
                 physical[REPLICAS] = replicas
             out.append(physical)
     return {**inputs, "nodepools": out}
-
-
-GUIDE: Final = "docs/upgrade/3.69-to-3.70.md"
-
-
-def rendered_problems(inputs: Mapping[str, object], rendered: Mapping[str, object]) -> list[str]:
-    """Each rendered nodepool whose ``replicas`` are not the ones its input gave.
-
-    The guard against a specs-project template that drops a 0 (``default(2,
-    true)`` treats 0 as missing): a zone at 0 would get the template's 2.
-    """
-    written = dict(_pools({"nodepools": rendered.get("nodepool")}))
-    problems: list[str] = []
-    for index, pool in _pools(inputs):
-        want, entry = _whole(pool.get(REPLICAS)), written.get(index)
-        if want is None or entry is None or _whole(entry.get(REPLICAS)) == want:
-            continue
-        problems.append(
-            f"nodepool[{index}].{REPLICAS}: the template wrote {entry.get(REPLICAS)!r} for {want}; "
-            f"the specs project's cluster-template.j2 must render replicas as given, 0 included "
-            f"({GUIDE})"
-        )
-    return problems
 
 
 def flavor_problems(values: Mapping[str, object]) -> list[str]:

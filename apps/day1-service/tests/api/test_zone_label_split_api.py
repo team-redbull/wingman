@@ -167,7 +167,10 @@ def flavor(pool: dict[str, Any], *locked: str) -> dict[str, Any]:
         "kind": "ClusterSpec",
         "metadata": {"name": "agent-hp", "version": "1.0.0"},
         "spec": {
-            "day1": {"values": {"nodepools": [pool]}, "locked_paths": list(locked)},
+            "day1": {
+                "values": {"nodepools": [{"name_suffix": "gpu", **pool}]},
+                "locked_paths": list(locked),
+            },
             "day2": {"addons": []},
         },
     }
@@ -224,7 +227,7 @@ async def test_a_create_writes_a_nodepool_per_zone_selecting_its_agents_in_sync_
                 "configs": KUBELET,
                 "nodeLabels": {ZONE: zone},
             }
-            for zone, replicas in (("az1", 2), ("az2", 0), ("az3", 1))
+            for zone, replicas in (("az1", 2), ("az3", 1))  # az2 at 0: none (ADR-0075)
         ]
         file = await support.provisioned(gitlab, provision.starts[-1])
         project = await support.project_id(gitlab, support.DAY1)

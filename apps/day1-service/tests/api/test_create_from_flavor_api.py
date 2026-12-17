@@ -110,7 +110,9 @@ async def test_a_flavors_ratio_and_replicas_lock_are_kept_but_never_enforced(
     """A flavor sets no replicas (ADR-0040's 2026-12-03 amendment): saved as given, never held."""
     alice = auth(support.ALICE)
     three = {"nodepools": [{}, {}, {}]}
-    sized = {"nodepools": [{"replicas": 3}, {}, {}]}
+    names = [{"name_suffix": n} for n in ("a", "b", "c")]  # each its logical nodepool (ADR-0075)
+    named = {"nodepools": names}
+    sized = {"nodepools": [{**names[0], "replicas": 3}, *names[1:]]}
     old = flavor(
         "zones",
         structure=three,
@@ -122,7 +124,7 @@ async def test_a_flavors_ratio_and_replicas_lock_are_kept_but_never_enforced(
     await merged(support, gitlab, old)
 
     # Saves that were valid before stay valid: a ratio of any length, a replicas lock with a value
-    short = flavor("zones-short", structure=three, nodepool_ratio=[1, 2])
+    short = flavor("zones-short", structure=three, values=named, nodepool_ratio=[1, 2])
     saved = await client.post("/api/day1/specs", json=short, headers=alice)
     assert saved.status_code == 201, saved.text
     locked = flavor(

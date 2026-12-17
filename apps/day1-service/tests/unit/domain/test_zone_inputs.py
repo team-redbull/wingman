@@ -1,4 +1,4 @@
-"""A logical nodepool on the create form: a node type, one config, a NodePool per zone."""
+"""A logical nodepool at create: node types, one config, a NodePool per row above 0 (ADR-0075)."""
 
 from __future__ import annotations
 
@@ -30,15 +30,35 @@ def inputs(*pools: dict[str, Any]) -> dict[str, Any]:
     return {"nodepools": list(pools)}
 
 
-def test_a_logical_nodepool_is_one_physical_nodepool_per_zone_with_the_same_config() -> None:
+def test_a_logical_nodepool_is_one_physical_nodepool_per_row_above_0_with_the_same_config() -> None:
     spread_out = spread(inputs(logical(2, 0, 1, name_suffix="gpu", replicas=5)))
     assert spread_out["nodepools"] == [
         {"configs": CONFIGS, "name_suffix": "gpu", "replicas": 2, "infra_env": AZ[0]},
-        {"configs": CONFIGS, "name_suffix": "gpu", "replicas": 0, "infra_env": AZ[1]},
         {"configs": CONFIGS, "name_suffix": "gpu", "replicas": 1, "infra_env": AZ[2]},
-    ]
+    ], "a row at 0 writes no NodePool (ADR-0075)"
     named = cast("list[dict[str, Any]]", with_names(spread_out)["nodepools"])
-    assert [p["nodepool_name"] for p in named] == [f"{z}-gpu" for z in AZ]
+    assert [p["nodepool_name"] for p in named] == [f"{AZ[0]}-gpu", f"{AZ[2]}-gpu"]
+
+
+def test_a_logical_nodepool_spans_node_types_each_row_its_own_nodepool() -> None:
+    pool = logical(2, 1, name_suffix="primary")
+    pool["zones"] += [
+        {"infra_env": "c203-mtl-az1", "replicas": 1},
+        {"infra_env": "c203-mtl-az2", "replicas": 0},
+    ]
+    assert input_problems(inputs(pool)) == []
+    named = cast("list[dict[str, Any]]", with_names(spread(inputs(pool)))["nodepools"])
+    assert [(p["infra_env"], p["nodepool_name"], p["replicas"]) for p in named] == [
+        (AZ[0], f"{AZ[0]}-primary", 2),
+        (AZ[1], f"{AZ[1]}-primary", 1),
+        ("c203-mtl-az1", "c203-mtl-az1-primary", 1),
+    ]
+    assert all(p["configs"] == CONFIGS for p in named), "one configuration"
+
+
+def test_a_physical_nodepool_at_0_writes_nothing_and_one_without_replicas_stays() -> None:
+    pools = spread(inputs({"infra_env": AZ[0], "replicas": 0}, {"infra_env": AZ[1]}))["nodepools"]
+    assert pools == [{"infra_env": AZ[1]}]
 
 
 def test_a_zone_without_replicas_takes_the_nodepools_and_a_physical_one_drops_its_node_type() -> (
@@ -64,23 +84,28 @@ def test_good_zones_pass() -> None:
     assert input_problems(inputs({"infra_env": AZ[0], "node_type": "r760-mtl"})) == []
 
 
-def test_zones_of_another_node_type_twice_or_bad_are_refused_at_their_place() -> None:
+def test_zones_twice_or_bad_are_refused_at_their_place() -> None:
     pool = logical(2, 2, 2)
     pool["zones"][1] = {"infra_env": "r650-mtl-az2", "replicas": -1}
     pool["zones"][2] = {"infra_env": AZ[0], "replicas": 1, "extra": True}
     assert input_problems(inputs(pool)) == [
-        "nodepools[0].zones[1].infra_env: r650-mtl-az2 is node type r650-mtl, not r760-mtl; "
-        "every zone of a nodepool is one node type",
         "nodepools[0].zones[1].replicas: must be a whole number of at least 0",
         "nodepools[0].zones[2]: has extra; a zone gives only infra_env, replicas and its zone",
         "nodepools[0].zones: r760-mtl-az1 listed twice",
     ]
 
 
-def test_a_nodepool_with_no_replica_in_any_zone_or_no_zone_is_refused() -> None:
-    assert input_problems(inputs(logical(0, 0, 0))) == [
-        "nodepools[0].zones: every zone has 0 replicas; a nodepool needs one at least"
+def test_a_nodepool_may_be_0_everywhere_but_the_cluster_needs_a_node() -> None:
+    assert input_problems(inputs(logical(0, 0, 0), logical(1, name_suffix="b"))) == []
+    assert spread(inputs(logical(0, 0, 0)))["nodepools"] == [], "it writes no NodePool"
+    nothing = (
+        "nodepools: every nodepool is at 0 nodes; a row at 0 writes no NodePool, and a cluster "
+        "needs one node at least"
+    )
+    assert input_problems(inputs(logical(0, 0, 0), {"infra_env": AZ[0], "replicas": 0})) == [
+        nothing
     ]
+    assert input_problems(inputs(logical(0, 0, 0), {"infra_env": AZ[0]})) == [], "the template's"
     assert input_problems(inputs({"node_type": "r760-mtl", "zones": []})) == [
         "nodepools[0].zones: a nodepool spread over zones needs one at least"
     ]
@@ -144,16 +169,13 @@ def test_a_flavor_presets_a_node_type_never_zones_nor_an_infraenv_beside_it() ->
 
 
 def test_the_node_types_unzoned_infra_env_is_a_nodepool_only_when_it_gets_nodes() -> None:
-    """ADR-0072, 2026-12-17: "empty nodepool should not be created"; the zones keep every one."""
+    """ADR-0072, 2026-12-17: "empty nodepool should not be created"; every row since ADR-0075."""
     zones = [{"infra_env": "c300-mtl", "replicas": 0}, {"infra_env": "c300-mtl-az1", "replicas": 0}]
     zones.append({"infra_env": "c300-mtl-az2", "replicas": 2})
     pool = {"node_type": "c300-mtl", "zones": zones}
     assert input_problems(inputs(pool)) == []
     written = cast("list[dict[str, Any]]", spread(inputs(pool))["nodepools"])
-    assert [(p["infra_env"], p["replicas"]) for p in written] == [
-        ("c300-mtl-az1", 0),
-        ("c300-mtl-az2", 2),
-    ]
+    assert [(p["infra_env"], p["replicas"]) for p in written] == [("c300-mtl-az2", 2)]
     zones[0]["replicas"] = 1
     written = cast("list[dict[str, Any]]", spread(inputs(pool))["nodepools"])
-    assert [p["infra_env"] for p in written] == ["c300-mtl", "c300-mtl-az1", "c300-mtl-az2"]
+    assert [p["infra_env"] for p in written] == ["c300-mtl", "c300-mtl-az2"]

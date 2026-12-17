@@ -31,6 +31,7 @@ from yaml.resolver import BaseResolver
 
 from wingman_core.domain.cluster_kinds import HostedClusterKind
 from wingman_core.domain.release_tags import is_release_tag
+from wingman_day1.domain.empty_nodepools import removal_problems
 from wingman_day1.domain.errors import InvalidClusterFileError
 from wingman_day1.domain.excluded_agent_labels import edit_problems as agent_label_problems
 from wingman_day1.domain.nodepool_infra_envs import additional_of, infra_envs_of
@@ -317,7 +318,8 @@ def edit_problems(
     ADR-0072), none draws from an unzoned InfraEnv a ``kind`` cluster may not
     (``unzoned_pools``, ADR-0072's 2026-12-17 amendment: an unzoned KubeVirt
     one), and no NodePool's Agent selector changes (``zone_selectors``,
-    ADR-0073).
+    ADR-0073). A NodePool the edit removes had 0 replicas: Wingman deletes
+    only an empty NodePool (``empty_nodepools``, ADR-0075).
     With ``owned.versions`` so must
     the version keys the upgrade workflow owns (``upgrades.version_problems``),
     and with ``owned.replicas`` each NodePool's replicas as ``main`` (the file
@@ -347,6 +349,7 @@ def edit_problems(
     problems += policy_problems(old, new) + agent_label_problems(old, new)
     if _parses(current):  # one that does not names no NodePool to tell the new ones from
         problems += name_problems(old, new, cluster_name=cluster_name)
+        problems += removal_problems(old, new, cluster_name=cluster_name)
         problems += zone_label_problems(old, new, cluster_name=cluster_name)
         problems += unzoned_problems(old, new, kind=kind, cluster_name=cluster_name)
         problems += selector_problems(old, new, key=lambda i, e: entry_key(i, e, cluster_name))

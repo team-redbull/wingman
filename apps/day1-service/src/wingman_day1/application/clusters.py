@@ -16,6 +16,7 @@ from wingman_core.domain.errors import NotFoundError
 from wingman_core.domain.git import Commit, FileContent
 from wingman_core.domain.users import User
 from wingman_day1.application.cluster_create import ClusterCreation, CreateCluster, RenderedCluster
+from wingman_day1.application.cluster_flavor import logical_nodepool_problems
 from wingman_day1.application.flavor_locks import FlavorLocks
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.parsed_files import ParsedFiles
@@ -105,6 +106,7 @@ class ClusterService:
         self._parsed = ParsedFiles()
         self._owned = owned
         self._locks = FlavorLocks(specs, machine_configs, naming)
+        self._specs = specs
         self._create = ClusterCreation(
             day1,
             sites,
@@ -231,6 +233,10 @@ class ClusterService:
         problems = edit_problems(
             current.content, content, owned=self._owned, cluster_name=name, kind=ref.kind
         )
+        if not problems:
+            problems = await logical_nodepool_problems(
+                self._specs, current.content, content, cluster_name=name
+            )
         if not problems:
             tuning = await self._machine_configs.tuning()
             problems = edit_text_problems(current.content, content, tuning, cluster_name=name)

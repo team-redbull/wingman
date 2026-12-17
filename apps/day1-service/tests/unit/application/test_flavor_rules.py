@@ -21,8 +21,18 @@ from wingman_day1.domain.specs import ClusterSpec, validate_spec
 NEW = "ocp4-prod-falcon-site1"
 
 
+def named(day1: dict[str, Any]) -> dict[str, Any]:
+    """Each nodepool of ``values`` named, as a flavor's must be (ADR-0075): ``pool<i>``."""
+    pools = day1.get("values", {}).get("nodepools")
+    if not isinstance(pools, list):
+        return day1
+    with_names = [{"name_suffix": f"pool{i}", **p} for i, p in enumerate(pools)]
+    return {**day1, "values": {**day1["values"], "nodepools": with_names}}
+
+
 def flavor(name: str = "agent-flavor", **day1: Any) -> ClusterSpec:
-    return validate_spec({"metadata": {"name": name, "version": "1.0.0"}, "spec": {"day1": day1}})
+    body = {"metadata": {"name": name, "version": "1.0.0"}, "spec": {"day1": named(day1)}}
+    return validate_spec(body)
 
 
 def create(support: Any, *, spec: str = "agent-standard", **variables: Any) -> CreateCluster:

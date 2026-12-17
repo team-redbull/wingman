@@ -27,7 +27,9 @@ A flavor's position (``nodepools[1]``) is the file's logical nodepool there
 (``logical_pools``, ADR-0072): its lock holds on each of that nodepool's
 NodePools, one per zone, so a cluster spread over zones has no false drift
 and a sync sets every zone alike. A cluster made before logical nodepools
-keeps one entry per position.
+keeps one entry per position. Read by name (ADR-0075), a logical nodepool
+is every NodePool named after it, of every node type, and one with no
+NodePools (every row at 0) is not drift: a sync adds no NodePool.
 
 Replicas are never compared: a flavor sets none (ADR-0040's 2026-12-03
 amendment), so its replicas lock is not one of :meth:`ClusterSpec.locks`, and
@@ -185,7 +187,10 @@ class _Context:
     catalog: MachineConfigCatalog
     hardware: Mapping[int, str]
     positions: Mapping[int, tuple[int, ...]]
-    """The file entries each flavor position means (``logical_pools.flavor_positions``)."""
+    """The file entries each flavor position means (``logical_pools.flavor_positions``).
+
+    Read by name every position is a key, one with no NodePools ``()``; by
+    position, one past the file's entries is missing."""
 
 
 def network_configs(names: Sequence[str], catalog: MachineConfigCatalog) -> list[str]:
@@ -278,8 +283,10 @@ def _no_nodepool(lock: Lock, file_key: InputPath, index: int, why: str) -> Value
 def _nodepool_drifts(lock: Lock, file_key: InputPath, context: _Context) -> list[ValueDrift]:
     """A position's lock on every file entry of its logical nodepool (ADR-0072)."""
     position = cast("int", lock.path.segments[1])
-    indexes = context.positions.get(position, ())
-    if not indexes:
+    indexes = context.positions.get(position)
+    if indexes == ():  # read by name: no NodePools of it, not drift (ADR-0075)
+        return []
+    if indexes is None:
         return [
             _no_nodepool(
                 lock,
@@ -382,15 +389,17 @@ def value_drift(
     cluster_name: str,
     catalog: MachineConfigCatalog,
     hardware: Mapping[int, str] | None = None,
-    flavor_nodepools: int | None = None,
+    flavor_nodepools: Sequence[str | None] | int | None = None,
 ) -> tuple[ValueDrift, ...]:
     """Every locked value ``values`` (a parsed cluster file) does not hold, in lock order.
 
     ``cluster_name`` is the chart's (an explicit ``clusterName`` key wins);
     ``hardware`` is a person's choice of network hardware per nodepool
-    index, for nodepools whose own cannot be read. ``flavor_nodepools`` is how
-    many nodepools the flavor has: a position's lock then holds every NodePool
-    of the file's logical nodepool there (ADR-0072); unknown, one entry each.
+    index, for nodepools whose own cannot be read. ``flavor_nodepools`` is the
+    flavor's nodepools' names (``ClusterSpec.nodepool_names``), or how many it
+    has: a position's lock then holds every NodePool of the file's logical
+    nodepool there, by name (ADR-0075) or by position (ADR-0072); unknown,
+    one entry each.
     """
     positions = flavor_positions(file_nodepools(values), flavor_nodepools)
     context = _Context(values, cluster_name, catalog, hardware or {}, positions)

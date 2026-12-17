@@ -182,7 +182,7 @@ async def test_on_a_template_that_does_not_render_the_input_is_refused(
 
 
 def flavor(*extra: str) -> dict[str, Any]:
-    pool = {"infra_env": DELL, **({INPUT: list(extra)} if extra else {})}
+    pool = {"infra_env": DELL, "name_suffix": "wide", **({INPUT: list(extra)} if extra else {})}
     return {
         "apiVersion": "wingman.io/v1",
         "kind": "ClusterSpec",
@@ -245,9 +245,10 @@ async def test_on_an_edit_adds_infraenvs_and_may_not_make_another_one_first(
             1,
         ),
     )
-    (problem,) = problems(renamed)
+    removed, problem = problems(renamed)
     assert problem.startswith(f"nodepool[0]: its first InfraEnv is {HP}, but the NodePool")
     assert f"Keep {DELL} as infraEnvName" in problem
+    assert "Wingman deletes only an empty NodePool" in removed, "and it removes one (ADR-0075)"
 
 
 async def test_on_a_replace_nodepools_infraenvs_never_change(
