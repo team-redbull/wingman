@@ -59,8 +59,8 @@ function ZoneDot({ zone, status, testId }: { zone: string; status: ZoneStatus; t
 }
 
 /** One zone's NodePool, as day1 writes it: its name, its InfraEnv, its zone's selector and label, and what was not checked. */
-function NodePoolLine({ index, type, zone, suffix, mceZones }: {
-  index: number; type: NodeType; zone: NodeTypeZone; suffix: string; mceZones: MceZones | null | undefined;
+function NodePoolLine({ index, type, zone, suffix, mceZones, count }: {
+  index: number; type: NodeType; zone: NodeTypeZone; suffix: string; mceZones: MceZones | null | undefined; count: number | null;
 }) {
   const key = zoneBase(type, zone);
   const labelled = zone.zone && (type.zone_label || parseInfraEnvName(zone.infra_env)) ? zone.zone : null;
@@ -75,6 +75,9 @@ function NodePoolLine({ index, type, zone, suffix, mceZones }: {
         {labelled && (
           <>; its Nodes labelled zone <span className="font-mono">{labelled}</span></>
         )}
+        {count === 0 && (
+          <span className="text-muted-foreground/80" data-testid={`nodepool-${index}-nodepool-${key}-none`}> · at 0: not written</span>
+        )}
       </p>
       {zone.agents && <ZoneAgents testId={`nodepool-${index}-zone-${key}-agents`} zone={zone.zone} agents={zone.agents} replicas={null} />}
       {!zone.confirmed && (
@@ -87,15 +90,15 @@ function NodePoolLine({ index, type, zone, suffix, mceZones }: {
 }
 
 /** The NodePools behind the rows, folded away: names, InfraEnvs and selectors are Wingman's business, shown on request. */
-function NodePoolsDisclosure({ index, type, written, suffix, mceZones }: {
-  index: number; type: NodeType; written: readonly NodeTypeZone[]; suffix: string; mceZones: MceZones | null | undefined;
+function NodePoolsDisclosure({ index, group, type, suffix, mceZones, counts }: {
+  index: number; group: string; type: NodeType; suffix: string; mceZones: MceZones | null | undefined; counts: (number | null)[];
 }) {
   const unzoned = type.unzoned_agents ?? 0;
   return (
     <Collapsible>
       <CollapsibleTrigger
         className="group/names -ml-1 inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-        data-testid={`nodepool-${index}-nodepools-toggle`}
+        data-testid={`${group}-nodepools-toggle`}
       >
         <ChevronRight
           aria-hidden
@@ -104,21 +107,20 @@ function NodePoolsDisclosure({ index, type, written, suffix, mceZones }: {
         The NodePools Wingman writes
       </CollapsibleTrigger>
       <CollapsiblePanel>
-        <div className="space-y-1.5 pt-1 pl-5 text-xs text-muted-foreground" data-testid={`nodepool-${index}-nodepools`}>
+        <div className="space-y-1.5 pt-1 pl-5 text-xs text-muted-foreground" data-testid={`${group}-nodepools`}>
           <ul className="space-y-1">
-            {written.map((zone) => (
-              <NodePoolLine key={zoneBase(type, zone)} index={index} type={type} zone={zone} suffix={suffix} mceZones={mceZones} />
+            {type.zones.map((zone, j) => (
+              <NodePoolLine key={zoneBase(type, zone)} index={index} type={type} zone={zone} suffix={suffix} mceZones={mceZones} count={counts[j]} />
             ))}
           </ul>
           {unzoned > 0 && (
-            <p data-testid={`nodepool-${index}-unzoned`}>
+            <p data-testid={`${group}-unzoned`}>
               {plural(unzoned, "Agent")} of {type.zones[0]?.infra_env} {unzoned === 1 ? "carries" : "carry"} no zone label: no NodePool takes{" "}
               {unzoned === 1 ? "it" : "them"}.
             </p>
           )}
           <p>
-            Each has this nodepool&apos;s configuration; a zone at 0 keeps its NodePool, to grow later.
-            {type.zones.some((z) => isUnzoned(z.infra_env)) && " The row with no zone gets a NodePool only with nodes."}
+            Each has this nodepool&apos;s configuration. A zone at 0 writes no NodePool: raising it later in Edit cluster adds one.
           </p>
         </div>
       </CollapsiblePanel>
@@ -135,23 +137,25 @@ function NodePoolsDisclosure({ index, type, written, suffix, mceZones }: {
  * nodepool's nodes and server-scan's servers of the node type at the site;
  * the NodePools themselves behind a disclosure.
  */
-export function ZoneRows({ index, pool, type, context, problem }: {
+export function ZoneRows({ index, pool, type, context, problem, group = `nodepool-${index}`, named = false }: {
   index: number;
   pool: Record<string, unknown>;
   type: NodeType;
   context: ZoneRowsContext;
   problem: string | undefined;
+  /** The test ids' prefix: another node type of the nodepool has its own (ADR-0075). */
+  group?: string;
+  /** Name the node type in each stepper and the table's label: the nodepool spans several. */
+  named?: boolean;
 }) {
   const counts = zoneCounts(pool, type);
   const total = counts.reduce<number>((sum, c) => sum + (c ?? 0), 0);
-  /** The zones day1 writes a NodePool for: all but the unzoned InfraEnv's row at 0. */
-  const written = type.zones.filter((z, j) => !(counts[j] === 0 && isUnzoned(z.infra_env)));
   const unzoned = type.zones.find((z) => isUnzoned(z.infra_env));
   const view = supplyFor(type, context.supply);
   const statuses = zoneStatuses(type, context.needs.get(type.name) ?? new Map());
   const set = (key: string, value: number) => context.setPool(index, setZoneReplicas(pool, key, Number.isNaN(value) ? "" : value));
   return (
-    <div className="max-w-xl space-y-2" role="group" aria-label={`Nodepool ${index + 1}: nodes per zone`} data-testid={`nodepool-${index}-zones`}>
+    <div className="max-w-xl space-y-2" role="group" aria-label={`Nodepool ${index + 1}${named ? ` ${type.name}` : ""}: nodes per zone`} data-testid={`${group}-zones`}>
       <div className="w-fit max-w-full overflow-hidden rounded-xl border bg-muted/20">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">Nodes in each zone, its available servers, and whether they cover it</caption>
@@ -178,7 +182,7 @@ export function ZoneRows({ index, pool, type, context, problem }: {
                 <th scope="row" className="text-left font-mono text-sm font-medium">{name}</th>
                 <td>
                   <ReplicasStepper
-                    name={`nodepool ${index + 1} in ${name}`}
+                    name={`nodepool ${index + 1}${named ? ` ${type.name}` : ""} in ${name}`}
                     value={counts[j] ?? NaN}
                     onValue={(value) => set(key, value)}
                     disabled={false}
@@ -197,24 +201,24 @@ export function ZoneRows({ index, pool, type, context, problem }: {
           })}
         </tbody>
       </table>
-      <p className="flex flex-wrap items-baseline gap-x-1.5 border-t border-border/60 px-3 py-2 text-xs text-muted-foreground" data-testid={`nodepool-${index}-zones-total`}>
+      <p className="flex flex-wrap items-baseline gap-x-1.5 border-t border-border/60 px-3 py-2 text-xs text-muted-foreground" data-testid={`${group}-zones-total`}>
         <span className="font-medium text-foreground">
           {plural(total, "node")} in {plural(type.zones.filter((z) => z.zone).length, "zone")}
           {unzoned && <> and on <span className="font-mono">{unzoned.infra_env}</span></>}
         </span>
         <span aria-hidden>·</span>
-        <span data-testid={`nodepool-${index}-supply`}>{supplyLine(view)}</span>
+        <span data-testid={`${group}-supply`}>{supplyLine(view)}</span>
       </p>
       </div>
       {type.zone_label && (
-        <p className="flex items-start gap-1.5 text-xs text-status-warning-fg" data-testid={`nodepool-${index}-herzi`}>
+        <p className="flex items-start gap-1.5 text-xs text-status-warning-fg" data-testid={`${group}-herzi`}>
           <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
           herzi orders no server for {type.zones[0]?.infra_env} while a NodePool selects one of its zones.
         </p>
       )}
-      <NodePoolsDisclosure index={index} type={type} written={written} suffix={text(pool[SUFFIX_INPUT])} mceZones={context.mceZones} />
+      <NodePoolsDisclosure index={index} group={group} type={type} suffix={text(pool[SUFFIX_INPUT])} mceZones={context.mceZones} counts={counts} />
       {problem && (
-        <p role="alert" className="text-xs text-destructive" data-testid={`nodepool-${index}-zones-problem`}>
+        <p role="alert" className="text-xs text-destructive" data-testid={`${group}-zones-problem`}>
           {problem}
         </p>
       )}

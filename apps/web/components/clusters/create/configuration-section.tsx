@@ -13,7 +13,7 @@ import { isMirrorInput } from "@/lib/image-mirrors";
 import { asEntries, NETWORK_CONFIG } from "@/lib/machine-configs";
 import { infraEnvsOf } from "@/lib/node-types";
 import { isTuningPath, tuningNames } from "@/lib/tuning-profiles";
-import { withPool, zoneProblems } from "@/lib/zone-form";
+import { clusterZeroProblem, withPool, zoneProblems } from "@/lib/zone-form";
 import { clusterNeeds } from "@/lib/zone-supply";
 import type { SpecEntry, TemplateField } from "@/types";
 import { formEntries } from "./flavor-form";
@@ -36,12 +36,13 @@ interface ConfigurationProps {
 
 /** What the flavor fixes on every cluster, and what it only prefills. */
 function FlavorLegend({ selectedSpec, form }: { selectedSpec: SpecEntry; form: ClusterForm }) {
-  const { lockedPaths, locks, presets, nodepoolsField } = form;
+  const { lockedPaths, locks, presets, growableLists } = form;
   return (
     <div>
       <h2 className="text-sm font-semibold">Cluster Configuration</h2>
       <p className="text-xs text-muted-foreground mt-0.5">
-        Fill in the values below. <span className="font-medium">{selectedSpec.metadata.name}</span> sets the nodepools the cluster starts with{nodepoolsField ? "; add more at the end" : ""}.
+        Fill in the values below. <span className="font-medium">{selectedSpec.metadata.name}</span>{" "}
+        {growableLists ? "sets the nodepools the cluster starts with; add more at the end." : "sets the cluster's nodepools: give each its node types and nodes per zone (a new nodepool is a flavor change)."}
       </p>
       {(lockedPaths.size > 0 || locks.rule || presets.size > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground" data-testid="flavor-legend">
@@ -117,6 +118,17 @@ function FormNotices({ selectedSpec, form, mce }: { selectedSpec: SpecEntry; for
   );
 }
 
+/** Every nodepool at 0 nodes: each would write no NodePool (ADR-0075), so the cluster would have none. */
+function ZeroLine({ problem }: { problem: string | null }) {
+  if (!problem) return null;
+  return (
+    <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive" data-testid="nodepools-zero">
+      <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+      {problem}
+    </p>
+  );
+}
+
 /** The template's inputs: the flavor's structure, values filled here, with the create form's own inputs. */
 function ConfigurationCard({ selectedSpec, schema, form, mce, chartName, formError }: ConfigurationProps) {
   const { formValues, setDynamicValues, locks, catalog, catalogLoading, nodeTypes, nodeTypesLoading, mceZones, supply } = form;
@@ -182,6 +194,7 @@ function ConfigurationCard({ selectedSpec, schema, form, mce, chartName, formErr
         renderInput={renderInput}
         growableLists={form.growableLists}
       />
+      <ZeroLine problem={clusterZeroProblem(formValues, nodeTypes)} />
     </div>
   );
 }

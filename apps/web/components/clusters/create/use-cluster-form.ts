@@ -9,6 +9,7 @@
 
 import { useMemo, useState } from "react";
 import type { FormValues } from "@/components/clusters/dynamic-variable-form";
+import { flavorNames } from "@/lib/logical-names";
 import { useMachineConfigs } from "@/lib/machine-configs";
 import type { SpecEntry, TemplateField } from "@/types";
 import { flavorLocks, ruleLockLabels } from "./flavor-locks";
@@ -17,6 +18,12 @@ import { CONFIGS, NODEPOOLS } from "./form-paths";
 import { useNodeTypes, useServerSupply } from "./use-node-types";
 
 export type ClusterForm = ReturnType<typeof useClusterForm>;
+
+/** Whether the flavor declares its logical nodepools: it has some, each with a name (ADR-0075). */
+function declaresPools(spec: SpecEntry | null): boolean {
+  const names = spec ? flavorNames(spec.spec.day1) : null;
+  return names !== null && names.length > 0 && names.every(Boolean);
+}
 
 export function useClusterForm(on: boolean, selectedSpec: SpecEntry | null, schema: TemplateField[], typesMce: string, site: string) {
   // `null` = untouched: the form shows the spec's structure and presets.
@@ -47,9 +54,12 @@ export function useClusterForm(on: boolean, selectedSpec: SpecEntry | null, sche
   const lockedPaths = useMemo(() => new Set(locks.values.keys()), [locks]);
   const nodepoolCount = Array.isArray(formValues[NODEPOOLS]) ? formValues[NODEPOOLS].length : 0;
   const lockLabels = useMemo(() => ruleLockLabels(locks, nodepoolCount), [locks, nodepoolCount]);
+  // A flavor that names every nodepool declares its logical nodepools: a cluster adds node types to
+  // them, never a nodepool (ADR-0075, 1a). One saved before names (any unnamed) still lets it add some.
+  const declared = useMemo(() => declaresPools(selectedSpec), [selectedSpec]);
   const growableLists = useMemo(
-    () => (nodepoolsField ? { [NODEPOOLS]: { fixed: seed.fixedNodepools, create: () => newNodepool(schema, locks, catalog) } } : undefined),
-    [nodepoolsField, seed.fixedNodepools, schema, locks, catalog]
+    () => (nodepoolsField && !declared ? { [NODEPOOLS]: { fixed: seed.fixedNodepools, create: () => newNodepool(schema, locks, catalog) } } : undefined),
+    [nodepoolsField, declared, seed.fixedNodepools, schema, locks, catalog]
   );
 
   // The node types of the MCE placement picked last (ADR-0072), and server-scan's servers at its site

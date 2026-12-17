@@ -71,9 +71,16 @@ export function ClustersSection() {
           MCE. A nodepool of a node type the MCE has in several zones is one <strong>NodePool per zone</strong>, every one
           with the nodepool&apos;s configuration (configs, node labels, tuning profiles, scale-down policy, name
           suffix), and you set <strong>each zone&apos;s nodes</strong> with its − and + (or type the number, or the
-          arrow keys): they start at 2 (an older flavor&apos;s replicas, when it still has some), a zone may have 0 and
-          keeps its NodePool, and the nodepool needs one node at least. A flavor never sets them: how big a cluster is
-          is yours. Beside each zone are its <strong>available servers</strong>: the free Agents in that zone&apos;s
+          arrow keys): they start at 2 (an older flavor&apos;s replicas, when it still has some). A zone at 0 writes
+          no NodePool (raise it later in Edit cluster to add one), a nodepool may be at 0 in every zone, and the cluster
+          needs one node at least. A flavor never sets them: how big a cluster is is yours. Each of the
+          flavor&apos;s nodepools has a <strong>name</strong> (<InlineCode>primary</InlineCode>): its NodePools are{" "}
+          <InlineCode>{"<node type>-<zone>-<name>"}</InlineCode>, and the name is the flavor&apos;s, never changed
+          here. <strong>Add node type</strong> spreads the nodepool over another node type too, its zones starting at
+          0: every NodePool of every node type has the nodepool&apos;s one configuration, so put node types that need
+          another (a GPU profile, another network config) in another of the flavor&apos;s nodepools. When the flavor names
+          every nodepool the form never adds one: a new one comes from the flavor (an older flavor with an
+          unnamed nodepool leaves its Name suffix to you and lets you add nodepools, as before). Beside each zone are its <strong>available servers</strong>: the free Agents in that zone&apos;s
           InfraEnv on the MCE, herzi&apos;s buffer, never one herzi labelled used (a dash when the MCE is not read), and a dot saying whether they
           cover the zone&apos;s nodes: <strong>green</strong> when they do, <strong>red</strong> when they do not,{" "}
           <strong>grey</strong> when they were not read; hover or focus a dot for why. The line under the zones counts the nodepool&apos;s nodes and server-scan&apos;s servers of the node type

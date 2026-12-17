@@ -13,7 +13,7 @@ import { isApiError } from "@/lib/api-client";
 import { changedPick } from "@/lib/placement";
 import { offeredRelease } from "@/lib/release-tags";
 import { writeErrorTitle } from "@/lib/write-errors";
-import { zoneInfraEnvs, withZoneInfraEnvs, zoneProblems } from "@/lib/zone-form";
+import { clusterZeroProblem, zoneInfraEnvs, withZoneInfraEnvs, zoneProblems } from "@/lib/zone-form";
 import type { ComboboxOption } from "@/components/ui/combobox";
 import type { FormValues } from "@/components/clusters/dynamic-variable-form";
 import type { CreateClusterRequest, MachineConfigs, NodeType, Placement, SpecAddon, TemplateField } from "@/types";
@@ -345,6 +345,8 @@ export function formProblems({ schemaState, schema, form, locks, nodeTypes, cata
   else if (schemaState === "loading") problems.push("The cluster template's inputs are still loading");
   problems.push(...missingRequired(schema, withZoneInfraEnvs(form, nodeTypes), locks.values).map((path) => `${labelForPath(path)} is required`));
   problems.push(...Object.entries(zoneProblems(form, nodeTypes)).map(([i, problem]) => `Nodepool ${Number(i) + 1} › Node type: ${problem}`));
+  const zero = clusterZeroProblem(form, nodeTypes); // a nodepool may be at 0, the cluster not (ADR-0075)
+  if (zero) problems.push(`Nodepools: ${zero}`);
   if (configsLoading) problems.push("The machine configs are still loading");
   problems.push(...flavorProblems(form, schema, locks, catalog, labelForPath, (pool) => zoneInfraEnvs(pool, nodeTypes)));
   return problems;

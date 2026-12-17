@@ -84,7 +84,7 @@ describe("a logical nodepool on the create form", () => {
     expect(withPool(form, 1, { infra_env: "x" }).nodepools[1]).toEqual({ infra_env: "x" });
   });
 
-  it("stops the review for a node type the MCE lacks, a zone's bad replicas, or none at all", () => {
+  it("stops the review for a node type the MCE lacks or a zone's bad replicas; a nodepool at 0 everywhere writes no NodePool (ADR-0075)", () => {
     const form = {
       nodepools: [
         { node_type: "c200-mtl" },
@@ -96,7 +96,6 @@ describe("a logical nodepool on the create form", () => {
     expect(zoneProblems(form, TYPES)).toEqual({
       0: "This MCE has no node type c200-mtl: pick one it has",
       1: "az3: replicas are a whole number of at least 0",
-      2: "Every zone has 0 replicas: give one at least a replica",
     });
     expect(zoneProblems(form, null)).toEqual({});
   });

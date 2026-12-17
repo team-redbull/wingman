@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NodeType, NodeTypeServers, ServerSupply } from "@/types";
 import { stepped } from "./scale/model";
-import { setZoneReplicas, zoneProblems } from "./zone-form";
+import { clusterZeroProblem, setZoneReplicas, zoneProblems } from "./zone-form";
 import { clusterNeeds, supplyFor, supplyLine, zoneStatuses, type ZoneNeeds } from "./zone-supply";
 
 const zones = (spares: (number | null)[]) =>
@@ -80,10 +80,11 @@ describe("the footer's server-scan words", () => {
 });
 
 describe("a zone's stepper", () => {
-  it("never goes below 0, and the nodepool needs a node in one zone at least", () => {
+  it("never goes below 0; a nodepool may be at 0 everywhere, the cluster needs a node (ADR-0075)", () => {
     expect(stepped(0, -1)).toBe(0);
     expect(stepped(Number.NaN, 1)).toBe(1);
     const empty = { nodepools: [{ node_type: "r760-mtl", replicas: 0 }] };
-    expect(zoneProblems(empty, [r760()])).toEqual({ 0: "Every zone has 0 replicas: give one at least a replica" });
+    expect(zoneProblems(empty, [r760()])).toEqual({});
+    expect(clusterZeroProblem(empty, [r760()])).toBe("Every nodepool is at 0 nodes: the cluster needs one node at least");
   });
 });

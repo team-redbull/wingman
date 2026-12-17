@@ -38,4 +38,10 @@ describe("a flavor's locks", () => {
       "nodepools[1].configs": "names locked", "nodepools[1].tuning_config": "locked on every nodepool",
     });
   });
+
+  it("fixes each named nodepool's name, the flavor's logical nodepool (ADR-0075); an unnamed one stays the person's", () => {
+    const values = { nodepools: [{ name_suffix: "primary" }, {}, { name_suffix: " replicas " }] };
+    const locks = flavorLocks(spec({ values }));
+    expect([...locks.values]).toEqual([["nodepools[0].name_suffix", "primary"], ["nodepools[2].name_suffix", "replicas"]]);
+  });
 });
