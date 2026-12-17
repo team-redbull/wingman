@@ -10,7 +10,9 @@ amended 2026-11-24 (no Server Scan area: Inventory names servers as text, ADR-00
 2026-11-24 (one MCE at a time: an MCE picker, several InfraEnvs picked and kept across MCEs, the
 pools filtered; the runs stay every MCE's); amended 2026-12-05 (3.78.2: `max_health` replaces
 `allow_unhealthy`, a named install accepts a server's tier, and no tier takes an unreachable BMC);
-amended 2026-12-05 (3.79.0: the install dialog's Max health selector, for a pool draw too)
+amended 2026-12-05 (3.79.0: the install dialog's Max health selector, for a pool draw too);
+amended 2026-12-17 (herzi v2.0.1: a used Agent is never supply, what pause, ignore and dry run stop,
+and what holds a removal)
 
 ## Context
 
@@ -804,3 +806,24 @@ the level hidden and counted until it is raised, one no level installs
 never listed, lowering it unchecking, a named install at CRITICAL) and
 `inventory-install-search.spec.ts` (HEALTHY hiding the two that need a fix,
 the Status and Hardware dropdowns with several values each).
+
+## Amendment (2026-12-17): herzi v2.0.1, the used Agents it retires
+
+Every environment now runs herzi v2.0.1 (the user, 2026-12-17). Read at
+that tag, herzi's retirer differs from the plan the 3.55.0 amendment
+followed in ways Wingman's counts and words had not caught up with:
+
+- **Every Agent ever bound is labelled, and never supply again.** herzi
+  labels an Agent `redbull.io/claimed: "true"` within seconds of its bind,
+  whatever pause, ignore or dry run say (`internal/kube/types.go`
+  `LabelClaimed`; `internal/pipeline/retire.go` `Retirement`). Once it is
+  free again it is *retiring*: never claimable, settling or stuck, so the
+  pool orders a fresh server instead (`attribute.go`). Agents freed before
+  herzi's first deploy carry no label and stay supply.
+
+Decisions:
+
+1. **Wingman never counts a used Agent as available, anywhere.** Placement
+   and Inventory Management already left them out; a zone's available
+   servers and a split zone's free Agents on the create form now do too
+   (ADR-0072's 2026-12-17 amendment), with placement's rule and keys.

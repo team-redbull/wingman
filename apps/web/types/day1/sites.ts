@@ -37,7 +37,7 @@ export interface OpenShiftVersions {
 /** Where day1 read a node type: the MCE's InfraEnvs live, or inferred from the day1 repo (ADR-0072, 2026-12-02). */
 export type NodeTypeSource = "hub" | "day1";
 
-/** The InfraEnv's Agents carrying a zone's label (ADR-0073): all, free, bound to a cluster. */
+/** The InfraEnv's Agents carrying a zone's label (ADR-0073): all, free, bound to a cluster; a used one is in `total` only. */
 export interface AgentCount {
   total: number;
   free: number;
@@ -53,7 +53,7 @@ export interface NodeTypeZone {
   confirmed: boolean;
   /** Of a `zone_label` node type: the InfraEnv's Agents that carry this zone (since 3.74.0). */
   agents?: AgentCount | null;
-  /** The zone's available servers: the free Agents in its InfraEnv on the MCE (herzi's buffer); `null`: not read (no hub, or its Agents could not be listed). Since 3.75.0. */
+  /** The zone's available servers: the free Agents in its InfraEnv on the MCE (herzi's buffer), never a used one; `null`: not read (no hub, or its Agents could not be listed). Since 3.75.0. */
   spares?: number | null;
 }
 

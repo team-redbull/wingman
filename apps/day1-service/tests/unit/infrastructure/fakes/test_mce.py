@@ -23,6 +23,7 @@ from wingman_day1.domain.node_pools import ClusterMachines, NodesByPool, nodes_b
 from wingman_day1.domain.node_states import NodeState
 from wingman_day1.domain.node_types import AgentCount, node_types
 from wingman_day1.domain.servers import ServerRow
+from wingman_day1.domain.used_agents import HERZI_LABEL
 from wingman_day1.infrastructure.fakes.fleet import PHASE_SECONDS, FakeUninstallWorkflow, load_fleet
 from wingman_day1.infrastructure.fakes.hub import FakeHubApi
 from wingman_day1.infrastructure.fakes.mce import default_mce_file, load_fake_mce
@@ -249,7 +250,8 @@ async def test_the_demo_has_an_infra_env_per_hardware_type_with_agents_by_zone()
     hub = fake()
     types = node_types(await hub.infra_envs(SITE1_A, namespace=None))
     agents = await hub.infra_env_agents(SITE1_A, infra_envs=to_split(types), namespace=None)
-    (found,) = [t for t in split(types, agents) if t.name == "hp-gen11-site1-64c"]
+    zoned = split(types, agents, used_labels=(HERZI_LABEL,))
+    (found,) = [t for t in zoned if t.name == "hp-gen11-site1-64c"]
     assert [(z.zone, z.agents) for z in found.zones] == [
         ("az1", AgentCount(3, 2, 1)),
         ("az2", AgentCount(2, 1, 1)),

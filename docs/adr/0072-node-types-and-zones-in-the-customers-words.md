@@ -1,7 +1,7 @@
 # ADR-0072: A customer picks a node type and its zones; an InfraEnv is a node type in one zone
 
 Date: 2026-11-27
-Status: Accepted
+Status: Accepted; amended 2026-12-17 (a used Agent is no available server)
 
 ## Context
 
@@ -641,3 +641,30 @@ Placement's rule is unchanged (ADR-0050's 2026-12-04 amendment). Tests:
 `lib/zone-supply.test.ts`, the day1 placement tests' texts, and the mocked
 Playwright `logical-nodepools.spec.ts`, `zone-label-split.spec.ts`,
 `node-types-from-day1.spec.ts` and `mce-placement.spec.ts`.
+
+## Amendment (2026-12-17): a used Agent is no available server
+
+herzi v2.0.1 labels every Agent ever bound to a tenant cluster
+`redbull.io/claimed` and, once it is free again, counts it as *retiring*,
+never as supply (herzi `internal/pipeline/attribute.go`; ADR-0057's
+2026-12-17 amendment). Placement already left such Agents out of its
+available servers (ADR-0050's 2026-11-23 amendment), but a zone's
+available servers (`spares`) and a split zone's `agents.free` (ADR-0073)
+still counted them: a zone with two used Agents and nothing else read
+"2 available servers", green, where herzi had none to give.
+
+- **A zone's available servers leave the used Agents out**, by placement's
+  rule and keys (`used_agents.used_label` with
+  `WorkflowKeys.used_agent_labels`: `DAY1_EXCLUDED_AGENT_LABELS` when set,
+  else `redbull.io/claimed`), passed to the node types' read
+  (`StatusService`, `agent_zones.with_spares`).
+- **A split zone's `free` leaves them out too** (`agent_zones.split`): a
+  used Agent still counts in the zone's `total`, neither `free` nor `bound`.
+- No new read and no API change: the field names and shapes are the same;
+  only the numbers drop by the used Agents. The column's tooltip and the
+  docs say "never a used one".
+
+Tests: `tests/unit/domain/test_agent_zones.py` (a used Agent is no spare
+and not free in its zone; only the deployment's keys mark one) and
+`tests/api/test_used_agents_api.py` (the node types' spares with herzi's
+label and with the setting's keys).

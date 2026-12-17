@@ -4,8 +4,9 @@
  *
  * Each zone shows its **available servers** (the user, 2026-12-05: "call it
  * Available Servers and count only free Agents in the zone's InfraEnv,
- * herzi's buffer"): the free Agents in its InfraEnv on the MCE (`null`: not
- * read, no hub or its Agents could not be listed). Its dot compares them with
+ * herzi's buffer"): the free Agents in its InfraEnv on the MCE, never one
+ * herzi labelled used (day1 leaves them out; `null`: not read, no hub or its
+ * Agents could not be listed). Its dot compares them with
  * the zone's nodes:
  *
  * - **covered** (green): they cover its nodes;
