@@ -27,8 +27,10 @@ needs no hub (ADR-0057's amendment). Day1 checks only that the MCE is a day1
 MCE, that the InfraEnv is a DNS label, and that each named server is one a
 pool may offer (an ``AVAILABLE`` server, not locked, out of maintenance, not
 contested): the workflow does not match a named server to the pool. Whether
-the InfraEnv exists on the MCE is the workflow's first check
-(``validating-infraenv``), as on the orchestrator's own form. A start is
+the InfraEnv exists on the MCE is the workflow's to check
+(``validating-infraenv``, after ``resolving-vlan`` and
+``checking-assisted-service``, before any server is taken), as on the
+orchestrator's own form. A start is
 never retried (ADR-0006) and is logged with who asked. ``max_health``
 below HEALTHY (the worst server-scan tier a run accepts, chosen in the
 dialog; ADR-0057's 2026-12-05 amendments), for a pool draw or named
@@ -348,8 +350,9 @@ class InventoryService:
     async def _require_pool(self, mce: str, infra_env: str) -> None:
         """``mce`` is a day1 MCE and ``infra_env`` a DNS label; no MCE read.
 
-        Whether the InfraEnv exists on the MCE is the workflow's first check
-        (``validating-infraenv``), as on the orchestrator's own form.
+        Whether the InfraEnv exists on the MCE is the workflow's to check
+        (``validating-infraenv``, before any server is taken), as on the
+        orchestrator's own form.
         """
         await self._site_of(mce)
         if problems := dns_label_problems(infra_env, what="InfraEnv"):

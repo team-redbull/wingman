@@ -41,7 +41,7 @@ function submitLabel(step: Step, pending: boolean, size: number, confirmNext: bo
  * add-server-to-mce workflow (ADR-0057 and its amendments), as the
  * orchestrator's own form does: pick the MCE and the pool (or type an
  * InfraEnv), then let the pool pick N or name them. It needs no live status:
- * the workflow first checks the MCE has the InfraEnv. Max health below
+ * the workflow checks the MCE has the InfraEnv before it takes a server. Max health below
  * HEALTHY, for a pool draw or named servers, leads to a confirmation step;
  * only its confirm sends the workflow's `max_health` (ADR-0057's 2026-12-05
  * amendments). Lowering Max health unchecks the servers it no longer takes. Sent once and

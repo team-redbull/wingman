@@ -130,7 +130,8 @@ export function InventorySection() {
           <strong>Install</strong> on a pool row, which opens it on that MCE and pool.
         </Step>
         <Step n={2} title="Choose the MCE and the pool">
-          Pick the MCE and its InfraEnv, or type another InfraEnv name: the workflow first checks the MCE has it.
+          Pick the MCE and its InfraEnv, or type another InfraEnv name: the workflow checks the MCE has it before it
+          takes a server.
         </Step>
         <Step n={3} title="Let the pool pick, or choose servers">
           <strong>Max health</strong> (HEALTHY by default) is the worst server-scan health the install accepts:

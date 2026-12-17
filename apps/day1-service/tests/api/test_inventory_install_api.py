@@ -1,8 +1,8 @@
 """Installing servers without live status (ADR-0057's amendment, 3.19.0).
 
 The orchestrator's own "Install servers" form takes the InfraEnv and the MCE
-as typed text; the workflow's first phase (``validating-infraenv``) checks
-the InfraEnv is on the MCE. Day1 does the same: the MCE must be a day1 MCE
+as typed text; the workflow's ``validating-infraenv`` phase checks the
+InfraEnv is on the MCE before it takes a server. Day1 does the same: the MCE must be a day1 MCE
 and the InfraEnv a DNS label, and no MCE read is needed to start a run or to
 list a pool's servers. Without the MCE's own InfraEnv list, the pools are the
 ones the MCE's day1 cluster files name; without their agentLabels their

@@ -69,7 +69,7 @@ async def add_servers(
 ) -> AddServersOut:
     """Start add-server-to-mce: one run per server. Never retried; sent again, it installs more.
 
-    Needs no live status: whether the InfraEnv is on the MCE is the workflow's first check.
+    Needs no live status: the workflow checks the InfraEnv is on the MCE before it takes a server.
     ``max_health`` below HEALTHY accepts that server-scan tier, for a pool draw (best tier
     first) or the named servers.
     """

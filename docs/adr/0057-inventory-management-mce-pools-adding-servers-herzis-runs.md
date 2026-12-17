@@ -931,6 +931,18 @@ This replaces the 3.54.0 amendment's "No zone" bullet and its rejected
   `az<N>` (`az1`)``), on the row and before a pool draw, as for a missing
   name label, and counts no ready server for it. A named install is not
   judged by the labels, as before.
+- **The InfraEnv check is no longer the workflow's first phase**: since
+  orchestrator v0.1.121 a run resolves its VLAN, then checks the MCE's
+  Assisted Installer (`checking-assisted-service`: its AgentServiceConfig
+  `agent`, else `AgentServiceConfigMissingError`; a Ready assisted-service
+  and image service within 10 minutes, else
+  `AssistedServiceNotRunningError`), then `validating-infraenv`, all before
+  any server is taken; a server's BMC login is checked right after its lock
+  (`BmcCredentialsMissingError`). The 3.19.0 amendment's "the workflow's
+  first phase (`validating-infraenv`)" now reads "before it takes a
+  server" in the code and the pages. Wingman keeps no map from a run's
+  failure type to a hint (the run's error is shown as the workflow wrote
+  it), so these three need none.
 - **The demo** (`dev/fleet-fixtures/inventory.yaml`): its servers carry
   zones (r760's four in az1, two in az2, one with none), so herzi's fake
   pool draws az1's only and the page shows `+1 no zone`.

@@ -15,7 +15,9 @@ Install servers to a viewer. Errors are RFC 9457 problems (ADR-0004). The browse
 herzi or the orchestrator. `<mce>` is a day1 MCE folder
 (`ocp4-<env>-mce-<site>-<x>`), `<infra_env>` an InfraEnv name (a DNS
 label). Since 3.19.0 day1 does not check the InfraEnv against the MCE's
-list: the workflow's first phase (`validating-infraenv`) does, as on the
+list: the workflow's `validating-infraenv` phase does, before it takes a
+server (after `resolving-vlan` and, since orchestrator v0.1.121,
+`checking-assisted-service`), as on the
 orchestrator's own "Install servers" form, so nothing here needs live
 status (ADR-0057's amendment). Since 3.38.0 a pool's free servers are
 split into **Ready** and **Needs fix**, with a **Total**, and a named

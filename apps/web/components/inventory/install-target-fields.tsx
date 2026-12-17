@@ -8,7 +8,7 @@ import { OTHER_INFRA_ENV, infraEnvOptions, infraEnvProblem, knownInfraEnvs, mceO
 import { POOL_NAMES_HINT } from "@/lib/inventory/pools";
 import type { InventoryRun, MceInventory } from "@/types";
 
-const INFRA_ENV_HINT = `The pool. ${POOL_NAMES_HINT} The workflow first checks the MCE has the InfraEnv.`;
+const INFRA_ENV_HINT = `The pool. ${POOL_NAMES_HINT} The workflow checks the MCE has the InfraEnv before it takes a server.`;
 
 function Label({ htmlFor, children, hint }: { htmlFor: string; children: string; hint?: string }) {
   return (
