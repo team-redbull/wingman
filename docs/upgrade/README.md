@@ -150,6 +150,7 @@ already have.
 | 3.80.3 | 3.80.4: code organisation, no change in behaviour ([docs/ideas/code-organisation.md](../ideas/code-organisation.md) step 4, the Python half): day1's ports are a module per area, and the Python files near or over 500 lines are split (day1's domain and use cases, day2's authoring schemas, lints and operators, core's GitLab adapter, fake and contract suite, the live e2e script); eight files leave the size baseline | Generic |
 | 3.80.4 | 3.80.5: code organisation, no change in behaviour ([docs/ideas/code-organisation.md](../ideas/code-organisation.md) step 5): the web's day1 types are all under `types/day1/`, Scale's and the upgrades' helpers are `lib/scale/` and `lib/upgrade/`, Approvals, the audit log and Clusters keep their filters, paging and sort in one `useListState` hook (the same URLs, defaults and first-page resets), and Approvals and the audit log are `components/approvals/list/` and `components/audit/`, their filters in tested models | Generic |
 | 3.80.5 | 3.80.6: documentation only (CLAUDE.md's where to continue, the session log) | Generic |
+| 3.80.6 | 3.80.7: the web's lockfile takes semver 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing, published 2026-12-15), in range, no package.json change; no change in behaviour | Generic |
 
 ### Skipping versions
 
