@@ -81,7 +81,7 @@ function ZonesNote({ index, pool, zones }: { index: number; pool: Record<string,
   const own = text(pool.infra_env);
   if (type && spreadType(pool, zones.nodeTypes)) return null;
   if (type && type.zones.length > 0) {
-    const where = type.zones.map((z) => zoneLabel(z.zone)).join(", ");
+    const where = type.zones.map((z) => zoneLabel(z.zone, z.infra_env)).join(", ");
     const checked = type.zones.every((z) => z.confirmed);
     const first = type.zones[0];
     const labelled = first.zone && parseInfraEnvName(first.infra_env) ? `, its Nodes labelled ${ZONE_LABEL}=${first.zone}` : "";
@@ -171,7 +171,7 @@ export function NodeTypesSource({ zones }: { zones: MceZones | null | undefined 
       <span>
         Node types not checked on the MCE ({uncheckedWhy(zones)}): those its clusters already use, or type one like c200-mtl.{" "}
         {where
-          ? `Each gets one NodePool in every zone of ${zones.site ?? "the site"} (${where}), on InfraEnv <node type>-<zone>.`
+          ? `A node type of the convention gets one NodePool in every zone of ${zones.site ?? "the site"} (${where}), on InfraEnv <node type>-<zone>, and a row for its InfraEnv with no zone when its clusters use one; an InfraEnv off the convention that its clusters use stays one NodePool on it.`
           : "No zone is known for this site: type a node type with its zone, like c200-mtl-az1."}
       </span>
     </p>

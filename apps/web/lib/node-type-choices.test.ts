@@ -38,6 +38,18 @@ describe("a node type the list lacks, where the MCE is not read", () => {
     });
   });
 
+  it("of the convention is spread; the repo's own one, with its unzoned InfraEnv's row, is kept", () => {
+    const spread = ["c300-mtl-az1", "c300-mtl-az2", "c300-mtl-az3"];
+    expect(typedNodeType("c300-mtl", OFF).zones.map((z) => z.infra_env)).toEqual(spread);
+    const typed = withTyped([], OFF, ["c300-mtl"]);
+    expect(zonedRequest({ nodepools: [{ node_type: "c300-mtl", replicas: 2 }] }, typed).nodepools).toEqual([
+      { node_type: "c300-mtl", zones: spread.map((infra_env) => ({ infra_env, replicas: 2 })) },
+    ]);
+    const zones = ["c300-mtl", ...spread].map((infra_env) => ({ zone: infra_env.slice(9) || null, infra_env, confirmed: false }));
+    const listed: NodeType[] = [{ name: "c300-mtl", source: "day1", zones }];
+    expect(withTyped(listed, OFF, ["c300-mtl"])).toEqual(listed);
+  });
+
   it("is only a DNS label", () => {
     expect(typeable("c200-mtl")).toBe(true);
     expect(typeable("C200 mtl")).toBe(false);

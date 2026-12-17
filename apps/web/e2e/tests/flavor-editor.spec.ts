@@ -663,7 +663,7 @@ test.describe("Flavor editor: the node type from the fleet's list (ADR-0072's 20
     await expect(page.getByRole("option", { name: new RegExp(`^${OLD}`) })).toContainText(`one InfraEnv, off the naming convention · on ${MCE}`);
     await pick(page, "c200-mtl");
     await expect(picker).toContainText("c200-mtl");
-    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE.");
+    await expect(page.getByTestId("nodepool-0-node-type-zones")).toHaveText("At create, one NodePool per zone of the chosen MCE, and one on its InfraEnv with no zone when the MCE has it and it gets nodes.");
 
     // One the fleet does not have yet: typed, of the convention's grammar
     await picker.click();

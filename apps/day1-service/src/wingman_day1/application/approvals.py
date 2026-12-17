@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from wingman_core.application.approvals import Approvals, PendingChange, describe
+from wingman_core.domain.cluster_kinds import HostedClusterKind
 from wingman_core.domain.errors import NotFoundError
 from wingman_core.domain.git import FileChange, FileDiff, RepoPath, commit_author
 from wingman_core.domain.merge_request import MergeRequest, MergeRequestRef, MRState
@@ -235,13 +236,17 @@ class ApprovalService:
             current = await self._gitlab.read_file(ref.project_id, path, at)
         except NotFoundError:
             return FileChange.create(path, content)
-        if repo is RepoKey.DAY1 and paths.parse_hosted_clusters_path(path) is not None:
+        entry = paths.parse_hosted_clusters_path(path) if repo is RepoKey.DAY1 else None
+        if entry is not None:
             main = (
                 await self._on_target(ref, path, target)
                 if self._owned != NO_WORKFLOW_KEYS
                 else None
             )
-            problems = edit_problems(current.content, content, owned=self._owned, main=main)
+            kind = entry.cluster.kind if entry.cluster else HostedClusterKind.TENANT
+            problems = edit_problems(
+                current.content, content, owned=self._owned, main=main, kind=kind
+            )
             if problems:
                 raise InvalidInputError(f"the edit of {path} is not valid", problems)
         if repo is RepoKey.SPECS and str(path).endswith(paths.SPEC_SUFFIX):

@@ -48,6 +48,8 @@ OWNER_FIELDS: Final = tuple(name.removeprefix("owner_") for name in OWNER_INPUTS
 def pool_zone(infra_env: str) -> str | None:
     """The zone of a bare-metal InfraEnv ``<flavor>-mtl-<zone>``; ``None`` for any other name.
 
+    An unzoned one (``c300-mtl``) serves no zone, so Create KV never offers
+    it (an edit of a KV cluster may add a NodePool on it: ``unzoned_pools``).
     The convention's one parser is ``node_types.parse`` (ADR-0072).
     """
     found = parse(infra_env)

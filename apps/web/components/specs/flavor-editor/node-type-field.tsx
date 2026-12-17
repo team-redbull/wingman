@@ -78,7 +78,7 @@ function AtCreate({ index, value }: { index: number; value: string }) {
           NodePool on InfraEnv <span className="font-mono">{value}</span>.
         </>
       ) : (
-        "At create, one NodePool per zone of the chosen MCE."
+        "At create, one NodePool per zone of the chosen MCE, and one on its InfraEnv with no zone when the MCE has it and it gets nodes."
       )}
     </p>
   );

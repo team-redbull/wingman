@@ -10,14 +10,25 @@ of the kind of server and where it sits, not of InfraEnvs: the **node type**
 is the name without its zone (``r760-mtl``), and the node type's InfraEnvs on
 an MCE are its **zones** (``r760-mtl-az1``, ``r760-mtl-az2``, ...).
 
+The zone may be absent (workflows 037e7a8, 2026-12-10): ``<flavor>-<size>``
+(``c300-mtl``) is an **unzoned** InfraEnv, for servers that can't be zoned (a
+current kind of server, not a legacy one). It has no zone and its Agents carry
+no zone label. The user (2026-12-17): a customer's node type always has its
+zones (``c300-mtl-az1``, ...); where the MCE also has the unzoned ``c300-mtl``
+it is one more of the node type's InfraEnvs, its zone ``None``, listed first
+(:func:`node_types`), a NodePool only when it gets nodes (``zone_inputs``).
+create-vm refuses an unzoned KubeVirt InfraEnv (``c300-kv32``): a VM is made on
+one of its zone's KV clusters (:func:`kubevirt_zone_problem`), so it is never
+one of a node type's InfraEnvs.
+
 - **The node type is the name's** (:func:`split`), so a cluster file's
   NodePools group the same way whether the MCE is read or not: a name that
   follows the convention is ``<flavor>-<size>``; any other
   (``dell-r660-site1-128c-1024gb-5tb``, from before the convention) is its
   own node type, with one zone.
 - **The zone is the hub's label** where the hub is read, else the name's
-  (:func:`zone_of`); a name off the convention without the label has an
-  unnamed zone (``None``).
+  (:func:`zone_of`); an unzoned InfraEnv, and a name off the convention
+  without the label, have none (``None``).
 
 Without the hub (live status off, or the hub unreadable) a node type's zones
 are inferred from the day1 repo (``site_zones``): each zone's InfraEnv is the
@@ -53,12 +64,14 @@ BARE_METAL: Final = "mtl"
 """The size of a bare-metal InfraEnv; a KubeVirt one's is ``kv<cpu>``."""
 _FLAVOR: Final = r"[a-z][0-9a-z]*"
 _SIZE: Final = r"mtl|kv[1-9][0-9]*"
-_CONVENTION = re.compile(rf"^(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})-(?P<zone>{ZONE_WORD})$")
-"""The convention's grammar exactly, as the platform's workflows parse it: a flavor starts
-with a letter and carries its optional variant letter (``c200``, ``c200n``, ``c200d``), a
-VM's vCPUs are a positive number, a zone is ``az<n>``."""
+_CONVENTION = re.compile(rf"^(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})(?:-(?P<zone>{ZONE_WORD}))?$")
+"""The convention's grammar exactly, as the platform's workflows parse it
+(``shared/infraenv_names.py``): a flavor starts with a letter and carries its optional
+variant letter (``c200``, ``c200n``, ``c200d``), a VM's vCPUs are a positive number, a zone
+is ``az<n>`` and may be left out (an unzoned InfraEnv, ``c300-mtl``)."""
 _NODE_TYPE = re.compile(rf"^{_FLAVOR}-(?:{_SIZE})$")
-"""A node type under the convention: an InfraEnv's name without its zone (``c200-kv2``)."""
+"""A node type under the convention: an InfraEnv's name without its zone (``c200-kv2``), the
+name of an unzoned InfraEnv too."""
 _SERVER = re.compile(
     rf"^{NAME_PREFIX}(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})"
     rf"-(?P<site>{POOL_WORD})-(?P<serial>[0-9A-Za-z]+)$"
@@ -66,20 +79,31 @@ _SERVER = re.compile(
 """A server under the convention: the pool draw's ``ocp-<flavor>-<size>-<site>-`` and its serial
 (bare metal) or the VM's own eight letters and digits."""
 _ZONE = re.compile(rf"^{ZONE_WORD}$")
+UNZONED_KUBEVIRT: Final = (
+    "has no zone: a VM is made on one of its zone's KV clusters, so a KubeVirt InfraEnv must "
+    "be `<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`)"
+)
+"""Why the platform's create-vm refuses an unzoned KubeVirt InfraEnv, in its words (its 422)."""
 
 
 @dataclass(frozen=True, slots=True)
 class InfraEnvName:
-    """An InfraEnv's name under the convention: ``<flavor>-<size>-<zone>``."""
+    """An InfraEnv's name under the convention: ``<flavor>-<size>[-<zone>]``."""
 
     flavor: str
     size: str
-    zone: str
+    zone: str | None
+    """``None``: an unzoned InfraEnv (``c300-mtl``), for servers that can't be zoned."""
 
     @property
     def node_type(self) -> str:
         """``<flavor>-<size>``: the name without its zone."""
         return f"{self.flavor}-{self.size}"
+
+    @property
+    def kubevirt(self) -> bool:
+        """Its hosts are VMs (``kv<cpu>``), not bare-metal servers (``mtl``)."""
+        return self.size != BARE_METAL
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,9 +145,30 @@ def infra_env_name(node_type: str, zone: str) -> str:
 
 
 def parse(infra_env: str) -> InfraEnvName | None:
-    """``r760-mtl-az1`` as its flavor, size and zone; ``None`` for a name off the convention."""
+    """``r760-mtl-az1`` as its flavor, size and zone; ``None`` for a name off the convention.
+
+    An unzoned InfraEnv (``c300-mtl``) has the zone ``None``.
+    """
     found = _CONVENTION.match(infra_env)
     return InfraEnvName(found["flavor"], found["size"], found["zone"]) if found else None
+
+
+def is_unzoned(infra_env: str) -> bool:
+    """Whether ``infra_env`` is an unzoned InfraEnv of the convention (``c300-mtl``)."""
+    found = parse(infra_env)
+    return found is not None and found.zone is None
+
+
+def kubevirt_zone_problem(infra_env: str) -> str | None:
+    """create-vm's refusal of an unzoned KubeVirt InfraEnv (``c300-kv32``); ``None`` for any other.
+
+    No VM can be made for it (the workflows' ``vm_lifecycle/router.py``), so a
+    NodePool on it would wait for hosts forever.
+    """
+    found = parse(infra_env)
+    if found is None or found.zone is not None or not found.kubevirt:
+        return None
+    return f"InfraEnv {infra_env} {UNZONED_KUBEVIRT}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +177,8 @@ class Placed:
 
     node_type: str
     zone: str | None
-    """``None``: the name names no zone and the hub gave none."""
+    """``None``: the name names no zone (an unzoned InfraEnv, or one off the convention) and
+    the hub gave none."""
 
 
 def split(infra_env: str) -> Placed:
@@ -199,9 +245,15 @@ def natural(text: str | None) -> tuple[object, ...]:
 
 
 def node_types(infra_envs: Iterable[InfraEnvObservation]) -> tuple[NodeType, ...]:
-    """The node types an MCE's InfraEnvs make, by name, each with its zones."""
+    """The node types an MCE's InfraEnvs make, by name, each with its zones.
+
+    An unzoned InfraEnv is its node type's zone ``None``, first; an unzoned KubeVirt one,
+    which no VM can be made for, is none.
+    """
     grouped: dict[str, list[Zone]] = {}
     for infra_env in infra_envs:
+        if kubevirt_zone_problem(infra_env.name):
+            continue
         zone = zone_of(infra_env.name, infra_env.agent_labels)
         grouped.setdefault(node_type_of(infra_env.name), []).append(Zone(zone, infra_env.name))
     return tuple(

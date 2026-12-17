@@ -5,8 +5,10 @@ With live status (``CLUSTER_STATUS_ENABLED``) the MCE's hub is read, as since
 inferred is added. Without it, or when the hub cannot be read, the answer
 comes from the day1 repo (``domain/site_zones.py``): the node types of the
 InfraEnvs the MCE's cluster files name (``named_infra_envs``, Inventory's own
-fallback), each of the convention spread over the site's zones, none
-confirmed; and the answer says which kept the hub unread. Many deployments
+fallback), each of the convention spread over the site's zones (an unzoned
+InfraEnv, ``c300-mtl``, gives its node type, spread, and is one more of its
+InfraEnvs, with no zone), none confirmed; and the answer says which kept the
+hub unread. Many deployments
 run without live status (the lab among them), and the create form's logical
 nodepool (a node type, a NodePool per zone) must work there too.
 

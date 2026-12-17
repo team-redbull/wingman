@@ -28,10 +28,11 @@ Agent selector**. With ``DAY1_ZONE_LABEL_SPLIT`` on:
   its InfraEnv and zone (:func:`edit_problems`).
 
 A convention InfraEnv (``r760-mtl-az1``) is never split: its name names its
-zone. herzi (v2.0.1) accepts a NodePool only when its selector is exactly the
-InfraEnv label (plus its own claimed exclusion): until it accepts the zone
-label beside it, it reports a split NodePool and does not count its demand
-(the upgrade guide).
+zone; nor an unzoned one (``c300-mtl``): its servers can't be zoned, and its
+Agents carry no zone label (the convention). herzi (v2.0.1) accepts a NodePool only
+when its selector is exactly the InfraEnv label (plus its own claimed exclusion):
+until it accepts the zone label beside it, it reports a split NodePool and
+does not count its demand (the upgrade guide).
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Final, cast
 
-from wingman_day1.domain.node_types import ZONE_LABEL, parse
+from wingman_day1.domain.node_types import ZONE_LABEL, is_unzoned, parse
 from wingman_day1.domain.template import TemplateField
 
 INPUT: Final = "match_agent_labels"
@@ -136,9 +137,9 @@ def _split_problems(where: str, zones: list[Mapping[str, object]], *, enabled: b
         problems.append(f"{at}: zones by Agent label share their one InfraEnv")
     named = next((e for e in infra_envs if isinstance(e, str) and parse(e) is not None), None)
     if named is not None:
+        why = "has no zone (its servers can't be zoned)" if is_unzoned(named) else "names its zone"
         problems.append(
-            f"{at}: {named} names its zone; a zone label splits only an InfraEnv off the naming "
-            "convention"
+            f"{at}: {named} {why}; a zone label splits only an InfraEnv off the naming convention"
         )
     values = [z.get(ZONE) for z in given]
     twice = sorted({str(v) for v in values if values.count(v) > 1})

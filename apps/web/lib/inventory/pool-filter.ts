@@ -24,13 +24,16 @@ const FACETS: readonly Facet[] = ["zone", "size"];
 /** `kv8` before `kv32`, `az2` before `az10`. */
 const natural = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
-/** Each zone and size the names carry, with how many have it; nothing for names off the convention. */
+/** Each zone and size the names carry, with how many have it; nothing for names off the convention, no zone for an unzoned one (`c300-mtl`). */
 export function facetsOf(names: readonly string[]): Facets {
   const counts: Record<Facet, Map<string, number>> = { zone: new Map(), size: new Map() };
   for (const name of names) {
     const parsed = parseInfraEnvName(name);
     if (!parsed) continue;
-    for (const facet of FACETS) counts[facet].set(parsed[facet], (counts[facet].get(parsed[facet]) ?? 0) + 1);
+    for (const facet of FACETS) {
+      const value = parsed[facet];
+      if (value !== null) counts[facet].set(value, (counts[facet].get(value) ?? 0) + 1);
+    }
   }
   const values = (facet: Facet) =>
     [...counts[facet]].map(([value, count]) => ({ value, count })).sort((a, b) => natural(a.value, b.value));

@@ -6,6 +6,7 @@ import { placementNeeds } from "./placement";
 import {
   chooseNodeType,
   setZoneReplicas,
+  spreadType,
   spreadOverZones,
   withPool,
   withZoneInfraEnvs,
@@ -112,6 +113,25 @@ describe("a logical nodepool on the create form", () => {
     expect(zoneProblems(form, TYPES)).toEqual({
       0: `Leave ${zone} out of its node labels: Wingman sets each zone's own (az1, az2, az3)`,
     });
+  });
+
+  it("stops the review for a nodepool on an unzoned KubeVirt InfraEnv (a flavor's older preset), as create-vm refuses it", () => {
+    const form = { nodepools: [{ infra_env: "c300-mtl", replicas: 1 }, { infra_env: "c300-kv32", replicas: 1 }, { infra_env: "r760-mtl-az1", replicas: 1 }] };
+    expect(zoneProblems(form, TYPES)).toEqual({ 1: "InfraEnv c300-kv32 has no zone: a VM is made on one of its zone's KV clusters, so a KubeVirt InfraEnv must be `<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`): pick a node type" });
+  });
+
+  it("gives a node type's unzoned InfraEnv a row first, spread even alone, and leaves it out of the request at 0", () => {
+    const row = (zone: string | null) => ({ zone, infra_env: zone ? `c300-mtl-${zone}` : "c300-mtl", confirmed: true });
+    const both: NodeType = { name: "c300-mtl", source: "hub", zones: [row(null), row("az1"), row("az2")] };
+    const alone: NodeType = { name: "c300-mtl", source: "hub", zones: [row(null)] };
+    const pool = { node_type: "c300-mtl", replicas: 2 };
+    expect(spreadType(pool, [alone])).toBe(alone);
+    expect(zonedRequest({ nodepools: [setZoneReplicas(pool, "c300-mtl", 0)] }, [both]).nodepools).toEqual([
+      { node_type: "c300-mtl", zones: [{ infra_env: "c300-mtl-az1", replicas: 2 }, { infra_env: "c300-mtl-az2", replicas: 2 }] },
+    ]);
+    expect(zonedRequest({ nodepools: [pool] }, [both]).nodepools).toEqual([
+      { node_type: "c300-mtl", zones: ["c300-mtl", "c300-mtl-az1", "c300-mtl-az2"].map((infra_env) => ({ infra_env, replicas: 2 })) },
+    ]);
   });
 });
 

@@ -104,6 +104,26 @@ def test_an_infra_env_off_the_convention_is_its_own_node_type_in_one_unnamed_zon
     )
 
 
+def test_an_unzoned_infra_env_gives_its_node_type_spread_and_a_zone_none_first() -> None:
+    """``c300-mtl`` (037e7a8): the zones always, and a row for it above them (the user,
+    2026-12-17); an unzoned KubeVirt one only its node type: no VM can be made for it."""
+    unzoned = Zone(None, "c300-mtl", confirmed=False)
+    spread = tuple(Zone(z, f"c300-mtl-{z}", confirmed=False) for z in DEFAULT_ZONES)
+    assert repo_node_types(["c300-mtl"], DEFAULT_ZONES) == (
+        NodeType("c300-mtl", (unzoned, *spread)),
+    )
+    assert repo_node_types(["c300-mtl-az2", "c300-mtl"], DEFAULT_ZONES) == (
+        NodeType("c300-mtl", (unzoned, *spread)),
+    )
+    assert repo_node_types(["c300-mtl", "c300-mtl-az2"], ()) == (
+        NodeType("c300-mtl", (unzoned, Zone("az2", "c300-mtl-az2", confirmed=False))),
+    )
+    assert repo_node_types(["c300-kv32"], ("az1",)) == (
+        NodeType("c300-kv32", (Zone("az1", "c300-kv32-az1", confirmed=False),)),
+    )
+    assert zones(infra_envs=["c300-mtl"], defaults=()) == [], "it shows no zone of the site"
+
+
 def test_without_zones_a_convention_infra_env_is_its_own_zone() -> None:
     assert repo_node_types(["c200-mtl-az2"], ()) == (
         NodeType("c200-mtl", (Zone("az2", "c200-mtl-az2", confirmed=False),)),

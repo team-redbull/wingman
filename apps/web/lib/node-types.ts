@@ -2,9 +2,12 @@
  * Node types (ADR-0072): the kind of server a customer picks, an InfraEnv
  * without its zone. The platform's naming convention names an InfraEnv
  * `<flavor>-<size>-<zone>` (`r760-mtl-az1`); its node type is `r760-mtl`, and
- * the node type's InfraEnvs on an MCE are its zones. A name off the
- * convention (`dell-r660-site1-128c-1024gb-5tb`) is its own node type, in one
- * unnamed zone. Day1 reads the zone from the InfraEnv's
+ * the node type's InfraEnvs on an MCE are its zones. The zone may be absent
+ * (workflows 037e7a8): `c300-mtl` is an unzoned InfraEnv, for servers that
+ * can't be zoned: where an MCE has it, it is one more row of node type
+ * `c300-mtl` above its zones, with no zone (ADR-0072's 2026-12-17 amendment).
+ * A name off the convention (`dell-r660-site1-128c-1024gb-5tb`) is its own
+ * node type, in one unnamed zone. Day1 reads the zone from the InfraEnv's
  * `topology.kubernetes.io/zone` label where it reads the MCE
  * (`GET /mces/{mce}/node-types`); the name alone gives the rest.
  *
@@ -19,17 +22,18 @@
 
 import type { FleetNodeType, NodeType } from "@/types";
 
-/** An InfraEnv's name under the platform's convention, `<flavor>-<size>-<zone>`. */
+/** An InfraEnv's name under the platform's convention, `<flavor>-<size>[-<zone>]`. */
 export interface InfraEnvName {
   /** With its variant letter: `c200n` (an extra NIC) is another node type than `c200`. */
   flavor: string;
   /** `mtl` (bare metal) or `kv<cpu>` (a KubeVirt VM of that many CPUs). */
   size: string;
-  zone: string;
+  /** `null`: an unzoned InfraEnv (`c300-mtl`), for servers that can't be zoned. */
+  zone: string | null;
 }
 
-/** The convention's grammar exactly, as the platform's workflows parse it: a flavor starts with a letter and carries its variant letter, a VM's vCPUs are positive, a zone is `az<n>`. */
-const CONVENTION = /^([a-z][0-9a-z]*)-(mtl|kv[1-9][0-9]*)-(az[1-9][0-9]*)$/;
+/** The convention's grammar exactly, as the platform's workflows parse it: a flavor starts with a letter and carries its variant letter, a VM's vCPUs are positive, a zone is `az<n>` and may be left out. */
+const CONVENTION = /^([a-z][0-9a-z]*)-(mtl|kv[1-9][0-9]*)(?:-(az[1-9][0-9]*))?$/;
 
 /** A node type of the convention: an InfraEnv's name without its zone (`c200-kv2`, `c220-mtl`). */
 const NODE_TYPE = /^[a-z][0-9a-z]*-(mtl|kv[1-9][0-9]*)$/;
@@ -40,10 +44,20 @@ export const isNodeTypeName = (name: string): boolean => NODE_TYPE.test(name);
 /** The convention's InfraEnv of a node type in a zone: `c200-kv2` in `az1` is `c200-kv2-az1`. */
 export const infraEnvName = (nodeType: string, zone: string): string => `${nodeType}-${zone}`;
 
-/** `c200-kv32-az2` as its flavor, size and zone; `null` for a name off the convention (`dell-r660-site1-128c-1024gb-5tb`). */
+/** `c200-kv32-az2` as its flavor, size and zone (`c300-mtl`: no zone); `null` for a name off the convention (`dell-r660-site1-128c-1024gb-5tb`). */
 export function parseInfraEnvName(name: string): InfraEnvName | null {
   const match = CONVENTION.exec(name);
-  return match ? { flavor: match[1], size: match[2], zone: match[3] } : null;
+  return match ? { flavor: match[1], size: match[2], zone: match[3] ?? null } : null;
+}
+
+/** Whether `name` is an unzoned InfraEnv of the convention (`c300-mtl`): servers that can't be zoned. */
+export const isUnzoned = (name: string): boolean => parseInfraEnvName(name)?.zone === null;
+
+/** The platform's create-vm refusal of an unzoned KubeVirt InfraEnv (`c300-kv32`), in its words; `null` for any other (day1's `kubevirt_zone_problem`). */
+export function kubevirtZoneProblem(infraEnv: string): string | null {
+  const parsed = parseInfraEnvName(infraEnv);
+  if (!parsed || parsed.zone !== null || parsed.size === "mtl") return null;
+  return `InfraEnv ${infraEnv} has no zone: a VM is made on one of its zone's KV clusters, so a KubeVirt InfraEnv must be \`<flavor>-kv<cpu>-<zone>\` (\`c200-kv32-az1\`)`;
 }
 
 /** Where an InfraEnv sits for a customer: its node type, and its zone (`null`: the name names none). */
@@ -73,12 +87,13 @@ export function sizeLabel(size: string): string {
 }
 
 /**
- * A node type in a customer's words: `bare metal · az1 · az2`; its zones alone
- * off the convention, if named, and `zones by Agent label` when its Agents' zones split it.
+ * A node type in a customer's words: `bare metal · no zone · az1 · az2` (`no zone`:
+ * its unzoned InfraEnv's row); its zones alone off the convention, if named, and
+ * `zones by Agent label` when its Agents' zones split it.
  */
 export function describeNodeType(type: NodeType): string | undefined {
   const parsed = type.zones.map((z) => parseInfraEnvName(z.infra_env)).find((p) => p !== null);
-  const zones = type.zones.some((z) => z.zone) ? type.zones.map((z) => zoneLabel(z.zone)) : [];
+  const zones = type.zones.some((z) => z.zone || isUnzoned(z.infra_env)) ? type.zones.map((z) => zoneLabel(z.zone, z.infra_env)) : [];
   const parts = [...(parsed ? [sizeLabel(parsed.size)] : []), ...(type.zone_label ? ["zones by Agent label"] : []), ...zones];
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }
@@ -94,8 +109,8 @@ export function describeFleetNodeType(type: FleetNodeType): string {
   return [size ? sizeLabel(size) : "one InfraEnv, off the naming convention", where, ...(type.confirmed ? [] : ["from the day1 repo"])].join(" · ");
 }
 
-/** `az1`, or "one zone" for an unnamed zone. */
-export const zoneLabel = (zone: string | null): string => zone ?? "one zone";
+/** `az1`; "no zone" for an unzoned InfraEnv's row (`infraEnv`, when given), else "one zone" for an unnamed one. */
+export const zoneLabel = (zone: string | null, infraEnv?: string): string => zone ?? (infraEnv && isUnzoned(infraEnv) ? "no zone" : "one zone");
 
 /** The node type `infraEnv` belongs to in `nodeTypes`, by its InfraEnvs (the hub's zones); else by its name. */
 export function nodeTypeFor(infraEnv: string, nodeTypes: readonly NodeType[] | null | undefined): NodeType | null {
