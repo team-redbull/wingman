@@ -882,3 +882,67 @@ server, by herzi's label or the setting's keys; placement's detail says
 used servers are still retired) and `used.test.ts` (removal only where it
 is on; what Wingman can see); `apps/web/e2e/tests/cluster-nodes.spec.ts`
 (the uninstall confirmation's words) and `inventory-used.spec.ts`.
+
+## Amendment (2026-12-17, 3.80.11): a zoned InfraEnv's pool is its zone's servers
+
+The platform's add-server-to-mce changed its pool draw (team-redbull/workflows
+`e698f81`, orchestrator v0.1.121, its `_ZONE_DRAW_PATCH`, on server-scan's
+`zone` filter of `GET`/`POST /servers/available`, server-scan 7.13.0, its
+PR #61): an InfraEnv whose agentLabels carry `topology.kubernetes.io/zone`
+draws only the servers server-scan has in that zone, and a server
+server-scan has no zone for never matches. An InfraEnv without the label
+draws from every zone, as before, the servers with no zone included. A
+named install is not filtered by zone (nor by name). server-scan records a
+server's zone since 7.10.0, set only by an admin (`PUT /servers/{id}/zone`,
+`az1`, `az2` or `az3`, stored lowercase), and its rows carry it. Wingman
+counted the 3.54.0 way (above: "No zone"), so it showed servers as ready for
+a zoned InfraEnv that its draw would never take. Every environment runs
+these versions (the user, 2026-12-17), so there is no path for older ones.
+
+This replaces the 3.54.0 amendment's "No zone" bullet and its rejected
+"Filtering by zone":
+
+- **A pool counts and lists what its draw takes**
+  (`domain/infra_env_pools.py` `Pool.zone`, `Pool.draws`): the free servers
+  its labels name, in its zone when it has one. Its Ready, Needs fix and
+  Total, the MCE's card (each server counted once), the candidates of its
+  list and of Choose servers, and the fake workflow's draw all follow it. A
+  named install is still free to name any server (the workflow takes it),
+  but a zoned pool lists only its zone's.
+- **The servers with no zone are counted apart** (`no_zone`, on the pool
+  and on its candidates): the offered free servers a zoned pool's labels
+  name that server-scan has no zone for. The row shows `+2 no zone` beside
+  Ready, its tooltip saying the draw never takes them until an admin sets
+  their zone in server-scan; the list says it in one line under its
+  heading, and the install dialog's pool pick adds "2 with no zone, never
+  drawn". No new page or panel.
+- **An available Agent's pool** (`inventory.infra_env_of`): when several
+  pools name it (one node type in several zones), the one whose draw takes
+  it by its zone in server-scan; when that leaves none or several (no zone,
+  or a zoned and an unzoned pool both take it), a held lock on the MCE,
+  else none ("No single InfraEnv"), as before. One pool that names it holds
+  it whatever its zone: a named install may have put it there.
+- **The demo** (`dev/fleet-fixtures/inventory.yaml`): its servers carry
+  zones (r760's four in az1, two in az2, one with none), so herzi's fake
+  pool draws az1's only and the page shows `+1 no zone`.
+
+Rejected: **counting a server with no zone as any zone's**, as before: no
+zoned draw takes it, so the count promised servers herzi or a person could
+not get. **Listing a zoned pool's other-zone and zoneless servers for a named
+install**: the workflow would install them, but the InfraEnv's nodes would
+then sit in another zone than its label says; the count says they exist.
+**Reading server-scan's zone list** (`az1` to `az3`) to judge a label: the
+workflow judges by the convention's `az<N>` alone, and a zone server-scan
+does not know is server-scan's 422 (`ServerScanRequestInvalidError`, nothing
+allocated); no server has such a zone, so Wingman counts none ready there.
+
+Verification: `tests/unit/domain/test_inventory.py` (a zoned pool counts
+its zone's servers, those with no zone apart; an InfraEnv without the zone
+label draws every zone; the zone picks an Agent's InfraEnv; a zoned pool's
+list), `test_inventory_ready.py` (a server drawn by two pools counted once),
+`tests/unit/infrastructure/fakes/test_add_server.py` (the fake draw takes
+only its zone's), `tests/api/test_inventory_api.py` (the demo's counts, a
+zoned pool's candidates and `no_zone`); in the web
+`lib/inventory/inventory.test.ts` (`noZoneNote`) and the mocked Playwright
+`inventory-ready.spec.ts` (the row's `+2 no zone`, the list's line, the
+dialog's words).

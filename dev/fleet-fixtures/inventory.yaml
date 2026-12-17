@@ -10,18 +10,23 @@
 # Their names follow the platform's naming convention (2026-11-22),
 # `ocp-<flavor>-<size>-<site>-<serial>`, lowercase: a pool draw takes the
 # servers its InfraEnv's agentLabels name (dev/fleet-fixtures/mce.yaml's
-# `hubs.<mce>.infra_envs`), whatever its zone.
+# `hubs.<mce>.infra_envs`), and, as every one of those InfraEnvs has a zone
+# label, only those server-scan has in its zone (`zone`, set by an admin in
+# server-scan; ADR-0057's 2026-12-17 amendment).
 #
 # - ocp-r760-mtl-site1-: seven servers for the fake herzi's pool, r760-mtl-az1
-#   on ocp4-prod-mce-site1-a (r760-mtl-az2 there names the same seven): the
-#   create form's count of server-scan's r760-mtl servers at site1 (ADR-0072's
-#   2026-12-03 amendment). server-scan records no zone yet: every one is any zone's.
-# - ocp-c200-mtl-site1-: three servers of a node type no MCE has an InfraEnv of
-#   yet: the flavor editor's picker lists c200-mtl from server-scan alone.
-# - ocp-r650-mtl-site1-: one a named install may pick (ready), one locked by
-#   another add-server run, one in maintenance (a donor), one CRITICAL with a
-#   reachable BMC (needs a fix: installed by name only with max_health CRITICAL).
-# - ocp-g12-mtl-site1-: one in WARNING health (needs a fix).
+#   on ocp4-prod-mce-site1-a: four in az1, two in az2 (r760-mtl-az2's), and one
+#   with no zone, which no zoned InfraEnv draws (Inventory counts it apart).
+#   The create form's count of server-scan's r760-mtl servers at site1, zone by
+#   zone (ADR-0072's 2026-12-03 amendment).
+# - ocp-c200-mtl-site1-: three servers, one per zone, of a node type no MCE has
+#   an InfraEnv of yet: the flavor editor's picker lists c200-mtl from
+#   server-scan alone.
+# - ocp-r650-mtl-site1-, all in az1: one a named install may pick (ready), one
+#   locked by another add-server run, one in maintenance (a donor), one
+#   CRITICAL with a reachable BMC (needs a fix: installed by name only with
+#   max_health CRITICAL).
+# - ocp-g12-mtl-site1-, in az1: one in WARNING health (needs a fix).
 #
 # `phases` are a sample of the real workflow's steps, each `phase_seconds`
 # long; day1 passes the real ones through and keeps no list of them.
@@ -64,6 +69,7 @@ items:
     vendor: dell
     model: PowerEdge R760
     site_id: site1
+    zone: az1
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -86,6 +92,7 @@ items:
     vendor: dell
     model: PowerEdge R760
     site_id: site1
+    zone: az1
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -108,6 +115,7 @@ items:
     vendor: dell
     model: PowerEdge R760
     site_id: site1
+    zone: az1
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -130,6 +138,7 @@ items:
     vendor: dell
     model: PowerEdge R760
     site_id: site1
+    zone: az1
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -152,6 +161,7 @@ items:
     vendor: dell
     model: PowerEdge R760
     site_id: site1
+    zone: az2
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -174,6 +184,7 @@ items:
     vendor: dell
     model: PowerEdge R760
     site_id: site1
+    zone: az2
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -196,6 +207,7 @@ items:
     vendor: dell
     model: PowerEdge R760
     site_id: site1
+    zone: null
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -218,6 +230,7 @@ items:
     vendor: cisco
     model: UCS C220 M7
     site_id: site1
+    zone: az1
     source_provider: INTERSIGHT
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -240,6 +253,7 @@ items:
     vendor: cisco
     model: UCS C220 M7
     site_id: site1
+    zone: az2
     source_provider: INTERSIGHT
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -262,6 +276,7 @@ items:
     vendor: cisco
     model: UCS C220 M7
     site_id: site1
+    zone: az3
     source_provider: INTERSIGHT
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -284,6 +299,7 @@ items:
     vendor: dell
     model: PowerEdge R650
     site_id: site1
+    zone: az1
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -306,6 +322,7 @@ items:
     vendor: dell
     model: PowerEdge R650
     site_id: site1
+    zone: az1
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -333,6 +350,7 @@ items:
     vendor: dell
     model: PowerEdge R650
     site_id: site1
+    zone: az1
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: HEALTHY
@@ -355,6 +373,7 @@ items:
     vendor: hp
     model: ProLiant DL360 Gen12
     site_id: site1
+    zone: az1
     source_provider: ONEVIEW
     installation_type: HOSTED_CLUSTER
     health: WARNING
@@ -377,6 +396,7 @@ items:
     vendor: dell
     model: PowerEdge R650
     site_id: site1
+    zone: az1
     source_provider: OPENMANAGE
     installation_type: HOSTED_CLUSTER
     health: CRITICAL

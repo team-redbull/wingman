@@ -44,9 +44,14 @@ export function InstallTruths() {
 const inputClass =
   "w-20 rounded-md border bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** What a pool draw at HEALTHY could pick here, and what needs a fix, as server-scan counts them. */
+/**
+ * What a pool draw at HEALTHY could pick here, and what needs a fix, as
+ * server-scan counts them; and, plainly (it sits in the count's label), how
+ * many named for a zoned pool have no zone and are never drawn.
+ */
 function PoolFree({ counts }: { counts: PoolCount }) {
   const fix = counts.needs_fix ?? 0;
+  const noZone = counts.zone !== null && counts.no_zone > 0;
   return (
     <span className="text-xs text-muted-foreground" data-testid="add-servers-ready">
       {counts.ready ?? 0} ready in server-scan
@@ -56,6 +61,7 @@ function PoolFree({ counts }: { counts: PoolCount }) {
           {fix} {fix === 1 ? "needs" : "need"} a fix
         </span>
       )}
+      {noZone && <span data-testid="add-servers-no-zone">{` · ${counts.no_zone} with no zone, never drawn`}</span>}
     </span>
   );
 }

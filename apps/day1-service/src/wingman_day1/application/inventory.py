@@ -74,6 +74,7 @@ from wingman_day1.domain.inventory import (
     candidates,
     mce_inventory,
     named_refusals,
+    zoneless,
 )
 from wingman_day1.domain.names import dns_label_problems
 from wingman_day1.domain.servers import ServerRow
@@ -134,6 +135,8 @@ class PoolServers:
 
     pool: Pool
     candidates: list[Candidate]
+    no_zone: int = 0
+    """Offered free servers it names that server-scan has no zone for: its draw skips them."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,14 +244,16 @@ class InventoryService:
     async def candidates(self, mce: str, infra_env: str) -> PoolServers:
         """The servers a named install into ``infra_env`` on ``mce`` may pick, and why not.
 
-        The free servers its agentLabels name; every free server when they are
-        unknown (live status off, the hub unreadable, an InfraEnv the MCE does
-        not list) or name none: the workflow checks the server named.
+        The free servers its pool draw takes (its agentLabels name them, in its
+        zone when it has one); every free server when they are unknown (live
+        status off, the hub unreadable, an InfraEnv the MCE does not list) or
+        name none: the workflow checks the server named.
         """
         await self._require_pool(mce, infra_env)
         pools, _ = await self._pools(mce)
         pool = next((p for p in pools if p.infra_env == infra_env), Pool.unread(infra_env))
-        return PoolServers(pool, candidates(await self._inventory.rows(), pool))
+        rows = await self._inventory.rows()
+        return PoolServers(pool, candidates(rows, pool), zoneless(rows, pool))
 
     async def runs(self) -> list[ShownRun]:
         """The newest add-server runs; the newest few read for their phase, server and error.

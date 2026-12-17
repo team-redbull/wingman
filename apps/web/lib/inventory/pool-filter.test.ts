@@ -12,7 +12,7 @@ import {
 } from "./pool-filter";
 
 const pool = (infra_env: string | null, overrides: Partial<PoolCount> = {}): PoolCount => ({
-  infra_env, available: 0, usable: 0, hardware: [], ready: 0, needs_fix: 0, total: 0, server_prefix: null,
+  infra_env, available: 0, usable: 0, hardware: [], ready: 0, needs_fix: 0, total: 0, server_prefix: null, zone: null, no_zone: 0,
   label_problems: [], used: [], herzi: { ignored: false, paused: false, blocked_until: null, no_hardware_since: null }, ...overrides,
 });
 

@@ -32,8 +32,9 @@ def pool(name: str) -> Pool:
 
 
 def free(name: str, **fields: object) -> ServerRow:
+    """A free server, in az1 unless ``zone`` says otherwise."""
     values: dict[str, object] = {"id": f"srv_{name}", "name": name, "state": "AVAILABLE"}
-    values["health"] = "HEALTHY"
+    values["health"], values["zone"] = "HEALTHY", "az1"
     values.update(fields)
     return ServerRow(**values)  # ty: ignore[invalid-argument-type]
 
@@ -88,19 +89,24 @@ def test_the_pool_of_no_infra_env_has_no_free_servers_and_its_total_is_its_avail
     assert (none.ready, none.needs_fix, none.total) == (None, None, 1)
 
 
-def test_an_mce_counts_a_free_server_named_for_two_of_its_pools_once() -> None:
+def test_an_mce_counts_a_free_server_drawn_by_two_of_its_pools_once() -> None:
+    labels = {"redbull.io/flavor": "r760", "redbull.io/size": "mtl", "redbull.io/site": "five"}
+    unzoned = Pool.observed(InfraEnvObservation("r760-mtl-old", labels))
     rows = [
         agent(f"{R650_NAMES}-in-pool"),
-        free(f"{R760_NAMES}-both"),  # both zones' pools draw it: the zone is in no name
+        free(f"{R760_NAMES}-both"),  # az1's pool and the unzoned one both draw it
         free(f"{R760_NAMES}-sick", health="MAJOR"),
+        free(f"{R760_NAMES}-az2", zone="az2"),  # az2's pool and the unzoned one
         free(f"{R650_NAMES}-ok"),
     ]
-    found = mce_inventory("five", MCE, rows, pools=[pool(R760), pool(R760_AZ2), pool(R650)])
+    pools = [pool(R760), pool(R760_AZ2), unzoned, pool(R650)]
+    found = mce_inventory("five", MCE, rows, pools=pools)
     by_env = {p.infra_env: p for p in found.pools}
     assert (by_env[R760].ready, by_env[R760].needs_fix) == (1, 1)
-    assert (by_env[R760_AZ2].ready, by_env[R760_AZ2].needs_fix) == (1, 1)
-    assert (found.ready, found.needs_fix) == (2, 1)
-    assert found.total == 1 + 2 + 1
+    assert (by_env[R760_AZ2].ready, by_env[R760_AZ2].needs_fix) == (1, 0)
+    assert (by_env["r760-mtl-old"].ready, by_env["r760-mtl-old"].needs_fix) == (2, 1)
+    assert (found.ready, found.needs_fix) == (3, 1)
+    assert found.total == 1 + 3 + 1
 
 
 def test_an_mce_with_no_pools_has_nothing_free() -> None:

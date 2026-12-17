@@ -21,7 +21,7 @@ const CONVENTION = FLAVORS.flatMap((flavor) => SIZES.flatMap((size) => ZONES.map
 const SITE1_B_POOLS = ["c200-mtl-az1", "c200-mtl-az2", "r760-mtl-az1"];
 
 const poolOf = (infra_env: string | null, available = 0, overrides: Partial<PoolCount> = {}): PoolCount => ({
-  infra_env, available, usable: available, ready: 0, needs_fix: 0, total: available, hardware: [], server_prefix: null,
+  infra_env, available, usable: available, ready: 0, needs_fix: 0, total: available, hardware: [], server_prefix: null, zone: null, no_zone: 0,
   label_problems: [], used: [], herzi: { ignored: false, paused: false, blocked_until: null, no_hardware_since: null }, ...overrides,
 });
 

@@ -71,11 +71,14 @@ export function InventorySection() {
         <strong>not in server-scan</strong>, never zero. A pool&apos;s servers are named by its InfraEnv&apos;s
         agentLabels, as the workflow&apos;s pool draw names them: <InlineCode>ocp-&lt;flavor&gt;-&lt;size&gt;-&lt;site&gt;-…</InlineCode>{" "}
         from <InlineCode>redbull.io/flavor</InlineCode>, <InlineCode>redbull.io/size</InlineCode> and{" "}
-        <InlineCode>redbull.io/site</InlineCode>. The zone is in no server&apos;s name, so the InfraEnvs of one flavor
-        in several zones draw from the same servers. An available server that no one InfraEnv&apos;s labels name (and
-        no lock places) is counted under <strong>No single InfraEnv</strong>, not guessed. An InfraEnv that lacks one of
-        the labels is marked: the workflow refuses a pool draw into it. Each number&apos;s header explains it in a
-        tooltip:
+        <InlineCode>redbull.io/site</InlineCode>. The zone is in no server&apos;s name: an InfraEnv labelled{" "}
+        <InlineCode>topology.kubernetes.io/zone</InlineCode> draws only the servers server-scan has in that zone, so
+        its Ready and Needs fix count only those, and a server server-scan has no zone for is never drawn into it: the
+        row says how many (<strong>+2 no zone</strong>; an admin sets their zone in server-scan). An InfraEnv without the
+        zone label draws from every zone. An available server that no one InfraEnv&apos;s labels name, or several do
+        and its zone does not pick one (and no lock places it), is counted under <strong>No single InfraEnv</strong>,
+        not guessed. An InfraEnv that lacks one of the labels is marked: the workflow refuses a pool draw into it.
+        Each number&apos;s header explains it in a tooltip:
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         {COLUMNS.map(({ title, desc }) => (

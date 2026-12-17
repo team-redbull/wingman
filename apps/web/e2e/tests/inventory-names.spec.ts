@@ -21,7 +21,7 @@ const tooltip = (page: Page) => page.locator("[data-slot=tooltip-content][data-o
 
 /** Every free server, as day1 lists it for a pool whose labels name none. */
 const UNFILTERED: Candidates = {
-  mce: SITE1_A, infra_env: UNLABELLED, server_prefix: null, label_problems: UNLABELLED_PROBLEMS,
+  mce: SITE1_A, infra_env: UNLABELLED, server_prefix: null, zone: null, no_zone: 0, label_problems: UNLABELLED_PROBLEMS,
   candidates: [FREE, "ocp-r760-mtl-site1-dlfake0801"].map((name) => ({
     id: `srv_${name.slice(-4)}`, name, vendor: "dell", model: "PowerEdge R650", health: "HEALTHY",
     lock: null, offered: true, why_not: null, ready: true, health_problems: [], max_health: "HEALTHY" as const,

@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Hint } from "@/components/common/hint";
 import { useCandidates } from "@/lib/api/inventory";
 import { herziNote } from "@/lib/inventory/herzi";
-import { hardwareLabel, unnamedReason } from "@/lib/inventory/pools";
+import { hardwareLabel, noZoneNote, unnamedReason } from "@/lib/inventory/pools";
 import { cn } from "@/lib/utils";
 import type { InstallTarget } from "@/lib/inventory/install";
 import type { PoolCount, UsedLabels } from "@/types";
@@ -83,6 +83,17 @@ function CountButton({
   );
 }
 
+/** The free servers named for a zoned pool that server-scan has no zone for: its draw skips them. */
+function NoZone({ pool }: { pool: PoolCount }) {
+  const note = noZoneNote(pool);
+  if (note === null) return null;
+  return (
+    <Hint hint={note} label={`${pool.no_zone} with no zone in server-scan: why`} testId="pool-no-zone">
+      <span className="ml-1.5 text-[11px] text-muted-foreground">+{pool.no_zone} no zone</span>
+    </Hint>
+  );
+}
+
 /** No count: a pool whose servers' names are unknown says why. */
 function Dash({ why }: { why?: string | null }) {
   if (!why) return <span className="text-muted-foreground">—</span>;
@@ -111,7 +122,7 @@ function PoolName({ pool }: { pool: PoolCount }) {
       <span className="inline-flex items-center gap-1 font-sans text-muted-foreground">
         No single InfraEnv
         <Hint
-          hint="Available in server-scan, but nothing says which of this MCE's InfraEnvs it is in: no InfraEnv's agentLabels name it, or several do (the zone is in no server's name), and no lock names one."
+          hint="Available in server-scan, but nothing says which of this MCE's InfraEnvs it is in: no InfraEnv's agentLabels name it, or several do and its zone in server-scan does not pick one (the zone is in no server's name), and no lock names one."
           label="About no single InfraEnv"
         >
           <Info aria-hidden className="h-3 w-3" />
@@ -167,7 +178,10 @@ export function PoolRow({
         </td>
         <td className="px-3 py-1.5" data-testid="pool-ready">
           {infraEnv !== null && pool.ready !== null ? (
-            <CountButton count={pool.ready} label={`${pool.ready} ready in server-scan for ${infraEnv}`} open={open} controls={listId} onToggle={toggle} />
+            <>
+              <CountButton count={pool.ready} label={`${pool.ready} ready in server-scan for ${infraEnv}`} open={open} controls={listId} onToggle={toggle} />
+              <NoZone pool={pool} />
+            </>
           ) : (
             <Dash why={why} />
           )}

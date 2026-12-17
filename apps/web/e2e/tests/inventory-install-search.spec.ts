@@ -22,6 +22,8 @@ const MANY: Candidates = {
   mce: SITE1_A,
   infra_env: R650,
   server_prefix: R650_NAMES,
+  zone: "az1",
+  no_zone: 0,
   label_problems: [],
   candidates: [
     ...Array.from({ length: 20 }, (_, i) => server(i + 1)),

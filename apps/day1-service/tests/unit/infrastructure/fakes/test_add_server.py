@@ -46,8 +46,9 @@ class Clock:
 
 
 def free(name: str, **fields: object) -> ServerRow:
+    """A free server, in the pool's zone (az1) unless ``zone`` says otherwise."""
     values: dict[str, object] = {"id": f"srv_{name}", "name": name, "state": "AVAILABLE",
-                                 "health": "HEALTHY"}  # fmt: skip
+                                 "health": "HEALTHY", "zone": "az1"}  # fmt: skip
     values.update(fields)
     return ServerRow(**values)  # ty: ignore[invalid-argument-type]
 
@@ -99,6 +100,18 @@ async def test_two_draws_take_two_servers_and_then_none_is_left() -> None:
     assert third.error.startswith("ServerNotAvailableError")
 
 
+async def test_a_pool_draw_into_a_zoned_infra_env_takes_only_a_server_in_its_zone() -> None:
+    elsewhere = (free(f"{NAMES}-A", zone="az2"), free(f"{NAMES}-B", zone=None))
+    clock, _, workflow = setup(*elsewhere, free(f"{NAMES}-C"))
+    [first, second] = (await workflow.start(AddServerRequest(MCE, POOL, None, count=2))).runs
+    clock.advance(10)
+    taken, refused = await workflow.run(first.workflow_id), await workflow.run(second.workflow_id)
+    assert taken is not None and taken.server_name == f"{NAMES}-C"
+    assert refused is not None and refused.error is not None
+    assert refused.error.startswith(f"ServerNotAvailableError: no free server named ^{NAMES}-")
+    assert "in zone az1" in refused.error, "a server with no zone or another zone is not drawn"
+
+
 async def test_a_pool_draw_into_an_infra_env_without_its_labels_fails_as_the_workflow_does() -> (
     None
 ):
@@ -115,7 +128,7 @@ async def test_a_pool_draw_into_an_infra_env_without_its_labels_fails_as_the_wor
 
 
 async def test_a_named_install_needs_no_labels_and_takes_any_free_server() -> None:
-    clock, _, workflow = setup(free("ocp-c200-mtl-five-x"), labels={})
+    clock, _, workflow = setup(free("ocp-c200-mtl-five-x", zone=None), labels={})
     request = AddServerRequest(MCE, POOL, None, server_names=("ocp-c200-mtl-five-x",))
     [run] = (await workflow.start(request)).runs
     clock.advance(40)

@@ -9,7 +9,7 @@ import { ProblemList } from "@/components/common/problem-list";
 import {
   NO_CANDIDATE_FILTER, candidateFacets, filterCandidates, isFiltering, type CandidateFilter,
 } from "@/lib/inventory/candidate-filter";
-import { hardwareLabel, unnamedReason } from "@/lib/inventory/pools";
+import { hardwareLabel, noZoneNote, unnamedReason } from "@/lib/inventory/pools";
 import { toggled } from "@/lib/inventory/start";
 import { groupCandidates, hiddenAt, installable, listedAt, pickable, type GroupInfo } from "@/lib/inventory/waiver";
 import { cn } from "@/lib/utils";
@@ -141,6 +141,18 @@ function CandidateRow({
   );
 }
 
+/** The free servers named for a zoned pool that server-scan has no zone for: not listed, never drawn. */
+function NoZone({ found }: { found: Candidates }) {
+  const note = noZoneNote(found);
+  if (note === null) return null;
+  return (
+    <p className="flex items-start gap-1 px-1 py-1 text-xs text-muted-foreground" data-testid="candidates-no-zone">
+      <Info aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span>{note}</span>
+    </p>
+  );
+}
+
 /** Why the list is every free server: the pool's agentLabels name none, or were not read. */
 function Unfiltered({ found }: { found: Candidates }) {
   const why = unnamedReason(found);
@@ -157,8 +169,9 @@ function Unfiltered({ found }: { found: Candidates }) {
  * A pool's servers in no MCE, as server-scan reports them, in three groups:
  * ready (a pool draw could pick them), needing a fix (with why) and not
  * offered (locked, in maintenance, contested; with why). They are the free
- * servers its InfraEnv's agentLabels name, or every free server, said so,
- * when those name none. With `selected`, a picker: a server that is not
+ * servers its pool draw takes (its InfraEnv's agentLabels name them, in its
+ * zone when it has one; those with no zone are counted in one line), or every
+ * free server, said so, when those name none. With `selected`, a picker: a server that is not
  * offered is listed with why and cannot be picked; the others are listed only
  * within the dialog's Max health (`maxHealth`: a server worse than it, or one
  * no level installs, is hidden and counted under the list); filters narrow a
@@ -184,12 +197,18 @@ export function CandidateList({
   if (isLoading) return <Skeleton className="h-16 w-full" />;
   if (error) return <ProblemList error={error} title="The pool's servers could not be read" />;
   if (!found || found.candidates.length === 0) {
-    const named = found?.server_prefix ? "is named for this pool" : "is in no MCE";
-    return <p className="px-1 py-2 text-xs text-muted-foreground">No free server in server-scan {named}.</p>;
+    const named = !found?.server_prefix ? "is in no MCE" : found.zone ? `is named for this pool in ${found.zone}` : "is named for this pool";
+    return (
+      <div className="grid gap-1">
+        <p className="px-1 py-2 text-xs text-muted-foreground">No free server in server-scan {named}.</p>
+        {found && <NoZone found={found} />}
+      </div>
+    );
   }
   return (
     <div className="grid gap-1">
       <Unfiltered found={found} />
+      <NoZone found={found} />
       {selected && onSelected ? (
         <CandidatePicker found={found} selected={selected} onSelected={onSelected} maxHealth={maxHealth} />
       ) : (

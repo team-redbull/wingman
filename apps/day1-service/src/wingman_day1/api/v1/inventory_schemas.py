@@ -105,6 +105,12 @@ class PoolOut(BaseModel):
     """``available`` + ``ready`` + ``needs_fix``."""
     server_prefix: str | None
     """``ocp-<flavor>-<size>-<site>-`` from the InfraEnv's agentLabels; null when unknown."""
+    zone: str | None
+    """Its ``topology.kubernetes.io/zone`` agentLabel: ``ready`` and ``needs_fix`` count only
+    servers server-scan has in it, as the pool draw takes them; null: any zone, or unknown."""
+    no_zone: int
+    """Offered free servers it names that server-scan has no zone for: its zone's draw skips
+    them until an admin sets their zone. 0 for a pool with no zone."""
     label_problems: list[str]
     """Why its agentLabels name no servers: the workflow refuses a pool draw into it."""
     used: list[str]
@@ -123,6 +129,8 @@ class PoolOut(BaseModel):
             needs_fix=pool.needs_fix,
             total=pool.total,
             server_prefix=pool.server_prefix,
+            zone=pool.zone,
+            no_zone=pool.no_zone,
             label_problems=list(pool.label_problems),
             used=list(pool.used),
             herzi=HerziOut.of(pool.herzi),
@@ -301,6 +309,10 @@ class CandidatesOut(BaseModel):
     infra_env: str
     server_prefix: str | None
     """The name the listed servers start with; null: every free server, not filtered by name."""
+    zone: str | None
+    """The zone the listed servers are in, the InfraEnv's zone label; null: any zone."""
+    no_zone: int
+    """Offered free servers it names that server-scan has no zone for: not listed, never drawn."""
     label_problems: list[str]
     """Why the InfraEnv's agentLabels name no servers: the workflow refuses a pool draw into it."""
     candidates: list[CandidateOut]
@@ -312,6 +324,8 @@ class CandidatesOut(BaseModel):
             mce=mce,
             infra_env=found.pool.infra_env,
             server_prefix=found.pool.server_prefix,
+            zone=found.pool.zone,
+            no_zone=found.no_zone,
             label_problems=list(found.pool.label_problems),
             candidates=[CandidateOut.of(c) for c in found.candidates],
         )

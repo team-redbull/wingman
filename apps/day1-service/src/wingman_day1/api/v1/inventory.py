@@ -56,7 +56,8 @@ async def candidates(
 ) -> CandidatesOut:
     """The servers a named install into this pool may pick, and why a server is not offered.
 
-    The free servers the InfraEnv's agentLabels name (``server_prefix``), or every free
+    The free servers its pool draw takes: those the InfraEnv's agentLabels name
+    (``server_prefix``), in its zone when it has a zone label (``zone``); or every free
     server when they are unknown or name none: the workflow checks the server named.
     """
     return CandidatesOut.of(mce, await service.candidates(mce, infra_env))

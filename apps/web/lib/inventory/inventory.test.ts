@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api-client";
 import type { ErrorCode, InventoryRun, MceInventory } from "@/types";
-import { firstWithPools, hardwareLabel, totalAvailable, unnamedReason } from "./pools";
+import { firstWithPools, hardwareLabel, noZoneNote, totalAvailable, unnamedReason } from "./pools";
 import { originLabel, readablePhase, runSubject, runTone, runningCount, startedAgo } from "./runs";
 import { MAX_SERVERS, addRequest, isSettled, refusalTitle, startSummary, toggled } from "./start";
 
@@ -28,10 +28,21 @@ describe("a pool's servers by name", () => {
   });
 });
 
+describe("a zoned pool's servers with no zone", () => {
+  it("are said in one line, how many and that its draw never takes them; nothing for a pool with no zone", () => {
+    expect(noZoneNote({ zone: "az1", no_zone: 2 })).toBe(
+      "2 more free servers named for it have no zone in server-scan: a pool draw into az1 never takes them. Set their zone in server-scan to count them here."
+    );
+    expect(noZoneNote({ zone: "az2", no_zone: 1 })).toContain("1 more free server named for it has no zone");
+    expect(noZoneNote({ zone: "az1", no_zone: 0 })).toBeNull();
+    expect(noZoneNote({ zone: null, no_zone: 3 })).toBeNull();
+  });
+});
+
 describe("the pools", () => {
   it("open on the first MCE, in day1's order, with something to show: servers in server-scan or InfraEnvs", () => {
     const pool = { infra_env: "p", available: 0, usable: 0, hardware: [], ready: 0, needs_fix: 0, total: 0,
-                   server_prefix: "ocp-p-mtl-site1-", label_problems: [], used: [], herzi: { ignored: false, paused: false, blocked_until: null, no_hardware_since: null } };
+                   server_prefix: "ocp-p-mtl-site1-", zone: null, no_zone: 0, label_problems: [], used: [], herzi: { ignored: false, paused: false, blocked_until: null, no_hardware_since: null } };
     expect(firstWithPools([mce("c", "site1", { known: false }), mce("a", "site1"), mce("b", "site2")])?.mce).toBe("a");
     expect(firstWithPools([mce("c", "site1", { known: false }), mce("d", "site1", { known: false, pools: [pool] })])?.mce).toBe("d");
     expect(firstWithPools([mce("c", "site1", { known: false })])?.mce).toBe("c");

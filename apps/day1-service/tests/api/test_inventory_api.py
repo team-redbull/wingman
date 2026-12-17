@@ -146,6 +146,8 @@ async def test_every_mce_is_counted_by_pool_as_server_scan_reports_it(
         "needs_fix": 1,
         "total": 2,
         "server_prefix": "ocp-r650-mtl-site1-",
+        "zone": "az1",
+        "no_zone": 0,
         "label_problems": [],
         "used": [],
         "herzi": {
@@ -155,9 +157,10 @@ async def test_every_mce_is_counted_by_pool_as_server_scan_reports_it(
             "no_hardware_since": None,
         },
     }
-    assert pools["r760-mtl-az1"]["ready"] == 7, "herzi's pool can grow"
-    assert pools["r760-mtl-az2"]["ready"] == 7, "the other zone names the same servers"
-    assert (site1_a["ready"], site1_a["needs_fix"]) == (8, 2), "each free server counted once"
+    az1, az2 = pools["r760-mtl-az1"], pools["r760-mtl-az2"]
+    assert (az1["ready"], az1["no_zone"]) == (4, 1), "herzi's pool can grow, from az1's servers"
+    assert (az2["ready"], az2["no_zone"]) == (2, 1), "each zone draws its own servers"
+    assert (site1_a["ready"], site1_a["needs_fix"]) == (7, 2), "a server with no zone is in none"
     legacy = pools[LEGACY]
     assert (legacy["server_prefix"], legacy["ready"], legacy["needs_fix"]) == (None, None, None)
     assert legacy["label_problems"] == [
@@ -223,6 +226,19 @@ async def test_a_pools_candidates_are_the_servers_its_labels_name(
     body = (await fleet.get(legacy, headers=auth(support.ALICE))).json()
     assert body["server_prefix"] is None and len(body["label_problems"]) == 3
     assert FREE in {c["name"] for c in body["candidates"]}, "every free server: not filtered"
+    assert (body["zone"], body["no_zone"]) == (None, 0)
+
+
+async def test_a_zoned_pools_candidates_are_its_zones_and_those_with_no_zone_are_counted(
+    fleet: httpx.AsyncClient, auth: Auth, support: Any
+) -> None:
+    az2 = f"/api/day1/inventory/mces/{SITE1_A}/infra-envs/r760-mtl-az2/candidates"
+    body = (await fleet.get(az2, headers=auth(support.ALICE))).json()
+    assert (body["zone"], body["no_zone"]) == ("az2", 1)
+    assert {c["name"] for c in body["candidates"]} == {
+        "ocp-r760-mtl-site1-dlfake0805",
+        "ocp-r760-mtl-site1-dlfake0806",
+    }, "az1's servers and the one with no zone are not az2's draw"
 
 
 async def test_a_named_install_may_name_a_server_of_another_pool(
