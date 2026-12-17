@@ -34,7 +34,7 @@ test("a pool whose InfraEnv lacks its agentLabels says the workflow refuses a po
   const row = pool(page, SITE1_A, UNLABELLED);
   await expect(row.getByTestId("pool-ready").getByRole("button", { name: "Why not counted" })).toHaveText("—");
   const warning = row.getByTestId("pool-labels-missing");
-  await expect(warning).toHaveAccessibleName(`${UNLABELLED} lacks agentLabels`);
+  await expect(warning).toHaveAccessibleName(`${UNLABELLED}'s agentLabels: the workflow refuses a pool draw`);
   await warning.hover();
   await expect(tooltip(page)).toContainText("redbull.io/flavor is missing; redbull.io/size is missing; redbull.io/site is missing");
   await expect(tooltip(page)).toContainText("the workflow refuses a pool draw into it");

@@ -77,8 +77,9 @@ export function InventorySection() {
         row says how many (<strong>+2 no zone</strong>; an admin sets their zone in server-scan). An InfraEnv without the
         zone label draws from every zone. An available server that no one InfraEnv&apos;s labels name, or several do
         and its zone does not pick one (and no lock places it), is counted under <strong>No single InfraEnv</strong>,
-        not guessed. An InfraEnv that lacks one of the labels is marked: the workflow refuses a pool draw into it.
-        Each number&apos;s header explains it in a tooltip:
+        not guessed. An InfraEnv that lacks one of the labels, or whose zone label is not{" "}
+        <InlineCode>az&lt;N&gt;</InlineCode> (<InlineCode>az1</InlineCode>), is marked: the workflow refuses a pool
+        draw into it. Each number&apos;s header explains it in a tooltip:
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         {COLUMNS.map(({ title, desc }) => (

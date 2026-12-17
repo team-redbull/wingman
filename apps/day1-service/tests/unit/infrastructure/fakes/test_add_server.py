@@ -127,6 +127,19 @@ async def test_a_pool_draw_into_an_infra_env_without_its_labels_fails_as_the_wor
     assert taken is not None and taken.reserved_by is None, "nothing was allocated"
 
 
+async def test_a_pool_draw_into_a_zone_off_the_convention_fails_before_allocating() -> None:
+    labels = {MCE: {POOL: {**POOL_LABELS, "topology.kubernetes.io/zone": "AZ1"}}}
+    clock, inventory, workflow = setup(free(f"{NAMES}-A", zone="az1"), labels=labels)
+    [run] = (await workflow.start(AddServerRequest(MCE, POOL, None, count=1))).runs
+    clock.advance(10)
+    detail = await workflow.run(run.workflow_id)
+    assert detail is not None and detail.error is not None
+    assert detail.error.startswith("InfraEnvAgentLabelsError")
+    assert "topology.kubernetes.io/zone: 'AZ1' is not `az<N>`" in detail.error
+    taken = inventory.by_name(f"{NAMES}-A")
+    assert taken is not None and taken.reserved_by is None, "nothing was allocated"
+
+
 async def test_a_named_install_needs_no_labels_and_takes_any_free_server() -> None:
     clock, _, workflow = setup(free("ocp-c200-mtl-five-x", zone=None), labels={})
     request = AddServerRequest(MCE, POOL, None, server_names=("ocp-c200-mtl-five-x",))

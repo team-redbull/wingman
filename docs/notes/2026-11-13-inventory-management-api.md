@@ -32,7 +32,7 @@ until 3.78.1 the retired `allow_unhealthy`) after the dialog's confirmation
 | **Available** (Agents in the MCE's inventory, in no cluster) | the same rows | `openshift_state` `INSTALLED_TO_INVENTORY` |
 | Usable | the same rows | available, out of maintenance, reachable, not stale, neither `CRITICAL` nor `UNKNOWN`, not contested: placement's rule (`mce_capacity.usable`), shared |
 | The pools (InfraEnvs) | the MCE's InfraEnv list with each one's `spec.agentLabels` (hub, cached as for the create form); without it (live status off, or the hub unreadable), the InfraEnvs the MCE's day1 cluster files name (`nodepool[].infraEnvName`), with no labels | `infra_envs_from` says which: `mce` or `day1` |
-| A pool's server names (since 3.54.0) | the InfraEnv's agentLabels | `server_prefix` `ocp-<redbull.io/flavor>-<redbull.io/size>-<redbull.io/site>-`: what the add-server workflow's pool draw asks server-scan for (team-redbull/workflows `29ef001`, the naming convention of 2026-11-22). `null` when the labels were not read, or when one is missing or not one lowercase word (`label_problems`, in the workflow's words: it refuses a pool draw into such an InfraEnv). The zone is in no server's name |
+| A pool's server names (since 3.54.0) | the InfraEnv's agentLabels | `server_prefix` `ocp-<redbull.io/flavor>-<redbull.io/size>-<redbull.io/site>-`: what the add-server workflow's pool draw asks server-scan for (team-redbull/workflows `29ef001`, the naming convention of 2026-11-22). `null` when the labels were not read, or when one is missing or not one lowercase word, or (since 3.80.7) the `topology.kubernetes.io/zone` label is there but not `az<N>` (`label_problems`, in the workflow's words: it refuses a pool draw into such an InfraEnv). The zone is in no server's name |
 | A pool's zone (since 3.80.7) | the InfraEnv's `topology.kubernetes.io/zone` agentLabel | `zone`: a pool draw into it takes only the servers server-scan has in that zone (workflows `e698f81`, server-scan's `zone` filter): `ready`, `needs_fix` and the candidates are those; `no_zone` counts the offered free servers it names that server-scan has no zone for, never drawn into it until an admin sets their zone. `null` (no label): the draw takes every zone's servers, those with no zone included |
 | A server's InfraEnv | the pools above | the one pool whose `server_prefix` starts the server's name; when several do (one flavor and size in several zones), the one whose draw takes it by its zone; when that leaves none or several, the InfraEnv of a live lock on this MCE; else none (`infra_env: null`, the page's "No single InfraEnv") |
 | Hardware | the rows | `vendor` and `model` |
@@ -306,7 +306,9 @@ Read 2026-11-13 from team-redbull's public repositories.
   (orchestrator v0.1.121), an InfraEnv whose agentLabels carry
   `topology.kubernetes.io/zone` draws only servers server-scan has in that
   zone (its `zone` filter, server-scan 7.13.0): a server with no zone never
-  matches. An InfraEnv without the label draws from every zone.
+  matches. A zone label that is not `az<N>` fails the run, nothing allocated
+  (`InfraEnvAgentLabelsError`). An InfraEnv without the label draws from
+  every zone.
 - **A named install** is refused inside the run, as a FAILED run and never
   a 4xx at the start: a server that is not `AVAILABLE`, is contested or in
   maintenance (`ServerNotAvailableError`), or locked by another run

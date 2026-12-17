@@ -40,6 +40,14 @@ def test_a_vm_pool_is_named_by_its_size_too() -> None:
          ("redbull.io/site='bat-yam' is not one lowercase word of letters and digits",)),
         ({**LABELS, "redbull.io/flavor": "C200"},
          ("redbull.io/flavor='C200' is not one lowercase word of letters and digits",)),
+        ({**LABELS, "topology.kubernetes.io/zone": "AZ1"},
+         ("topology.kubernetes.io/zone: 'AZ1' is not `az<N>` (`az1`)",)),
+        ({**LABELS, "topology.kubernetes.io/zone": "zone-a"},
+         ("topology.kubernetes.io/zone: 'zone-a' is not `az<N>` (`az1`)",)),
+        ({**LABELS, "topology.kubernetes.io/zone": "az0"},
+         ("topology.kubernetes.io/zone: 'az0' is not `az<N>` (`az1`)",)),
+        ({**LABELS, "topology.kubernetes.io/zone": ""},
+         ("topology.kubernetes.io/zone: '' is not `az<N>` (`az1`)",)),
     ],
 )  # fmt: skip
 def test_labels_that_cannot_name_servers_say_why_in_the_workflows_words(
@@ -49,6 +57,14 @@ def test_labels_that_cannot_name_servers_say_why_in_the_workflows_words(
     pool = Pool.observed(InfraEnvObservation("x", labels))
     assert (pool.server_prefix, pool.label_problems) == (None, problems)
     assert not pool.names("ocp-c200-mtl-five-a")
+
+
+def test_a_zone_label_of_the_convention_is_the_pools_zone_and_none_means_every_zone() -> None:
+    assert pool_label_problems({**LABELS, "topology.kubernetes.io/zone": "az12"}) == ()
+    assert Pool.observed(InfraEnvObservation("c200-mtl-az1", LABELS)).zone == "az1"
+    unzoned = {k: v for k, v in LABELS.items() if k != "topology.kubernetes.io/zone"}
+    assert pool_label_problems(unzoned) == ()
+    assert Pool.observed(InfraEnvObservation("c200-mtl", unzoned)).zone is None
 
 
 def test_an_unread_pool_names_no_server_and_has_no_problem() -> None:

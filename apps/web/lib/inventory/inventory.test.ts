@@ -24,6 +24,10 @@ describe("a pool's servers by name", () => {
     expect(unnamedReason({ server_prefix: "ocp-c200-mtl-five-", label_problems: [] })).toBeNull();
     const lacking = unnamedReason({ server_prefix: null, label_problems: ["redbull.io/site is missing"] });
     expect(lacking).toContain("(redbull.io/site is missing): the workflow refuses a pool draw into it");
+    const zone = unnamedReason({ server_prefix: null, label_problems: ["topology.kubernetes.io/zone: 'AZ1' is not `az<N>` (`az1`)"] });
+    expect(zone).toBe(
+      "Its agentLabels cannot name a pool draw's servers or zone (topology.kubernetes.io/zone: 'AZ1' is not `az<N>` (`az1`)): the workflow refuses a pool draw into it. Fix them on the InfraEnv, or install servers by name."
+    );
     expect(unnamedReason({ server_prefix: null, label_problems: [] })).toContain("could not read this InfraEnv's agentLabels");
   });
 });

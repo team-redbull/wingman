@@ -115,7 +115,7 @@ function HerziBadge({ pool }: { pool: PoolCount }) {
   );
 }
 
-/** The InfraEnv, and a warning when its agentLabels name no servers: the workflow refuses a pool draw. */
+/** The InfraEnv, and a warning when its agentLabels cannot name a draw's servers or zone: the workflow refuses a pool draw. */
 function PoolName({ pool }: { pool: PoolCount }) {
   if (pool.infra_env === null) {
     return (
@@ -134,7 +134,7 @@ function PoolName({ pool }: { pool: PoolCount }) {
     <span className="inline-flex items-center gap-1">
       {pool.infra_env}
       {pool.label_problems.length > 0 && (
-        <Hint hint={unnamedReason(pool) ?? ""} label={`${pool.infra_env} lacks agentLabels`} testId="pool-labels-missing">
+        <Hint hint={unnamedReason(pool) ?? ""} label={`${pool.infra_env}'s agentLabels: the workflow refuses a pool draw`} testId="pool-labels-missing">
           <TriangleAlert aria-hidden className="h-3.5 w-3.5 text-status-warning-fg" />
         </Hint>
       )}

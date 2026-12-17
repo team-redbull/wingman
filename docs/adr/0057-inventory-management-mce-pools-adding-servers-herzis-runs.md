@@ -922,6 +922,15 @@ This replaces the 3.54.0 amendment's "No zone" bullet and its rejected
   or a zoned and an unzoned pool both take it), a held lock on the MCE,
   else none ("No single InfraEnv"), as before. One pool that names it holds
   it whatever its zone: a named install may have put it there.
+- **A zone label off the convention is a label problem**
+  (`infra_env_pools.pool_label_problems`, the workflow's
+  `pool_zone_problem`): when the InfraEnv has the zone label, its value
+  must be `az<N>` (`^az[1-9][0-9]*$`, lowercase), else the run fails before
+  anything is allocated (`InfraEnvAgentLabelsError`). Wingman says so in
+  the workflow's words (``topology.kubernetes.io/zone: 'AZ1' is not
+  `az<N>` (`az1`)``), on the row and before a pool draw, as for a missing
+  name label, and counts no ready server for it. A named install is not
+  judged by the labels, as before.
 - **The demo** (`dev/fleet-fixtures/inventory.yaml`): its servers carry
   zones (r760's four in az1, two in az2, one with none), so herzi's fake
   pool draws az1's only and the page shows `+1 no zone`.
@@ -942,7 +951,9 @@ label draws every zone; the zone picks an Agent's InfraEnv; a zoned pool's
 list), `test_inventory_ready.py` (a server drawn by two pools counted once),
 `tests/unit/infrastructure/fakes/test_add_server.py` (the fake draw takes
 only its zone's), `tests/api/test_inventory_api.py` (the demo's counts, a
-zoned pool's candidates and `no_zone`); in the web
+zoned pool's candidates and `no_zone`), `test_infra_env_pools.py` (the
+zone label's rule and words) and the fake workflow's refusal of a zone off
+the convention; in the web
 `lib/inventory/inventory.test.ts` (`noZoneNote`) and the mocked Playwright
 `inventory-ready.spec.ts` (the row's `+2 no zone`, the list's line, the
 dialog's words).

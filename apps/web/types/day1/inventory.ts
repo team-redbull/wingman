@@ -23,7 +23,7 @@ export interface HardwareCount {
 export interface PoolNames {
   /** `ocp-<flavor>-<size>-<site>-`, what a pool draw's servers are named; `null` when unknown or the labels name none. */
   server_prefix: string | null;
-  /** Why the InfraEnv's agentLabels name no servers: the workflow refuses a pool draw into it. */
+  /** Why the InfraEnv's agentLabels name no servers, or its zone label is not `az<N>`: the workflow refuses a pool draw into it. */
   label_problems: string[];
 }
 

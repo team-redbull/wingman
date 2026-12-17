@@ -39,13 +39,14 @@ export function noZoneNote(pool: PoolZone): string | null {
 
 /**
  * Why a pool's servers are not known by name, or `null` when its InfraEnv's
- * agentLabels name them: its labels lack one (the workflow refuses a pool
- * draw into it), or they were not read (live status off, the MCE unreadable).
+ * agentLabels name them: its labels lack one, or its zone label is not
+ * `az<N>` (the workflow refuses a pool draw into it), or they were not read
+ * (live status off, the MCE unreadable).
  */
 export function unnamedReason(pool: PoolNames): string | null {
   if (pool.server_prefix !== null) return null;
   if (pool.label_problems.length > 0) {
-    return `Its agentLabels name no servers (${pool.label_problems.join("; ")}): the workflow refuses a pool draw into it. Set them on the InfraEnv, or install servers by name.`;
+    return `Its agentLabels cannot name a pool draw's servers or zone (${pool.label_problems.join("; ")}): the workflow refuses a pool draw into it. Fix them on the InfraEnv, or install servers by name.`;
   }
   return "Wingman could not read this InfraEnv's agentLabels (live status off, or the MCE unreadable), so it does not know its servers' names. The workflow checks the server you name.";
 }

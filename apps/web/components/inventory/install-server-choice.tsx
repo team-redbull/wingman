@@ -66,7 +66,7 @@ function PoolFree({ counts }: { counts: PoolCount }) {
   );
 }
 
-/** A pool draw into an InfraEnv whose agentLabels name no servers: the workflow refuses it. */
+/** A pool draw into an InfraEnv whose agentLabels cannot name its servers or zone: the workflow refuses it. */
 function DrawRefused({ counts }: { counts: PoolCount | null }) {
   if (counts === null || counts.label_problems.length === 0) return null;
   return (

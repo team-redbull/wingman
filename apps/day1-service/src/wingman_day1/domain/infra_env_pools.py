@@ -10,8 +10,10 @@ once an admin sets it (``ServerRow.zone``, lowercase).
 
 add-server-to-mce's pool draw (team-redbull/workflows ``e698f81``) names its
 servers from the three labels, in that order: ``^ocp-<flavor>-<size>-<site>-``,
-case as given, and fails the run when a label is missing or not one lowercase
-word. An InfraEnv whose agentLabels carry the zone label draws only the
+case as given, and fails the run before anything is allocated
+(``InfraEnvAgentLabelsError``) when a label is missing or not one lowercase
+word, or the zone label is not ``az<N>``. An InfraEnv whose agentLabels carry
+the zone label draws only the
 servers server-scan has in that zone (server-scan's ``zone`` filter): a server
 with no zone is never drawn into it (ADR-0057's 2026-12-17 amendment). One
 without the label draws from every zone, the servers with no zone included. A
@@ -40,6 +42,7 @@ ZONE_LABEL: Final = "topology.kubernetes.io/zone"
 A KV cluster's NodePools stamp it on their nodes."""
 ZONE_WORD: Final = r"az[1-9][0-9]*"
 """A zone as the convention writes it, and as the workflow's pool draw accepts it: ``az<N>``."""
+_ZONE = re.compile(ZONE_WORD)
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +55,12 @@ class InfraEnvObservation:
 
 
 def pool_label_problems(agent_labels: Mapping[str, str]) -> tuple[str, ...]:
-    """Why the labels cannot name a pool draw's servers (the workflow's words); empty: they can."""
+    """Why the labels cannot name a pool draw's servers or zone, in the workflow's words.
+
+    Empty when they can. The zone label is judged only when present, by the
+    convention's ``az<N>`` (the workflow's ``pool_zone_problem``): any other value
+    fails the run before anything is allocated, as a missing name label does.
+    """
     problems: list[str] = []
     for key in POOL_LABELS:
         value = agent_labels.get(key)
@@ -60,6 +68,9 @@ def pool_label_problems(agent_labels: Mapping[str, str]) -> tuple[str, ...]:
             problems.append(f"{key} is missing")
         elif not _POOL_WORD.fullmatch(value):
             problems.append(f"{key}={value!r} is not one lowercase word of letters and digits")
+    zone = agent_labels.get(ZONE_LABEL)
+    if zone is not None and not _ZONE.fullmatch(zone):
+        problems.append(f"{ZONE_LABEL}: {zone!r} is not `az<N>` (`az1`)")
     return tuple(problems)
 
 
