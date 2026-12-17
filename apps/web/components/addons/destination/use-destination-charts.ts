@@ -16,6 +16,7 @@ import type { OpenedChanges } from "@/components/addons/change-result";
 import type { DestinationRef } from "@/components/addons/installed-chart/installed-chart-card";
 import type { CatalogEntry, Destination, DestinationCharts, GitLabInfo } from "@/types/day2";
 import { homeOf, retryUnlessRefused } from "./model";
+import { useFlavorRemoveBlock } from "./use-flavor-addons";
 
 /**
  * A destination's charts page's state: its charts and facts, the catalog,
@@ -79,6 +80,8 @@ export function useDestinationCharts(key: string) {
   const accessOf = (team: string) => teamAccess(teams.data, team);
   // The reason beside a team's heading, once the list has answered (no flash while it loads).
   const reasonOf = (team: string) => (canWrite && !teams.isPending ? accessOf(team).reason : null);
+  // A flavor's add-ons stay on its clusters (ADR-0075): why each chart may not be removed
+  const removeBlockOf = useFlavorRemoveBlock({ data, dest, canWrite, mounted });
   const ref: DestinationRef | null = data ? { id: data.id, name: data.cluster, kind: data.kind } : null;
   const selectable = available.filter((e) => accessOf(e.team).writable);
   const selectedEntries = available.filter((e) => selected.has(chartKey(e)));
@@ -111,7 +114,7 @@ export function useDestinationCharts(key: string) {
 
   return {
     key, mce, isAdmin, charts, catalog, all, data, dest, groupUrl, installed, available, excludedKeys, writable, canWrite,
-    ref, selectable, selectedEntries, isFetching, home, backHref, accessOf, reasonOf,
+    ref, selectable, selectedEntries, isFetching, home, backHref, accessOf, reasonOf, removeBlockOf,
     opened, setOpened, showOpened, selected, setSelected, toggle, clearSelection, choices, setChoices, bulkOpen, setBulkOpen,
   };
 }

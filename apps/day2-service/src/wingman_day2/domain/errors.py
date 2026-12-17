@@ -53,3 +53,7 @@ class TeamReadOnlyError(Day2Error):
 
 class PlanChangedError(Day2Error):
     """The repo moved since the preview the request confirmed: re-run the preview (ADR-0053)."""
+
+
+class Day1UnavailableError(Day2Error):
+    """The day1 service did not answer usefully: what it knows is unknown, never "none"."""

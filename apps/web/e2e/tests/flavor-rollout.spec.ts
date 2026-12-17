@@ -9,10 +9,8 @@
  */
 
 import { test, expect, type Page, type Request, type Route } from "@playwright/test";
-import {
-  fulfillProblem, go, injectAdminAuth, injectViewerAuth, json, mockApprovalRollout, mockDashboardApis, mockMergeRequestLink, mockMR, mockRollout,
-  mockRolloutCluster,
-} from "../fixtures/api-handlers";
+import { fulfillProblem, go, injectAdminAuth, injectViewerAuth, json, mockDashboardApis, mockMR } from "../fixtures/api-handlers";
+import { mockApprovalRollout, mockMergeRequestLink, mockRollout, mockRolloutCluster } from "../fixtures/rollout";
 import type {
   ApprovalDetail, ApprovalRollout, ClusterDetail, ClusterDrift, ClusterStatus, DestinationCharts, DriftState, DriftSummaryItem,
   FlavorUpdate, RolloutStatus, SpecCluster, SpecDetail, SyncPreview,

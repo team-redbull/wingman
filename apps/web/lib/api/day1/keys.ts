@@ -34,6 +34,8 @@ const clusters = {
   detail: (name: string) => ["clusters", name, "detail"] as const,
   liveStatus: (name: string, mce: string) => ["clusters", name, "live-status", mce] as const,
   drift: (name: string) => ["clusters", name, "drift"] as const,
+  /** What the cluster's flavor lists (ADR-0075): under the cluster, so a sync or an edit reads it again. */
+  flavorAddons: (name: string) => ["clusters", name, "flavor-addons"] as const,
   /** Every history of the cluster (day1's file; day2's values are `day2Keys.history`). */
   histories: (name: string) => ["clusters", name, "history"] as const,
   history: (name: string) => ["clusters", name, "history", "day1"] as const,

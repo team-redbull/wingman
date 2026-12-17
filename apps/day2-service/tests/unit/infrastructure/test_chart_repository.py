@@ -25,6 +25,7 @@ from wingman_core.infrastructure.snapshots import RepoSnapshots
 from wingman_day2.application.catalog import CatalogEntry
 from wingman_day2.application.services import Day2Services
 from wingman_day2.domain.teams import charts_group
+from wingman_day2.infrastructure.fake_day1 import FakeDay1Flavors
 from wingman_day2.infrastructure.repositories import (
     CHART_MAX_AGE,
     GitLabChartRepository,
@@ -145,6 +146,7 @@ def day2(
             ttl=TTL,
         ),
         charts=chart_repos,
+        flavors=FakeDay1Flavors(),
         clock=clock,
         gitlab_url=FAKE_GITLAB_URL,
     )

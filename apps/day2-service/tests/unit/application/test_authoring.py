@@ -37,6 +37,7 @@ from wingman_day2.domain.errors import (
 from wingman_day2.domain.findings import Rule
 from wingman_day2.domain.platform import AppSource
 from wingman_day2.domain.sync_policy import PLATFORM_DEFAULT, SyncSettings
+from wingman_day2.infrastructure.fake_day1 import FakeDay1Flavors
 from wingman_day2.infrastructure.repositories import (
     GitLabChartRepository,
     GitLabDay1Repository,
@@ -683,7 +684,13 @@ async def test_the_suggestion_follows_the_configured_gitlab_url_and_its_sub_path
     url = "https://git.example.com/gitlab/"
     charts = GitLabChartRepository(gitlab, cache, base_url=url, ttl=30)
     services = Day2Services.build(
-        gitlab=gitlab, sigs=sigs, day1=day1, charts=charts, clock=clock, gitlab_url=url
+        gitlab=gitlab,
+        sigs=sigs,
+        day1=day1,
+        charts=charts,
+        flavors=FakeDay1Flavors(),
+        clock=clock,
+        gitlab_url=url,
     )
     template = await services.authoring.template("orca")
     assert template.repourl_prefix == "https://git.example.com/gitlab/orca/helm-charts/"

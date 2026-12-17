@@ -1,7 +1,8 @@
 /** The pure logic of a destination's charts page. */
 
 import { candidatesOf, isDestinationId, problemOf } from "@/lib/day2";
-import type { Destination } from "@/types/day2";
+import type { FlavorAddons } from "@/types";
+import type { Destination, InstalledChart } from "@/types/day2";
 
 /** Don't retry what the service refused (404 unknown, 422 ambiguous); retry the rest once. */
 export function retryUnlessRefused(failures: number, error: unknown): boolean {
@@ -34,4 +35,25 @@ export function candidatesFor(error: unknown, all: Destination[] | undefined, ke
   const listed = candidatesOf(problemOf(error));
   if (listed.length > 0) return listed;
   return (all ?? []).filter((d) => d.name === key && (!mce || d.mce === mce)).map((d) => d.id);
+}
+
+/**
+ * Why a chart may not be removed from its cluster: the cluster's flavor lists
+ * it (ADR-0075, point 9), matched by `team/name` as drift matches them; or the
+ * flavor is named but day1 cannot read what it lists, which day2 refuses too.
+ * `null` when it may go, as far as day1's answer says: day2 asks day1 again
+ * when the removal is sent, and is the guard. A fleet default is never removed
+ * per cluster anyway (its own note).
+ */
+export function flavorRemoveBlock(
+  flavor: FlavorAddons | undefined,
+  chart: Pick<InstalledChart, "team" | "name" | "source">,
+): string | null {
+  if (!flavor?.flavor || chart.source === "fleet-default") return null;
+  const label = flavor.version ? `${flavor.flavor} v${flavor.version}` : flavor.flavor;
+  const addon = `${chart.team}/${chart.name}`;
+  if (flavor.addons === null)
+    return `Wingman cannot check whether this cluster's flavor ${label} lists ${addon}, so it is not removed: ${flavor.error ?? "day1 cannot read it"}`;
+  if (!flavor.addons.some((a) => a.team === chart.team && a.name === chart.name)) return null;
+  return `${addon} comes from this cluster's flavor ${label}, so it stays on the cluster: remove it from the flavor instead. Its values here are yours to change.`;
 }

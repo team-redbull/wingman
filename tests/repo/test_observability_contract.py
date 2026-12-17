@@ -36,6 +36,7 @@ from wingman_day1.infrastructure.observed import (
     ServerScanOperation,
     WorkflowsOperation,
 )
+from wingman_day2.infrastructure.day1_service import Day1Operation
 
 ROOT = Path(__file__).resolve().parents[2]
 CHART = ROOT / "deploy/helm/wingman"
@@ -51,6 +52,7 @@ OPERATIONS: dict[str, set[str]] = {
     Dependency.GITLAB: set(GitLabOperation),
     Dependency.KUBERNETES: set(HubOperation),
     Dependency.OPENSHIFT_OAUTH: set(OAuthOperation),
+    Dependency.DAY1: set(Day1Operation),
     Dependency.DAY2: set(Day2Operation),
     Dependency.SERVER_SCAN: set(ServerScanOperation),
     Dependency.WORKFLOWS: set(WorkflowsOperation),

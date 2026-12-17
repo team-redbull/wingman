@@ -6,6 +6,10 @@
 - ``DAY2_GITOPS_BRANCH``: the branch the platform reads and MRs target (``main``,
   as every generator in the platform charts says).
 - ``DAY2_CACHE_TTL_SECONDS``: how long a GitLab read is kept (ADR-0011; at most 60).
+- ``DAY1_SERVICE_URL``: the day1 service, asked what a hosted cluster's flavor lists
+  before an add-on is removed from it (ADR-0075, point 9); the chart's
+  ``http://wingman-day1:8001`` by default. ``DAY1_TIMEOUT_SECONDS``: how long day2
+  waits for it.
 
 ``GITLAB_URL`` and ``GITLAB_TOKEN`` are required unless the backend is the fake.
 ``WINGMAN_FIXTURES_DIR``, ``WINGMAN_VERSION`` and ``WINGMAN_COMMIT`` are core's
@@ -16,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from pydantic import Field
+from pydantic import AnyHttpUrl, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from wingman_core.settings import (
@@ -39,6 +43,8 @@ class Day2Settings(BaseSettings):
     day1_gitlab_project_id: str = Field(min_length=1)
     day2_gitops_branch: str = Field(default="main", min_length=1)
     day2_cache_ttl_seconds: float = Field(default=15.0, gt=0, le=60)
+    day1_service_url: AnyHttpUrl = AnyHttpUrl("http://wingman-day1:8001")
+    day1_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
 
     @property
     def day1_project(self) -> int | str:

@@ -18,6 +18,7 @@ import type {
   ClusterStatus,
   CreateClusterRequest,
   DriftSummaryItem,
+  FlavorAddons,
   KvClusterVms,
   MRDetail,
   ModifyClusterRequest,
@@ -55,6 +56,8 @@ export const clustersApi = {
   create: (request: CreateClusterRequest) => api.post<ProvisionRun>(CLUSTERS, request),
   detail: (name: string, where: string) => api.get<ClusterDetail>(`${clusterPath(name)}${where}`),
   drift: (name: string, where: string) => api.get<ClusterDrift>(`${clusterPath(name)}/drift${where}`),
+  /** What the cluster's flavor lists at the version it is on: those add-ons stay on it (ADR-0075, point 9). */
+  flavorAddons: (name: string, where: string) => api.get<FlavorAddons>(`${clusterPath(name)}/flavor-addons${where}`),
   /** The file's commits: day1's `CommitOut`, the shape `SpecCommit` mirrors. */
   history: (name: string, where: string) => api.get<SpecCommit[]>(`${clusterPath(name)}/history${where}`),
   network: (name: string, where: string) => api.get<ClusterNetworkRead>(`${clusterPath(name)}/network${where}`),

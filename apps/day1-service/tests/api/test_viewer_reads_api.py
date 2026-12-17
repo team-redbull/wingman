@@ -161,6 +161,7 @@ def VIEWER_READS(world: World) -> list[tuple[str, str, dict[str, Any] | None]]:
         ("GET", f"{one}/history", None),
         ("GET", f"{one}/current-yaml", None),
         ("GET", f"{one}/drift", None),
+        ("GET", f"{one}/flavor-addons", None),
         ("GET", f"{one}/network", None),
         ("GET", f"/api/day1/clusters/{AMIT}/network", None),
         ("GET", f"{one}/provision-run", None),

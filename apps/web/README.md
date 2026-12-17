@@ -237,7 +237,8 @@ never has the rewrites, see `next.config.ts`):
 export WINGMAN_ENVIRONMENT=development WINGMAN_GIT_BACKEND=fake \
   JWT_SECRET_KEY=local-jwt-secret-at-least-32-characters \
   DAY1_GITLAB_PROJECT_ID=gitops-day1/platform-config SPECS_GITLAB_PROJECT_ID=wingman/cluster-specs \
-  DAY2_SIGS_GROUP_PATH=sigs DAY2_SERVICE_URL=http://127.0.0.1:8002
+  DAY2_SIGS_GROUP_PATH=sigs DAY2_SERVICE_URL=http://127.0.0.1:8002 \
+  DAY1_SERVICE_URL=http://127.0.0.1:8001
 DEV_AUTH_ENABLED=true DEV_AUTH_SECRET=local-dev-login-secret-32-characters \
   uv run uvicorn wingman_day1.main:app --port 8001 &
 uv run uvicorn wingman_day2.main:app --port 8002 &

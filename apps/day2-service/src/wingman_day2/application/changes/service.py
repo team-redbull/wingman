@@ -22,7 +22,11 @@ from wingman_day2.application.changes.plan import (
     require_writable,
     validate,
 )
-from wingman_day2.application.changes.remove import plan_remove, refuse_fleet_default
+from wingman_day2.application.changes.remove import (
+    plan_remove,
+    refuse_flavor_addon,
+    refuse_fleet_default,
+)
 from wingman_day2.application.changes.update import plan_pin, plan_values
 from wingman_day2.application.topology import TopologyService
 from wingman_day2.domain import layout
@@ -32,7 +36,7 @@ from wingman_day2.domain.errors import (
     UnknownChartError,
     UnknownTeamError,
 )
-from wingman_day2.ports import SigsRepository
+from wingman_day2.ports import Day1Flavors, SigsRepository
 
 
 class ChangeService:
@@ -45,13 +49,19 @@ class ChangeService:
         sigs: SigsRepository,
         access: AccessService,
         clock: Clock,
+        flavors: Day1Flavors,
     ) -> None:
-        """Write through ``gitlab``; read through ``topology`` and ``sigs``; check ``access``."""
+        """Write through ``gitlab``; read through ``topology`` and ``sigs``; check ``access``.
+
+        ``flavors`` is day1, asked before a removal whether the cluster's flavor
+        lists the add-on (ADR-0075, point 9).
+        """
         self._gitlab = gitlab
         self._topology = topology
         self._sigs = sigs
         self._access = access
         self._clock = clock
+        self._flavors = flavors
 
     # ── install ─────────────────────────────────────────────────────────────
 
@@ -216,13 +226,17 @@ class ChangeService:
         mce: str | None = None,
         message: str | None = None,
     ) -> ChangeResult:
-        """Open an MR deleting the chart's folder from the cluster (the workload is orphaned)."""
+        """Open an MR deleting the chart's folder from the cluster (the workload is orphaned).
+
+        Refused for a fleet default, and for an add-on the cluster's flavor lists.
+        """
         topology = await self._topology.load()
         summary = topology.resolve(key, mce=mce)
         state = topology.team(team)
         await self._access.require_write(state.team)
         app = installed_app(state, summary, chart)
         refuse_fleet_default(app, summary)
+        await refuse_flavor_addon(self._flavors, summary, app, user)
         plan = await plan_remove(self._sigs, state, summary, app, last_commit_id)
         validate(topology, plan)
         return await self._open(plan, user, Verb.REMOVE, message, sync_notes=False)

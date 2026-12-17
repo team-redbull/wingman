@@ -21,6 +21,7 @@ flowchart LR
   nginx -->|"/api/day2"| day2
   nginx -->|everything else| web["web (Next.js)"]
   day1 -->|add-ons, install MRs| day2
+  day2 -->|a cluster's flavor add-ons| day1
   day1 --> gitlab
   day2 --> gitlab
 ```
@@ -37,7 +38,10 @@ add-ons (drift) and for the install MRs a flavor rollout, a sync or an import
 needs (ADR-0016, ADR-0044, ADR-0037), with a short-lived session token of its
 own, issued for day1 itself, the rollout, or the admin who synced or imported
 (`infrastructure/day2/adapter.py`).
-day2 calls nothing but GitLab. Health (`/health/live`, `/health/ready`) and
+day2 calls day1 over HTTP (`DAY1_SERVICE_URL`) for one thing: what a hosted
+cluster's flavor lists, before an add-on is removed from it (ADR-0075, point 9),
+with a short-lived session it issues for the admin who asked
+(`infrastructure/day1_service.py`); beside that, day2 calls nothing but GitLab. Health (`/health/live`, `/health/ready`) and
 `/metrics` are on each service's own port, which nginx does not route, so they
 are reachable inside the cluster only (ADR-0010, ADR-0054). The chart
 (`deploy/helm/wingman/`) also renders the OAuth client and the Quick Links

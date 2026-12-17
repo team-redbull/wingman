@@ -26,6 +26,7 @@ export function InstalledChartCard({
   catalog,
   isAdmin,
   lastOfTeam,
+  removeBlock = null,
   onOpened,
   reloadChart,
 }: {
@@ -35,6 +36,8 @@ export function InstalledChartCard({
   isAdmin: boolean;
   /** Removing it would leave the team no chart folder on the destination. */
   lastOfTeam: boolean;
+  /** Why it is not removed from here: the cluster's flavor lists it (ADR-0075); `null`: it may go. */
+  removeBlock?: string | null;
   onOpened: (changes: OpenedChanges) => void;
   /** Read the chart again after a conflict; resolves to the latest listing entry. */
   reloadChart: () => Promise<InstalledChart | undefined>;
@@ -45,7 +48,7 @@ export function InstalledChartCard({
   return (
     <>
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm" data-testid={`installed-${chart.team}-${chart.name}`}>
-        <ChartHeader chart={chart} destination={destination} isAdmin={isAdmin} state={state} />
+        <ChartHeader chart={chart} destination={destination} isAdmin={isAdmin} removeBlock={removeBlock} state={state} />
         {state.expanded && <ChartBody chart={chart} destination={destination} catalog={catalog} isAdmin={isAdmin} state={state} />}
       </div>
 

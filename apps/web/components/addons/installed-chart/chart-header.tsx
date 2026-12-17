@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ExternalLink, Layers, MoreVertical, Package, Pin, Trash2, Unplug } from "lucide-react";
+import { ChevronDown, ExternalLink, Layers, Lock, MoreVertical, Package, Pin, Trash2, Unplug } from "lucide-react";
 import { addonHref } from "@/lib/day2";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -15,11 +15,14 @@ export function ChartHeader({
   chart,
   destination,
   isAdmin,
+  removeBlock,
   state,
 }: {
   chart: InstalledChart;
   destination: DestinationRef;
   isAdmin: boolean;
+  /** Why the chart is not removed from here (its cluster's flavor lists it); `null`: it may go. */
+  removeBlock: string | null;
   state: InstalledChartState;
 }) {
   const { fleetDefault, expanded, setExpanded } = state;
@@ -99,32 +102,69 @@ export function ChartHeader({
                 Open folder in GitLab
               </a>
             )}
-            {isAdmin &&
-              (fleetDefault ? (
-                <p className="flex gap-2 px-3 py-2 text-xs text-muted-foreground">
-                  <Unplug className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    A fleet default is not removed per cluster: it is on every destination of its kind. Its values
-                    here are edited above; the default itself is on{" "}
-                    <IntentLink href={addonHref(chart.team, chart.name)} className="font-medium text-primary hover:underline">
-                      its add-on page
-                    </IntentLink>
-                    .
-                  </span>
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => state.setRemoveOpen(true)}
-                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Remove from {destination.kind === "hub" ? "the hub" : "this cluster"}
-                </button>
-              ))}
+            {isAdmin && <RemoveAction chart={chart} destination={destination} removeBlock={removeBlock} state={state} />}
           </PopoverContent>
         </Popover>
       </div>
     </div>
+  );
+}
+
+/**
+ * The menu's remove: a fleet default's note instead (it is on every destination of its kind), a
+ * flavor's add-on disabled with the reason (ADR-0075, point 9), else the button that opens the dialog.
+ */
+function RemoveAction({
+  chart,
+  destination,
+  removeBlock,
+  state,
+}: {
+  chart: InstalledChart;
+  destination: DestinationRef;
+  removeBlock: string | null;
+  state: InstalledChartState;
+}) {
+  const label = `Remove from ${destination.kind === "hub" ? "the hub" : "this cluster"}`;
+  if (state.fleetDefault)
+    return (
+      <p className="flex gap-2 px-3 py-2 text-xs text-muted-foreground">
+        <Unplug className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <span>
+          A fleet default is not removed per cluster: it is on every destination of its kind. Its values here are
+          edited above; the default itself is on{" "}
+          <IntentLink href={addonHref(chart.team, chart.name)} className="font-medium text-primary hover:underline">
+            its add-on page
+          </IntentLink>
+          .
+        </span>
+      </p>
+    );
+  if (removeBlock)
+    return (
+      <div className="px-3 py-2" title={removeBlock} data-testid="remove-blocked">
+        <button
+          type="button"
+          disabled
+          aria-describedby={`remove-blocked-${chart.team}-${chart.name}`}
+          className="flex w-full cursor-not-allowed items-center gap-2 text-sm text-muted-foreground"
+        >
+          <Lock className="h-4 w-4" />
+          {label}
+        </button>
+        <p id={`remove-blocked-${chart.team}-${chart.name}`} className="mt-1 text-xs text-muted-foreground">
+          {removeBlock}
+        </p>
+      </div>
+    );
+  return (
+    <button
+      type="button"
+      onClick={() => state.setRemoveOpen(true)}
+      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
+    >
+      <Trash2 className="h-4 w-4" />
+      {label}
+    </button>
   );
 }

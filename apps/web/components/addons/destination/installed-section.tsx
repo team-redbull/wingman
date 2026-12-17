@@ -12,7 +12,7 @@ import type { DestinationChartsState } from "./use-destination-charts";
 
 /** The charts deployed to the destination, by team, the fleet defaults excluded here, and the upgrade check. */
 export function InstalledSection({ state, data, destination }: { state: DestinationChartsState; data: DestinationCharts; destination: DestinationRef }) {
-  const { installed, available, canWrite, catalog, charts, accessOf, reasonOf, showOpened } = state;
+  const { installed, available, canWrite, catalog, charts, accessOf, reasonOf, removeBlockOf, showOpened } = state;
   return (
     <section className="space-y-4" aria-label="Installed">
       <SectionHeading title="Installed" count={installed.length} />
@@ -47,6 +47,7 @@ export function InstalledSection({ state, data, destination }: { state: Destinat
                       catalog={catalog.data?.find((e) => chartKey(e) === chartKey(chart))}
                       isAdmin={canWrite && accessOf(team).writable}
                       lastOfTeam={items.filter((c) => c.source === "cluster").length === 1}
+                      removeBlock={removeBlockOf(chart)}
                       onOpened={showOpened}
                       reloadChart={async () =>
                         (await charts.refetch()).data?.installed.find((c) => chartKey(c) === chartKey(chart))

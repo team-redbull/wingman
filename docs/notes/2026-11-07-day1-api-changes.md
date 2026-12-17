@@ -214,6 +214,16 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
     fix: show it as information.
 17. **`GET /clusters/drift-summary`** items gain `site`, `mce`, `state`,
     `error`; `is_drifted` may be `null`. Count unknowns separately.
+17b. **New (3.82.0, 2026-12-17, ADR-0075 point 9): `GET
+    /clusters/{name}/flavor-addons`**: `{cluster, flavor, version, addons:
+    [{team, name, version}] | null, error}`, the add-ons the flavor the
+    file's header names lists at the version the header names. `flavor:
+    null` (with `addons: []`): the cluster follows no flavor. `addons: null`
+    with `error`: that flavor version cannot be read, so nothing is known.
+    Day2 refuses to remove a listed add-on from the cluster (and every one
+    while `addons` is `null`); the charts page disables that add-on's
+    **Remove from this cluster** with the reason. Any signed-in user; a
+    viewer's KV cluster is a 404.
 18. **Status** (`/clusters/{name}/status`, `/status/stream`, `/bulk-status`):
     bodies gain `hosted_cluster` and `namespace` (the HostedCluster is now
     `ocp4-<clusterName>` in `hcp-<clusterName>`, ADR-0015 and its 2026-11-08 correction).
