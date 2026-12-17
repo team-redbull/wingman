@@ -827,3 +827,6 @@ Decisions:
    and Inventory Management already left them out; a zone's available
    servers and a split zone's free Agents on the create form now do too
    (ADR-0072's 2026-12-17 amendment), with placement's rule and keys.
+2. **An uninstalled server is used, and its replacement a fresh server.**
+   `uninstall-server-from-hc` still ends at a free Agent; herzi's label
+   keeps it from coming back (ADR-0038's 2026-12-17 amendment).

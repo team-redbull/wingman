@@ -1,7 +1,7 @@
 # ADR-0038: Cluster nodes come from the MCE by NodePool, joined to server-scan; uninstall starts the platform's workflow
 
 Date: 2026-11-11
-Status: Accepted; superseded in part by ADR-0041 (live status reads the hub through the nodes view's cache); amended 2026-11-23 (a cluster's nodes are for admins only); amended 2026-11-23 (3.54.0: an uninstall ends at a free Agent, with no lock); amended by ADR-0067 (a viewer never knows of a KV cluster, a seed or an MCE)
+Status: Accepted; superseded in part by ADR-0041 (live status reads the hub through the nodes view's cache); amended 2026-11-23 (a cluster's nodes are for admins only); amended 2026-11-23 (3.54.0: an uninstall ends at a free Agent, with no lock); amended by ADR-0067 (a viewer never knows of a KV cluster, a seed or an MCE); amended 2026-12-17 (herzi v2.0.1: the uninstalled server is used, and the replacement is a fresh server)
 
 ## Context
 
@@ -295,3 +295,27 @@ rule: day1 and day2 say it, the web follows.
 - A tenant's cluster still says its site and MCE.
 
 Verification: ADR-0067's.
+
+## Amendment (2026-12-17): the uninstalled server is used; the replacement is a fresh server
+
+herzi v2.0.1 (ADR-0057's 2026-12-17 amendment) labels every Agent bound to
+a tenant cluster `redbull.io/claimed` and, once `uninstall-server-from-hc`
+has freed it, treats it as retiring: never supply again, and taken out of
+the MCE with `remove-server-from-mce` once that run has finished and
+removal is turned on for its pool (`dryRunRemove: false`, herzi's config).
+The workflow itself is unchanged: it still ends at a free Agent, and it
+labels nothing. The 3.54.0 amendment's "a replacement, which may be this
+same server" held before herzi labelled Agents; with the label excluded by
+every NodePool (ADR-0065), it no longer does.
+
+- **The confirmation and the docs page say so**: the server stays in the
+  MCE as a free Agent, now a used one: no NodePool that excludes the label
+  takes it again, and herzi takes it out of the MCE once removal is on for
+  its pool. The NodePool binds a replacement from a fresh server of its
+  InfraEnv (herzi orders one where none is free). A NodePool that does not
+  exclude the label yet may still take it back, and the run then stops
+  (`AgentRetakenError`), as the docs page says.
+- Nothing Wingman sends or reads changes.
+
+Verification: `apps/web/e2e/tests/cluster-nodes.spec.ts` (the dialog's
+words).

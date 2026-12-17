@@ -67,14 +67,18 @@ function UninstallDocs() {
         <InlineCode>uninstall-server-from-hc</InlineCode> workflow on it, once the server&apos;s name is typed again.
         Wingman starts the workflow and shows its run beside the server, with the step it is on, and the workflow
         does the work and its own checks. In short, it drains the node and deletes its Machine, takes the server out
-        of the hosted cluster, and stops once its Agent is free: the server stays in the MCE, a free server of its node type in its
-        zone, with its BareMetalHost. Taking it out of the MCE is another workflow, <InlineCode>remove-server-from-mce</InlineCode>,
-        which Wingman does not start.
+        of the hosted cluster, and stops once its Agent is free: the server stays in the MCE as a free Agent, with its
+        BareMetalHost. It is a <strong>used</strong> server now: herzi labelled it{" "}
+        <InlineCode>redbull.io/claimed</InlineCode> when it was installed, every NodePool excludes that label, and herzi
+        takes the server out of the MCE with <InlineCode>remove-server-from-mce</InlineCode> once removal is turned on
+        for its pool (until then Inventory Management shows it as used). Wingman starts neither.
       </p>
       <Callout type="warning" title="A replacement, not a shrink">
-        The NodePool keeps its size, so it binds a replacement node in the server&apos;s place, which may be this same
-        server, now a free Agent: watch for it as the missing piece. Nothing is undone if the run fails, and running it again resumes. A server the workflow
-        refuses (a contested one, say) fails its run, and the error shows beside the server.
+        The NodePool keeps its size, so it binds a replacement node in the server&apos;s place: a fresh server from its
+        InfraEnv, never this one. Where the InfraEnv has no free server, herzi orders one; watch for it as the missing
+        piece. A NodePool that does not exclude the label yet could take the server back, and the run then stops
+        (<InlineCode>AgentRetakenError</InlineCode>). Nothing is undone if the run fails, and running it again resumes.
+        A server the workflow refuses (a contested one, say) fails its run, and the error shows beside the server.
       </Callout>
       <p className="text-sm text-muted-foreground leading-relaxed mt-3">
         Without the workflows orchestrator or server-scan, the servers are listed with no Uninstall button.
