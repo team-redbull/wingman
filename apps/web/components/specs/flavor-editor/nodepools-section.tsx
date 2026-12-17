@@ -16,6 +16,7 @@ import { EveryNodepoolPanel } from "./every-nodepool-panel";
 import { NodeLabelsEditor, PresetInput } from "./inputs";
 import { InfraEnvsPreset } from "./infra-envs-preset";
 import { NodeTypeField } from "./node-type-field";
+import { NameField } from "./name-field";
 import { INFRA_ENVS_INPUT } from "@/lib/infra-envs";
 import { LegacyReplicasNote } from "./legacy-replicas-note";
 import { NodepoolFrame } from "./nodepool-frame";
@@ -228,6 +229,7 @@ function NodepoolCard({
   return (
     <NodepoolFrame index={index} draft={draft} canRemove={canRemove} onRemove={() => update((d) => removeNodepool(d, index))}>
       <div className="space-y-6 p-4">
+        <NameField index={index} draft={draft} update={update} problems={problems} />
         <NodeTypeField index={index} draft={draft} update={update} problems={problems} />
         {rule ? (
           <ValueField
