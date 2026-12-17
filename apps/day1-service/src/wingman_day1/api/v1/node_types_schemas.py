@@ -28,7 +28,7 @@ class AgentCountOut(BaseModel):
     """The InfraEnv's Agents carrying a zone's label (ADR-0073): all, free, bound to a cluster.
 
     A used Agent (herzi's ``redbull.io/claimed``, or the deployment's excluded labels) counts in
-    ``total`` only, since 3.80.7.
+    ``total`` only, since 3.80.10.
     """
 
     total: int
@@ -52,7 +52,7 @@ class ZoneOut(BaseModel):
     agents: AgentCountOut | None = None
     """Of a ``zone_label`` node type: the InfraEnv's Agents that carry this zone."""
     spares: int | None = None
-    """The zone's free Agents on the MCE, kept for repairs, never a used one (since 3.80.7);
+    """The zone's free Agents on the MCE, kept for repairs, never a used one (since 3.80.10);
     ``null``: not read (no hub, or its Agents could not be listed)."""
 
     @classmethod

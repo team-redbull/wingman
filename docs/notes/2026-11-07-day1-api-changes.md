@@ -107,7 +107,7 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
    MCE; not locked, in maintenance or contested), split as Inventory
    Management splits them. A server server-scan places in a zone counts in
    `zones`, any other in `no_zone`: no zoned InfraEnv's pool draw takes it
-   (3.80.7, ADR-0072's 2026-12-17 amendment: `any_zone` and `zones_known`
+   (3.80.11, ADR-0072's 2026-12-17 amendment: `any_zone` and `zones_known`
    are gone). Without server-scan, or when it
    fails, `read: false` and `detail` says why: unknown, never zero. Admins
    only. The flavor editor's node type picker and the create form's zone

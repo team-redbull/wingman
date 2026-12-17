@@ -44,7 +44,7 @@ linked from an admin's top bar (`GET /api/day1/platforms`).
 ## The version Wingman matches
 
 [server-scan.yaml](server-scan.yaml) holds it: `synced_at: v8.1.0`
-(`c59a65c`), set in 3.80.7 (ADR-0057's 2026-12-17 amendment; v6.6.0 since
+(`c59a65c`), set in 3.80.11 (ADR-0057's 2026-12-17 amendment; v6.6.0 since
 3.48.0 before it). day1 reads only the row fields Wingman's features use
 (its identity, state, health, site and zone, cluster and MCE, maintenance,
 reservation, claims and MACs); a field server-scan adds is ignored until a

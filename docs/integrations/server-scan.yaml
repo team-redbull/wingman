@@ -11,7 +11,7 @@
 upstream: team-redbull/server-scan
 # v8.1.0 is c59a65c; Wingman was matched to v5.3.0 (92146d3), brought to
 # v6.1.0 (876dd16) in 3.43.0 (ADR-0048's 2026-11-16 amendment), to v6.6.0
-# (635e08a) in 3.48.0 (its 2026-11-18 amendment) and to v8.1.0 in 3.80.7
+# (635e08a) in 3.48.0 (its 2026-11-18 amendment) and to v8.1.0 in 3.80.11
 # (the three routes unchanged for what Wingman reads; a row's zone and a
 # summary's vm_host are read; ADR-0057's 2026-12-17 amendment).
 synced_at: v8.1.0
