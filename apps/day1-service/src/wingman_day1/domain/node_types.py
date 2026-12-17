@@ -14,7 +14,9 @@ The zone may be absent (workflows 037e7a8, 2026-12-10): ``<flavor>-<size>``
 (``c300-mtl``) is an **unzoned** InfraEnv, for servers that can't be zoned (a
 current kind of server, not a legacy one). It has no zone and its Agents carry
 no zone label: it is a node type of its own, one NodePool on it, never spread
-over zones and never labelled with one.
+over zones and never labelled with one. create-vm refuses an unzoned KubeVirt
+InfraEnv (``c300-kv32``): a VM is made on one of its zone's KV clusters, so
+no NodePool is added on one (:func:`kubevirt_zone_problem`).
 
 - **The node type is the name's** (:func:`split`), so a cluster file's
   NodePools group the same way whether the MCE is read or not: a name that
@@ -74,6 +76,11 @@ _SERVER = re.compile(
 """A server under the convention: the pool draw's ``ocp-<flavor>-<size>-<site>-`` and its serial
 (bare metal) or the VM's own eight letters and digits."""
 _ZONE = re.compile(rf"^{ZONE_WORD}$")
+UNZONED_KUBEVIRT: Final = (
+    "has no zone: a VM is made on one of its zone's KV clusters, so a KubeVirt InfraEnv must "
+    "be `<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`)"
+)
+"""Why the platform's create-vm refuses an unzoned KubeVirt InfraEnv, in its words (its 422)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +96,11 @@ class InfraEnvName:
     def node_type(self) -> str:
         """``<flavor>-<size>``: the name without its zone."""
         return f"{self.flavor}-{self.size}"
+
+    @property
+    def kubevirt(self) -> bool:
+        """Its hosts are VMs (``kv<cpu>``), not bare-metal servers (``mtl``)."""
+        return self.size != BARE_METAL
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +157,18 @@ def is_unzoned(infra_env: str) -> bool:
     """Whether ``infra_env`` is an unzoned InfraEnv of the convention (``c300-mtl``)."""
     found = parse(infra_env)
     return found is not None and found.zone is None
+
+
+def kubevirt_zone_problem(infra_env: str) -> str | None:
+    """create-vm's refusal of an unzoned KubeVirt InfraEnv (``c300-kv32``); ``None`` for any other.
+
+    No VM can be made for it (the workflows' ``vm_lifecycle/router.py``), so a
+    NodePool on it would wait for hosts forever.
+    """
+    found = parse(infra_env)
+    if found is None or found.zone is not None or not found.kubevirt:
+        return None
+    return f"InfraEnv {infra_env} {UNZONED_KUBEVIRT}"
 
 
 @dataclass(frozen=True, slots=True)

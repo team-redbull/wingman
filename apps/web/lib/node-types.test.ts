@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NodeType } from "@/types";
 import {
-  describeFleetNodeType, describeNodeType, infraEnvName, infraEnvsOf, isNodeTypeName, isUnzoned, nodeTypeFor, nodeTypeOf, parseInfraEnvName, placedLabel, sizeLabel, splitInfraEnv, zoneLabel, zoneOf,
+  describeFleetNodeType, describeNodeType, infraEnvName, infraEnvsOf, isNodeTypeName, isUnzoned, kubevirtZoneProblem, nodeTypeFor, nodeTypeOf, parseInfraEnvName, placedLabel, sizeLabel, splitInfraEnv, zoneLabel, zoneOf,
 } from "./node-types";
 
 const LEGACY = "dell-r660-site1-128c-1024gb-5tb";
@@ -28,6 +28,13 @@ describe("an InfraEnv's name", () => {
     expect(isUnzoned("c300-mtl")).toBe(true);
     for (const name of ["c300-mtl-az1", LEGACY]) expect(isUnzoned(name)).toBe(false);
     expect(placedLabel("c300-mtl")).toBe("c300-mtl");
+  });
+
+  it("of KubeVirt, unzoned, is create-vm's refusal: no VM can be made for it", () => {
+    expect(kubevirtZoneProblem("c300-kv32")).toBe(
+      "InfraEnv c300-kv32 has no zone: a VM is made on one of its zone's KV clusters, so a KubeVirt InfraEnv must be `<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`)"
+    );
+    for (const name of ["c300-mtl", "c300-kv32-az1", LEGACY]) expect(kubevirtZoneProblem(name)).toBeNull();
   });
 
   it("off the convention is not guessed: the workflows' grammar exactly", () => {

@@ -37,7 +37,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final, cast
 
 from wingman_day1.domain.names import dns_label_problems
-from wingman_day1.domain.node_types import node_type_of
+from wingman_day1.domain.node_types import kubevirt_zone_problem, node_type_of
 from wingman_day1.domain.zone_selectors import INPUT as SELECTOR
 from wingman_day1.domain.zone_selectors import ZONE, selector
 
@@ -133,6 +133,8 @@ def _zone_problems(where: str, index: int, zone: object, node_type: str | None) 
         problems += [
             f"{at}.{INFRA_ENV}: {p}" for p in dns_label_problems(infra_env, what="InfraEnv")
         ]
+        if why := kubevirt_zone_problem(infra_env):
+            problems.append(f"{at}.{INFRA_ENV}: {why}")
         if node_type is not None and node_type_of(infra_env) != node_type:
             problems.append(
                 f"{at}.{INFRA_ENV}: {infra_env} is node type {node_type_of(infra_env)}, "
@@ -183,7 +185,8 @@ def input_problems(inputs: Mapping[str, object]) -> list[str]:
     when given), each once, with whole replicas of at least 0 and one at
     least in all; it names no ``infra_env`` of its own and draws from no
     other InfraEnvs. A physical one may give ``node_type`` only as its
-    ``infra_env``'s.
+    ``infra_env``'s. No nodepool draws from an unzoned KubeVirt InfraEnv
+    (``c300-kv32``): create-vm makes no VM for it (``node_types``).
     """
     problems: list[str] = []
     for index, pool in _pools(inputs):
@@ -193,6 +196,8 @@ def input_problems(inputs: Mapping[str, object]) -> list[str]:
             problems += _logical_problems(where, pool, zones)
             continue
         node_type, infra_env = pool.get(NODE_TYPE_INPUT), pool.get(INFRA_ENV)
+        if isinstance(infra_env, str) and (why := kubevirt_zone_problem(infra_env)):
+            problems.append(f"{where}.{INFRA_ENV}: {why}")
         if not node_type:
             continue
         if not isinstance(infra_env, str) or not infra_env:

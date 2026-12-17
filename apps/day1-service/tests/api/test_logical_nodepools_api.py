@@ -165,3 +165,15 @@ async def test_a_template_that_drops_a_zones_zero_refuses_the_create(
     (problem,) = problems(await client.post("/api/day1/clusters/preview", json=body, headers=alice))
     assert problem.startswith("nodepool[1].replicas: the template wrote 2 for 0")
     assert GUIDE in problem
+
+
+async def test_a_create_on_an_unzoned_kubevirt_infra_env_is_refused_as_create_vm_refuses_it(
+    client: httpx.AsyncClient, auth: Auth, support: Any
+) -> None:
+    """``c300-kv32`` (workflows 037e7a8): no VM can be made for it, so no NodePool on it."""
+    body = zoned(support, 1, spec="agent-standard")
+    body["variables"]["nodepools"] = [{"infra_env": "c300-kv32", "replicas": 2}]
+    alice = auth(support.ALICE)
+    found = problems(await client.post("/api/day1/clusters/preview", json=body, headers=alice))
+    why = "nodepools[0].infra_env: InfraEnv c300-kv32 has no zone: a VM is made on one of its "
+    assert any(problem.startswith(why) for problem in found), found

@@ -52,6 +52,13 @@ export function parseInfraEnvName(name: string): InfraEnvName | null {
 /** Whether `name` is an unzoned InfraEnv of the convention (`c300-mtl`): servers that can't be zoned. */
 export const isUnzoned = (name: string): boolean => parseInfraEnvName(name)?.zone === null;
 
+/** The platform's create-vm refusal of an unzoned KubeVirt InfraEnv (`c300-kv32`), in its words; `null` for any other (day1's `kubevirt_zone_problem`). */
+export function kubevirtZoneProblem(infraEnv: string): string | null {
+  const parsed = parseInfraEnvName(infraEnv);
+  if (!parsed || parsed.zone !== null || parsed.size === "mtl") return null;
+  return `InfraEnv ${infraEnv} has no zone: a VM is made on one of its zone's KV clusters, so a KubeVirt InfraEnv must be \`<flavor>-kv<cpu>-<zone>\` (\`c200-kv32-az1\`)`;
+}
+
 /** Where an InfraEnv sits for a customer: its node type, and its zone (`null`: the name names none). */
 export interface Placed {
   nodeType: string;

@@ -113,6 +113,13 @@ describe("a logical nodepool on the create form", () => {
       0: `Leave ${zone} out of its node labels: Wingman sets each zone's own (az1, az2, az3)`,
     });
   });
+
+  it("stops the review for an unzoned KubeVirt InfraEnv, as create-vm refuses it; an unzoned bare-metal one is fine", () => {
+    const unzoned = (name: string): NodeType => ({ name, zones: [{ zone: null, infra_env: name, confirmed: true }], source: "hub" });
+    const form = { nodepools: [{ node_type: "c300-kv32", replicas: 1 }, { infra_env: "c300-kv32", replicas: 1 }, { node_type: "c300-mtl", replicas: 1 }] };
+    const why = "InfraEnv c300-kv32 has no zone: a VM is made on one of its zone's KV clusters, so a KubeVirt InfraEnv must be `<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`): pick another node type";
+    expect(zoneProblems(form, [unzoned("c300-kv32"), unzoned("c300-mtl")])).toEqual({ 0: why, 1: why });
+  });
 });
 
 describe("a cluster file's NodePools", () => {

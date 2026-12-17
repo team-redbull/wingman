@@ -28,7 +28,7 @@
  * the request gives each zone's `zone` beside its InfraEnv.
  */
 
-import { nodeTypeOf, parseInfraEnvName, zoneLabel } from "@/lib/node-types";
+import { kubevirtZoneProblem, nodeTypeOf, parseInfraEnvName, zoneLabel } from "@/lib/node-types";
 import { ZONE_LABEL } from "@/lib/zone-labels";
 import type { NodeType, NodeTypeZone } from "@/types";
 
@@ -164,9 +164,10 @@ export function withZoneInfraEnvs(form: Record<string, unknown>, nodeTypes: Node
 
 /**
  * Why each nodepool's node type and zones stop the review, by index: a node
- * type this MCE does not have (a flavor's preset, say), a zone label in its
- * node labels that is not each zone's own, a zone's replicas not a whole
- * number, no replica in any zone.
+ * type this MCE does not have (a flavor's preset, say), an unzoned KubeVirt
+ * InfraEnv (create-vm makes no VM for it), a zone label in its node labels
+ * that is not each zone's own, a zone's replicas not a whole number, no
+ * replica in any zone.
  */
 export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes): Record<number, string> {
   const found: Record<number, string> = {};
@@ -180,6 +181,11 @@ export function zoneProblems(form: Record<string, unknown>, nodeTypes: NodeTypes
     }
     if (listed && listed.zones.length === 0) {
       found[i] = `No zone is known on this MCE for node type ${name}: type it with its zone, like ${name}-az1`;
+      return;
+    }
+    const vm = (listed ? listed.zones.map((z) => z.infra_env) : [text(pool.infra_env)]).map(kubevirtZoneProblem).find((p) => p !== null);
+    if (vm) {
+      found[i] = `${vm}: pick another node type`;
       return;
     }
     const label = zoneLabelProblem(pool, nodeTypes);

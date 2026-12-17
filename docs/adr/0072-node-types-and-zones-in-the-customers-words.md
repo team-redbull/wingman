@@ -745,11 +745,29 @@ spread over every zone of the site when typed.
    got a NodePool in every zone) and the flavor editor's "At create, one
    NodePool per zone of the chosen MCE, or one with no zone where it has an
    unzoned InfraEnv of this name".
+5. **No new NodePool draws from an unzoned KubeVirt InfraEnv** (`c300-kv32`).
+   The workflows parse it, but create-vm refuses it at its edge ("InfraEnv
+   'c300-kv32' has no zone: a VM is made on one of its zone's KV clusters, so a
+   KubeVirt InfraEnv must be `<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`)", its
+   422), and add-server-to-mce's VM branch needs the zone label: a NodePool on
+   it would wait for hosts forever. Wingman says the same words
+   (`node_types.kubevirt_zone_problem`, the web's `kubevirtZoneProblem`) and
+   refuses it at create (`zone_inputs.input_problems`, a logical nodepool's
+   zone or a physical nodepool's `infra_env`; the create form stops at the
+   node type, "pick another node type") and in every edit that adds a NodePool
+   (`zone_labels.edit_problems`: Edit cluster, a pending merge request's edit).
+   A NodePool the file already has is never checked. Create KV draws only from
+   zoned bare-metal InfraEnvs (`kv_create.pool_zone`), so it never offers one.
+   Install servers on such an InfraEnv is left to the workflow, whose run
+   fails saying its zone label is missing (Wingman triggers workflows, it does
+   not repeat their checks).
 
 Verified by `test_node_types.py`, `test_site_zones.py`,
 `test_zone_selectors.py`, `test_agent_zones.py`, `test_logical_pools.py`,
 `test_kv_create.py` and `test_node_types_api.py` (an unzoned InfraEnv from the
-repo and the hub); in the web by `lib/node-types.test.ts`,
+repo and the hub), `test_zone_inputs.py`, `test_zone_labels.py` and
+`test_logical_nodepools_api.py` (an unzoned KubeVirt InfraEnv refused); in the
+web by `lib/node-types.test.ts`, `lib/zone-form.test.ts`,
 `lib/node-type-choices.test.ts` (a typed `c300-mtl` spread, the repo's own
 kept) and `lib/inventory/pool-filter.test.ts`, and the mocked Playwright
 `node-types-from-day1.spec.ts` (from the repo and from the hub) and

@@ -196,6 +196,18 @@ def test_an_existing_nodepool_is_never_checked_and_one_off_the_convention_names_
     assert renamed.startswith("nodepool[0].nodeLabels: a new NodePool"), "a rename is a new one"
 
 
+def test_a_new_nodepool_never_draws_from_an_unzoned_kubevirt_infra_env() -> None:
+    """create-vm makes no VM for ``c300-kv32``; an unzoned ``c300-mtl`` needs no zone label."""
+    added = {"nodepool": [*OLDER["nodepool"], entry("c300-kv32"), entry("c300-mtl")]}
+    assert edit_problems(OLDER, added) == [
+        "nodepool[2].infraEnvName: a new NodePool cannot use it: InfraEnv c300-kv32 has no zone: "
+        "a VM is made on one of its zone's KV clusters, so a KubeVirt InfraEnv must be "
+        "`<flavor>-kv<cpu>-<zone>` (`c200-kv32-az1`)"
+    ]
+    had = {"nodepool": [entry("c300-kv32")]}
+    assert edit_problems(had, had) == [], "one the file has is never checked"
+
+
 def test_every_edit_of_a_file_checks_a_new_nodepools_zone_label() -> None:
     head = 'owner: {merkaz: "1", anaf: "2", mador: "3"}\nmastertag: 4.18.22\nnodepool:\n'
     pool = f"- infraEnvName: {AZ[0]}\n  name: {AZ[0]}\n  replicas: 1\n"
