@@ -861,3 +861,7 @@ Decisions:
    the pool (herzi's config, not read). "herzi removes them" in placement's
    detail and the API's descriptions is "herzi retires them" ("1 used, left
    out (herzi retires it)").
+5. **A Replace upgrade consumes fresh servers for good**: herzi retires
+   every machine a `Replace` rollout replaces (herzi's `operating.md`).
+   The docs page's list of how an Agent becomes used says so, in one line;
+   nothing else changes.
