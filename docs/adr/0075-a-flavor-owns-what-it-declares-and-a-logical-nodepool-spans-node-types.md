@@ -1,7 +1,7 @@
 # ADR-0075: A flavor owns what it declares, the customer owns the rest, and a logical nodepool spans node types with no empty NodePools
 
 Date: 2026-12-17
-Status: Proposed
+Status: Accepted (the user, 2026-12-17: "Let's start building it, I am approving")
 
 ## Context
 
@@ -36,9 +36,19 @@ Three facts of today shape the decision:
 **1. A flavor owns what it declares; the customer owns the rest.** What a
 flavor declares: its logical nodepools (each by name, with its
 configuration), its add-ons, and its cluster-wide locks (owners, platform,
-image mirrors). Everything else on the cluster is the customer's: other
-logical nodepools, other add-ons, and every replicas count (ADR-0026's
-2026-12-03 amendment, unchanged).
+image mirrors). The rest is the customer's: which node types each logical
+nodepool uses and how many servers each zone gets (every replicas count,
+ADR-0026's 2026-12-03 amendment, unchanged), and any other add-on.
+
+**1a. A logical nodepool comes only from the flavor.** The user: "of course
+we can create a logical nodepool, but only from the flavor". A flavor
+cluster's logical nodepools are its flavor's, at create and through a new
+flavor version (which reaches each cluster through its own MR, ADR-0044).
+The create form and Edit cluster let the customer add node types to a
+logical nodepool and set their counts; neither offers a new logical
+nodepool. A cluster that needs a different configuration (a GPU node type,
+another network config) needs a flavor that declares that logical nodepool.
+A cluster without a flavor is unchanged by this ADR.
 
 **2. An edit may not break the flavor.** Every write of an existing flavor
 cluster's file that a person proposes (Edit cluster, the edit of a pending
@@ -100,17 +110,16 @@ weird"). The delete is an MR that removes its entry from the cluster file.
 Without live status (`CLUSTER_STATUS_ENABLED=false`) Wingman cannot see the
 nodes, so it does not offer the delete.
 
-**7. The flavor's rules cover only the flavor's nodepools.** The configs and
-tuning rules apply to the NodePools of the flavor's logical nodepools, not
-to the customer's, which start from the platform's nodepool defaults
-(ADR-0027) and are the customer's to change. This narrows ADR-0029 and
-ADR-0061.
+**7. A logical nodepool's configuration is its flavor's.** Every NodePool of
+a logical nodepool gets that nodepool's configuration, as the flavor states
+it; the configs and tuning rules (ADR-0029, ADR-0061) keep covering every
+NodePool, since every logical nodepool is the flavor's (1a). A NodePool that
+belongs to none (an imported or older cluster's, 8) is read as today.
 
 **8. A logical nodepool is recognised by its name.** Its NodePools are the
 ones named `<InfraEnv>-<name>` for its name; node types and the number of
-NodePools may change, the name does not. A flavor's logical nodepools must
-have a name; a customer may leave one unnamed (`<InfraEnv>`, at most one per
-InfraEnv). No new key is written to the cluster file. A cluster whose
+NodePools may change, the name does not. Every logical nodepool of a flavor has a
+name, unique in the flavor. No new key is written to the cluster file. A cluster whose
 NodePools do not follow ADR-0071's names keeps today's positional reading.
 Since an empty flavor nodepool has no NodePools at all (5), a flavor
 nodepool with no NodePools is not drift; what drifts is a NodePool of it
@@ -132,6 +141,9 @@ uninstall.
   could mix hardware: the user chose the simpler rule (4), where the
   customer splits node types that need different configs.
 - **Locking the node type in a flavor**: rejected by the user (3).
+- **A customer's own logical nodepool**, created in the create form or Edit
+  cluster: rejected by the user (1a); a new logical nodepool is a flavor
+  change.
 - **Refusing to remove a flavor's nodepool**: with no empty NodePools (5),
   a flavor nodepool at 0 everywhere has no NodePools to remove.
 - **Deleting a NodePool that has nodes**: rejected by the user (6).
@@ -146,8 +158,8 @@ uninstall.
   NodePool; a row at 0 has none, so raising it is an Edit cluster change.
 - Built in stages, each its own release: (a) Edit cluster refuses a broken
   lock; (b) no empty NodePools, and the empty-NodePool delete; (c) several
-  node types per logical nodepool, recognised by name; (d) the flavor's rules
-  narrowed to its nodepools; (e) the add-on uninstall guard in day2.
+  node types per logical nodepool, recognised by name, logical nodepools only
+  from the flavor; (d) the add-on uninstall guard in day2.
 
 **Open questions:**
 
@@ -155,7 +167,7 @@ uninstall.
   as one NodePool with no zone rows? (Customer clusters show it as the extra
   no-zone row above the zone rows, 4.)
 - Should the empty-NodePool delete be offered without live status, from the
-  file's 0 alone?
+  file's 0 alone? Built first without it (6).
 
 ## Verification
 
