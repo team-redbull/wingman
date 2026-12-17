@@ -46,11 +46,11 @@ export interface PoolCount extends PoolNames {
   herzi: HerziMarks;
 }
 
-/** herzi's marks on an InfraEnv (herzi `main`): `herzi.redbull.io/ignore`, `/paused`, `/blocked-until`, `/state`. */
+/** herzi's marks on an InfraEnv (herzi v2.0.1): `herzi.redbull.io/ignore`, `/paused`, `/blocked-until`, `/state`. */
 export interface HerziMarks {
-  /** herzi does not read the pool, and orders nothing. */
+  /** herzi orders nothing and counts no supply here; it still labels and retires the pool's used servers. */
   ignored: boolean;
-  /** herzi orders nothing (nor removes used Agents, by its plan). */
+  /** herzi orders nothing, and removes none of the pool's used Agents (it still labels them). */
   paused: boolean;
   /** An order in flight or unclear: herzi orders nothing more until then. */
   blocked_until: string | null;

@@ -70,9 +70,10 @@ class HerziOut(BaseModel):
     """What herzi marked on the pool's InfraEnv (its ``main``): all off when it said nothing."""
 
     ignored: bool
-    """``herzi.redbull.io/ignore``: herzi does not read the pool, and orders nothing."""
+    """``herzi.redbull.io/ignore``: herzi orders nothing and counts no supply; it still retires
+    the pool's used servers."""
     paused: bool
-    """``herzi.redbull.io/paused: "true"``: herzi orders nothing (nor removes, by its plan)."""
+    """``herzi.redbull.io/paused: "true"``: herzi orders nothing, nor removes a used server."""
     blocked_until: str | None
     """``herzi.redbull.io/blocked-until``: an order in flight or unclear, until then."""
     no_hardware_since: str | None

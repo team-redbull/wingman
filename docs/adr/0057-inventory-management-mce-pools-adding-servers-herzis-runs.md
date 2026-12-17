@@ -820,6 +820,14 @@ followed in ways Wingman's counts and words had not caught up with:
   free again it is *retiring*: never claimable, settling or stuck, so the
   pool orders a fresh server instead (`attribute.go`). Agents freed before
   herzi's first deploy carry no label and stay supply.
+- **Ignore and exclude stop only growth.** An InfraEnv labelled
+  `herzi.redbull.io/ignore` (or excluded in herzi's config) is left out of
+  supply and growth: herzi orders nothing there and counts none of its
+  NodePools or Agents. Its used servers are still labelled and retired.
+  **Pause** (`herzi.redbull.io/paused`, or the config's `paused`) orders
+  nothing and also removes nothing; labelling goes on. The 3.55.0
+  amendment's "herzi does not read the pool" for an ignored pool is wrong
+  at v2.0.1.
 
 Decisions:
 
@@ -830,3 +838,8 @@ Decisions:
 2. **An uninstalled server is used, and its replacement a fresh server.**
    `uninstall-server-from-hc` still ends at a free Agent; herzi's label
    keeps it from coming back (ADR-0038's 2026-12-17 amendment).
+3. **herzi's marks say what each stops.** "herzi ignores": herzi orders
+   nothing and counts no supply there, but still labels and retires its
+   used servers. "herzi paused": it orders nothing and removes none of its
+   used servers, still labelling them (`lib/inventory/herzi.ts`,
+   `domain/herzi_marks.py`, the docs page).

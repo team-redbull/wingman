@@ -1,7 +1,9 @@
 /**
- * What herzi marked on a pool's InfraEnv (ADR-0057's 3.55.0 amendment; herzi's
- * `main`): ignored, paused, an order in flight, no hardware found. day1 reads
- * the marks with the InfraEnv list it already has; this is their words.
+ * What herzi marked on a pool's InfraEnv (ADR-0057's 3.55.0 and 2026-12-17
+ * amendments; herzi v2.0.1): ignored, paused, an order in flight, no hardware
+ * found. day1 reads the marks with the InfraEnv list it already has; this is
+ * their words. Ignoring a pool stops only its growth: herzi still labels and
+ * retires its used servers; pausing it also stops their removal.
  */
 
 import type { HerziMarks } from "@/types";
@@ -19,12 +21,15 @@ const when = (iso: string) => new Date(iso).toLocaleString();
 export function herziNote(marks: HerziMarks, now: Date = new Date()): HerziNote | null {
   const notes: [string, string][] = [];
   if (marks.ignored) {
-    notes.push(["herzi ignores", "The InfraEnv carries herzi.redbull.io/ignore: herzi does not read this pool and orders nothing for it."]);
+    notes.push([
+      "herzi ignores",
+      "The InfraEnv carries herzi.redbull.io/ignore: herzi orders nothing for this pool and counts none of its supply, but still labels its used servers redbull.io/claimed and takes them out of the MCE where removal is on.",
+    ]);
   }
   if (marks.paused) {
     notes.push([
       "herzi paused",
-      'herzi.redbull.io/paused is "true": herzi watches this pool but orders nothing for it, and removes none of its used Agents, until the annotation is removed.',
+      'herzi.redbull.io/paused is "true": herzi watches this pool but orders nothing for it, and removes none of its used Agents (it still labels them), until the annotation is removed.',
     ]);
   }
   if (marks.blocked_until && new Date(marks.blocked_until) > now) {
