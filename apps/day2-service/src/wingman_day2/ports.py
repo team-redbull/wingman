@@ -3,6 +3,7 @@
 Reads go through these repositories, which cache (ADR-0011); writes and merge
 requests go through ``wingman_core.ports.gitlab.GitLabPort`` directly, and
 every write calls :meth:`SigsRepository.invalidate` for the project it changed.
+The day1 service is asked what day1 alone knows (``Day1Flavors``).
 """
 
 from __future__ import annotations
@@ -11,7 +12,10 @@ from typing import Protocol
 
 from wingman_core.domain.git import AccessLevel, Commit, FileContent, Project, RepoPath
 from wingman_core.domain.merge_request import MergeRequest
+from wingman_core.domain.users import User
+from wingman_day2.domain.clusters import ClusterRef
 from wingman_day2.domain.day1 import Day1Index
+from wingman_day2.domain.flavors import FlavorAddons
 from wingman_day2.domain.teams import Team
 from wingman_day2.domain.tree import RepoTree
 
@@ -71,6 +75,22 @@ class Day1Repository(Protocol):
 
     async def index(self) -> Day1Index:
         """Every MCE and hosted cluster day1 knows, with their version files."""
+        ...
+
+
+class Day1Flavors(Protocol):
+    """The day1 service's answer on a hosted cluster's flavor (ADR-0075, point 9).
+
+    The day1 repo says which flavor a cluster names, but not what that flavor
+    lists at the cluster's version: that is the specs repo's history, which
+    day1 reads (ADR-0044). Day2 asks day1 rather than read it a second way.
+    """
+
+    async def flavor_addons(self, cluster: ClusterRef, *, as_user: User) -> FlavorAddons:
+        """What ``cluster``'s flavor lists, asked in ``as_user``'s name.
+
+        Raises ``Day1UnavailableError`` when day1 does not answer usefully.
+        """
         ...
 
 

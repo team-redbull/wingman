@@ -44,6 +44,7 @@ class Dependency(StrEnum):
     GITLAB = "gitlab"
     KUBERNETES = "kubernetes"
     OPENSHIFT_OAUTH = "openshift_oauth"
+    DAY1 = "day1"
     DAY2 = "day2"
     SERVER_SCAN = "server_scan"
     WORKFLOWS = "workflows"

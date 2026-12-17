@@ -27,6 +27,7 @@ from wingman_core.testing.fixtures import (
     seed_fake,
 )
 from wingman_day2.application.services import Day2Services
+from wingman_day2.infrastructure.fake_day1 import FakeDay1Flavors
 from wingman_day2.infrastructure.repositories import (
     GitLabChartRepository,
     GitLabDay1Repository,
@@ -102,15 +103,28 @@ def charts(gitlab: InMemoryGitLab, cache: TtlCache) -> GitLabChartRepository:
 
 
 @pytest.fixture
+def flavors() -> FakeDay1Flavors:
+    """The day1 service's flavor answers: no cluster follows a flavor until a test says so."""
+    return FakeDay1Flavors()
+
+
+@pytest.fixture
 def services(
     gitlab: InMemoryGitLab,
     sigs: GitLabSigsRepository,
     day1: GitLabDay1Repository,
     charts: GitLabChartRepository,
+    flavors: FakeDay1Flavors,
     clock: Clock,
 ) -> Day2Services:
     return Day2Services.build(
-        gitlab=gitlab, sigs=sigs, day1=day1, charts=charts, clock=clock, gitlab_url=FAKE_GITLAB_URL
+        gitlab=gitlab,
+        sigs=sigs,
+        day1=day1,
+        charts=charts,
+        flavors=flavors,
+        clock=clock,
+        gitlab_url=FAKE_GITLAB_URL,
     )
 
 
@@ -128,8 +142,8 @@ def config() -> Config:
 
 
 @pytest.fixture
-def app(config: Config, gitlab: InMemoryGitLab, clock: Clock) -> FastAPI:
-    return create_app(config, gitlab=gitlab, clock=clock)
+def app(config: Config, gitlab: InMemoryGitLab, flavors: FakeDay1Flavors, clock: Clock) -> FastAPI:
+    return create_app(config, gitlab=gitlab, flavors=flavors, clock=clock)
 
 
 @pytest.fixture

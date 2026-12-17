@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from wingman_core.web.errors import (
     AlreadyExists,
     AppError,
+    DependencyUnavailable,
     NotFound,
     RevisionConflict,
     TeamReadOnly,
@@ -18,6 +19,7 @@ from wingman_day2.domain.errors import (
     ChangeRefusedError,
     ChartAlreadyInstalledError,
     ChartNotInstalledError,
+    Day1UnavailableError,
     Day2Error,
     InvalidClusterIdError,
     PlanChangedError,
@@ -29,6 +31,7 @@ from wingman_day2.domain.errors import (
 
 _MAPPING: tuple[tuple[type[Day2Error], type[AppError]], ...] = (
     (TeamReadOnlyError, TeamReadOnly),
+    (Day1UnavailableError, DependencyUnavailable),
     (PlanChangedError, RevisionConflict),
     (UnknownTeamError, NotFound),
     (UnknownClusterError, NotFound),

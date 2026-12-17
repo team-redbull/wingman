@@ -89,7 +89,8 @@ below when that matters.
 export WINGMAN_ENVIRONMENT=development WINGMAN_GIT_BACKEND=fake \
   JWT_SECRET_KEY=local-jwt-secret-at-least-32-characters \
   DAY1_GITLAB_PROJECT_ID=gitops-day1/platform-config SPECS_GITLAB_PROJECT_ID=wingman/cluster-specs \
-  DAY2_SIGS_GROUP_PATH=sigs DAY2_SERVICE_URL=http://127.0.0.1:8002
+  DAY2_SIGS_GROUP_PATH=sigs DAY2_SERVICE_URL=http://127.0.0.1:8002 \
+  DAY1_SERVICE_URL=http://127.0.0.1:8001
 
 # Terminal 1: day1, with dev login
 DEV_AUTH_ENABLED=true DEV_AUTH_SECRET=local-dev-login-secret-32-characters \
@@ -173,7 +174,9 @@ NodePool, and done. A decision the run is not waiting for is refused in words (4
 Resume and Abort work while it is open. Nothing is written to GitLab.
 
 `DAY2_SERVICE_URL` matters: without it day1 asks the chart's `http://wingman-day2:8002`, and
-every cluster's drift is Unknown. The web dev server proxies only when both
+every cluster's drift is Unknown. So does `DAY1_SERVICE_URL`: without it day2 asks the chart's
+`http://wingman-day1:8001`, cannot tell a hosted cluster's flavor, and refuses to remove any
+add-on from one (ADR-0075). The web dev server proxies only when both
 `WINGMAN_DEV_*_URL` are set (`apps/web/next.config.ts`); a production build never proxies.
 Sign in on `http://localhost:3000/login` with any lowercase username and the
 `DEV_AUTH_SECRET`. Approving needs a second user: nobody approves their own change.

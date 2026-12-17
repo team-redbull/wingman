@@ -48,6 +48,7 @@ from wingman_day2.domain.clusters import DefaultsScope
 from wingman_day2.domain.findings import Rule, Severity
 from wingman_day2.domain.ocp_pins import PinSpec
 from wingman_day2.domain.sync_policy import SyncSettings
+from wingman_day2.infrastructure.fake_day1 import FakeDay1Flavors
 from wingman_day2.infrastructure.repositories import (
     GitLabChartRepository,
     GitLabDay1Repository,
@@ -405,6 +406,7 @@ async def authored(
         sigs=GitLabSigsRepository(gitlab, cache, snapshots, group="sigs", branch="main", ttl=60),
         day1=GitLabDay1Repository(gitlab, cache, snapshots, project=DAY1, branch="main", ttl=60),
         charts=GitLabChartRepository(gitlab, cache, base_url=URL, ttl=60),
+        flavors=FakeDay1Flavors(),
         clock=lambda: datetime(2026, 11, 12, tzinfo=UTC),
         gitlab_url=URL,
     )
@@ -646,6 +648,7 @@ async def test_deploy_on_specific_mces_adds_the_app_on_those_mces_only(tmp_path:
         sigs=GitLabSigsRepository(gitlab, cache, snapshots, group="sigs", branch="main", ttl=60),
         day1=GitLabDay1Repository(gitlab, cache, snapshots, project=DAY1, branch="main", ttl=60),
         charts=GitLabChartRepository(gitlab, cache, base_url=URL, ttl=60),
+        flavors=FakeDay1Flavors(),
         clock=lambda: datetime(2026, 11, 12, tzinfo=UTC),
         gitlab_url=URL,
     )

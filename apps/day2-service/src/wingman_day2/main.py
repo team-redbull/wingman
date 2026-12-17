@@ -12,6 +12,10 @@ it: every :data:`KEEP_WARM_EVERY` seconds, if a logged-in request arrived in
 the last :data:`KEEP_WARM_WHILE_USED_WITHIN`, it reads again the team list,
 each repo's head and Wingman's access, and the chart repos pages looked up
 (ADR-0041's 2026-12-11 amendment).
+
+Day2 asks the day1 service one thing, what a hosted cluster's flavor lists
+(ADR-0075, point 9), with a short-lived session of its own in the name of the
+person who asked (:data:`SERVICE_TOKEN_TTL`).
 """
 
 from __future__ import annotations
@@ -43,17 +47,21 @@ from wingman_core.web.auth import CurrentUser
 from wingman_day2.api.v1 import router
 from wingman_day2.api.v1.errors import register_day2_errors
 from wingman_day2.application.services import Day2Services
+from wingman_day2.infrastructure.day1_service import HttpDay1Flavors
 from wingman_day2.infrastructure.repositories import (
     GitLabChartRepository,
     GitLabDay1Repository,
     GitLabSigsRepository,
 )
+from wingman_day2.ports import Day1Flavors
 from wingman_day2.settings import FAKE_GITLAB_URL, Config, load_config
 
 KEEP_WARM_EVERY: Final = 45.0
 """Seconds between keep-warm rounds: within the minute, so no read on them goes cold."""
 KEEP_WARM_WHILE_USED_WITHIN: Final = 30 * 60.0
 """No round once nobody has made a logged-in request for this long: an idle day2 calls nothing."""
+SERVICE_TOKEN_TTL: Final = timedelta(minutes=5)
+"""How long a session day2 issues to ask day1 lasts, as day1's towards day2."""
 
 
 def seeded_fake(config: Config, clock: Clock) -> InMemoryGitLab:
@@ -70,14 +78,32 @@ def seeded_fake(config: Config, clock: Clock) -> InMemoryGitLab:
     return gitlab
 
 
+def day1_flavors(config: Config, clock: Clock, metrics: WingmanMetrics) -> HttpDay1Flavors:
+    """The day1 service at ``DAY1_SERVICE_URL``, asked in the name of the person who asked."""
+    tokens = SessionTokens(
+        config.auth.jwt_secret_key.get_secret_value(), ttl=SERVICE_TOKEN_TTL, clock=clock
+    )
+    return HttpDay1Flavors(
+        base_url=str(config.day2.day1_service_url),
+        token=tokens.issue,
+        timeout_seconds=config.day2.day1_timeout_seconds,
+        metrics=metrics,
+    )
+
+
 def create_app(
     config: Config | None = None,
     *,
     gitlab: GitLabPort | None = None,
+    flavors: Day1Flavors | None = None,
     clock: Clock = system_clock,
     registry: CollectorRegistry | None = None,
 ) -> FastAPI:
-    """The day2 service. Tests pass ``config`` and ``gitlab``; production reads the environment."""
+    """The day2 service. Tests pass ``config``, ``gitlab``, ``flavors``; production, none.
+
+    Without ``config`` it reads the environment; without ``flavors``, it asks the day1
+    service at ``DAY1_SERVICE_URL`` (ADR-0075).
+    """
     config = config or load_config()
     metrics = WingmanMetrics(
         registry or CollectorRegistry(),
@@ -104,6 +130,9 @@ def create_app(
         port, cache, snapshots, project=config.day2.day1_project, branch=branch, ttl=ttl
     )
     charts = GitLabChartRepository(port, cache, base_url=config.gitlab_url, ttl=ttl)
+    day1_client: HttpDay1Flavors | None = None
+    if flavors is None:
+        flavors = day1_client = day1_flavors(config, clock, metrics)
 
     async def warm_up() -> None:
         # What every day2 page reads: each team repo and the day1 index, once per commit
@@ -143,6 +172,8 @@ def create_app(
         await asyncio.gather(*tasks, return_exceptions=True)
         if client is not None:
             await client.aclose()
+        if day1_client is not None:
+            await day1_client.aclose()
 
     async def gitlab_ready() -> None:
         # The token reads the sigs group and the day1 project. Asked only until it
@@ -169,6 +200,7 @@ def create_app(
         sigs=sigs,
         day1=day1,
         charts=charts,
+        flavors=flavors,
         clock=clock,
         gitlab_url=config.gitlab_url,
     )

@@ -20,7 +20,7 @@ from wingman_day2.application.operators.service import OperatorService
 from wingman_day2.application.preview import PreviewService
 from wingman_day2.application.team_default import TeamDefaultService
 from wingman_day2.application.topology import TopologyService
-from wingman_day2.ports import ChartRepository, Day1Repository, SigsRepository
+from wingman_day2.ports import ChartRepository, Day1Flavors, Day1Repository, SigsRepository
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,10 +59,11 @@ class Day2Services:
         sigs: SigsRepository,
         day1: Day1Repository,
         charts: ChartRepository,
+        flavors: Day1Flavors,
         clock: Clock,
         gitlab_url: str,
     ) -> Day2Services:
-        """Wire the use cases to the ports."""
+        """Wire the use cases to the ports; ``flavors`` is the day1 service (ADR-0075)."""
         topology = TopologyService(sigs, day1)
         access = AccessService(sigs)
         catalog = CatalogService(topology, sigs, charts)
@@ -74,7 +75,7 @@ class Day2Services:
             catalog=catalog,
             installed=InstalledService(topology, sigs),
             preview=PreviewService(topology, sigs, charts),
-            changes=ChangeService(gitlab, topology, sigs, access, clock),
+            changes=ChangeService(gitlab, topology, sigs, access, clock, flavors),
             authoring=authoring,
             team_default=TeamDefaultService(gitlab, topology, sigs, charts, access, clock),
             fleet_targets=FleetTargetService(gitlab, topology, sigs, charts, access, clock),
