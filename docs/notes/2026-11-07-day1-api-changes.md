@@ -121,7 +121,7 @@ do. Paths are relative to the day1 service (`/api/day1`, `/api/auth`,
     zone of that node type; `replicas` whole, 0 allowed, one at least in all)
     instead of `infra_env`: day1 writes one NodePool per zone with the entry's
     other inputs. A flavor's `spec.day1.values.nodepools[]` may preset
-    `node_type`, never `zones`. **Changed (3.81.0, ADR-0075):** `zones` may
+    `node_type`, never `zones`. **Changed (3.83.0, ADR-0075):** `zones` may
     hold the rows of several node types (a logical nodepool spans node
     types; `node_type` is its first), a row at 0 writes no NodePool, a
     nodepool may be 0 in every row and the request is refused only when every
