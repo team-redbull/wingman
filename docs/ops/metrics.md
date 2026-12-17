@@ -111,7 +111,7 @@ start. Time-series legends list only the series with something to show.
   in the chart README is applied (the upgrade guide has the steps).
   `list_agents` also counts the servers check's reads of the needed
   InfraEnvs' Agents, one per page, and Inventory Management's reads of the
-  used Agents herzi removes (one list per used-Agent key, since 3.55.0).
+  used Agents herzi retires (one list per used-Agent key, since 3.55.0).
 - `wingman_placement_decisions_total`: a rising `override` is admins
   disagreeing with the rule; a rising `refused` is people choosing MCEs that
   fail a check, or forms left open while the counts moved.

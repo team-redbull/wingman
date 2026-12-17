@@ -1,4 +1,4 @@
-"""herzi's used Agents over HTTP: placement leaves them out, Inventory shows them apart.
+"""herzi's used Agents over HTTP: placement and node types leave them out, Inventory shows them.
 
 site1-a's free Dell Agents are ``s1`` (fresh), ``s2`` (``redbull.io/claimed``,
 herzi's label) and ``s3`` (``example.com/used``); ``s4`` carries herzi's label
@@ -132,7 +132,7 @@ async def test_placement_counts_herzis_used_agents_as_no_spare(
     dell = await dell_on_a(day1, auth(support.ALICE))
     assert (dell["free_agents"], dell["healthy"], dell["used"]) == (2, 2, 1)
     assert dell["detail"] == (
-        f"{DELL}: 2 nodes; 2 healthy available servers here; 1 used, left out (herzi removes it)"
+        f"{DELL}: 2 nodes; 2 healthy available servers here; 1 used, left out (herzi retires it)"
     )
 
 
@@ -143,6 +143,24 @@ async def test_with_the_setting_its_keys_mark_the_used_agents_not_herzis(
     async for client in serve(app):
         dell = await dell_on_a(client, auth(support.ALICE))
         assert (dell["free_agents"], dell["used"]) == (2, 1), "s2 counts, s3 does not"
+
+
+async def dell_spares(client: httpx.AsyncClient, headers: dict[str, str]) -> int | None:
+    response = await client.get(f"/api/day1/mces/{A}/node-types", headers=headers)
+    assert response.status_code == 200, response.text
+    dell = next(t for t in response.json() if t["name"] == DELL)
+    return dell["zones"][0]["spares"]
+
+
+async def test_a_zones_available_servers_leave_the_used_agents_out_as_placement_does(
+    support: Any, gitlab: InMemoryGitLab, clock: Any, auth: Auth
+) -> None:
+    """herzi never counts a labelled free Agent as supply (v2.0.1); s4 is held, never one."""
+    async for client in serve(app_of(support, gitlab, clock)):
+        assert await dell_spares(client, auth(support.ALICE)) == 2, "s1 and s3, not s2"
+    both = f"{HERZI_LABEL},{OTHER}"
+    async for client in serve(app_of(support, gitlab, clock, DAY1_EXCLUDED_AGENT_LABELS=both)):
+        assert await dell_spares(client, auth(support.ALICE)) == 1, "s1: the setting's keys"
 
 
 # ── Inventory Management ─────────────────────────────────────────────────────

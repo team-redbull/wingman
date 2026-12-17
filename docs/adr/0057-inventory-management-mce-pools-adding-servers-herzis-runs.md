@@ -10,7 +10,9 @@ amended 2026-11-24 (no Server Scan area: Inventory names servers as text, ADR-00
 2026-11-24 (one MCE at a time: an MCE picker, several InfraEnvs picked and kept across MCEs, the
 pools filtered; the runs stay every MCE's); amended 2026-12-05 (3.78.2: `max_health` replaces
 `allow_unhealthy`, a named install accepts a server's tier, and no tier takes an unreachable BMC);
-amended 2026-12-05 (3.79.0: the install dialog's Max health selector, for a pool draw too)
+amended 2026-12-05 (3.79.0: the install dialog's Max health selector, for a pool draw too);
+amended 2026-12-17 (herzi v2.0.1: a used Agent is never supply, what pause, ignore and dry run stop,
+and what holds a removal)
 
 ## Context
 
@@ -804,3 +806,79 @@ the level hidden and counted until it is raised, one no level installs
 never listed, lowering it unchecking, a named install at CRITICAL) and
 `inventory-install-search.spec.ts` (HEALTHY hiding the two that need a fix,
 the Status and Hardware dropdowns with several values each).
+
+## Amendment (2026-12-17): herzi v2.0.1, the used Agents it retires
+
+Every environment now runs herzi v2.0.1 (the user, 2026-12-17). Read at
+that tag, herzi's retirer differs from the plan the 3.55.0 amendment
+followed in ways Wingman's counts and words had not caught up with:
+
+- **Every Agent ever bound is labelled, and never supply again.** herzi
+  labels an Agent `redbull.io/claimed: "true"` within seconds of its bind,
+  whatever pause, ignore or dry run say (`internal/kube/types.go`
+  `LabelClaimed`; `internal/pipeline/retire.go` `Retirement`). Once it is
+  free again it is *retiring*: never claimable, settling or stuck, so the
+  pool orders a fresh server instead (`attribute.go`). Agents freed before
+  herzi's first deploy carry no label and stay supply.
+- **Ignore and exclude stop only growth.** An InfraEnv labelled
+  `herzi.redbull.io/ignore` (or excluded in herzi's config) is left out of
+  supply and growth: herzi orders nothing there and counts none of its
+  NodePools or Agents. Its used servers are still labelled and retired.
+  **Pause** (`herzi.redbull.io/paused`, or the config's `paused`) orders
+  nothing and also removes nothing; labelling goes on. The 3.55.0
+  amendment's "herzi does not read the pool" for an ignored pool is wrong
+  at v2.0.1.
+- **What holds a removal.** herzi starts `remove-server-from-mce` (with
+  `server_names`, the Agent's `agent-install.openshift.io/bmh` label; the
+  orchestrator must be v0.1.110 or later) only when every gate holds
+  (`retire.go` `DecideRemove`): the pool is not paused, no Agent NodePool
+  on the hub, AgentMachineTemplate or AgentMachine still waiting for an
+  Agent has a selector that matches it (`Unguarded`), the remove workflow's
+  pollers are up, no uninstall of the server is running, and more. And it
+  only logs "Would remove" while `dryRunRemove` is on for the pool, the
+  default. The 3.55.0 amendment named only the NodePools and the pause.
+
+Decisions:
+
+1. **Wingman never counts a used Agent as available, anywhere.** Placement
+   and Inventory Management already left them out; a zone's available
+   servers and a split zone's free Agents on the create form now do too
+   (ADR-0072's 2026-12-17 amendment), with placement's rule and keys.
+2. **An uninstalled server is used, and its replacement a fresh server.**
+   `uninstall-server-from-hc` still ends at a free Agent; herzi's label
+   keeps it from coming back (ADR-0038's 2026-12-17 amendment).
+3. **herzi's marks say what each stops.** "herzi ignores": herzi orders
+   nothing and counts no supply there, but still labels and retires its
+   used servers. "herzi paused": it orders nothing and removes none of its
+   used servers, still labelling them (`lib/inventory/herzi.ts`,
+   `domain/herzi_marks.py`, the docs page).
+4. **The NodePools Wingman lists are what it can see, and say so.** The
+   list of an MCE's NodePools that lack the exclusion stays the cluster
+   files' (`used_agents.unguarded`; no new read): its tooltip, the used
+   count's tooltip and the docs page now say herzi may also wait on live
+   NodePools no cluster file holds, AgentMachineTemplates and waiting
+   AgentMachines, and removes nothing where removal is not turned on for
+   the pool (herzi's config, not read). "herzi removes them" in placement's
+   detail and the API's descriptions is "herzi retires them" ("1 used, left
+   out (herzi retires it)").
+5. **A Replace upgrade consumes fresh servers for good**: herzi retires
+   every machine a `Replace` rollout replaces (herzi's `operating.md`).
+   The docs page's list of how an Agent becomes used says so, in one line;
+   nothing else changes.
+
+Rejected: reading the hub's live NodePools, AgentMachineTemplates and
+AgentMachines, or herzi's ConfigMap (its `dryRunRemove`, pauses and
+exclusions), to say exactly what holds each removal: new reads and grants
+for an extra (keep extras thin); herzi's own log and
+`herzi_retiring_agents{state}` say it. Counting the used Agents in the KV
+VMs view: it reads server-scan only, where a used VM is
+`INSTALLED_TO_INVENTORY` like an available one; telling them apart needs
+the hub read Inventory makes, so it stays as it is.
+
+Verification: `tests/unit/domain/test_agent_zones.py` and
+`tests/api/test_used_agents_api.py` (a used Agent is no zone's available
+server, by herzi's label or the setting's keys; placement's detail says
+"herzi retires"); `apps/web/lib/inventory/herzi.test.ts` (an ignored pool's
+used servers are still retired) and `used.test.ts` (removal only where it
+is on; what Wingman can see); `apps/web/e2e/tests/cluster-nodes.spec.ts`
+(the uninstall confirmation's words) and `inventory-used.spec.ts`.

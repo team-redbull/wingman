@@ -12,18 +12,19 @@ import { cn } from "@/lib/utils";
 import type { ServerRecord, WorkflowRun } from "@/types";
 
 /**
- * What the workflow does, in short (the API note's §2). The workflow's own
- * documentation is the authority; Wingman starts it and shows its run.
+ * What the workflow does, in short (the API note's §2), and what herzi
+ * (v2.0.1) then does with the server. The workflow's own documentation is the
+ * authority; Wingman starts it and shows its run.
  */
 const SUMMARY: { icon: LucideIcon; text: string; emphasis?: boolean }[] = [
   { icon: Unplug, text: "Drains the node and deletes its Machine." },
   {
     icon: Server,
-    text: "Takes the server out of the hosted cluster and stops there: it stays in the MCE, a free server of its node type in its zone, with its BareMetalHost. Taking it out of the MCE is another workflow, remove-server-from-mce.",
+    text: "Takes the server out of the hosted cluster and stops there: it stays in the MCE as a free Agent, with its BareMetalHost. herzi labelled it redbull.io/claimed when it was installed, so it is a used server now: no NodePool that excludes the label takes it again, and herzi takes it out of the MCE (remove-server-from-mce) once removal is turned on for its pool.",
   },
   {
     icon: Replace,
-    text: "Leaves the NodePool's size as it is, so the NodePool binds a replacement node, which may be this same server. This is a replacement, not a shrink.",
+    text: "Leaves the NodePool's size as it is, so the NodePool binds a replacement node: a fresh server from its InfraEnv, not this one. This is a replacement, not a shrink.",
     emphasis: true,
   },
   { icon: Undo2, text: "Undoes nothing if it fails. Running it again resumes." },

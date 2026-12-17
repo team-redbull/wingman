@@ -29,7 +29,7 @@ export function InventorySection() {
       <p className="text-sm text-muted-foreground leading-relaxed mb-4">
         A server reaches a hosted cluster in two steps. The platform&apos;s <InlineCode>add-server-to-mce</InlineCode>{" "}
         workflow makes it an Agent in one of an MCE&apos;s InfraEnv pools (the inventory); then any NodePool on that
-        InfraEnv that is short of nodes takes a free Agent, whatever its cluster. herzi, one per MCE hub, starts the same
+        InfraEnv that is short of nodes takes a free Agent, whatever its cluster (never a used one, below). herzi, one per MCE hub, starts the same
         workflow by itself to keep the pools topped up, so the customers&apos; demand is filled without them.{" "}
         <strong>Inventory Management</strong>, in the Infrastructure workspace&apos;s sidebar, shows both, for admins
         only; a seed is an MCE like any other, since herzi fills its pools too.
@@ -89,18 +89,23 @@ export function InventorySection() {
       </p>
       <Callout type="info" title="Used Agents, waiting for herzi to remove">
         herzi labels every Agent installed in a cluster <InlineCode>redbull.io/claimed</InlineCode>. Once such
-        an Agent is free again (a scale-down, an uninstall, a deleted cluster) it is <strong>used</strong>: no NodePool
-        that excludes the label takes it, and herzi takes it out of the MCE. It is never counted as available or in a
-        total: the MCE and its pool say <strong>2 used</strong>, with the servers in the tooltip. herzi removes none of
-        them while a NodePool that could take them lacks the exclusion, so the MCE then lists those NodePools by
-        cluster, each linked to its page; each cluster takes the exclusion through its own merge request, and a{" "}
-        <InlineCode>Replace</InlineCode> NodePool is left out of it. Used Agents are read from the MCE, so with live
-        status off they are not shown.
+        an Agent is free again (a scale-down, an uninstall, a deleted cluster, or a <InlineCode>Replace</InlineCode>{" "}
+        upgrade, which frees every machine it replaces, so it consumes fresh servers for good) it is{" "}
+        <strong>used</strong>: herzi never counts it as supply again, no NodePool that excludes the label
+        takes it, and herzi takes it out of the MCE once removal is turned on for its pool in herzi&apos;s config (by
+        default herzi only logs what it would remove). It is never counted as available or in a total: the MCE and its
+        pool say <strong>2 used</strong>, with the servers in the tooltip. herzi removes none of them while a NodePool
+        that could take them lacks the exclusion, so the MCE then lists the NodePools of its cluster files that lack it
+        by cluster, each linked to its page; each cluster takes the exclusion through its own merge request, and a{" "}
+        <InlineCode>Replace</InlineCode> NodePool is left out of it. That list is what Wingman can see: herzi may also
+        wait on NodePools no cluster file holds, on AgentMachineTemplates and on AgentMachines still waiting for an
+        Agent. Used Agents are read from the MCE, so with live status off they are not shown.
       </Callout>
       <p className="text-sm text-muted-foreground leading-relaxed mt-4 mb-5">
         A pool also shows what herzi marked on its InfraEnv, as a small badge with the details in its tooltip:{" "}
-        <strong>herzi ignores</strong> (it does not read the pool), <strong>herzi paused</strong> (it orders and
-        removes nothing there), <strong>herzi ordering</strong> (an order in flight; it orders nothing more until the
+        <strong>herzi ignores</strong> (it orders nothing there and counts none of its supply, but still labels and
+        retires its used servers), <strong>herzi paused</strong> (it orders nothing there and removes none of its used
+        servers), <strong>herzi ordering</strong> (an order in flight; it orders nothing more until the
         time shown) or <strong>no hardware</strong> (its last order found none, and it tries one server at a time).
         herzi&apos;s own settings and numbers are in its config and metrics, which Wingman does not read.
       </p>

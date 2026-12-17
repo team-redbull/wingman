@@ -21,6 +21,13 @@ describe("herzi's marks on a pool", () => {
     expect(herziNote({ ...NONE, ignored: true, paused: true }, NOW)?.label).toBe("herzi ignores");
   });
 
+  it("say an ignored pool still has its used servers retired (herzi v2.0.1)", () => {
+    const hint = herziNote({ ...NONE, ignored: true }, NOW)?.hint;
+    expect(hint).toContain("orders nothing for this pool");
+    expect(hint).toContain("still labels its used servers");
+    expect(hint).not.toContain("does not read");
+  });
+
   it("call a block marker still ahead an order in flight", () => {
     const note = herziNote({ ...NONE, blocked_until: "2026-11-23T10:05:00+00:00" }, NOW);
     expect(note?.label).toBe("herzi ordering");

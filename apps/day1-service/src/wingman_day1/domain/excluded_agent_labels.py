@@ -1,12 +1,18 @@
 """Agent labels every NodePool excludes: an operator's default, one cluster at a time (ADR-0065).
 
 herzi collects used Agents: it labels every Agent installed in a cluster
-("used, delete when free"), because an uninstall or a scale-down does not
-return a used Agent to the inventory cleanly, and deletes an Agent it finds
-free with that label. Between the two, a freed used Agent must never be bound
-again, so every NodePool's ``agentLabelSelector`` excludes the label
-(``{key: <label>, operator: DoesNotExist}``). The label's name is herzi's to
-choose, so Wingman keeps a list of keys, not one name.
+(``redbull.io/claimed``, herzi v2.0.1), because an uninstall or a scale-down
+does not return a used Agent to the inventory cleanly, and has an Agent it
+finds free with that label taken out of the MCE (``remove-server-from-mce``).
+Between the two, a freed used Agent must never be bound again, so every
+NodePool's ``agentLabelSelector`` excludes the label (``{key: <label>,
+operator: DoesNotExist}``). The label's name is herzi's to choose, so Wingman
+keeps a list of keys, not one name; but herzi v2.0.1 accepts exactly one
+expression beside the InfraEnv label, ``redbull.io/claimed``'s
+``DoesNotExist``: a NodePool that excludes any other key, or a second one, is
+a problem of its InfraEnv's pool, which herzi then does not grow. The setting
+still accepts any label keys (:func:`setting_problems`); the docs say to set
+that one.
 
 Where the list lives: ``DAY1_EXCLUDED_AGENT_LABELS`` (comma-separated Agent
 label keys, empty by default) → the template input ``excluded_agent_labels``,
@@ -71,7 +77,11 @@ def parse(text: str) -> tuple[str, ...]:
 
 
 def setting_problems(keys: Sequence[str]) -> list[str]:
-    """Why the setting's keys cannot be used; empty when they can."""
+    """Why the setting's keys cannot be used; empty when they can.
+
+    Any label keys, up to :data:`MAX_LABELS`: herzi's one accepted key is the
+    documented value, not a check here (ADR-0065's 2026-11-23 amendment).
+    """
     problems = [p for key in keys for p in label_key_problems(key)]
     if len(keys) > MAX_LABELS:
         problems.append(f"{len(keys)} keys; the limit is {MAX_LABELS}")

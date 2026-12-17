@@ -40,17 +40,17 @@ export interface PoolCount extends PoolNames {
   needs_fix: number | null;
   /** `available` + `ready` + `needs_fix`: what the pool reaches once every one is fixed and installed. */
   total: number;
-  /** Its used Agents' servers, by name (ADR-0057's 3.55.0 amendment): herzi removes them; never available or in `total`. */
+  /** Its used Agents' servers, by name (ADR-0057's 3.55.0 amendment): herzi retires them; never available or in `total`. */
   used: string[];
   /** What herzi marked on its InfraEnv; all off when it said nothing (or the row has no InfraEnv). */
   herzi: HerziMarks;
 }
 
-/** herzi's marks on an InfraEnv (herzi `main`): `herzi.redbull.io/ignore`, `/paused`, `/blocked-until`, `/state`. */
+/** herzi's marks on an InfraEnv (herzi v2.0.1): `herzi.redbull.io/ignore`, `/paused`, `/blocked-until`, `/state`. */
 export interface HerziMarks {
-  /** herzi does not read the pool, and orders nothing. */
+  /** herzi orders nothing and counts no supply here; it still labels and retires the pool's used servers. */
   ignored: boolean;
-  /** herzi orders nothing (nor removes used Agents, by its plan). */
+  /** herzi orders nothing, and removes none of the pool's used Agents (it still labels them). */
   paused: boolean;
   /** An order in flight or unclear: herzi orders nothing more until then. */
   blocked_until: string | null;
@@ -95,7 +95,7 @@ export interface MceInventory {
   ready: number;
   needs_fix: number;
   total: number;
-  /** Its used Agents, herzi's to remove; `null` when not read (live status off, or `used_error`). */
+  /** Its used Agents, herzi's to retire; `null` when not read (live status off, or `used_error`). */
   used: number | null;
   used_error: string | null;
   /** Its cluster files' agent nodepools that do not exclude every used-Agent key. */

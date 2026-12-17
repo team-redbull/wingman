@@ -23,6 +23,12 @@ describe("herzi's used Agents", () => {
     expect(hint).toContain("Not counted as available or in the total.");
     expect(usedHint(HERZI, [])).toContain("waiting for herzi to remove. Each");
   });
+
+  it("say herzi never counts them and removes them only where removal is on (herzi v2.0.1)", () => {
+    const hint = usedHint(HERZI, ["s1"]);
+    expect(hint).toContain("herzi never counts it as supply");
+    expect(hint).toContain("once removal is turned on for its pool");
+  });
 });
 
 describe("the NodePools that do not exclude the label", () => {
@@ -49,6 +55,9 @@ describe("the NodePools that do not exclude the label", () => {
   it("say herzi holds removals until each excludes it, one merge request per cluster", () => {
     const hint = unguardedHint(SETTING);
     expect(hint).toContain("herzi removes a used Agent only once every NodePool that could take it excludes");
+    expect(hint).toContain("what Wingman can see");
+    expect(hint).toContain("AgentMachineTemplates");
+    expect(hint).toContain("removes nothing where removal is not turned on for the pool");
     expect(hint).toContain("its own merge request (ADR-0065)");
     expect(hint).toContain("change it to InPlace first");
   });

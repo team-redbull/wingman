@@ -159,7 +159,14 @@ def build_context(
     # every user (ADR-0041); InfraEnvs rarely change, so their list is kept longer (ADR-0040)
     hub = _cached_hub(adapters.hub, cache, min(ttl, HUB_TTL_SECONDS))
     infra_envs = _cached_hub(adapters.hub, cache, settings.mce_infraenv_cache_seconds)
-    status = status_service(settings, hub, clusters, naming=naming, infra_envs=infra_envs)
+    status = status_service(
+        settings,
+        hub,
+        clusters,
+        naming=naming,
+        infra_envs=infra_envs,
+        used_agent_labels=owned.used_agent_labels,
+    )
     nodes = node_service(
         settings,
         hub,

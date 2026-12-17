@@ -49,7 +49,8 @@ export function UsedUnread({ mce }: { mce: MceInventory }) {
 
 /**
  * The MCE's agent NodePools, from its cluster files, that do not exclude the
- * used-Agent label: herzi holds every removal until they do, and they may
+ * used-Agent label: herzi holds the removal of every used Agent they match
+ * until they do (and may wait on objects Wingman does not read), and they may
  * bind a used Agent meanwhile. Shown once it matters (the deployment excludes
  * the label, or herzi has used Agents here), each cluster linked to its page.
  */

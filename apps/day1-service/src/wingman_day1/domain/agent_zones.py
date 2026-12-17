@@ -20,7 +20,11 @@ forever.
 Every zone also says its **spares** (:func:`with_spares`, ADR-0072's
 2026-12-03 amendment): its free Agents on the MCE, kept for repairs. A
 convention zone's are its InfraEnv's; a split zone's, the free Agents that
-carry it.
+carry it. A free Agent carrying a used-Agent label (``used_agents``: herzi's
+``redbull.io/claimed``, or the deployment's excluded labels) is none of
+them, nor free in a split zone's count: herzi retires it and never counts it
+as supply, and no NodePool that excludes the label takes it, as placement
+counts it (``mce_capacity``).
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ from wingman_day1.domain.node_types import (
     natural,
     parse,
 )
+from wingman_day1.domain.used_agents import used_label
 from wingman_day1.domain.zone_selectors import usable_zone
 
 
@@ -66,7 +71,17 @@ class _Tally:
         )
 
 
-def _tallies(agents: Iterable[AgentObservation]) -> dict[str, tuple[dict[str, AgentCount], int]]:
+def _why_not_taken(agent: AgentObservation, used_labels: Sequence[str]) -> str | None:
+    """Why no NodePool takes the Agent now: :func:`why_not_free`'s reason, else ``used``."""
+    reason = why_not_free(agent)
+    if reason is None and used_label(agent, used_labels) is not None:
+        return "used"
+    return reason
+
+
+def _tallies(
+    agents: Iterable[AgentObservation], used_labels: Sequence[str]
+) -> dict[str, tuple[dict[str, AgentCount], int]]:
     """Per InfraEnv: its Agents by usable zone, and how many carry none."""
     found: dict[str, _Tally] = {}
     for agent in agents:
@@ -75,21 +90,26 @@ def _tallies(agents: Iterable[AgentObservation]) -> dict[str, tuple[dict[str, Ag
         tally = found.setdefault(agent.infra_env, _Tally())
         zone = agent.labels.get(ZONE_LABEL)
         if usable_zone(zone):
-            tally.add(str(zone), why_not_free(agent))
+            tally.add(str(zone), _why_not_taken(agent, used_labels))
         else:
             tally.unzoned += 1
     return {name: (t.zones, t.unzoned) for name, t in found.items()}
 
 
 def split(
-    node_types: Sequence[NodeType], agents: Iterable[AgentObservation]
+    node_types: Sequence[NodeType],
+    agents: Iterable[AgentObservation],
+    *,
+    used_labels: Sequence[str],
 ) -> tuple[NodeType, ...]:
     """``node_types`` with each one off the convention split by its Agents' zones.
 
     ``agents`` are those of :func:`to_split`'s InfraEnvs. A zone the InfraEnv's
-    agentLabels set counts with none of its Agents when none carries it.
+    agentLabels set counts with none of its Agents when none carries it. A
+    free Agent carrying one of ``used_labels`` counts in its zone's total, not
+    as free.
     """
-    tallies = _tallies(agents)
+    tallies = _tallies(agents, used_labels)
     out: list[NodeType] = []
     for node_type in node_types:
         infra_env = splittable(node_type)
@@ -115,16 +135,20 @@ def split(
 
 
 def with_spares(
-    node_types: Sequence[NodeType], agents: Iterable[AgentObservation]
+    node_types: Sequence[NodeType],
+    agents: Iterable[AgentObservation],
+    *,
+    used_labels: Sequence[str],
 ) -> tuple[NodeType, ...]:
     """``node_types`` with each zone's spares: the free Agents of its InfraEnv, or of its zone.
 
     ``agents`` are those of every InfraEnv the node types name. A split zone's
-    are its count's free ones; an InfraEnv's with no Agent listed has none.
+    are its count's free ones; an InfraEnv's with no Agent listed has none. A
+    free Agent carrying one of ``used_labels`` is no spare.
     """
     free: dict[str, int] = {}
     for agent in agents:
-        if agent.infra_env is not None and why_not_free(agent) is None:
+        if agent.infra_env is not None and _why_not_taken(agent, used_labels) is None:
             free[agent.infra_env] = free.get(agent.infra_env, 0) + 1
 
     def spares(zone: Zone) -> int:

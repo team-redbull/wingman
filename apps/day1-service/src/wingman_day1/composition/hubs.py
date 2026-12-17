@@ -10,6 +10,7 @@ status when it is on, else from the day1 repo (ADR-0072's 2026-12-02 amendment).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 
 from wingman_core.infrastructure.cache import TtlCache
@@ -73,8 +74,9 @@ def status_service(
     *,
     naming: HostedClusterNaming,
     infra_envs: CachedHubApi | None,
+    used_agent_labels: Sequence[str],
 ) -> StatusService | Off:
-    """Live status, with a hub."""
+    """Live status, with a hub; ``used_agent_labels`` are placement's (no zone's spare)."""
     if hub is None:
         return Off(STATUS_OFF)
     return StatusService(
@@ -83,6 +85,7 @@ def status_service(
         naming=naming,
         infraenv_namespace=settings.mce_infraenv_namespace or None,
         infra_envs=infra_envs,
+        used_agent_labels=used_agent_labels,
     )
 
 

@@ -13,10 +13,14 @@ server-scan unreadable fails the read: the page is its numbers.
 Each MCE's used Agents (``domain/used_agents.py``: herzi's
 ``redbull.io/claimed``, or the deployment's excluded labels) are read
 from its hub, only those labelled and held by no AgentMachine, for as long as
-the page refreshes; they are shown apart and never counted as available. Its
-agent nodepools that do not exclude those keys come from its cluster files:
-herzi removes no used Agent of their InfraEnvs until each does, and they may
-bind one meanwhile. Without live status the used Agents are unknown.
+the page refreshes; they are shown apart and never counted as available.
+herzi takes them out of the MCE only where removal is turned on for their
+pool (its config, not read here). Its agent nodepools that do not exclude
+those keys come from its cluster files, what Wingman can see: herzi removes
+no used Agent one of them matches until each does, and they may bind one
+meanwhile. herzi may also wait on live NodePools no cluster file holds,
+AgentMachineTemplates and waiting AgentMachines, which are not read. Without
+live status the used Agents are unknown.
 
 Installing servers starts the platform's ``add-server-to-mce`` workflow and
 needs no hub (ADR-0057's amendment). Day1 checks only that the MCE is a day1

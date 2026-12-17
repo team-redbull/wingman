@@ -1,14 +1,17 @@
-"""What herzi says about an InfraEnv pool, on the InfraEnv itself (herzi ``main``, ``0ef4d2a``).
+"""What herzi says about an InfraEnv pool, on the InfraEnv itself (herzi v2.0.1).
 
 herzi, one per MCE hub, keeps each InfraEnv's spare Agents in step with its
-NodePools' demand. It owns no object with a status; what it marks, or is
-told, sits on the InfraEnv Wingman already lists (its ``docs/ops/operating.md``):
+NodePools' demand, and retires the used ones (``used_agents``). It owns no
+object with a status; what it marks, or is told, sits on the InfraEnv
+Wingman already lists (its ``docs/ops/operating.md``):
 
 - the label ``herzi.redbull.io/ignore`` (any value; herzi's default
-  ``ignoreLabel``): herzi does not read the pool at all, and orders nothing;
+  ``ignoreLabel``): herzi leaves the pool out of supply and growth (it orders
+  nothing there and counts none of its NodePools or Agents), but still
+  labels its used servers and retires them, as for any pool;
 - the annotation ``herzi.redbull.io/paused: "true"``: herzi observes the
-  pool and orders nothing (its plan to retire used servers also removes
-  nothing from a paused pool, its rule 7);
+  pool and orders nothing, and removes none of its used servers (it still
+  labels them);
 - ``herzi.redbull.io/blocked-until`` (RFC 3339, written before every order):
   an order in flight, or one whose outcome was unclear; herzi orders nothing
   more there until then;
@@ -17,8 +20,10 @@ told, sits on the InfraEnv Wingman already lists (its ``docs/ops/operating.md``)
   recovered. A capacity failure newer than the proof means herzi is
   probing for hardware, one server at a time.
 
-herzi's config may also exclude or pause a pool, or keep it in dry run;
-Wingman cannot see that (it is herzi's ConfigMap), nor herzi's metrics.
+herzi's config may also exclude a pool (as the label ignores it) or pause
+it, or keep its growth or its removals in dry run (``dryRunGrow``,
+``dryRunRemove``, both on by default per pool); Wingman cannot see that (it
+is herzi's ConfigMap), nor herzi's metrics.
 Malformed marks are read as none: they are herzi's, and only shown.
 """
 

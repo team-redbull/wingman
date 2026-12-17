@@ -154,7 +154,8 @@ class AgentCount:
 
     total: int
     free: int
-    """The Agent provider would take it now (``node_pools.why_not_free``)."""
+    """The Agent provider would take it now (``free_agents.why_not_free``) and it carries no
+    used-Agent label (``used_agents``: herzi retires it)."""
     bound: int
     """A cluster's Machine holds it."""
 
@@ -170,8 +171,8 @@ class Zone:
     agents: AgentCount | None = None
     """Of a zone-label split (:attr:`NodeType.zone_label`): its InfraEnv's Agents with the zone."""
     spares: int | None = None
-    """Its free Agents on the MCE, kept for repairs (``agent_zones.with_spares``); ``None``: not
-    read (no hub, or its Agents could not be listed)."""
+    """Its free Agents on the MCE, kept for repairs, used ones left out
+    (``agent_zones.with_spares``); ``None``: not read (no hub, or its Agents not listed)."""
 
 
 @dataclass(frozen=True, slots=True)

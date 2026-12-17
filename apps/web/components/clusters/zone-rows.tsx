@@ -125,7 +125,7 @@ function NodePoolsDisclosure({ index, type, suffix, mceZones }: { index: number;
  * A logical nodepool's zones (ADR-0072, ADR-0073; the 2026-12-03 amendment):
  * one compact row per zone with its nodes (a stepper, 0 allowed, one at least
  * in all), its available servers (the free Agents in the zone's InfraEnv on
- * the MCE, herzi's buffer) and a dot saying whether they cover its nodes; a
+ * the MCE, herzi's buffer, used ones left out) and a dot saying whether they cover its nodes; a
  * footer with the
  * nodepool's nodes and server-scan's servers of the node type at the site;
  * the NodePools themselves behind a disclosure.
@@ -154,7 +154,7 @@ export function ZoneRows({ index, pool, type, context, problem }: {
             <th
               scope="col"
               className="whitespace-nowrap text-right font-medium"
-              title="The free Agents in the zone's InfraEnv on the MCE (herzi's buffer)"
+              title="The free Agents in the zone's InfraEnv on the MCE (herzi's buffer), never one herzi labelled used (redbull.io/claimed)"
             >
               Available servers
             </th>
