@@ -7,10 +7,11 @@ as the real adapter.
 A run walks a few sample phases on the injected clock. At its second phase
 it takes a server in the fake server-scan, as the workflow takes server-scan's
 lock: a pool draw the first ``AVAILABLE``, reachable, unlocked server out of
-maintenance that its InfraEnv's agentLabels name, of the best tier its
-``max_health`` accepts (HEALTHY unless asked; a tier below is recorded)
-(``ocp-<flavor>-<size>-<site>-``; a label missing fails the run, as the
-workflow's ``InfraEnvAgentLabelsError``); a named install its server, and
+maintenance that its InfraEnv's agentLabels name, in the InfraEnv's zone when
+it has a zone label, of the best tier its ``max_health`` accepts (HEALTHY
+unless asked; a tier below is recorded) (``ocp-<flavor>-<size>-<site>-``; a
+label missing fails the run, as the workflow's ``InfraEnvAgentLabelsError``);
+a named install its server, whatever its zone, and
 it fails as the workflow fails (locked, in maintenance, contested, not
 ``AVAILABLE``, unreachable, or a tier the start's ``max_health`` does not
 accept; a tier below HEALTHY it accepts is recorded on the run). Done, the
@@ -303,12 +304,14 @@ class FakeAddServerWorkflow:
         fits = [
             (tier, row)
             for row in self._inventory.snapshot()
-            if row.state == AVAILABLE_STATE and pool.names(row.name) and why_not(row) is None
+            if row.state == AVAILABLE_STATE and pool.draws(row) and why_not(row) is None
             if (tier := install_tier(row)) is not None and run.max_health.accepts(tier)
         ]
         if not fits:
             prefix, tier = pool.server_prefix, run.max_health.value
-            return f"ServerNotAvailableError: no free server named ^{prefix} within {tier} (fake)"
+            zone = f" in zone {pool.zone}" if pool.zone else ""
+            found = f"no free server named ^{prefix}{zone} within {tier}"
+            return f"ServerNotAvailableError: {found} (fake)"
         # The best tier first, as server-scan's allocation tries them
         tier, found = min(fits, key=lambda fit: HEALTH_TIERS.index(fit[0]))
         _record(run, tier)

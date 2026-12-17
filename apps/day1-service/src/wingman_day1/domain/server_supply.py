@@ -14,12 +14,13 @@ convention serves no node type here.
   pool draw could pick it (``HEALTHY`` and reachable), else it **needs a fix**
   (``inventory.health_problems``): Inventory Management's own split, so the
   two pages never disagree.
-- **The zone.** The zone is in no server's name, and server-scan records none
-  yet. A row that carries one (``ServerRow.zone``) is counted in that zone;
-  one without is counted as **any zone**: it may be cabled in whichever zone
-  the cluster needs. Until server-scan records zones every server is any
-  zone, and the counts are the site's; they become each zone's without
-  another change to Wingman.
+- **The zone.** The zone is in no server's name; server-scan records it once
+  an admin sets it (``ServerRow.zone``, since server-scan 7.10.0). A row that
+  carries one is counted in that zone. One without is counted apart, as
+  **no zone**: add-server-to-mce's pool draw into an InfraEnv with a zone
+  label takes only the servers server-scan has in that zone (workflows
+  ``e698f81``), so no zoned InfraEnv draws it until its zone is set; only an
+  InfraEnv without the label does (ADR-0072's 2026-12-17 amendment).
 - **Total** is every server of the node type at the site, whatever its
   state: where the node type exists.
 """
@@ -66,13 +67,13 @@ class NodeTypeServers:
     """Every server of it at the site, whatever its state."""
     zones: tuple[ZoneServers, ...] = ()
     """The available ones server-scan places in a zone, in zone order."""
-    any_zone: ServerCount = field(default_factory=ServerCount)
-    """The available ones server-scan places in no zone: any zone may take them."""
+    no_zone: ServerCount = field(default_factory=ServerCount)
+    """The available ones server-scan has no zone for: no zoned InfraEnv's pool draw takes them."""
 
     @property
     def available(self) -> ServerCount:
         """Every available one, zoned or not."""
-        counts = [z.count for z in self.zones] + [self.any_zone]
+        counts = [z.count for z in self.zones] + [self.no_zone]
         return ServerCount(sum(c.ready for c in counts), sum(c.needs_fix for c in counts))
 
 
@@ -84,7 +85,7 @@ def available(row: ServerRow) -> bool:
 @dataclass(slots=True)
 class _Tally:
     total: int = 0
-    any_zone: ServerCount = field(default_factory=ServerCount)
+    no_zone: ServerCount = field(default_factory=ServerCount)
     zones: dict[str, ServerCount] = field(default_factory=dict)
 
     def add(self, row: ServerRow) -> None:
@@ -94,7 +95,7 @@ class _Tally:
         if row.zone:
             self.zones[row.zone] = self.zones.get(row.zone, ServerCount()).plus(row)
         else:
-            self.any_zone = self.any_zone.plus(row)
+            self.no_zone = self.no_zone.plus(row)
 
 
 def supply(rows: Iterable[ServerRow], *, site: str | None = None) -> tuple[NodeTypeServers, ...]:
@@ -111,12 +112,7 @@ def supply(rows: Iterable[ServerRow], *, site: str | None = None) -> tuple[NodeT
             at,
             tally.total,
             tuple(ZoneServers(z, tally.zones[z]) for z in sorted(tally.zones, key=natural)),
-            tally.any_zone,
+            tally.no_zone,
         )
         for (node_type, at), tally in sorted(found.items())
     )
-
-
-def zones_known(rows: Iterable[ServerRow]) -> bool:
-    """Whether server-scan records a zone on any server: until then every count is a site's."""
-    return any(row.zone for row in rows)

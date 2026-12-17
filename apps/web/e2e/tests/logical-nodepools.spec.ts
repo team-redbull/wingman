@@ -165,10 +165,10 @@ test.describe("A logical nodepool on the create form", () => {
   });
 
   test("each zone's available servers, its InfraEnv's free Agents, and its dot: green when they cover its nodes, red when not", async ({ page }) => {
-    const servers = [siteServers("r760-mtl", SITE, 5, 2, 12)];
+    const servers = [siteServers("r760-mtl", SITE, 5, 2, 12, "az1")];
     await openCreate(page, flavor({ node_type: "r760-mtl", replicas: 1 }), false, { servers, spares: { [AZ[0]]: 3, [AZ[1]]: 0, [AZ[2]]: 1 } });
     await expect(page.getByTestId("nodepool-0-supply")).toHaveText(
-      "server-scan: 5 r760-mtl servers at site1, any zone, for herzi to install; 2 more need a fix"
+      "server-scan: 5 r760-mtl servers at site1 (5 in az1), for herzi to install; 2 more need a fix"
     );
     const fill = (infraEnv: string) => page.getByTestId(`nodepool-0-zone-${infraEnv}-fill`);
     await expect(page.getByTestId(`nodepool-0-zone-${AZ[0]}-available`)).toHaveText("3 available servers");

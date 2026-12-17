@@ -23,18 +23,26 @@ export interface HardwareCount {
 export interface PoolNames {
   /** `ocp-<flavor>-<size>-<site>-`, what a pool draw's servers are named; `null` when unknown or the labels name none. */
   server_prefix: string | null;
-  /** Why the InfraEnv's agentLabels name no servers: the workflow refuses a pool draw into it. */
+  /** Why the InfraEnv's agentLabels name no servers, or its zone label is not `az<N>`: the workflow refuses a pool draw into it. */
   label_problems: string[];
 }
 
-export interface PoolCount extends PoolNames {
+/** Which zone a pool draws from (ADR-0057's 2026-12-17 amendment). */
+export interface PoolZone {
+  /** Its `topology.kubernetes.io/zone` agentLabel: a pool draw takes only servers server-scan has in it; `null`: any zone, or unknown. */
+  zone: string | null;
+  /** Offered free servers its labels name that server-scan has no zone for: a zoned draw never takes them; 0 with no zone. */
+  no_zone: number;
+}
+
+export interface PoolCount extends PoolNames, PoolZone {
   /** `null`: available servers that no one InfraEnv's labels name, and no lock places. */
   infra_env: string | null;
   /** Agents in the MCE's inventory, in no cluster (server-scan's INSTALLED_TO_INVENTORY). */
   available: number;
   usable: number;
   hardware: HardwareCount[];
-  /** Servers in no MCE that a pool draw could pick today (server-scan's view); `null` when their names are unknown. */
+  /** Servers in no MCE that a pool draw could pick today (server-scan's view, in its zone when it has one); `null` when their names are unknown. */
   ready: number | null;
   /** Servers in no MCE, offered, that a pool draw never picks: unhealthy or unreachable; `null` when their names are unknown. */
   needs_fix: number | null;
@@ -137,8 +145,8 @@ export interface Candidate {
   max_health: MaxHealth | null;
 }
 
-/** A pool's free servers: those its agentLabels name, or every free one (`server_prefix` `null`). */
-export interface Candidates extends PoolNames {
+/** A pool's free servers: those its draw takes (named by its agentLabels, in its zone), or every free one (`server_prefix` `null`). */
+export interface Candidates extends PoolNames, PoolZone {
   mce: string;
   infra_env: string;
   candidates: Candidate[];

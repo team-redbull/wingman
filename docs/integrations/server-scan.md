@@ -31,9 +31,8 @@ linked from an admin's top bar (`GET /api/day1/platforms`).
   every other run of characters one `-` (server-scan's `kubevirt_cluster_slug`,
   mirrored in `domain/kv_vms.py`). That name must be the one the cluster's own
   nodes are reported under, the HostedCluster's or the bare `clusterName`, so
-  day1 asks both ids. Never one read per VM: the node a VM runs on
-  (`vm_host`) is only on a server's own page, so it shows once server-scan's
-  list carries it.
+  day1 asks both ids. Never one read per VM: the list carries the node a VM
+  runs on (`vm_host`, since v7.9.0).
 - **Links, not calls**: a node's server link opens server-scan's own server
   page, built by day1 from `SERVER_SCAN_UI_URL`.
 - **Never**: a write of any kind, `/servers/available` and reservations (the
@@ -44,11 +43,15 @@ linked from an admin's top bar (`GET /api/day1/platforms`).
 
 ## The version Wingman matches
 
-[server-scan.yaml](server-scan.yaml) holds it: `synced_at: v6.6.0`
-(`635e08a`), set in 3.48.0 (ADR-0048's 2026-11-18 amendment). day1 reads
-only the row fields Wingman's features use (its identity, state, health,
-site, cluster and MCE, maintenance, reservation, claims and MACs); a field
-server-scan adds is ignored until a feature needs it.
+[server-scan.yaml](server-scan.yaml) holds it: `synced_at: v8.1.0`
+(`c59a65c`), set in 3.80.11 (ADR-0057's 2026-12-17 amendment; v6.6.0 since
+3.48.0 before it). day1 reads only the row fields Wingman's features use
+(its identity, state, health, site and zone, cluster and MCE, maintenance,
+reservation, claims and MACs); a field server-scan adds is ignored until a
+feature needs it. A row's `zone` (v7.10.0, set by an admin through
+`PUT /servers/{id}/zone`, `az1` to `az3`, stored lowercase) decides which
+zoned InfraEnv's pool draw takes the server, as server-scan's `zone` filter
+of `/servers/available` (v7.13.0) does for add-server-to-mce.
 
 ## Where its code lives
 
@@ -90,19 +93,14 @@ removed area; git has them.
 
 ## Known gaps
 
-- **None found at v6.6.0** (checked 2026-11-18).
-- **Newer than v6.6.0** (checked 2026-11-23 at v6.9.2, `911d2c7`): the two
-  routes Wingman reads are unchanged (the detail only adds
-  `profile_deployment`), so `synced_at` can move with no code change, by the
-  steps above.
+- **None found at v8.1.0** (checked 2026-12-17 with
+  `scripts/upstream_diff.py`: the three routes, the rows' ETag and the
+  list's `manager_id` filter and pages are as Wingman reads them).
 - **VMs count like servers.** day1 reads no `server_type`, so a KubeVirt
   cluster's VMs, once its collector runs, are Nodes-tab servers, placement's
   spare servers and Inventory Management's pool servers like bare metal. A
   stopped VM is `UNKNOWN`, which is not usable. Seeds and KV clusters:
   [the readiness review](../ideas/kubevirt-seed-kv-readiness.md).
-- **No KV node on the list** (v6.6.0, and server-scan's `main` read
-  2026-12-04): a VM's `vm_host` is on
-  `GET /servers/{id}` only, so a KV cluster's VMs show where they are but not
-  which of its nodes runs each. day1 reads `vm_host.node_name` from the list's
-  items as soon as server-scan adds it; proposed to server-scan as
-  `vm_host` on `ServerSummary` (ADR-0074).
+- **A KV node on the list** since v7.9.0 (server-scan's PR #55, proposed
+  by Wingman for ADR-0074): day1 reads `vm_host.node_name` from the list's
+  items; it is null while a VM is stopped.

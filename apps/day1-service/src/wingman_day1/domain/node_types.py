@@ -41,15 +41,19 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final
 
-from wingman_day1.domain.infra_env_pools import NAME_PREFIX, POOL_WORD, InfraEnvObservation
+from wingman_day1.domain.infra_env_pools import (
+    NAME_PREFIX,
+    POOL_WORD,
+    ZONE_LABEL,
+    ZONE_WORD,
+    InfraEnvObservation,
+)
 
-ZONE_LABEL: Final = "topology.kubernetes.io/zone"
-"""An InfraEnv's zone among its agentLabels; a KV cluster's NodePools stamp it on their nodes."""
 BARE_METAL: Final = "mtl"
 """The size of a bare-metal InfraEnv; a KubeVirt one's is ``kv<cpu>``."""
 _FLAVOR: Final = r"[a-z][0-9a-z]*"
 _SIZE: Final = r"mtl|kv[1-9][0-9]*"
-_CONVENTION = re.compile(rf"^(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})-(?P<zone>az[1-9][0-9]*)$")
+_CONVENTION = re.compile(rf"^(?P<flavor>{_FLAVOR})-(?P<size>{_SIZE})-(?P<zone>{ZONE_WORD})$")
 """The convention's grammar exactly, as the platform's workflows parse it: a flavor starts
 with a letter and carries its optional variant letter (``c200``, ``c200n``, ``c200d``), a
 VM's vCPUs are a positive number, a zone is ``az<n>``."""
@@ -61,7 +65,7 @@ _SERVER = re.compile(
 )
 """A server under the convention: the pool draw's ``ocp-<flavor>-<size>-<site>-`` and its serial
 (bare metal) or the VM's own eight letters and digits."""
-_ZONE = re.compile(r"^az[1-9][0-9]*$")
+_ZONE = re.compile(rf"^{ZONE_WORD}$")
 
 
 @dataclass(frozen=True, slots=True)

@@ -15,7 +15,9 @@ Install servers to a viewer. Errors are RFC 9457 problems (ADR-0004). The browse
 herzi or the orchestrator. `<mce>` is a day1 MCE folder
 (`ocp4-<env>-mce-<site>-<x>`), `<infra_env>` an InfraEnv name (a DNS
 label). Since 3.19.0 day1 does not check the InfraEnv against the MCE's
-list: the workflow's first phase (`validating-infraenv`) does, as on the
+list: the workflow's `validating-infraenv` phase does, before it takes a
+server (after `resolving-vlan` and, since orchestrator v0.1.121,
+`checking-assisted-service`), as on the
 orchestrator's own "Install servers" form, so nothing here needs live
 status (ADR-0057's amendment). Since 3.38.0 a pool's free servers are
 split into **Ready** and **Needs fix**, with a **Total**, and a named
@@ -32,10 +34,11 @@ until 3.78.1 the retired `allow_unhealthy`) after the dialog's confirmation
 | **Available** (Agents in the MCE's inventory, in no cluster) | the same rows | `openshift_state` `INSTALLED_TO_INVENTORY` |
 | Usable | the same rows | available, out of maintenance, reachable, not stale, neither `CRITICAL` nor `UNKNOWN`, not contested: placement's rule (`mce_capacity.usable`), shared |
 | The pools (InfraEnvs) | the MCE's InfraEnv list with each one's `spec.agentLabels` (hub, cached as for the create form); without it (live status off, or the hub unreadable), the InfraEnvs the MCE's day1 cluster files name (`nodepool[].infraEnvName`), with no labels | `infra_envs_from` says which: `mce` or `day1` |
-| A pool's server names (since 3.54.0) | the InfraEnv's agentLabels | `server_prefix` `ocp-<redbull.io/flavor>-<redbull.io/size>-<redbull.io/site>-`: what the add-server workflow's pool draw asks server-scan for (team-redbull/workflows `29ef001`, the naming convention of 2026-11-22). `null` when the labels were not read, or when one is missing or not one lowercase word (`label_problems`, in the workflow's words: it refuses a pool draw into such an InfraEnv). The zone is in no server's name and the draw does not filter by it |
-| A server's InfraEnv | the pools above | the one pool whose `server_prefix` starts the server's name; when none or several do (one flavor and size in several zones), the InfraEnv of a live lock on this MCE; else none (`infra_env: null`, the page's "No single InfraEnv") |
+| A pool's server names (since 3.54.0) | the InfraEnv's agentLabels | `server_prefix` `ocp-<redbull.io/flavor>-<redbull.io/size>-<redbull.io/site>-`: what the add-server workflow's pool draw asks server-scan for (team-redbull/workflows `29ef001`, the naming convention of 2026-11-22). `null` when the labels were not read, or when one is missing or not one lowercase word, or (since 3.80.11) the `topology.kubernetes.io/zone` label is there but not `az<N>` (`label_problems`, in the workflow's words: it refuses a pool draw into such an InfraEnv). The zone is in no server's name |
+| A pool's zone (since 3.80.11) | the InfraEnv's `topology.kubernetes.io/zone` agentLabel | `zone`: a pool draw into it takes only the servers server-scan has in that zone (workflows `e698f81`, server-scan's `zone` filter): `ready`, `needs_fix` and the candidates are those; `no_zone` counts the offered free servers it names that server-scan has no zone for, never drawn into it until an admin sets their zone. `null` (no label): the draw takes every zone's servers, those with no zone included |
+| A server's InfraEnv | the pools above | the one pool whose `server_prefix` starts the server's name; when several do (one flavor and size in several zones), the one whose draw takes it by its zone; when that leaves none or several, the InfraEnv of a live lock on this MCE; else none (`infra_env: null`, the page's "No single InfraEnv") |
 | Hardware | the rows | `vendor` and `model` |
-| **Ready** (since 3.38.0; was `drawable`, the page's Free) | the rows | `AVAILABLE` servers the pool's `server_prefix` names (`null` when it has none), unlocked, out of maintenance, not contested, `HEALTHY` and reachable: what a pool draw could pick today, by the rule the workflow asks server-scan with (`/servers/available?health=HEALTHY`). server-scan's view; the workflow decides (it also checks the network category, two link-up NICs and a live recheck, which the rows do not carry) |
+| **Ready** (since 3.38.0; was `drawable`, the page's Free) | the rows | `AVAILABLE` servers the pool's `server_prefix` names, in its `zone` when it has one (`null` when it has no prefix), unlocked, out of maintenance, not contested, `HEALTHY` and reachable: what a pool draw could pick today, by the rule the workflow asks server-scan with (`/servers/available?health=HEALTHY`). server-scan's view; the workflow decides (it also checks the network category, two link-up NICs and a live recheck, which the rows do not carry) |
 | **Needs fix** | the rows | the same, offered (unlocked, out of maintenance, not contested), but server-scan's health is not `HEALTHY` or the BMC is unreachable: a pool draw never picks it; a named install takes one in `WARNING`, `MAJOR` or `CRITICAL` health only with `max_health` at its tier (§5), and none whose BMC is unreachable or whose health is no tier |
 | **Total** | the counts above | available + ready + needs fix: what the pool reaches once every free server is fixed and installed. On the MCE, each free server named for any of its pools is counted once. Locked, in-maintenance and contested servers are not counted |
 
@@ -96,6 +99,8 @@ ConfigMap only, which Wingman cannot read.
           "needs_fix": null,
           "total": 0,
           "server_prefix": null,
+          "zone": null,
+          "no_zone": 0,
           "label_problems": ["redbull.io/flavor is missing", "redbull.io/size is missing", "redbull.io/site is missing"],
           "used": []
         },
@@ -108,6 +113,8 @@ ConfigMap only, which Wingman cannot read.
           "needs_fix": 1,
           "total": 4,
           "server_prefix": "ocp-r650-mtl-site1-",
+          "zone": "az1",
+          "no_zone": 2,
           "label_problems": [],
           "used": ["ocp-r650-mtl-site1-dlfake0901"],
           "herzi": {"ignored": false, "paused": true, "blocked_until": null, "no_hardware_since": null}
@@ -121,6 +128,8 @@ ConfigMap only, which Wingman cannot read.
           "needs_fix": null,
           "total": 1,
           "server_prefix": null,
+          "zone": null,
+          "no_zone": 0,
           "label_problems": [],
           "used": []
         }
@@ -161,9 +170,12 @@ ConfigMap only, which Wingman cannot read.
 - `server_prefix` and `label_problems` (§0, since 3.54.0): how the pool's
   servers are named, or why not. A pool with `label_problems` is one the
   workflow refuses a pool draw into; the page says so.
+- `zone` and `no_zone` (§0, since 3.80.11): the zone a pool draws from, and
+  the free servers it names that server-scan has no zone for (0 without a
+  zone); the page shows `+2 no zone` beside Ready, with why.
 - `ready`, `needs_fix` (§0; `null` on the `infra_env: null` row and on a pool
   with no `server_prefix`) and `total`
-  (always a number) per pool, and per MCE (a free server named for two of
+  (always a number) per pool, and per MCE (a free server drawn by two of
   its pools counted once). Since 3.38.0; `drawable` is gone (it was `ready`).
 - `add_servers.available` is `false`, with `detail` (one line, the web's
   tooltip on its disabled Install servers), when `DAY1_ADD_SERVERS` is off
@@ -184,7 +196,9 @@ ConfigMap only, which Wingman cannot read.
 ## 2. `GET /api/day1/inventory/mces/{mce}/infra-envs/{infra_env}/candidates`
 
 A pool's servers, for the named-install picker: the `AVAILABLE` servers its
-`server_prefix` names (§0), or, when it has none (labels unread, or lacking),
+draw takes, those its `server_prefix` names in its `zone` when it has one
+(§0; `no_zone` counts those with no zone, not listed), or, when it has none
+(labels unread, or lacking),
 every `AVAILABLE` server, not filtered by name: the workflow does not match
 a named server to the pool, and checks the server itself. Only what picking
 needs. Not a fleet view: a
@@ -195,6 +209,8 @@ server's full record belongs to the future Server Scan area.
   "mce": "ocp4-prod-mce-site1-a",
   "infra_env": "r650-mtl-az1",
   "server_prefix": "ocp-r650-mtl-site1-",
+  "zone": "az1",
+  "no_zone": 2,
   "label_problems": [],
   "candidates": [
     {
@@ -288,7 +304,13 @@ Read 2026-11-13 from team-redbull's public repositories.
   from the InfraEnv's agentLabels (since team-redbull/workflows `29ef001`,
   2026-11-22; a worker predating the labels draws by the InfraEnv name's first
   three words). An InfraEnv missing one of the three labels fails the run
-  (`InfraEnvAgentLabelsError`), nothing allocated. No zone filter.
+  (`InfraEnvAgentLabelsError`), nothing allocated. Since workflows `e698f81`
+  (orchestrator v0.1.121), an InfraEnv whose agentLabels carry
+  `topology.kubernetes.io/zone` draws only servers server-scan has in that
+  zone (its `zone` filter, server-scan 7.13.0): a server with no zone never
+  matches. A zone label that is not `az<N>` fails the run, nothing allocated
+  (`InfraEnvAgentLabelsError`). An InfraEnv without the label draws from
+  every zone.
 - **A named install** is refused inside the run, as a FAILED run and never
   a 4xx at the start: a server that is not `AVAILABLE`, is contested or in
   maintenance (`ServerNotAvailableError`), or locked by another run

@@ -1,4 +1,4 @@
-"""server-scan's servers by node type and site, per zone once it says (ADR-0072, 2026-12-03)."""
+"""server-scan's servers by node type and site, per zone and with no zone (ADR-0072, 2026-12-17)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from wingman_day1.domain.server_supply import (
     ServerCount,
     ZoneServers,
     supply,
-    zones_known,
 )
 from wingman_day1.domain.servers import ServerRow
 
@@ -83,18 +82,17 @@ def test_available_is_in_no_mce_and_free_of_the_workflows_safety_refusals() -> N
         ),
     ]
     assert supply(rows) == (
-        NodeTypeServers("c200-mtl", "five", total=8, any_zone=ServerCount(ready=1, needs_fix=2)),
+        NodeTypeServers("c200-mtl", "five", total=8, no_zone=ServerCount(ready=1, needs_fix=2)),
     )
 
 
-def test_until_server_scan_records_zones_every_count_is_any_zones() -> None:
+def test_a_server_with_no_zone_in_server_scan_counts_in_no_zone() -> None:
     rows = [server("ocp-c200-mtl-five-a1"), server("ocp-c200-mtl-five-a2")]
-    assert not zones_known(rows)
     (found,) = supply(rows)
-    assert (found.zones, found.any_zone) == ((), ServerCount(2, 0))
+    assert (found.zones, found.no_zone) == ((), ServerCount(2, 0))
 
 
-def test_a_zone_server_scan_records_is_counted_in_it_and_the_rest_in_any_zone() -> None:
+def test_a_zone_server_scan_records_is_counted_in_it_and_the_rest_apart() -> None:
     rows = [
         server("ocp-c200-mtl-five-a1", zone="az2"),
         server("ocp-c200-mtl-five-a2", zone="az10"),
@@ -102,13 +100,12 @@ def test_a_zone_server_scan_records_is_counted_in_it_and_the_rest_in_any_zone() 
         server("ocp-c200-mtl-five-a4"),
         server("ocp-c200-mtl-five-a5", "INSTALLED", zone="az1"),
     ]
-    assert zones_known(rows)
     (found,) = supply(rows)
     assert found.zones == (
         ZoneServers("az2", ServerCount(1, 1)),
         ZoneServers("az10", ServerCount(1, 0)),
     ), "natural zone order; an installed server counts in no zone"
-    assert found.any_zone == ServerCount(1, 0)
+    assert found.no_zone == ServerCount(1, 0), "no zoned InfraEnv draws it"
     assert (found.total, found.available) == (5, ServerCount(3, 1))
 
 

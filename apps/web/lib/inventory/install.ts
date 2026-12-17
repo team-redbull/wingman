@@ -3,7 +3,8 @@
  * MCE of the day1 repo and an InfraEnv, picked from what the page already
  * knows or typed. As on the orchestrator's own form, the InfraEnv is only
  * checked to be a name (a DNS label): whether the MCE has it is the
- * workflow's first check (`validating-infraenv`), a failed run otherwise.
+ * workflow's to check (`validating-infraenv`, before it takes a server), a
+ * failed run otherwise.
  */
 
 import type { InventoryRun, MceInventory, PoolCount } from "@/types";

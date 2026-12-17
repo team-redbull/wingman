@@ -71,6 +71,26 @@ test.describe("Ready, Needs fix and Total", () => {
   });
 });
 
+test.describe("A zoned pool's servers with no zone (ADR-0057's 2026-12-17 amendment)", () => {
+  test("the row, the list and the dialog say how many its draw never takes", async ({ page }) => {
+    const zoned = { ...OVERVIEW.mces[0].pools[1], no_zone: 2 };
+    const site1a = { ...OVERVIEW.mces[0], pools: OVERVIEW.mces[0].pools.map((p) => (p.infra_env === R650 ? zoned : p)) };
+    await setUpInventory(page, {
+      overview: { ...OVERVIEW, mces: [site1a, ...OVERVIEW.mces.slice(1)] },
+      candidates: { ...CANDIDATES, no_zone: 2 },
+    });
+    await go(page, "/inventory");
+    const note = pool(page, R650).getByTestId("pool-no-zone");
+    await expect(note).toHaveText("+2 no zone");
+    await note.hover();
+    await expect(tooltip(page)).toContainText("2 more free servers named for it have no zone in server-scan: a pool draw into az1 never takes them.");
+    await pool(page, R650).getByRole("button", { name: `1 ready in server-scan for ${R650}` }).click();
+    await expect(page.getByTestId("candidates-no-zone")).toContainText("Set their zone in server-scan to count them here.");
+    await pool(page, R650).getByRole("button", { name: `Install servers into ${R650}` }).click();
+    await expect(page.getByTestId("add-servers-ready")).toHaveText("1 ready in server-scan · 1 needs a fix · 2 with no zone, never drawn");
+  });
+});
+
 test.describe("Installing below HEALTHY with Max health", () => {
   test("a pool draw at HEALTHY, the default, sends no max_health and asks nothing more", async ({ page }) => {
     const calls = await setUpInventory(page);

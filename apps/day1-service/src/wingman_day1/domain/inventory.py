@@ -8,17 +8,24 @@ never disagree.
 
 A pool's servers are named by its InfraEnv's agentLabels (``Pool``, ADR-0057's
 3.54.0 amendment): ``ocp-<flavor>-<size>-<site>-``, the add-server workflow's
-pool draw. The pools are the MCE's own InfraEnvs, labels and all, when it is
-read; without it (live status off, or the hub unreadable) they are the ones
-the MCE's day1 cluster files name (``nodepool[].infraEnvName``), whose
-servers' names are unknown. An available server is in the one pool that
-names it; when none or several do (one flavor and size in several zones: the
-zone is in no server's name), a held lock on this MCE names its InfraEnv;
-otherwise it is counted under none, not guessed.
+pool draw; an InfraEnv with a zone label draws only those server-scan has in
+its zone (the 2026-12-17 amendment). The pools are the MCE's own InfraEnvs,
+labels and all, when it is read; without it (live status off, or the hub
+unreadable) they are the ones the MCE's day1 cluster files name
+(``nodepool[].infraEnvName``), whose servers' names are unknown. An available
+server is in the one pool that names it; when several do (one flavor and size
+in several zones: the zone is in no server's name), its zone picks the one
+whose draw takes it; when that leaves none or several, a held lock on this
+MCE names its InfraEnv; otherwise it is counted under none, not guessed.
+
+A pool counts and lists the free servers its draw takes: those it names, in
+its zone when it has one. Those it names that server-scan has no zone for
+are counted apart (``no_zone``): a zoned InfraEnv's draw never takes them
+until an admin sets their zone in server-scan.
 
 A named install may pick any ``AVAILABLE`` server: the workflow does not match
-a named server to the pool. A pool's list is the free servers it names, or
-every free server when its names are unknown. The workflow fails a named run
+a named server to the pool. A pool's list is the free servers its draw takes,
+or every free server when its names are unknown. The workflow fails a named run
 on a server that is locked, in maintenance or contested (a FAILED run, not a
 refusal at the start): its safety refusals, which nothing waives, so those
 are shown with why and not offered.
@@ -79,10 +86,16 @@ FROM_DAY1: Final = "day1"
 
 
 def infra_env_of(row: ServerRow, mce: str, pools: Iterable[Pool]) -> str | None:
-    """The InfraEnv a server belongs to on ``mce``; ``None`` when nothing says which."""
-    naming = [pool.infra_env for pool in pools if pool.names(row.name)]
+    """The InfraEnv a server belongs to on ``mce``; ``None`` when nothing says which.
+
+    The one pool that names it; of several (one node type's zones), the one whose
+    draw takes it, by its zone; else a held lock on ``mce``.
+    """
+    naming = [pool for pool in pools if pool.names(row.name)]
+    if len(naming) > 1:
+        naming = [pool for pool in naming if pool.draws(row)]
     if len(naming) == 1:
-        return naming[0]
+        return naming[0].infra_env
     if row.reserved_for_mce == mce and row.reserved_for_infra_env:
         return row.reserved_for_infra_env
     return None
@@ -150,6 +163,10 @@ class PoolCount:
     """Offered ``AVAILABLE`` servers a pool draw would not pick: unhealthy or unreachable."""
     server_prefix: str | None = None
     """``ocp-<flavor>-<size>-<site>-`` from its agentLabels; ``None`` when unknown."""
+    zone: str | None = None
+    """Its zone label: ``ready`` and ``needs_fix`` are server-scan's servers in it."""
+    no_zone: int = 0
+    """Offered free servers it names that server-scan has no zone for: its draw skips them."""
     label_problems: tuple[str, ...] = ()
     """Why its agentLabels name no servers: the workflow refuses a pool draw into it."""
     used: tuple[str, ...] = ()
@@ -204,10 +221,22 @@ def _hardware(rows: Sequence[ServerRow]) -> tuple[HardwareCount, ...]:
 
 
 def _split(free: Sequence[ServerRow], pools: Sequence[Pool]) -> tuple[int, int]:
-    """How many offered free servers any of ``pools`` names are ready, and need a fix."""
-    named = [r for r in free if why_not(r) is None and any(p.names(r.name) for p in pools)]
+    """How many offered free servers a draw into any of ``pools`` takes are ready, need a fix."""
+    named = [r for r in free if why_not(r) is None and any(p.draws(r) for p in pools)]
     ready = sum(1 for row in named if not health_problems(row))
     return ready, len(named) - ready
+
+
+def zoneless(rows: Iterable[ServerRow], pool: Pool) -> int:
+    """Offered free servers a zoned pool names that server-scan has no zone for; 0 for any other.
+
+    Its draw never takes them: an admin sets their zone in server-scan to count them.
+    """
+    return sum(
+        1
+        for row in rows
+        if row.state == AVAILABLE_STATE and why_not(row) is None and pool.zoneless(row)
+    )
 
 
 def _pool(
@@ -226,6 +255,8 @@ def _pool(
         ready=split[0] if split else None,
         needs_fix=split[1] if split else None,
         server_prefix=pool.server_prefix if pool else None,
+        zone=pool.zone if pool else None,
+        no_zone=zoneless(free, pool) if pool else 0,
         label_problems=pool.label_problems if pool else (),
         used=tuple(u.server for u in used),
         herzi=pool.herzi if pool else HerziMarks(),
@@ -318,12 +349,13 @@ class Candidate:
 def candidates(rows: Iterable[ServerRow], pool: Pool) -> list[Candidate]:
     """A pool's free servers: the ready ones, those that need a fix, the rest; then by name.
 
-    The free servers the pool names, or every free server when its names are unknown.
+    The free servers its draw takes (named by it, in its zone when it has one), or
+    every free server when its names are unknown.
     """
     found = [
         Candidate(row, why_not(row))
         for row in rows
-        if row.state == AVAILABLE_STATE and (pool.server_prefix is None or pool.names(row.name))
+        if row.state == AVAILABLE_STATE and (pool.server_prefix is None or pool.draws(row))
     ]
     return sorted(found, key=lambda c: (not c.offered, not c.ready, c.row.name))
 

@@ -27,8 +27,10 @@ needs no hub (ADR-0057's amendment). Day1 checks only that the MCE is a day1
 MCE, that the InfraEnv is a DNS label, and that each named server is one a
 pool may offer (an ``AVAILABLE`` server, not locked, out of maintenance, not
 contested): the workflow does not match a named server to the pool. Whether
-the InfraEnv exists on the MCE is the workflow's first check
-(``validating-infraenv``), as on the orchestrator's own form. A start is
+the InfraEnv exists on the MCE is the workflow's to check
+(``validating-infraenv``, after ``resolving-vlan`` and
+``checking-assisted-service``, before any server is taken), as on the
+orchestrator's own form. A start is
 never retried (ADR-0006) and is logged with who asked. ``max_health``
 below HEALTHY (the worst server-scan tier a run accepts, chosen in the
 dialog; ADR-0057's 2026-12-05 amendments), for a pool draw or named
@@ -74,6 +76,7 @@ from wingman_day1.domain.inventory import (
     candidates,
     mce_inventory,
     named_refusals,
+    zoneless,
 )
 from wingman_day1.domain.names import dns_label_problems
 from wingman_day1.domain.servers import ServerRow
@@ -134,6 +137,8 @@ class PoolServers:
 
     pool: Pool
     candidates: list[Candidate]
+    no_zone: int = 0
+    """Offered free servers it names that server-scan has no zone for: its draw skips them."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,14 +246,16 @@ class InventoryService:
     async def candidates(self, mce: str, infra_env: str) -> PoolServers:
         """The servers a named install into ``infra_env`` on ``mce`` may pick, and why not.
 
-        The free servers its agentLabels name; every free server when they are
-        unknown (live status off, the hub unreadable, an InfraEnv the MCE does
-        not list) or name none: the workflow checks the server named.
+        The free servers its pool draw takes (its agentLabels name them, in its
+        zone when it has one); every free server when they are unknown (live
+        status off, the hub unreadable, an InfraEnv the MCE does not list) or
+        name none: the workflow checks the server named.
         """
         await self._require_pool(mce, infra_env)
         pools, _ = await self._pools(mce)
         pool = next((p for p in pools if p.infra_env == infra_env), Pool.unread(infra_env))
-        return PoolServers(pool, candidates(await self._inventory.rows(), pool))
+        rows = await self._inventory.rows()
+        return PoolServers(pool, candidates(rows, pool), zoneless(rows, pool))
 
     async def runs(self) -> list[ShownRun]:
         """The newest add-server runs; the newest few read for their phase, server and error.
@@ -343,8 +350,9 @@ class InventoryService:
     async def _require_pool(self, mce: str, infra_env: str) -> None:
         """``mce`` is a day1 MCE and ``infra_env`` a DNS label; no MCE read.
 
-        Whether the InfraEnv exists on the MCE is the workflow's first check
-        (``validating-infraenv``), as on the orchestrator's own form.
+        Whether the InfraEnv exists on the MCE is the workflow's to check
+        (``validating-infraenv``, before any server is taken), as on the
+        orchestrator's own form.
         """
         await self._site_of(mce)
         if problems := dns_label_problems(infra_env, what="InfraEnv"):

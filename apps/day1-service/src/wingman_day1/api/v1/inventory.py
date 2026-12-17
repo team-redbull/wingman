@@ -56,7 +56,8 @@ async def candidates(
 ) -> CandidatesOut:
     """The servers a named install into this pool may pick, and why a server is not offered.
 
-    The free servers the InfraEnv's agentLabels name (``server_prefix``), or every free
+    The free servers its pool draw takes: those the InfraEnv's agentLabels name
+    (``server_prefix``), in its zone when it has a zone label (``zone``); or every free
     server when they are unknown or name none: the workflow checks the server named.
     """
     return CandidatesOut.of(mce, await service.candidates(mce, infra_env))
@@ -68,7 +69,7 @@ async def add_servers(
 ) -> AddServersOut:
     """Start add-server-to-mce: one run per server. Never retried; sent again, it installs more.
 
-    Needs no live status: whether the InfraEnv is on the MCE is the workflow's first check.
+    Needs no live status: the workflow checks the InfraEnv is on the MCE before it takes a server.
     ``max_health`` below HEALTHY accepts that server-scan tier, for a pool draw (best tier
     first) or the named servers.
     """

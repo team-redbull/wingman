@@ -14,8 +14,10 @@
  * - **unknown** (grey): they were not read.
  *
  * server-scan's servers of the node type (what herzi could install) are the
- * footer's line, never part of a zone's number. The needs are the whole
- * form's: every nodepool's nodes of the node type, zone by zone.
+ * footer's line, never part of a zone's number: those it has in each zone,
+ * and apart those it has no zone for, which no zoned InfraEnv's pool draw
+ * takes (ADR-0072's 2026-12-17 amendment). The needs are the whole form's:
+ * every nodepool's nodes of the node type, zone by zone.
  */
 
 import { isNodeTypeName } from "@/lib/node-types";
@@ -88,15 +90,17 @@ export function clusterNeeds(form: Record<string, unknown>, nodeTypes: readonly 
 
 const zoneName = (zone: string | null) => zone ?? "this zone";
 
-/** What server-scan has of the node type, in a few words: `7 r760-mtl servers at site1, any zone`. */
+/** server-scan's available servers of the node type it has no zone for: no zoned InfraEnv draws them. */
+const noZoneCount = (servers: NodeTypeServers | null): number => (servers ? servers.no_zone.ready + servers.no_zone.needs_fix : 0);
+
+/** What server-scan has of the node type in its zones, in a few words: `5 r760-mtl servers at site1 (3 in az1, 2 in az2), for herzi to install`. */
 function serversWords(view: SupplyView): string {
   const where = view.site ? ` at ${view.site}` : "";
-  const servers = view.servers;
-  if (!servers || servers.ready === 0) return `no ${view.nodeType} server to install${where}`;
-  const zoned = servers.zones.filter((z) => z.ready > 0).map((z) => `${z.ready} in ${z.zone}`);
-  const anyZone = servers.any_zone.ready;
-  const split = zoned.length > 0 ? ` (${[...zoned, ...(anyZone > 0 ? [`${anyZone} any zone`] : [])].join(", ")})` : ", any zone";
-  return `${plural(servers.ready, `${view.nodeType} server`)}${where}${split}`;
+  const zoned = (view.servers?.zones ?? []).filter((z) => z.ready > 0);
+  const ready = zoned.reduce((n, z) => n + z.ready, 0);
+  if (ready === 0) return noZoneCount(view.servers) > 0 ? `no ${view.nodeType} server in a zone${where}` : `no ${view.nodeType} server to install${where}`;
+  const split = zoned.map((z) => `${z.ready} in ${z.zone}`).join(", ");
+  return `${plural(ready, `${view.nodeType} server`)}${where} (${split}), for herzi to install`;
 }
 
 /** Each zone's dot, in `type.zones` order: its available servers against its nodes (`needs`, by zone). */
@@ -116,8 +120,9 @@ export function zoneStatuses(type: NodeType, needs: ZoneNeeds): ZoneStatus[] {
 export function supplyLine(view: SupplyView): string {
   if (view.unknown === SPLIT) return "from its available servers only";
   if (!view.known) return `server-scan: ${view.unknown}`;
-  const servers = view.servers;
-  const fix = servers && servers.needs_fix > 0 ? `; ${plural(servers.needs_fix, "more needs", "more need")} a fix` : "";
-  const what = servers && servers.ready > 0 ? `${serversWords(view)}, for herzi to install` : serversWords(view);
-  return `server-scan: ${what}${fix}`;
+  const fixes = (view.servers?.zones ?? []).reduce((n, z) => n + z.needs_fix, 0);
+  const fix = fixes > 0 ? `; ${plural(fixes, "more needs", "more need")} a fix` : "";
+  const noZone = noZoneCount(view.servers);
+  const unzoned = noZone > 0 ? `; ${plural(noZone, "has", "have")} no zone in server-scan, so no zoned InfraEnv draws ${noZone === 1 ? "it" : "them"}` : "";
+  return `server-scan: ${serversWords(view)}${fix}${unzoned}`;
 }

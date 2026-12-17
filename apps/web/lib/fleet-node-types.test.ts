@@ -6,11 +6,11 @@ const MCE = "ocp4-prod-mce-site1-a";
 const LEGACY = "hp-gen11-site1-64c";
 
 function servers(nodeType: string, site: string, total: number, ready: number, needsFix = 0): NodeTypeServers {
-  return { node_type: nodeType, site, total, ready, needs_fix: needsFix, zones: [], any_zone: { ready, needs_fix: needsFix } };
+  return { node_type: nodeType, site, total, ready, needs_fix: needsFix, zones: [], no_zone: { ready, needs_fix: needsFix } };
 }
 
 function supply(...types: NodeTypeServers[]): ServerSupply {
-  return { site: null, read: true, detail: null, zones_known: false, node_types: types };
+  return { site: null, read: true, detail: null, node_types: types };
 }
 
 const FLEET: FleetNodeType[] = [
@@ -30,7 +30,7 @@ describe("the fleet's node types", () => {
   });
 
   it("are the MCEs' alone while server-scan is not read, and none before either read", () => {
-    const off: ServerSupply = { site: null, read: false, detail: "server-scan is not configured (SERVER_SCAN_URL is empty).", zones_known: false, node_types: [] };
+    const off: ServerSupply = { site: null, read: false, detail: "server-scan is not configured (SERVER_SCAN_URL is empty).", node_types: [] };
     expect(fleetChoices(FLEET, off).map((c) => c.sites)).toEqual([[], [], []]);
     expect(fleetChoices(undefined, undefined)).toEqual([]);
   });
@@ -76,7 +76,7 @@ describe("a typed node type", () => {
 
 describe("server-scan not read", () => {
   it("is said once, with day1's reason, and nothing when it was read or not answered yet", () => {
-    const off: ServerSupply = { site: null, read: false, detail: "server-scan could not be read: down (fake)", zones_known: false, node_types: [] };
+    const off: ServerSupply = { site: null, read: false, detail: "server-scan could not be read: down (fake)", node_types: [] };
     expect(serversUnread(off, false)).toBe("server-scan's servers are not counted: server-scan could not be read: down (fake)");
     expect(serversUnread(supply(), false)).toBeNull();
     expect(serversUnread(undefined, false)).toBeNull();

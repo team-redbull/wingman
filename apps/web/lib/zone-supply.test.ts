@@ -9,11 +9,12 @@ const zones = (spares: (number | null)[]) =>
 const r760 = (spares: (number | null)[] = [0, 0, 0]): NodeType => ({ name: "r760-mtl", zones: zones(spares), source: "hub" });
 const G12: NodeType = { name: "g12-mtl", zones: [{ zone: "az1", infra_env: "g12-mtl-az1", confirmed: true, spares: 1 }], source: "hub" };
 
+/** `ready` servers of r760-mtl at site1, all in az1 unless `extra` says otherwise. */
 const servers = (ready: number, extra: Partial<NodeTypeServers> = {}): NodeTypeServers => ({
-  node_type: "r760-mtl", site: "site1", total: ready, ready, needs_fix: 0, zones: [], any_zone: { ready, needs_fix: 0 }, ...extra,
+  node_type: "r760-mtl", site: "site1", total: ready, ready, needs_fix: 0, zones: [{ zone: "az1", ready, needs_fix: 0 }], no_zone: { ready: 0, needs_fix: 0 }, ...extra,
 });
-const read = (...types: NodeTypeServers[]): ServerSupply => ({ site: "site1", read: true, detail: null, zones_known: false, node_types: types });
-const NOT_READ: ServerSupply = { site: "site1", read: false, detail: "server-scan is not configured (SERVER_SCAN_URL is empty).", zones_known: false, node_types: [] };
+const read = (...types: NodeTypeServers[]): ServerSupply => ({ site: "site1", read: true, detail: null, node_types: types });
+const NOT_READ: ServerSupply = { site: "site1", read: false, detail: "server-scan is not configured (SERVER_SCAN_URL is empty).", node_types: [] };
 const needs = (...counts: number[]): ZoneNeeds => new Map(counts.map((n, i) => [`az${i + 1}`, n]));
 const fills = (type: NodeType, need: ZoneNeeds) => zoneStatuses(type, need).map((s) => s.fill);
 
@@ -27,7 +28,7 @@ describe("a zone's available servers and dot", () => {
 
   it("never counts server-scan's servers in a zone: they are the footer's", () => {
     expect(fills(r760([0, 0, 0]), needs(1, 1, 1))).toEqual(["short", "short", "short"]);
-    expect(supplyLine(supplyFor(r760(), read(servers(9))))).toBe("server-scan: 9 r760-mtl servers at site1, any zone, for herzi to install");
+    expect(supplyLine(supplyFor(r760(), read(servers(9))))).toBe("server-scan: 9 r760-mtl servers at site1 (9 in az1), for herzi to install");
   });
 
   it("is green for a zone with no node asked, and counts every nodepool of the node type", () => {
@@ -57,12 +58,19 @@ describe("a zone's available servers and dot", () => {
 });
 
 describe("the footer's server-scan words", () => {
-  it("say what herzi could install at the site, any zone until server-scan records zones", () => {
-    expect(supplyLine(supplyFor(r760(), read(servers(7, { needs_fix: 2 }))))).toBe(
-      "server-scan: 7 r760-mtl servers at site1, any zone, for herzi to install; 2 more need a fix"
+  it("say what herzi could install in each zone, and those server-scan has no zone for apart: no zoned InfraEnv draws them", () => {
+    const zoned = servers(5, { needs_fix: 2, zones: [{ zone: "az1", ready: 3, needs_fix: 2 }, { zone: "az2", ready: 2, needs_fix: 0 }] });
+    expect(supplyLine(supplyFor(r760(), read(zoned)))).toBe(
+      "server-scan: 5 r760-mtl servers at site1 (3 in az1, 2 in az2), for herzi to install; 2 more need a fix"
     );
-    const zoned = servers(5, { zones: [{ zone: "az1", ready: 3, needs_fix: 0 }], any_zone: { ready: 2, needs_fix: 0 } });
-    expect(supplyLine(supplyFor(r760(), read(zoned)))).toBe("server-scan: 5 r760-mtl servers at site1 (3 in az1, 2 any zone), for herzi to install");
+    const some = servers(5, { zones: [{ zone: "az1", ready: 3, needs_fix: 0 }], no_zone: { ready: 1, needs_fix: 1 } });
+    expect(supplyLine(supplyFor(r760(), read(some)))).toBe(
+      "server-scan: 3 r760-mtl servers at site1 (3 in az1), for herzi to install; 2 have no zone in server-scan, so no zoned InfraEnv draws them"
+    );
+    const none = servers(7, { zones: [], no_zone: { ready: 7, needs_fix: 0 } });
+    expect(supplyLine(supplyFor(r760(), read(none)))).toBe(
+      "server-scan: no r760-mtl server in a zone at site1; 7 have no zone in server-scan, so no zoned InfraEnv draws them"
+    );
     expect(supplyLine(supplyFor(r760(), read()))).toBe("server-scan: no r760-mtl server to install at site1");
   });
 

@@ -61,8 +61,9 @@ class ServerRow:
     macs: tuple[str, ...] = ()
     """Its NICs' MAC addresses, lowercase."""
     zone: str | None = None
-    """The availability zone server-scan places it in; ``None`` while server-scan records none
-    (it has no zone yet: the counts are then a site's, ``server_supply``)."""
+    """The availability zone server-scan places it in (``az1``, lowercase; set by an admin
+    since server-scan 7.10.0); ``None`` until one is set. A zoned InfraEnv's pool draw never
+    takes a server with none (``infra_env_pools.Pool.draws``, ``server_supply``)."""
 
     @property
     def contested(self) -> bool:
@@ -111,7 +112,8 @@ class ManagedServer:
     reachable: bool = True
     last_seen_at: datetime | None = None
     node_name: str | None = None
-    """``vm_host.node_name``, the node a VM runs on, when the list carries it (it does not yet)."""
+    """``vm_host.node_name``, the node a VM runs on (on the list since server-scan 7.9.0);
+    ``None`` while the VM is stopped."""
 
 
 @dataclass(frozen=True, slots=True)
