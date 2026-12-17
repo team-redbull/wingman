@@ -63,8 +63,9 @@ export function EditingNotice({ automationKeys, metadata }: { automationKeys: st
 }
 
 /** The YAML tab: the cluster file, or its editor while it is edited. */
-export function FileTab({ page, writes }: { page: ClusterPageState; writes: ClusterWrites }) {
-  const { cluster, isLoading, mce } = page;
+export function FileTab({ name, page, writes }: { name: string; page: ClusterPageState; writes: ClusterWrites }) {
+  const { cluster, isLoading, mce, where } = page;
+  const clusterName = cluster?.hosted_cluster.cluster_name ?? "";
   return (
     <Card>
       <CardContent className="p-0">
@@ -73,7 +74,14 @@ export function FileTab({ page, writes }: { page: ClusterPageState; writes: Clus
             {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-4 w-full" />)}
           </div>
         ) : writes.isEditing ? (
-          <ClusterFileEditor value={writes.editYaml} onChange={writes.setEditYaml} mce={mce} base={writes.editBase?.yaml ?? ""} clusterName={cluster?.hosted_cluster.cluster_name ?? ""} />
+          <ClusterFileEditor
+            value={writes.editYaml}
+            onChange={writes.setEditYaml}
+            mce={mce}
+            base={writes.editBase?.yaml ?? ""}
+            clusterName={clusterName}
+            source={{ name, where, mce, clusterName, flavor: cluster?.metadata.spec_name ?? null }}
+          />
         ) : (
           <pre className="overflow-auto p-4 text-xs font-mono bg-zinc-950 text-zinc-200 rounded-md leading-5 max-h-[600px]">
             {cluster?.yaml}

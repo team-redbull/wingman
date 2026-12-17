@@ -5,7 +5,7 @@ import {
   followsRule,
   formNameProblems,
   isSuffixPath,
-  removedNames,
+  removedPools,
   renderedName,
   suffixProblem,
   withName,
@@ -87,10 +87,12 @@ describe("a cluster file", () => {
     expect(fileNames("a: [", BASE, "c")).toBeNull();
   });
 
-  it("lists a NodePool the edit removes", () => {
+  it("lists a NodePool the edit removes, and whether it is empty (ADR-0075: only an empty one is deleted)", () => {
     const renamed = BASE.replace("prod-lark-site1-storage", "c200-mtl-az2");
-    expect(removedNames(renamed, BASE, "prod-lark-site1")).toEqual(["prod-lark-site1-storage"]);
-    expect(removedNames(BASE, BASE, "prod-lark-site1")).toEqual([]);
+    expect(removedPools(renamed, BASE, "prod-lark-site1")).toEqual([{ name: "prod-lark-site1-storage", empty: false }]);
+    const empty = BASE.replace("  replicas: 1\n", "  replicas: 0\n");
+    expect(removedPools(renamed.replace("  replicas: 1\n", "  replicas: 0\n"), empty, "prod-lark-site1")).toEqual([{ name: "prod-lark-site1-storage", empty: true }]);
+    expect(removedPools(BASE, BASE, "prod-lark-site1")).toEqual([]);
   });
 
   it("writes an added nodepool's name below its InfraEnv, every other line kept", () => {

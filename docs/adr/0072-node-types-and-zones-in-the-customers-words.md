@@ -860,9 +860,13 @@ above.
    zone rows, and **Add node type**; the flavor editor asks each nodepool's
    **Name**; Edit cluster lists each logical nodepool's node types and rows,
    sets a NodePool's replicas, raises a row from 0 (a new NodePool cloned from
-   the logical nodepool's configuration), adds a node type and offers **Delete
-   NodePool** as item 3 says; the Node pools card groups NodePools by logical
-   nodepool and node type.
+   another NodePool of the logical nodepool, with its own name, InfraEnv,
+   replicas and zone label), adds a node type and offers **Delete NodePool**
+   as item 3 says; the Node pools card groups NodePools by logical nodepool
+   and node type. **Left for later:** a logical nodepool with no NodePool at
+   all (0 everywhere since its create) has nothing to clone its configuration
+   from, so the panel says to write its first NodePool in the file; filling
+   it from the flavor's own configuration is the next step.
 
 Verified by `test_zone_inputs.py` (rows across node types, a row at 0, a
 nodepool at 0 everywhere, the cluster's one node), `test_logical_pools.py`

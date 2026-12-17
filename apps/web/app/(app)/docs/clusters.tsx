@@ -231,9 +231,14 @@ function ClusterPageDocs() {
             <p className="text-sm font-semibold mb-1">Edit</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
               Edit the file as YAML, then <strong>Review &amp; Submit</strong> shows the diff and opens a modify MR.
-              <strong> Nodepools by node type</strong> above the file shows each nodepool spread over zones (its
-              NodePools of one node type and suffix) with each zone&apos;s replicas, and says when a zone&apos;s
-              configuration is no longer the others&apos;: the text edits each NodePool, so change every zone alike.
+              <strong> Nodepools</strong> above the file shows each of the flavor&apos;s nodepools by its name, its
+              node types and a row per zone with its nodes: a stepper writes that NodePool&apos;s replicas; a zone at 0
+              has no NodePool, and raising it adds one with the nodepool&apos;s configuration; <strong>Add node
+              type</strong> gives the nodepool another node type&apos;s zones. A nodepool the flavor does not declare
+              is never added: the MR is refused. <strong>Delete NodePool</strong> is offered only for an empty one, at
+              0 replicas with no node on the MCE (never without live status), and the MR is refused for a NodePool
+              that still has replicas: scale it to 0 first. It says when a NodePool&apos;s configuration is no longer
+              the others&apos;: the text edits each NodePool, so change every one alike.
               A NodePool you add labels its Nodes with its zone (<InlineCode>topology.kubernetes.io/zone</InlineCode>{" "}
               in its <InlineCode>nodeLabels</InlineCode>): <strong>NodePool names</strong> says so and{" "}
               <strong>Add its zone label</strong> writes it, and the MR is refused without it. An existing NodePool is

@@ -1,95 +1,98 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { AlertTriangle, Layers } from "lucide-react";
 import { load } from "@/lib/infra-envs";
-import { entryZone, groupLabel, logicalPools, type LogicalPool } from "@/lib/logical-pools";
-import { isUnzoned } from "@/lib/node-types";
-import { plural } from "@/lib/utils";
-import { ZONE_LABEL } from "@/lib/zone-labels";
+import { renderedName } from "@/lib/nodepool-names";
+import { withNodepoolFrom, withoutNodepool, withReplicas } from "@/lib/nodepool-text";
+import { entriesOf, poolViews, type PoolView, type ZoneRowView } from "./edit-nodepools/model";
+import { PoolBlock, type PoolActions } from "./edit-nodepools/pool-block";
+import { isEmptyPool, useFlavorNames, useHubPools, useMceNodeTypes } from "./edit-nodepools/use-edit-nodepools";
 
-type Entry = Record<string, unknown>;
-
-/** What one configuration of a logical nodepool is: every NodePool of it has the same (ADR-0072). */
-const CONFIG_KEYS = ["configs", "nodeLabels", "tuningConfig", "annotations", "labels"] as const;
-
-/** A NodePool's zone on its Nodes is its own (ADR-0072), never part of the one configuration. */
-function withoutZone(labels: unknown): unknown {
-  if (!labels || typeof labels !== "object" || Array.isArray(labels)) return labels;
-  return Object.fromEntries(Object.entries(labels).filter(([key]) => key !== ZONE_LABEL));
-}
-
-const configOf = (entry: Entry) =>
-  JSON.stringify(CONFIG_KEYS.map((key) => (key === "nodeLabels" ? withoutZone(entry[key]) : entry[key]) ?? null));
-
-function entriesOf(text: string): Entry[] {
-  const doc = load(text);
-  const pools = doc && Array.isArray(doc.nodepool) ? doc.nodepool : [];
-  return pools.map((p: unknown) => (p && typeof p === "object" && !Array.isArray(p) ? (p as Entry) : {}));
-}
-
-/** A member's zone in the line: its zone, "no zone" on the node type's unzoned InfraEnv (ADR-0072, 2026-12-17), else "?". */
-function memberZone(member: LogicalPool<Entry>["members"][number]): string {
-  const infraEnv = member.entry.infraEnvName;
-  return member.zone ?? (typeof infraEnv === "string" && isUnzoned(infraEnv) ? "no zone" : "?");
-}
-
-/** The NodePools of `pool` whose configuration is not its first's. */
-function differing(pool: LogicalPool<Entry>): string[] {
-  const first = configOf(pool.members[0].entry);
-  return pool.members.filter((m) => configOf(m.entry) !== first).map((m) => String(m.entry.name ?? m.entry.infraEnvName ?? `nodepool[${m.index}]`));
+/** Where the panel reads the flavor, the MCE and the hub. */
+export interface PoolsPanelSource {
+  /** The cluster file's name and its `?site=&mce=` query: the hub's NodePools. */
+  name: string;
+  where: string;
+  mce: string;
+  /** The chart's `clusterName`: an unnamed NodePool is `<clusterName>-<infraEnv>` on the hub. */
+  clusterName: string;
+  /** The cluster's flavor; `null` without one. */
+  flavor: string | null;
 }
 
 /**
- * The file's logical nodepools while it is edited (ADR-0072): the NodePools
- * of one node type and suffix, one per zone, each with its replicas, and a
- * warning when their configuration (configs, node labels but each one's zone,
- * tuning profiles, annotations, labels) is no longer one: the text edits each NodePool, so a
- * change meant for the nodepool is made in every zone's.
+ * The file's logical nodepools while it is edited (ADR-0072, ADR-0075): each
+ * of the flavor's nodepools by its name, its node types, and one row per zone
+ * with its nodes. A row's stepper writes its NodePool's replicas; a zone at 0
+ * has no NodePool, and raising it adds one copied from another NodePool of the
+ * nodepool (its configuration, its own name, InfraEnv and zone label); **Add
+ * node type** gives the nodepool another node type's zones; **Delete
+ * NodePool** removes an empty one (0 replicas and, read from the hub, no
+ * node; never offered without live status). Every change edits the text
+ * below, every other line kept; a layout these edits cannot make is left to
+ * the person. A new nodepool comes only from the flavor: day1 refuses a
+ * NodePool whose name is none of the cluster's nodepools.
  */
-export function LogicalPoolsPanel({ text }: { text: string }) {
-  const groups = useMemo(
-    () =>
-      logicalPools(entriesOf(text), (e) => ({
-        name: typeof e.name === "string" ? e.name : null,
-        infraEnv: typeof e.infraEnvName === "string" ? e.infraEnvName : null,
-        zone: entryZone(e.matchAgentLabels, e.nodeLabels),
-      })).filter((g) => g.members.length > 1),
-    [text]
-  );
-  if (groups.length === 0) return null;
+export function LogicalPoolsPanel({ text, onChange, source }: { text: string; onChange: (text: string) => void; source: PoolsPanelSource }) {
+  const names = useFlavorNames(source.flavor);
+  const nodeTypes = useMceNodeTypes(source.mce);
+  const { pools: hub, off: statusOff } = useHubPools(source.name, source.where);
+  const [added, setAdded] = useState<Record<string, string[]>>({});
+  const [refused, setRefused] = useState<string | null>(null);
+  const entries = useMemo(() => entriesOf(load(text)), [text]);
+  const { pools, others } = useMemo(() => poolViews(entries, names, nodeTypes, added), [entries, names, nodeTypes, added]);
+  if (entries.length === 0 || pools.length === 0) return null;
+
+  const apply = (edited: string | null, what: string) => {
+    setRefused(edited === null ? what : null);
+    if (edited !== null) onChange(edited);
+  };
+  const actions: PoolActions = {
+    nodeTypes,
+    isEmpty: (row) => row.index !== null && isEmptyPool(entries[row.index]?.replicas, hub, renderedName(entries[row.index], source.clusterName) ?? row.name),
+    remove: (row) => row.index !== null && apply(withoutNodepool(text, row.index), `delete NodePool ${row.name}`),
+    addNodeType: (pool, name) => setAdded((prev) => ({ ...prev, [pool.name]: [...(prev[pool.name] ?? []), name] })),
+    setReplicas: (pool: PoolView, row: ZoneRowView, replicas: number) => {
+      if (row.index !== null) return apply(withReplicas(text, row.index, replicas), `set the replicas of ${row.name}`);
+      if (replicas === 0 || pool.source === null) return;
+      apply(
+        withNodepoolFrom(text, pool.source, { name: row.name, infraEnv: row.infraEnv, replicas, zone: row.zone, byAgentLabel: row.byAgentLabel }),
+        `add NodePool ${row.name}`
+      );
+    },
+  };
   return (
-    <section className="border-b border-zinc-800 bg-card text-card-foreground" aria-label="Nodepools by node type" data-testid="edit-logical-pools">
+    <section className="border-b border-zinc-800 bg-card text-card-foreground" aria-label="Nodepools" data-testid="edit-logical-pools">
       <p className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 text-xs font-medium">
         <Layers className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-        Nodepools by node type
-        <span className="font-normal text-muted-foreground">· one NodePool per zone, one configuration: change every zone&apos;s alike</span>
+        Nodepools
+        <span className="font-normal text-muted-foreground">
+          · each its node types and nodes per zone, one configuration; a zone at 0 has no NodePool. A change edits the file below.
+        </span>
       </p>
       <ul className="divide-y divide-border">
-        {groups.map((group) => {
-          const off = differing(group);
-          return (
-            <li key={group.members[0].index} className="space-y-0.5 px-3 py-2 text-xs" data-testid={`edit-logical-pool-${group.members[0].index}`}>
-              <p>
-                <span className="font-mono font-medium">{groupLabel(group)}</span>{" "}
-                <span className="text-muted-foreground">
-                  · {plural(group.members.length, "zone")}:{" "}
-                  {group.members.map((m) => `${memberZone(m)} ${typeof m.entry.replicas === "number" ? m.entry.replicas : "—"}`).join(" · ")}
-                </span>
-              </p>
-              {off.length > 0 && (
-                <p className="flex items-start gap-1.5 text-status-warning-fg" role="status">
-                  <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span className="min-w-0 break-words">
-                    {off.join(", ")} {off.length === 1 ? "has" : "have"} another configuration than the first zone&apos;s: a
-                    logical nodepool&apos;s NodePools share one.
-                  </span>
-                </p>
-              )}
-            </li>
-          );
-        })}
+        {pools.map((pool) => (
+          <PoolBlock key={pool.name} pool={pool} actions={actions} />
+        ))}
       </ul>
+      {others.length > 0 && (
+        <p className="px-3 pb-2 text-xs text-muted-foreground" data-testid="edit-logical-pools-others">
+          {others.map((i) => renderedName(entries[i], source.clusterName) ?? `nodepool[${i}]`).join(", ")}: named before the node type and
+          zone rule, edited in the file below.
+        </p>
+      )}
+      {statusOff && (
+        <p className="px-3 pb-2 text-[11px] text-muted-foreground" data-testid="edit-logical-pools-no-hub">
+          Deleting an empty NodePool needs live status: Wingman cannot see the nodes on the MCE.
+        </p>
+      )}
+      {refused !== null && (
+        <p role="alert" className="flex items-start gap-1.5 px-3 pb-2.5 text-xs text-status-warning-fg" data-testid="edit-logical-pools-refused">
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+          The file&apos;s lines are not in a layout this can edit: {refused} in the file below.
+        </p>
+      )}
     </section>
   );
 }

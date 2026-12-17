@@ -102,7 +102,7 @@ export function ClusterPage({ name }: { name: string }) {
         )}
 
         <TabsContent value="yaml" className="mt-4">
-          <FileTab page={page} writes={writes} />
+          <FileTab name={name} page={page} writes={writes} />
         </TabsContent>
 
         <TabsContent value="drift" className="mt-4 space-y-4">
