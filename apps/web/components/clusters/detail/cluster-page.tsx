@@ -66,7 +66,7 @@ export function ClusterPage({ name }: { name: string }) {
 
       <WriteProblem writes={writes} />
 
-      {isEditing && <EditingNotice automationKeys={cluster?.values?.automation_keys ?? []} />}
+      {isEditing && <EditingNotice automationKeys={cluster?.values?.automation_keys ?? []} metadata={cluster?.metadata} />}
 
       <Tabs
         value={activeTab}

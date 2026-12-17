@@ -178,8 +178,12 @@ written before the cluster joined its flavor).
   error while reading the flavor is raised as GitLab's (503), never passed
   (ADR-0004).
 
+Edit cluster names the flavor and version while the file is edited ("its
+locked values can't be changed here").
+
 Verified by `tests/unit/domain/test_edit_locks.py` (held, drifted before,
 per NodePool by name, a NodePool added, a nodepool removed, replicas, zones,
 the header) and `tests/api/test_edit_flavor_locks_api.py` (Edit cluster and
 the pending-MR edit refused and allowed, no flavor, no version, a deleted
-flavor, a version history lacks, GitLab down).
+flavor, a version history lacks, GitLab down), and the e2e
+`clusters.spec.ts` ("an edit that breaks the flavor's locks is refused").
