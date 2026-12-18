@@ -1,7 +1,7 @@
 # ADR-0038: Cluster nodes come from the MCE by NodePool, joined to server-scan; uninstall starts the platform's workflow
 
 Date: 2026-11-11
-Status: Accepted; superseded in part by ADR-0041 (live status reads the hub through the nodes view's cache); amended 2026-11-23 (a cluster's nodes are for admins only); amended 2026-11-23 (3.54.0: an uninstall ends at a free Agent, with no lock); amended by ADR-0067 (a viewer never knows of a KV cluster, a seed or an MCE); amended 2026-12-17 (herzi v2.0.1: the uninstalled server is used, and the replacement is a fresh server)
+Status: Accepted; superseded in part by ADR-0041 (live status reads the hub through the nodes view's cache); amended 2026-11-23 (a cluster's nodes are for admins only); amended 2026-11-23 (3.54.0: an uninstall ends at a free Agent, with no lock); amended by ADR-0067 (a viewer never knows of a KV cluster, a seed or an MCE); amended 2026-12-17 (herzi v2.0.1: the uninstalled server is used, and the replacement is a fresh server); amended by ADR-0078 (proposed: the Nodes tab is gone; a cluster's nodes, an admin's, open from each zone of the Nodepools tab, which a viewer has without nodes)
 
 ## Context
 
