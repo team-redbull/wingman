@@ -1,5 +1,5 @@
 /**
- * Edit cluster's Nodepools panel, its pure part (ADR-0075): the file's
+ * Edit cluster's Nodepools view, its pure part (ADR-0075): the file's
  * NodePools as logical nodepools (`lib/logical-names.ts` `editGroups`), each
  * as its node types, each node type as one row per zone: a NodePool the file
  * has, or a zone of the MCE's node type with none yet (at 0: raising it adds
@@ -65,7 +65,7 @@ export function entriesOf(doc: Entry | null): Entry[] {
 }
 
 /** What grouping reads of an entry: its name, InfraEnv and own zone. */
-const readEntry = (e: Entry) => ({
+export const readEntry = (e: Entry) => ({
   name: text(e.name) || null,
   infraEnv: text(e.infraEnvName) || null,
   zone: entryZone(e.matchAgentLabels, e.nodeLabels),
@@ -99,7 +99,7 @@ function typeRows(pool: string, listed: NodeType | undefined, members: NamedMemb
 }
 
 /**
- * The panel's logical nodepools: the flavor's names first (each even with no
+ * The view's logical nodepools: the flavor's names first (each even with no
  * NodePool), then any other name the file has; each with its node types, the
  * file's and those `added` here (by name, by logical nodepool), each with its
  * rows. `others` are the NodePools named by no rule, shown apart.

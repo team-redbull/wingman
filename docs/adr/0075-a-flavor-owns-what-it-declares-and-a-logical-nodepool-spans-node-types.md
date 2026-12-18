@@ -178,3 +178,53 @@ To be named per stage as it is built.
   flavor add-on's removal, with the web's disabled **Remove from this
   cluster**; the tests are listed in
   [ADR-0016's 2026-12-17 amendment](0016-day1-records-addons-and-drift-is-addon-drift.md#amendment-2026-12-17-a-flavors-add-ons-stay-on-its-clusters-adr-0075-point-9).
+
+## Amendment (2026-12-18): Edit cluster's Nodepools view, one policy per logical nodepool, a typed node type
+
+The user (2026-12-18, of Edit cluster on the lab): "The edit page must be
+designed better: many words and not good UX/UI." Edit cluster stacked four
+panels of sentences (Nodepools, NodePool names, Scale-down policy per
+nodepool, and with `DAY1_MULTI_INFRAENV_NODEPOOLS` the InfraEnvs) above the
+YAML. It is now two views of one text, **Nodepools** and **YAML**, switched by
+a segmented control (Nodepools when the file has a logical nodepool, else
+YAML); both write the same text, so a switch keeps every change. The
+Nodepools view is a card per logical nodepool: its name and nodes, its one
+configuration in a line (configs, tuning profiles, node labels, a lock on
+what the flavor locks there), and a row per node type with its zones inline,
+each a stepper; a zone's NodePool name (kept, never renamed; or the one
+raising it adds), what it was, and why it cannot be deleted are in the
+zone's tooltip. The NodePools of no logical nodepool (an older cluster's,
+point 8) are one line that opens YAML. What a person must still fix (a
+NodePool added by hand without its name or zone label, each with its
+one-click fix; a removed NodePool with replicas) is a line above both views.
+What each control writes is unchanged. The NodePool names panel's suffix
+input is gone with the panel (ADR-0071): a NodePool the Nodepools view adds
+is named `<InfraEnv>-<name>` (point 8), and one added by hand is named in
+YAML, **Name it** writing `<InfraEnv>` when it has no name.
+
+Two decisions:
+
+1. **One scale-down policy per logical nodepool.** The policy is part of a
+   logical nodepool's one configuration (point 4), so the editor offers one
+   select per logical nodepool and writes it on every NodePool of it (each
+   NodePool's `redbull.io/scale-down-policy` annotation, ADR-0062). While its
+   NodePools differ the select says **Mixed** until one is chosen; a layout
+   it cannot edit on any of them writes none. A NodePool of no logical
+   nodepool keeps its policy edited in YAML. A flavor's lock on it
+   (`nodepools[<i>].scale_down_policy`) shows the select locked.
+2. **Add node type takes a typed node type.** Where the MCE's hub did not
+   list its node types (live status off, or the hub unreadable: day1
+   answers from the day1 repo, ADR-0072's 2026-12-02 amendment), Add node
+   type also takes a node type of the convention typed by name
+   (`<flavor>-<size>`, `c200-kv2`), spread over the MCE's zones as New
+   Cluster's node type field spreads one (`lib/node-type-choices.ts`). On the
+   lab, Edit cluster offered only the node types the MCE's files already use
+   and could not take a new one. With the hub's list, its node types are the
+   truth and none is typed, as on the create form.
+
+Verification: `components/clusters/edit-nodepools/editor.test.ts` (one
+policy per logical nodepool and Mixed, the typed node type's rows, a card's
+locks and changes) and the Edit cluster tests of
+`e2e/tests/logical-nodepools.spec.ts` (the two views keep one text, a zone's
+tooltip, the typed node type, the flavor's locks),
+`nodepool-scale-down-policy.spec.ts` and `nodepool-names.spec.ts`.

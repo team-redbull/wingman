@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Edit2, Layers, Lock } from "lucide-react";
+import { Edit2, Lock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Hint } from "@/components/common/hint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProblemList } from "@/components/common/problem-list";
 import { StaleAlert } from "@/components/common/stale-alert";
@@ -29,34 +30,35 @@ export function WriteProblem({ writes }: { writes: ClusterWrites }) {
 }
 
 /**
- * While the file is edited: how to submit, the flavor whose locks the edit must
- * keep (ADR-0075: day1 refuses one that breaks a lock), and the keys automation owns.
+ * While the file is edited, one line: the flavor whose locks the edit must
+ * keep (ADR-0075: day1 refuses one that breaks a lock; a new version reaches
+ * the cluster through its own merge request), else that Review & Submit opens
+ * one; the keys automation owns in a tooltip.
  */
 export function EditingNotice({ automationKeys, metadata }: { automationKeys: string[]; metadata?: ClusterMetadata }) {
   // Without a version the header links no locks to keep: day1 checks none
   const flavor = metadata?.spec_name && metadata.spec_version ? { name: metadata.spec_name, version: metadata.spec_version } : null;
   return (
-    <div className="rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5 text-xs text-primary space-y-1">
-      <p className="flex items-center gap-2">
-        <Edit2 className="h-3.5 w-3.5 shrink-0" />
-        Editing the cluster file — use <strong>Review &amp; Submit</strong> to open a merge request.
-      </p>
-      {flavor && (
-        <p className="flex items-center gap-2 text-muted-foreground" data-testid="editing-flavor">
-          <Layers className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            This cluster follows flavor{" "}
-            <Link href={`/specs/${encodeURIComponent(flavor.name)}`} className="font-medium text-primary hover:underline">{flavor.name}</Link>{" "}
-            at v{flavor.version}; its locked values can&apos;t be changed here. Change the flavor instead: a new version
-            reaches this cluster through its own merge request.
-          </span>
+    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs text-muted-foreground">
+      <Edit2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+      {flavor ? (
+        <p className="min-w-0" data-testid="editing-flavor">
+          Follows{" "}
+          <Link href={`/specs/${encodeURIComponent(flavor.name)}`} className="font-medium text-primary hover:underline">{flavor.name}</Link>{" "}
+          v{flavor.version} · its locked values can&apos;t change here
         </p>
+      ) : (
+        <p className="min-w-0">Editing · <strong className="font-medium text-foreground">Review &amp; Submit</strong> opens a merge request</p>
       )}
       {automationKeys.length > 0 && (
-        <p className="flex items-center gap-2 text-muted-foreground">
-          <Lock className="h-3.5 w-3.5 shrink-0" />
-          Automation owns <span className="font-mono">{automationKeys.join(", ")}</span>; keep them as they are.
-        </p>
+        <Hint
+          label="Keys automation owns"
+          hint={<>Automation owns <span className="font-mono">{automationKeys.join(", ")}</span>: keep them as they are.</>}
+          className="ml-auto text-muted-foreground"
+          testId="editing-automation-keys"
+        >
+          <Lock className="h-3.5 w-3.5" aria-hidden />
+        </Hint>
       )}
     </div>
   );
@@ -67,7 +69,7 @@ export function FileTab({ name, page, writes }: { name: string; page: ClusterPag
   const { cluster, isLoading, mce, where } = page;
   const clusterName = cluster?.hosted_cluster.cluster_name ?? "";
   return (
-    <Card>
+    <Card className={writes.isEditing ? "py-0" : undefined}>
       <CardContent className="p-0">
         {isLoading ? (
           <div className="p-4 space-y-2">

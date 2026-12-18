@@ -83,7 +83,9 @@ What there was:
    - **Edit cluster** (`cluster_file.edit_problems`): a NodePool the edit
      adds (an entry whose NodePool the file does not have, by either shape)
      must write `name: <infraEnvName>[-<suffix>]`; Edit's **NodePool names**
-     panel writes it from a suffix;
+     panel writes it from a suffix (since 2026-12-18 Edit cluster's Nodepools
+     view names a NodePool it adds itself, and a line above both views offers
+     **Name it** for one added by hand: ADR-0075's 2026-12-18 amendment);
    - **import and sync** add no NodePool: import writes the flavor link,
      sync sets locked values on the nodepools the file has.
 5. **An existing NodePool keeps its name**, derived or written, whatever its
@@ -220,8 +222,10 @@ name across node types, and lets Wingman delete only an empty NodePool.
    edit that removes a NodePool, a rename included (by `entry_key`), is
    refused unless the old file gives it `replicas: 0`
    (`empty_nodepools.removal_problems`, in `cluster_file.edit_problems`).
-   The **NodePool names** panel says so; Edit cluster offers **Delete
-   NodePool** for an empty one, with live status, when it has no node.
+   The **NodePool names** panel says so (since 2026-12-18 a line above
+   Edit cluster's two views, ADR-0075's 2026-12-18 amendment); Edit cluster
+   offers **Delete NodePool** for an empty one, with live status, when it has
+   no node.
 
 Verified by `test_flavor_nodepools.py`, `test_flavor_logical_nodepools_api.py`
 and the updated `test_nodepool_names_api.py` (heron's rename is also a

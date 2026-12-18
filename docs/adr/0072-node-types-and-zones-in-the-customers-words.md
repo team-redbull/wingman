@@ -345,7 +345,9 @@ NodePools as they are; zone-labelled Nodes come from a new NodePool.
    **NodePool names** offers **Add its zone label** for such an entry, which
    writes the label into the text as the names panel writes a name (one
    entry's lines, every other line kept, `lib/zone-labels.ts` `withZoneLabel`),
-   and says so when the layout is not one it edits.
+   and says so when the layout is not one it edits. (Since 2026-12-18 the
+   offer is a line above Edit cluster's two views, ADR-0075's 2026-12-18
+   amendment; a NodePool the Nodepools view adds carries its zone label.)
 
 Creates stay as the first amendment made them: every NodePool Wingman writes
 for a convention InfraEnv is labelled. A sync and an import never add a

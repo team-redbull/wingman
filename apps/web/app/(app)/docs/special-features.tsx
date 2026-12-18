@@ -55,10 +55,12 @@ name: c200-mtl-az1-b        # suffix b`}
         cluster share one. A flavor names each of its nodepools, never a whole NodePool.
       </p>
       <Callout type="tip" title="Existing NodePools keep their names">
-        Renaming a NodePool deletes it and creates a new one with new nodes, so Wingman never renames one. Edit
-        cluster lists every NodePool: an existing one read-only, by the name it has (the chart&apos;s{" "}
-        <InlineCode>{"<clusterName>-<infraEnvName>"}</InlineCode>, or one written in the file, marked{" "}
-        <strong>older name</strong> when it does not follow the rule), and one you add with its own suffix.
+        Renaming a NodePool deletes it and creates a new one with new nodes, so Wingman never renames one. In
+        Edit cluster each zone&apos;s tooltip names its NodePool (<strong>Name kept</strong> for an existing one) or
+        the one raising the zone adds. NodePools named before the rule (the chart&apos;s{" "}
+        <InlineCode>{"<clusterName>-<infraEnvName>"}</InlineCode>, or another name written in the file) are one
+        line, <strong>other NodePools</strong>, edited in YAML; one you add there by hand gets{" "}
+        <strong>Name it</strong> when it has no name.
       </Callout>
     </FeaturePanel>
   );

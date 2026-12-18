@@ -364,7 +364,7 @@ test.describe("Cluster detail", () => {
 
     await page.getByRole("button", { name: "Edit" }).click();
     const notice = page.getByTestId("editing-flavor");
-    await expect(notice).toContainText("This cluster follows flavor agent-standard at v1.0.0; its locked values can't be changed here.");
+    await expect(notice).toHaveText("Follows agent-standard v1.0.0 · its locked values can't change here");
     await expect(notice.getByRole("link", { name: "agent-standard" })).toHaveAttribute("href", "/specs/agent-standard");
     const edited = YAML.replace('merkaz: "1"', 'merkaz: "1"\n  anaf: "9"');
     await page.getByLabel("Cluster file").fill(edited);

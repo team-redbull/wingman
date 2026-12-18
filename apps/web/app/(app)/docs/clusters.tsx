@@ -231,32 +231,42 @@ function ClusterPageDocs() {
           <div className="min-w-0">
             <p className="text-sm font-semibold mb-1">Edit</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Edit the file as YAML, then <strong>Review &amp; Submit</strong> shows the diff and opens a modify MR.
-              <strong> Nodepools</strong> above the file shows each of the flavor&apos;s nodepools by its name, its
-              node types and a row per zone with its nodes: a stepper writes that NodePool&apos;s replicas; a zone at 0
-              has no NodePool, and raising it adds one with the nodepool&apos;s configuration; <strong>Add node
-              type</strong> gives the nodepool another node type&apos;s zones. A nodepool the flavor does not declare
-              is never added: the MR is refused. <strong>Delete NodePool</strong> is offered only for an empty one, at
-              0 replicas with no node on the MCE (never without live status), and the MR is refused for a NodePool
-              that still has replicas: scale it to 0 first. It says when a NodePool&apos;s configuration is no longer
-              the others&apos;: the text edits each NodePool, so change every one alike.
-              A NodePool you add labels its Nodes with its zone (<InlineCode>topology.kubernetes.io/zone</InlineCode>{" "}
-              in its <InlineCode>nodeLabels</InlineCode>): <strong>NodePool names</strong> says so and{" "}
-              <strong>Add its zone label</strong> writes it, and the MR is refused without it. An existing NodePool is
-              never relabelled, which could roll its nodes: one made before Wingman labelled zones keeps its Nodes
-              unlabelled, and a new NodePool is the way to Nodes labelled with their zone.
-              Keep the automation keys as they are. A cluster that follows a flavor keeps what its version locks:
-              the notice above the file names the flavor and version, and an edit that changes a locked value (or
-              the header&apos;s <InlineCode># specName</InlineCode> and <InlineCode># specVersion</InlineCode>) is
-              refused, each lock listed with the flavor&apos;s value. Change the flavor instead; its new version reaches
-              the cluster through its own MR. A value that already differs (changed outside Wingman) blocks no
-              other edit, and replicas are never locked. If the file changed since you opened it (CI or the workflow
-              committed), the MR is refused and nothing is overwritten: <strong>Reload</strong> and edit again.
-              Where nodepools may draw from several node types or zones, <strong>Node types per nodepool</strong> above the
-              file adds and removes the others; a nodepool&apos;s own names its NodePool and stays, and
-              a <strong>Replace</strong> NodePool&apos;s stay as they are, since a change would replace every node.
-              Where the template writes it, or a nodepool already has one, <strong>Scale-down policy per
-              nodepool</strong> sets each one&apos;s annotation in the file; it rolls no node.
+              Two views of one file, switched at the top: <strong>Nodepools</strong> (where the edit opens when
+              the file has a logical nodepool) and <strong>YAML</strong>, the text. Both write the same text, so a
+              switch keeps every change; then <strong>Review &amp; Submit</strong> shows the diff and opens a modify MR.
+              Nodepools is a card per logical nodepool: its name and nodes (a dot once the edit changed it), its
+              configuration in one line (configs, tuning profiles, node labels; a lock on what the flavor locks,
+              the full value in a tooltip), its <strong>Scale-down</strong> policy, one for every NodePool of it
+              (<strong>Mixed</strong> while they differ; where the template writes it or a NodePool has one; it rolls
+              no node), and a row per node type with each zone&apos;s stepper. A zone at 0 has no NodePool (its
+              stepper dimmed in a dashed frame) and raising it adds one with the nodepool&apos;s configuration, named{" "}
+              <InlineCode>{"<InfraEnv>-<name>"}</InlineCode> and labelled with its zone; a zone&apos;s tooltip names its
+              NodePool (an existing one keeps its name: renaming would replace every node) and what it was before
+              the edit. <strong>Add node type</strong> gives the nodepool another node type&apos;s zones, at 0: one the
+              MCE lists, or, where its hub did not list them (live status off), one typed by name like{" "}
+              <InlineCode>c200-kv2</InlineCode>, spread over the MCE&apos;s zones. A nodepool the flavor does not declare
+              is never added: the MR is refused. The trash on a zone deletes an empty NodePool, at 0 replicas with
+              no node on the MCE (never without live status: its tooltip says so), and the MR is refused for a
+              NodePool that still has replicas: scale it to 0 first. A card says when a NodePool&apos;s configuration
+              is no longer the others&apos;: the text edits each NodePool, so change every one alike. NodePools named
+              before the rule are one line, <strong>other NodePools</strong>, that opens YAML.
+              Above both views, a line for what the edit must still fix: a NodePool you add by hand labels its Nodes
+              with its zone (<InlineCode>topology.kubernetes.io/zone</InlineCode> in its{" "}
+              <InlineCode>nodeLabels</InlineCode>; <strong>Add its zone label</strong> writes it) and is named by the
+              rule (<strong>Name it</strong>), or the MR is refused. An existing NodePool is never relabelled, which
+              could roll its nodes: one made before Wingman labelled zones keeps its Nodes unlabelled, and a new
+              NodePool is the way to Nodes labelled with their zone.
+              A cluster that follows a flavor keeps what its version locks: the line above the editor names the
+              flavor and version (the keys automation owns are in its lock&apos;s tooltip; keep them as they are), and
+              an edit that changes a locked value (or the header&apos;s <InlineCode># specName</InlineCode> and{" "}
+              <InlineCode># specVersion</InlineCode>) is refused, each lock listed with the flavor&apos;s value. Change
+              the flavor instead; its new version reaches the cluster through its own MR. A value that already
+              differs (changed outside Wingman) blocks no other edit, and replicas are never locked. If the file
+              changed since you opened it (CI or the workflow committed), the MR is refused and nothing is
+              overwritten: <strong>Reload</strong> and edit again. Where nodepools may draw from several node types
+              or zones, <strong>Also draws from</strong> under the cards adds and removes the others; a
+              NodePool&apos;s own names it and stays, and a <strong>Replace</strong> NodePool&apos;s stay as they are,
+              since a change would replace every node.
             </p>
           </div>
         </div>

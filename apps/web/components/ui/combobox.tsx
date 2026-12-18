@@ -81,6 +81,10 @@ interface ComboboxProps {
    * offers none. Without it only the options can be chosen.
    */
   typed?: (query: string) => ComboboxOption | null
+  /** Shown before the trigger's text (an icon); with it the trigger has no arrow: a button that opens a list. */
+  leading?: React.ReactNode
+  /** Classes for the open list's panel (wider than a small trigger). */
+  contentClassName?: string
 }
 
 /**
@@ -104,6 +108,8 @@ function Combobox({
   size = "default",
   className,
   typed,
+  leading,
+  contentClassName,
   ...triggerProps
 }: ComboboxProps) {
   const [query, setQuery] = React.useState("")
@@ -136,18 +142,19 @@ function Combobox({
         className={cn(dropdownTriggerClassName, "w-full", className)}
         {...triggerProps}
       >
+        {leading}
         <span className="min-w-0 flex-1 truncate text-left">
           <ComboboxPrimitive.Value>
             {(option: ComboboxOption | null) => option?.label ?? placeholder}
           </ComboboxPrimitive.Value>
         </span>
-        <ComboboxPrimitive.Icon render={<DropdownChevron />} />
+        {!leading && <ComboboxPrimitive.Icon render={<DropdownChevron />} />}
       </ComboboxPrimitive.Trigger>
       <ComboboxPrimitive.Portal>
         <ComboboxPrimitive.Positioner side="bottom" align="start" sideOffset={4} className="isolate z-50">
           <ComboboxPrimitive.Popup
             data-slot="combobox-content"
-            className={popupClassName}
+            className={cn(popupClassName, contentClassName)}
           >
             <div className="flex shrink-0 items-center gap-2 border-b px-3">
               <SearchIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />

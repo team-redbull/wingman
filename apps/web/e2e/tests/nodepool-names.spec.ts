@@ -5,13 +5,16 @@
  * - the create form's **Name suffix** beside the InfraEnv, the whole name
  *   previewed, a clash shown before day1 is asked, and a flavor's preset
  *   suffix prefilled;
- * - Edit cluster's **NodePool names**: existing NodePools read-only, by either
- *   shape, and an added one named from a suffix, written into the file's text.
+ * - Edit cluster: an older cluster's NodePools, named before the rule, as one
+ *   line of the Nodepools view (their names in its tooltip); a NodePool added
+ *   in YAML named in one click, a name off the rule said, and a removed
+ *   NodePool with replicas said to be refused.
  * Invented names only.
  */
 
 import { test, expect, type Page, type Route, type Request } from "@playwright/test";
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMR, placementAnswer } from "../fixtures/api-handlers";
+import { fileText, showView } from "../fixtures/edit-cluster";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterDetail, ClusterPreview, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
 import { INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
@@ -207,32 +210,38 @@ async function openEdit(page: Page) {
 }
 
 test.describe("NodePool names in Edit cluster", () => {
-  test("shows every existing NodePool read-only, by either shape", async ({ page }) => {
+  test("an older cluster's NodePools, named before the rule, are one line of the Nodepools view that opens YAML", async ({ page }) => {
     await openEdit(page);
-    const panel = page.getByTestId("edit-nodepool-names");
-    await expect(panel.getByTestId("edit-nodepool-name-0-value")).toHaveText(`prod-lark-site1-${DELL}`);
-    await expect(panel.getByTestId("edit-nodepool-name-0")).toContainText("derived by the chart, kept: renaming it would replace every node");
-    await expect(panel.getByTestId("edit-nodepool-name-1-value")).toHaveText("storage");
-    await expect(panel.getByTestId("edit-nodepool-name-1")).toContainText("older name");
-    await expect(panel.getByRole("textbox")).toHaveCount(0);
+    // No logical nodepool to show: the edit opens on YAML
+    await expect(page.getByTestId("edit-view-yaml")).toHaveAttribute("aria-selected", "true");
+    await showView(page, "nodepools");
+    const others = page.getByTestId("edit-logical-pools-others");
+    await expect(others).toContainText("2 other NodePools · edit in YAML");
+    await others.hover();
+    const tooltip = page.locator('[data-slot="tooltip-content"]');
+    await expect(tooltip).toContainText(`prod-lark-site1-${DELL}`);
+    await expect(tooltip).toContainText("storage");
+    await others.click();
+    await expect(fileText(page)).toBeVisible();
+    await expect(page.getByTestId("edit-checks")).toHaveCount(0);
   });
 
-  test("names a nodepool the edit adds from a suffix, every other line kept", async ({ page }) => {
+  test("names a NodePool the edit adds in one click, and says a name off the rule, every other line kept", async ({ page }) => {
     await openEdit(page);
-    await page.getByLabel("Cluster file").fill(ADDED);
+    await fileText(page).fill(ADDED);
     const added = page.getByTestId("edit-nodepool-name-2");
     await expect(added.getByTestId("edit-nodepool-name-2-problem")).toHaveText(`A new NodePool is named ${DELL} or ${DELL}-<suffix>: name it`);
 
     await added.getByTestId("edit-nodepool-name-2-write").click();
     const named = ADDED.replace(`- infraEnvName: ${DELL}\n  replicas: 1\n`, `- infraEnvName: ${DELL}\n  name: ${DELL}\n  replicas: 1\n`);
-    await expect(page.getByLabel("Cluster file")).toHaveValue(named);
-    await expect(added.getByTestId("edit-nodepool-name-2-problem")).toHaveCount(0);
+    await expect(fileText(page)).toHaveValue(named);
+    await expect(added).toHaveCount(0);
 
-    await added.getByLabel("Nodepool 3 name suffix").fill("b");
+    await fileText(page).fill(named.replace(`  name: ${DELL}\n`, `  name: ${DELL}-B\n`));
+    await expect(added.getByTestId("edit-nodepool-name-2-problem")).toHaveText(`“${DELL}-B” is not ${DELL} or ${DELL}-<suffix>`);
     const suffixed = named.replace(`  name: ${DELL}\n`, `  name: ${DELL}-b\n`);
-    await expect(page.getByLabel("Cluster file")).toHaveValue(suffixed);
-    await expect(added.getByTestId("edit-nodepool-name-2-preview")).toContainText(`NodePool ${DELL}-b`);
-    await expect(page.getByTestId("edit-nodepool-name-0")).toHaveAttribute("data-existing", "");
+    await fileText(page).fill(suffixed);
+    await expect(added).toHaveCount(0);
 
     const patch = page.waitForRequest((req: Request) => req.method() === "PATCH");
     await page.getByRole("button", { name: /review & submit/i }).click();
@@ -242,11 +251,10 @@ test.describe("NodePool names in Edit cluster", () => {
 
   test("says that day1 refuses removing a NodePool with replicas that the text renames (ADR-0075)", async ({ page }) => {
     await openEdit(page);
-    await page.getByLabel("Cluster file").fill(YAML.replace("- name: storage\n", "- name: dell-r760-site1-64c-512gb-20tb\n"));
+    await fileText(page).fill(YAML.replace("- name: storage\n", "- name: dell-r760-site1-64c-512gb-20tb\n"));
     await expect(page.getByTestId("edit-nodepool-names-removed-refused")).toHaveText(
-      "NodePool storage: Wingman deletes only an empty NodePool, so day1 refuses removing one with replicas. Scale it to 0 first, then delete it."
+      "NodePool storage has replicas: day1 refuses removing it. Scale it to 0 first."
     );
     await expect(page.getByTestId("edit-nodepool-names-removed")).toHaveCount(0);
-    await expect(page.getByTestId("edit-nodepool-name-1")).toHaveAttribute("data-added", "");
   });
 });

@@ -7,7 +7,8 @@
  * - the create form's select, whose platform default sends nothing, and a
  *   flavor's locked policy shown read only;
  * - the flavor editor's preset, which can be locked;
- * - Edit cluster's policy per nodepool, which edits the file's text.
+ * - Edit cluster's one policy per logical nodepool (ADR-0075's 2026-12-18
+ *   amendment), Mixed while its NodePools differ, which edits the file's text.
  * Invented names only.
  */
 
@@ -15,6 +16,7 @@ import { test, expect, type Page, type Route, type Request } from "@playwright/t
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMR, placementAnswer } from "../fixtures/api-handlers";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterDetail, ClusterPreview, ClusterSpec, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
+import { fileText } from "../fixtures/edit-cluster";
 import { INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
 import { nameNodepools } from "../fixtures/flavor-names";
 
@@ -187,18 +189,23 @@ test.describe("A nodepool's scale-down policy in the flavor editor", () => {
 // ── Edit cluster ─────────────────────────────────────────────────────────────
 
 const NAME = "ocp4-prod-lark-site1";
+const [AZ1, AZ2] = ["r760-mtl-az1", "r760-mtl-az2"];
+/** Logical nodepool `gpu` on two zones, its NodePools' policies differing, and an older NodePool named by no rule. */
 const YAML = `owner:
   merkaz: "1"
 mastertag: 4.16.27-x86_64
 nodepool:
-- infraEnvName: ${DELL}
+- infraEnvName: ${AZ1}
+  name: ${AZ1}-gpu
   replicas: 2
   labels:
     allowDeletion: false
-- name: storage
-  infraEnvName: dell-r760-site1-64c-512gb-20tb
+- name: ${AZ2}-gpu
+  infraEnvName: ${AZ2}
   annotations:
     ${KEY}: least-requested  # quiet nodes first
+  replicas: 1
+- infraEnvName: ${DELL}
   replicas: 1
 `;
 const pool = (infra: string, name: string | null) => ({
@@ -217,7 +224,7 @@ const DETAIL: ClusterDetail = {
     owner: { merkaz: "1", anaf: "2", mador: "3" },
     mastertag: "4.16.27-x86_64",
     platform: "agent",
-    nodepools: [pool(DELL, null), pool("dell-r760-site1-64c-512gb-20tb", "storage")],
+    nodepools: [pool(AZ1, `${AZ1}-gpu`), pool(AZ2, `${AZ2}-gpu`), pool(DELL, null)],
     network: { vlan_id: null, dhcp_network: null, segment: null },
     cluster_name: null,
     automation_keys: [],
@@ -241,36 +248,42 @@ async function openEdit(page: Page, on: boolean, yaml = YAML) {
   await page.getByRole("button", { name: "Edit" }).click();
 }
 
-test.describe("A nodepool's scale-down policy in Edit cluster", () => {
-  test("is set per nodepool in the file's text, every other line kept", async ({ page }) => {
-    await openEdit(page, true);
-    const panel = page.getByTestId("edit-policies");
-    await expect(panel).toContainText("rolls no node");
-    await expect(panel.getByTestId("edit-policy-1-select-trigger")).toHaveText(/least-requested/);
+const SELECT = "edit-pool-gpu-policy";
 
-    await choose(page, "edit-policy-0-select", "fewest-pods");
-    const added = YAML.replace("    allowDeletion: false\n", `    allowDeletion: false\n  annotations:\n    ${KEY}: fewest-pods\n`);
-    await expect(page.getByLabel("Cluster file")).toHaveValue(added);
-    await choose(page, "edit-policy-1-select", "Platform default");
-    const edited = added.replace(`  annotations:\n    ${KEY}: least-requested  # quiet nodes first\n`, "");
-    await expect(page.getByLabel("Cluster file")).toHaveValue(edited);
+test.describe("A logical nodepool's scale-down policy in Edit cluster (ADR-0075's 2026-12-18 amendment)", () => {
+  test("is one for every NodePool of it, Mixed while they differ, written in the file's text, every other line kept", async ({ page }) => {
+    await openEdit(page, true);
+    await expect(page.getByTestId(`${SELECT}-trigger`)).toHaveText(/Mixed/);
+    await expect(page.getByTestId("edit-logical-pools-others")).toContainText("1 other NodePool · edit in YAML");
+
+    await choose(page, SELECT, "fewest-pods");
+    const chosen = YAML.replace("    allowDeletion: false\n", `    allowDeletion: false\n  annotations:\n    ${KEY}: fewest-pods\n`).replace(
+      `${KEY}: least-requested  # quiet nodes first`,
+      `${KEY}: fewest-pods  # quiet nodes first`
+    );
+    await expect(fileText(page)).toHaveValue(chosen);
+    await expect(page.getByTestId(`${SELECT}-trigger`)).toHaveText(/fewest-pods/);
+    await choose(page, SELECT, "Platform default");
+    const cleared = YAML.replace(`  annotations:\n    ${KEY}: least-requested  # quiet nodes first\n`, "");
+    await expect(fileText(page)).toHaveValue(cleared);
 
     const patch = page.waitForRequest((req: Request) => req.method() === "PATCH");
     await page.getByRole("button", { name: /review & submit/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
-    expect((await patch).postDataJSON().updated_yaml).toBe(edited);
+    expect((await patch).postDataJSON().updated_yaml).toBe(cleared);
   });
 
-  test("shows a file's own policy even when the template does not write one, and leaves a flow mapping to the person", async ({ page }) => {
-    await openEdit(page, false, YAML.replace(`  annotations:\n    ${KEY}: least-requested  # quiet nodes first\n`, `  annotations: {${KEY}: least-requested}\n`));
-    await choose(page, "edit-policy-1-select", "fewest-pods");
-    await expect(page.getByTestId("edit-policies-refused")).toContainText("change its redbull.io/scale-down-policy in the file below");
-    await expect(page.getByLabel("Cluster file")).toHaveValue(/annotations: \{redbull.io\/scale-down-policy: least-requested\}/);
+  test("shows a file's own policy even when the template does not write one, and leaves a flow mapping to YAML", async ({ page }) => {
+    const flow = YAML.replace(`  annotations:\n    ${KEY}: least-requested  # quiet nodes first\n`, `  annotations: {${KEY}: least-requested}\n`);
+    await openEdit(page, false, flow);
+    await choose(page, SELECT, "fewest-pods");
+    await expect(page.getByTestId("edit-refused")).toHaveText("Can't set the scale-down policy of gpu here: the file's layout needs YAML");
+    await expect(fileText(page)).toHaveValue(flow);
   });
 
-  test("is the file alone when the template does not write it and no nodepool sets one", async ({ page }) => {
+  test("is no select when the template does not write it and no NodePool sets one", async ({ page }) => {
     await openEdit(page, false, YAML.replace(`  annotations:\n    ${KEY}: least-requested  # quiet nodes first\n`, ""));
-    await expect(page.getByLabel("Cluster file")).toBeVisible();
-    await expect(page.getByTestId("edit-policies")).toHaveCount(0);
+    await expect(page.getByTestId("edit-pool-gpu")).toBeVisible();
+    await expect(page.getByTestId(SELECT)).toHaveCount(0);
   });
 });
