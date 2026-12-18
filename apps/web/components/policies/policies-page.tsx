@@ -3,9 +3,13 @@
 import { useState } from "react";
 import { Plus, Scale } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
+import { FreezesSection } from "@/components/freezes/freezes-section";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
 import { ProblemList } from "@/components/common/problem-list";
 import { ReviewDialog } from "@/components/common/review-dialog";
 import { PageHeader } from "@/components/infrastructure/page-parts";
+import { PLATFORM } from "@/lib/freezes";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -107,6 +111,7 @@ function Body({ onEdit, onRemove, onRetire }: {
   }
   return (
     <div className="grid gap-6">
+      <FreezesSection />
       <Group title="Limits" policies={all.filter((p) => p.kind === "limit")} {...actions} />
       <Group title="Replacements" policies={all.filter((p) => p.kind === "replace")} {...actions} />
       <Group title="Not loaded" policies={all.filter((p) => p.kind === null)} {...actions} />
@@ -119,20 +124,25 @@ function Body({ onEdit, onRemove, onRetire }: {
  * no flavor owns, each a file in the day1 repo. A limit blocks growth and
  * keeps what is already over; a replacement reaches new clusters at once and
  * existing ones with a change that rolls their nodes. New policy, Edit and
- * Remove each open a merge request another admin approves.
+ * Remove each open a merge request another admin approves. The change
+ * freezes (ADR-0079) are listed first.
  */
 export function PoliciesPage() {
   const [editing, setEditing] = useState<PolicyStatus | "new" | null>(null);
   const [removing, setRemoving] = useState<PolicyStatus | null>(null);
   const [retiring, setRetiring] = useState<PolicyStatus | null>(null);
+  // A limit or a replacement is the platform's: only a whole-platform freeze holds it (ADR-0079)
+  const frozen = useFrozen(PLATFORM);
   return (
     <TooltipProvider delay={300}>
       <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6 animate-in fade-in duration-300">
         <PageHeader title="Policies" subtitle="Limits that block growth, and configs a cluster swaps with its next change that rolls its nodes.">
-          <Button onClick={() => setEditing("new")} data-testid="policy-new">
-            <Plus aria-hidden />
-            New policy
-          </Button>
+          <FrozenHint freeze={frozen}>
+            <Button onClick={() => setEditing("new")} disabled={frozen !== null} data-testid="policy-new">
+              <Plus aria-hidden />
+              New policy
+            </Button>
+          </FrozenHint>
         </PageHeader>
         <Body onEdit={setEditing} onRemove={setRemoving} onRetire={setRetiring} />
         {editing !== null && <PolicyDialog editing={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}

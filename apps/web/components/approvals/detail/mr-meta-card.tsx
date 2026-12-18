@@ -2,8 +2,9 @@
 
 import { GitMerge, GitPullRequest, X, Edit2, Eye, UserX } from "lucide-react";
 import { RepoBadge } from "@/components/common/repo-badge";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
 import { cn, formatDate } from "@/lib/utils";
-import type { MRDetail } from "@/types";
+import type { Freeze, MRDetail } from "@/types";
 import { stateTone } from "./model";
 
 /** One fact of the MR card, its label over its value; `clip` lets a long value truncate. */
@@ -39,29 +40,37 @@ function Badges({ mr }: { mr: MRDetail }) {
 
 interface ActionsProps {
   isOwnChange: boolean;
+  /** A change freeze covering a file it changes: Approve and Edit Files wait for it to end (ADR-0079). */
+  frozen: Freeze | null;
   onApprove: () => void;
   onEdit: () => void;
   onReject: () => void;
 }
 
-/** Approve (never the requester's own change), edit the files, reject. */
-function Actions({ isOwnChange, onApprove, onEdit, onReject }: ActionsProps) {
+/** Approve (never the requester's own change), edit the files, reject (a freeze never holds a rejection). */
+function Actions({ isOwnChange, frozen, onApprove, onEdit, onReject }: ActionsProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 pt-3 border-t">
-      <button
-        onClick={onApprove}
-        disabled={isOwnChange}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-status-ready px-3 py-1.5 text-xs font-semibold text-white hover:bg-status-ready/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        <Eye className="h-3.5 w-3.5" />
-        Review & Approve
-      </button>
-      <button
-        onClick={onEdit}
-        className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted transition-colors"
-      >
-        <Edit2 className="h-3.5 w-3.5" />Edit Files
-      </button>
+      <FrozenHint freeze={frozen} testId="approve-frozen">
+        <button
+          onClick={onApprove}
+          disabled={isOwnChange || frozen !== null}
+          data-testid="approve-open"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-status-ready px-3 py-1.5 text-xs font-semibold text-white hover:bg-status-ready/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Eye className="h-3.5 w-3.5" />
+          Review & Approve
+        </button>
+      </FrozenHint>
+      <FrozenHint freeze={frozen}>
+        <button
+          onClick={onEdit}
+          disabled={frozen !== null}
+          className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Edit2 className="h-3.5 w-3.5" />Edit Files
+        </button>
+      </FrozenHint>
       <button
         onClick={onReject}
         className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 text-destructive px-3 py-1.5 text-xs font-semibold hover:bg-destructive/10 transition-colors"

@@ -1,13 +1,15 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { persistQueryClient } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { ThemeProvider } from "next-themes";
 import { useMemo, useEffect } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "sonner";
+import { day1Keys } from "@/lib/api/day1";
 import { QUERY_CACHE_KEY, forgetStoredQueries, sameUser } from "@/lib/query-cache";
+import { isChangesFrozen } from "@/lib/write-errors";
 import { useAuthStore } from "@/stores/auth-store";
 
 /** Queries never restored from localStorage: what they show must be read now. */
@@ -25,20 +27,25 @@ const TOO_BIG = (key: readonly unknown[]) => key[0] === "server-scan" && NEVER_S
 
 export function Providers({ children }: { children: React.ReactNode }) {
   // Create QueryClient once - must be stable across renders
-  const queryClient = useMemo(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 2 * 60 * 1000,   // 2 min — data considered fresh, no refetch
-            gcTime: 10 * 60 * 1000,     // 10 min garbage collection
-            retry: 2,
-            refetchOnWindowFocus: false,
-          },
+  const queryClient = useMemo(() => {
+    const client: QueryClient = new QueryClient({
+      // A write a change freeze refused (ADR-0079): read the freezes now, so the page holds what it refused
+      mutationCache: new MutationCache({
+        onError: (error) => {
+          if (isChangesFrozen(error)) void client.invalidateQueries({ queryKey: day1Keys.policies.freezes });
         },
       }),
-    []
-  );
+      defaultOptions: {
+        queries: {
+          staleTime: 2 * 60 * 1000,   // 2 min — data considered fresh, no refetch
+          gcTime: 10 * 60 * 1000,     // 10 min garbage collection
+          retry: 2,
+          refetchOnWindowFocus: false,
+        },
+      },
+    });
+    return client;
+  }, []);
 
   // Set up persistence on client side only
   useEffect(() => {

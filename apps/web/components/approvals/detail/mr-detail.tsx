@@ -10,6 +10,7 @@ import { ProblemList } from "@/components/common/problem-list";
 import { StaleAlert } from "@/components/common/stale-alert";
 import { EmptyState } from "@/components/common/empty-state";
 import { ApprovalRolloutPanel } from "@/components/specs/approval-rollout";
+import { useFrozenPaths } from "@/components/freezes/use-freezes";
 import type { FileDiff, MRDetail } from "@/types";
 import { ApprovalSkeleton } from "./approval-skeleton";
 import { EditMRPanel } from "./edit-mr-panel";
@@ -101,11 +102,13 @@ export function MRDetailContent({ id }: { id: string }) {
   const username = useAuthStore((s) => s.user?.username);
   const page = useMRDetail(id);
   const { ref, detail, rollout } = page;
+  const diffs = detail.data?.diffs ?? [];
+  // Merging or editing a change a freeze covers waits for it (ADR-0079); a freeze's own MR never does
+  const frozen = useFrozenPaths(diffs.flatMap((d) => [d.old_path, d.new_path]));
 
   if (!ref) return <InvalidId id={id} />;
 
   const mr = detail.data?.mr;
-  const diffs = detail.data?.diffs ?? [];
 
   return (
     <div className="p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
@@ -121,6 +124,7 @@ export function MRDetailContent({ id }: { id: string }) {
             mr={mr}
             showActions={isAdmin && mr.state === "opened" && !page.editing}
             isOwnChange={isOwnChange(mr, username)}
+            frozen={frozen}
             onApprove={() => page.startApprove(mr.sha)}
             onEdit={page.startEdit}
             onReject={page.startReject}

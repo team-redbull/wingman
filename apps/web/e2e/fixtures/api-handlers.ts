@@ -594,6 +594,8 @@ export async function mockDashboardApis(page: Page) {
   await page.route("**/api/day1/clusters", (route: Route) => json(route, []));
   // No policy by default (ADR-0076): the Customer MCEs page and a cluster's page read them
   await page.route(/\/api\/day1\/policies(\?.*)?$/, (route: Route) => json(route, []));
+  // No change freeze by default (ADR-0079): every page's top bar reads them, for everyone
+  await page.route("**/api/day1/freezes", (route: Route) => json(route, { now: "2026-12-19T10:00:00Z", freezes: [], pending: [] }));
   // No config by default (ADR-0077): the Infrastructure sidebar's count and its overview read them
   await page.route(/\/api\/day1\/configs(\?.*)?$/, (route: Route) => json(route, { configs: [], last_commit_id: null }));
   await page.route(/\/api\/day1\/clusters\/[^/]+\/policies(\?.*)?$/, (route: Route) =>

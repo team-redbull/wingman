@@ -30,4 +30,5 @@ export * from "./upgrade";
 export * from "./quick-links";
 export * from "./platforms";
 export * from "./policies";
+export * from "./freezes";
 export * from "./configs";

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { CircleArrowUp } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Hint } from "@/components/common/hint";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
 import { UpgradeDialog } from "@/components/clusters/upgrade/upgrade-dialog";
 import { useUpgradeRun } from "@/lib/api/upgrades";
 import { isOpen } from "@/lib/upgrade/run";
@@ -32,19 +34,25 @@ function UpgradeOff() {
 export function UpgradeAction({ name, where, isAdmin }: { name: string; where: string; isAdmin: boolean }) {
   const { data } = useUpgradeRun(name, where);
   const [open, setOpen] = useState(false);
+  // A change freeze over its MCE or site holds a start (ADR-0079); a run already going is out of its reach
+  const at = new URLSearchParams(where);
+  const frozen = useFrozen({ site: at.get("site"), mce: at.get("mce") });
   if (!isAdmin || !data || (data.state === "run" && isOpen(data.run))) return null;
   if (data.state === "off") return <UpgradeOff />;
   return (
     <>
-      <button
-        type="button"
-        data-testid="upgrade-action"
-        onClick={() => setOpen(true)}
-        title="Start the platform's upgrade-cluster workflow"
-        className={buttonVariants({ variant: "outline", size: "xs" })}
-      >
-        <CircleArrowUp aria-hidden />Upgrade
-      </button>
+      <FrozenHint freeze={frozen} testId="upgrade-action-frozen">
+        <button
+          type="button"
+          data-testid="upgrade-action"
+          onClick={() => setOpen(true)}
+          disabled={frozen !== null}
+          title={frozen ? undefined : "Start the platform's upgrade-cluster workflow"}
+          className={buttonVariants({ variant: "outline", size: "xs" })}
+        >
+          <CircleArrowUp aria-hidden />Upgrade
+        </button>
+      </FrozenHint>
       {open && <UpgradeDialog name={name} where={where} onClose={() => setOpen(false)} />}
     </>
   );

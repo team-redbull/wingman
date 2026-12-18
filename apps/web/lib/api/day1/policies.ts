@@ -1,12 +1,13 @@
 /**
  * day1's platform policies (`/api/day1/policies`, ADR-0076): each policy and
  * what it finds, a preview of a new or edited one, and the merge requests
- * that create, change or remove one. An admin's only. A change is guarded
+ * that create, change or remove one. An admin's only, but the change freezes
+ * (ADR-0079), which everyone reads. A change is guarded
  * by the `last_commit_id` the policy was read at (ADR-0006).
  */
 
 import { api } from "@/lib/api-client";
-import type { ClusterPolicies, MRDetail, PolicyDocument, PolicyPreview, PolicyStatus, PolicySwaps, PolicySwapsRequest } from "@/types";
+import type { ClusterPolicies, FreezeBoard, MRDetail, PolicyDocument, PolicyPreview, PolicyStatus, PolicySwaps, PolicySwapsRequest } from "@/types";
 
 const POLICIES = "/api/day1/policies";
 
@@ -27,6 +28,11 @@ export const policiesApi = {
   /** One MR deleting a done replacement and its `from` files still in the repo (ADR-0077). */
   retire: (name: string, lastCommitId: string | null) =>
     api.post<MRDetail>(`${policyPath(name)}/retire`, { last_commit_id: lastCommitId }),
+  /** Every change freeze, and an admin's their MRs still open (ADR-0079): everyone's read. */
+  freezes: () => api.get<FreezeBoard>("/api/day1/freezes"),
+  /** One MR ending the freeze now, or removing one not started; a freeze never refuses it. */
+  lift: (name: string, lastCommitId: string | null) =>
+    api.post<MRDetail>(`${policyPath(name)}/lift`, { last_commit_id: lastCommitId }),
   /** One cluster against the policies; `where` is its `?site=&mce=`. */
   cluster: (name: string, where: string) =>
     api.get<ClusterPolicies>(`/api/day1/clusters/${encodeURIComponent(name)}/policies${where}`),

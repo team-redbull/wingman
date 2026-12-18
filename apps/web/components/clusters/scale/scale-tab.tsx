@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { useFrozen } from "@/components/freezes/use-freezes";
+import { frozenHint } from "@/lib/freezes";
 import { useScaleBusy, useScaleOptions } from "@/lib/scale/queries";
 import { useScaleChange, type ScaleChangeState } from "@/lib/scale/change";
 import { changeWords, MAX_REPLICAS } from "@/lib/scale/model";
@@ -14,7 +16,7 @@ export interface ScaleTabValue {
   cluster: { name: string; where: string };
   options: ScaleOptions;
   isAdmin: boolean;
-  /** Why nothing can start now (a run of the cluster is going); `null` when something can. */
+  /** Why nothing can start now (a run of the cluster is going, or a change freeze holds it); `null` when something can. */
   busy: string | null;
   state: ScaleChangeState;
 }
@@ -55,7 +57,11 @@ export function ScaleTab({
 }) {
   const read = useScaleOptions(name, where, { enabled });
   const options = read.data?.state === "on" ? read.data.options : null;
-  const busy = useScaleBusy(name, where);
+  const running = useScaleBusy(name, where);
+  // A change freeze over the cluster's MCE or site holds every zone, with the freeze as the reason (ADR-0079)
+  const at = new URLSearchParams(where);
+  const frozen = useFrozen({ site: at.get("site"), mce: at.get("mce") });
+  const busy = frozen ? frozenHint(frozen) : running;
   const state = useScaleChange(name, where, options);
   const value: ScaleTabValue | null = options ? { cluster: { name, where }, options, isAdmin, busy, state } : null;
   return (

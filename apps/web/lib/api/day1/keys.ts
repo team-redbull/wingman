@@ -116,6 +116,8 @@ const policies = {
   all: ["policies"] as const,
   /** A policy form's preview, by the document's JSON. */
   preview: (body: string) => ["policies", "preview", body] as const,
+  /** The change freezes (ADR-0079): under the policies, so a policy write reads them again. */
+  freezes: ["policies", "freezes"] as const,
 };
 
 /** Every config and what uses it (ADR-0077): a delete, a policy write or a merged MR reads it again. */

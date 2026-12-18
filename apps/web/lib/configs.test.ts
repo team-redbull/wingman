@@ -94,3 +94,15 @@ describe("the Attention card's items", () => {
     expect(attentionItems([USED], [])).toEqual([]);
   });
 });
+
+describe("the change freezes on the Attention card (ADR-0079)", () => {
+  it("counts the active and the upcoming ones, active first", () => {
+    const freeze = (name: string, state: "active" | "upcoming" | "ended") =>
+      ({ name, kind: "freeze", freeze: { state }, over: [], retirement: null, overdue: false, policy: null }) as unknown as PolicyStatus;
+    const items = attentionItems([], [freeze("freeze-a", "active"), freeze("freeze-b", "upcoming"), freeze("freeze-c", "upcoming"), freeze("freeze-d", "ended")]);
+    expect(items.map((i) => [i.id, i.count, i.label, i.tone])).toEqual([
+      ["freezes-active", 1, "active freeze", "danger"],
+      ["freezes-upcoming", 2, "upcoming freezes", "quiet"],
+    ]);
+  });
+});

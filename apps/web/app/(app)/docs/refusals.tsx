@@ -34,6 +34,12 @@ const REFUSALS = [
     fix: "Ask another admin to review it.",
   },
   {
+    code: "423 CHANGES_FROZEN",
+    see: "“Changes are frozen here”: changes are frozen until a time, with the freeze's reason; the red bar at the top says the same",
+    why: "A change freeze covers what the change touches: its cluster's MCE or site, or, for a flavor, a policy or a config, the whole platform. Nothing was written.",
+    fix: "Wait until it ends, or ask an admin to Lift it (a merge request a second admin approves).",
+  },
+  {
     code: "409 NOT_MERGEABLE",
     see: "“GitLab cannot merge this MR right now”",
     why: "The branch conflicts with the target (the Conflicted badge), or GitLab refused the merge.",

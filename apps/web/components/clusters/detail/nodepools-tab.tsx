@@ -8,6 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Hint } from "@/components/common/hint";
 import { ClusterFileEditor } from "@/components/clusters/cluster-file-editor";
 import { NodepoolsBoard } from "@/components/clusters/nodepools/board";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
 import type { NodepoolsView } from "@/lib/cluster-tabs";
 import type { ClusterPageState } from "./use-cluster-page";
 import type { ClusterWrites } from "./use-cluster-writes";
@@ -28,6 +30,7 @@ const HOW = "− / + on a zone scales its NodePool now, one at a time, with no m
  */
 export function NodepoolsTab({ name, page, writes }: { name: string; page: ClusterPageState; writes: ClusterWrites }) {
   const { cluster, isLoading, isAdmin, mce, where, view, setView } = page;
+  const frozen = useFrozen({ site: cluster?.site, mce: cluster?.mce });
   if (isLoading || !cluster) {
     return <Skeleton className="h-64 w-full rounded-xl" />;
   }
@@ -62,10 +65,14 @@ export function NodepoolsTab({ name, page, writes }: { name: string; page: Clust
           </Hint>
         )}
         {isAdmin && (
-          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={writes.handleStartEdit} data-testid="nodepools-edit">
-            <Pencil aria-hidden />
-            Edit nodepools
-          </Button>
+          <span className="ml-auto">
+            <FrozenHint freeze={frozen}>
+              <Button type="button" variant="outline" size="sm" onClick={writes.handleStartEdit} disabled={frozen !== null} data-testid="nodepools-edit">
+                <Pencil aria-hidden />
+                Edit nodepools
+              </Button>
+            </FrozenHint>
+          </span>
         )}
       </div>
       <TabsContent value="nodepools">
