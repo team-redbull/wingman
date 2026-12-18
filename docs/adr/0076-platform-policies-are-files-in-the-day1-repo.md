@@ -49,6 +49,20 @@ spec:
     deadline: 2027-03-31        # optional
 ```
 
+A replacement may also name the cluster's own network config (ADR-0027),
+whose file name carries the cluster and its hardware type
+(`nm-conf-<clusterName>-<hw>`), so it is said in hardware types, not names
+(the user's example, 2026-12-18: every nodepool on the generic template):
+
+```yaml
+spec:
+  replace:
+    networkConfig:
+      fromHardware: [dell, dell-data, cisco]
+      toHardware: generic
+    deadline: 2027-06-30
+```
+
 The measures are a fixed list in Wingman: `cluster-nodes` (a cluster file's
 replicas, summed) and `mce-servers` (the servers server-scan registers to the
 MCE: server-scan is the source of truth for servers and VMs, the user). A new
@@ -76,6 +90,10 @@ only with a change that rolls the NodePool anyway, as an option:**
 - **The cluster page** shows a pending replacement with an **Apply** button
   that opens its own MR, for a cluster no other change will reach before the
   deadline; after the deadline it is overdue.
+- **A network-config replacement** is riskier: if the target template does
+  not fit a server's NICs, its nodes come back without network, and Wingman
+  cannot check that. Its review says so, and the Policies page suggests
+  **Apply** on one cluster per hardware type first.
 - **Upgrades** would be the best carrier (every node is replaced), but the
   upgrade-cluster workflow writes the file itself (ADR-0055): carrying a swap
   needs the workflows team to accept it. Until then, not offered there.
