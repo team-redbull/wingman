@@ -1,6 +1,6 @@
 /**
  * A scale-down's own policy for one run (ADR-0062's last 2026-11-18
- * amendment), on the cluster page's Nodes tab: the scale-down's confirmation
+ * amendment), on the cluster page's Nodepools tab: the scale-down's confirmation
  * offers one choice of which servers leave. The NodePool's own policy is the
  * default and sends nothing; "Another policy for this run" offers the
  * workflow's policies but the NodePool's own and sends `scale_down_policy`

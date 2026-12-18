@@ -63,7 +63,7 @@ function UninstallDocs() {
     <>
       <h3 className="text-base font-semibold mt-6 mb-3">Uninstall a server</h3>
       <p className="text-sm text-muted-foreground leading-relaxed mb-3">
-        An admin&apos;s <strong>Uninstall</strong> beside a server on the Nodes tab starts the platform&apos;s{" "}
+        An admin&apos;s <strong>Uninstall</strong> beside a server on the Nodepools tab (a zone&apos;s nodes) starts the platform&apos;s{" "}
         <InlineCode>uninstall-server-from-hc</InlineCode> workflow on it, once the server&apos;s name is typed again.
         Wingman starts the workflow and shows its run beside the server, with the step it is on, and the workflow
         does the work and its own checks. In short, it drains the node and deletes its Machine, takes the server out
@@ -130,13 +130,13 @@ function ScaleDocs() {
     <>
       <h3 className="text-base font-semibold mt-6 mb-3">Scale a NodePool</h3>
       <p className="text-sm text-muted-foreground leading-relaxed mb-3">
-        Scale is on the Nodes tab wherever Wingman has the platform&apos;s workflows orchestrator: it is on by
+        Scale is on the Nodepools tab, on each zone, wherever Wingman has the platform&apos;s workflows orchestrator: it is on by
         default (<InlineCode>DAY1_SCALE_NODEPOOLS</InlineCode>, the chart&apos;s{" "}
         <InlineCode>day1.scaleNodepools.enabled</InlineCode>), and your operator may turn it off. An admin sets a
-        NodePool&apos;s replicas with the <strong>− N +</strong> on its card, one change at a time and after a short
+        NodePool&apos;s replicas with the <strong>− N +</strong> on its zone (an older cluster&apos;s: on its card), one change at a time and after a short
         confirmation, and the platform&apos;s <InlineCode>update-nodepool</InlineCode> workflow does it: one commit to
-        day1, no merge request. The run shows under <strong>NodePool sizes</strong>, on the Nodes tab, which is an
-        admin&apos;s.
+        day1, no merge request. The run shows on the card of the NodePool it scales, its other zones waiting
+        (an older cluster&apos;s under <strong>NodePool sizes</strong>); a Viewer sees it too, without server names.
       </p>
       <p className="text-sm text-muted-foreground leading-relaxed mb-3">
         On a scale-down the confirmation asks <strong>Which servers leave</strong>, one choice: the NodePool&apos;s own

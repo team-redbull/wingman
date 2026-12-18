@@ -253,7 +253,7 @@ test.describe("A nodepool's other InfraEnvs on the cluster page", () => {
 
   test("Edit cluster picks them per nodepool, edits the file's text, and leaves a Replace NodePool's", async ({ page }) => {
     await openCluster(page, true);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await showView(page, "nodepools");
     const panel = page.getByTestId("edit-infra-envs");
     await expect(panel).toContainText("Also draws from");
@@ -277,7 +277,7 @@ test.describe("A nodepool's other InfraEnvs on the cluster page", () => {
 
   test("Edit cluster is the file alone when day1 does not offer them", async ({ page }) => {
     await openCluster(page, false);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(fileText(page)).toBeVisible();
     await expect(page.getByTestId("edit-infra-envs")).toHaveCount(0);
   });

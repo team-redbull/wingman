@@ -156,7 +156,7 @@ function Groups({ data }: { data: Vms }) {
 }
 
 /**
- * A KV cluster's Nodes tab, below its own nodes: the VMs it runs for the
+ * A KV cluster's Nodepools tab, below its own nodes: the VMs it runs for the
  * tenants and where each one is now (ADR-0074), read from server-scan only,
  * so it shows with live status off too. Each Customer MCE holding one lists
  * its tenant clusters (each opening its page in Wingman when the day1 repo has

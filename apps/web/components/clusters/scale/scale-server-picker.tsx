@@ -6,7 +6,7 @@ import { pickedWords, serversOf, type PickableServer } from "@/lib/scale/servers
 import { cn } from "@/lib/utils";
 import type { ScaleTabValue } from "./scale-tab";
 
-/** The NodePool's servers a scale-down could pick, from the Nodes tab's own read of the MCE (`GET .../nodes`). */
+/** The NodePool's servers a scale-down could pick, from the Nodepools tab's own read of the MCE (`GET .../nodes`). */
 export function usePickable(tab: ScaleTabValue): PickableServer[] {
   const { data } = useClusterNodes(tab.cluster.name, tab.cluster.where);
   const nodepool = tab.state.change?.nodepool;

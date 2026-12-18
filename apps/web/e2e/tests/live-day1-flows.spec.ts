@@ -134,7 +134,7 @@ test("create a cluster from a spec starts provision-cluster and shows its run", 
 
 test("an edit (with last_commit_id) opens an MR its requester cannot approve", async () => {
   await alice.goto(`/clusters/${HERZI}`);
-  await alice.getByRole("button", { name: "Edit" }).click();
+  await alice.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = alice.getByLabel("Cluster file");
   edited = `${(await editor.inputValue()).trimEnd()}\n# edited by the live day1 flows ${RUN}\n`;
   await editor.fill(edited);

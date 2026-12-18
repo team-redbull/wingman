@@ -50,7 +50,7 @@ export function WorkspacesSection() {
           cluster&apos;s name before it opens the merge request.
         </Callout>
         <Callout type="info" title="The VMs a KV cluster runs">
-          Its Nodes tab lists, below its own nodes, <strong>VMs it runs</strong>: the tenants&apos; worker VMs create-vm
+          Its Nodepools tab lists, below its own NodePools, <strong>VMs it runs</strong>: the tenants&apos; worker VMs create-vm
           made on it, as server-scan&apos;s collector for that cluster lists them (manager{" "}
           <InlineCode>mgr_kubevirt_&lt;cluster&gt;</InlineCode>), by Customer MCE: each tenant cluster&apos;s nodes (the
           cluster opens its page here when the day1 repo has it), the ones <strong>available</strong> in the MCE&apos;s inventory,
@@ -86,7 +86,7 @@ export function WorkspacesSection() {
         </Callout>
         <Callout type="info" title="Segments Manager and Server Scan">
           The team keeps both apart from Wingman: Infrastructure&apos;s sidebar links to each one&apos;s own UI, in a new
-          tab, once your operator has set it up. A node&apos;s server on the Nodes tab still opens its page in Server Scan.
+          tab, once your operator has set it up. A node&apos;s server on the Nodepools tab still opens its page in Server Scan.
         </Callout>
       </div>
     </section>

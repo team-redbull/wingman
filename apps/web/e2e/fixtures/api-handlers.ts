@@ -598,7 +598,7 @@ export async function mockDashboardApis(page: Page) {
   await page.route("**/api/day1/clusters/*/delete-workflow**", (route: Route) =>
     fulfillProblem(route, 501, "FEATURE_DISABLED", "The delete-cluster workflow is not available yet.")
   );
-  // The MCE is not read unless a test sets the nodes up (mockClusterNodes): the Nodes tab says "off", quietly
+  // The MCE is not read unless a test sets the nodes up (mockClusterNodes): the Nodepools tab says "off", quietly
   await page.route("**/api/day1/clusters/*/nodes**", (route: Route) =>
     fulfillProblem(route, 501, "FEATURE_DISABLED", "Live cluster status is disabled in this deployment (CLUSTER_STATUS_ENABLED=false).")
   );

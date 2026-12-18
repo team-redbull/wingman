@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Info } from "lucide-react";
+import { Info, PencilLine } from "lucide-react";
 import { Hint } from "@/components/common/hint";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -26,8 +26,11 @@ const hasPolicies = (text: string): boolean => Boolean(filePolicies(text)?.some(
 
 const TRIGGER = "px-3 text-xs transition-colors duration-100";
 
+/** What the draft is, in its mark: nothing is written until the review. */
+const DRAFT = "A draft of the cluster file: Review & Submit opens one merge request. Scale works outside Edit.";
+
 /** The Nodepools view's rule, in its info mark. */
-const RULE = "Each zone with nodes is a NodePool. A zone at 0 has none. An existing NodePool is sized by Scale, on the Nodes tab.";
+const RULE = "Each zone with nodes is a NodePool. A zone at 0 has none. An existing NodePool is sized by Scale, outside Edit.";
 
 /**
  * The cluster file while it is edited, in two views of one text: **Nodepools**
@@ -38,9 +41,11 @@ const RULE = "Each zone with nodes is a NodePool. A zone at 0 has none. An exist
  * InfraEnvs) and **YAML** (the text). Both edit the same text, so switching
  * keeps every change; both views stay mounted. Above them, the checks the
  * edit must still pass (a NodePool added by hand, a removed one, a change
- * the layout did not allow).
+ * the layout did not allow). A **Draft** mark says that nothing is written
+ * until Review & Submit, so a size Scale sets now (outside Edit, ADR-0078) is
+ * never taken for part of it.
  */
-export function ClusterFileEditor({ value, onChange, mce, base, clusterName, source }: {
+export function ClusterFileEditor({ value, onChange, mce, base, clusterName, source, initialView }: {
   value: string;
   onChange: (text: string) => void;
   mce: string;
@@ -50,13 +55,15 @@ export function ClusterFileEditor({ value, onChange, mce, base, clusterName, sou
   clusterName: string;
   /** The cluster, its flavor and its MCE, for the Nodepools view. */
   source: PoolsSource;
+  /** The view to open on; else Nodepools when the file has a logical nodepool, YAML when not. */
+  initialView?: View;
 }) {
   const { data: schema } = useQuery<TemplateField[]>({
     queryKey: day1Keys.specs.templateSchema,
     queryFn: day1Api.specs.templateSchema,
     staleTime: 300_000,
   });
-  const [view, setView] = useState<View>(() => firstView(value));
+  const [view, setView] = useState<View>(() => initialView ?? firstView(value));
   const [added, setAdded] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [refused, setRefused] = useState<string | null>(null);
   const { cards, others, actions } = useNodepoolsEditor({
@@ -82,12 +89,17 @@ export function ClusterFileEditor({ value, onChange, mce, base, clusterName, sou
               <Info className="size-3.5" aria-hidden />
             </Hint>
           )}
+          <Hint label="Draft" hint={DRAFT} className="ml-auto" testId="edit-draft">
+            <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-primary/50 bg-primary/5 px-2 py-0.5 text-[11px] font-medium text-primary">
+              <PencilLine className="size-3" aria-hidden />
+              Draft
+            </span>
+          </Hint>
         </div>
         <EditChecks
           text={value}
           base={base}
           clusterName={clusterName}
-          nodesHref={actions.nodesHref}
           onChange={onChange}
           refused={refused}
           refuse={setRefused}

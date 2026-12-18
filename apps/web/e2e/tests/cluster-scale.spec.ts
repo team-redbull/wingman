@@ -19,6 +19,7 @@ import {
   CARDS, DETAIL, FLAVOR, LARK, MCE, OPTIONS, R760, SITE, UNHEALTHY, ZONE_A, ZONE_B,
   card, confirmation, fewer, field, more, notDrifted, openNodes, run, scaleOf, stepper, yes,
 } from "../fixtures/scale";
+import { clusterTab } from "../fixtures/cluster-page";
 import type { ClusterDrift, ScaleRun, SyncPreview, UpgradeRun } from "../../types";
 
 /**
@@ -61,19 +62,19 @@ test.describe("Scale a cluster's NodePools through update-nodepool", () => {
     await expect(page.getByTestId("scale-stepper")).toHaveCount(0);
   });
 
-  test("a viewer has no Nodes tab, so no sizes, steppers or run, and reads none of them", async ({ page }) => {
+  test("a viewer's Nodepools tab shows the sizes and the run, with no stepper, and never reads the nodes", async ({ page }) => {
     const reads: string[] = [];
     page.on("request", (request) => {
       const path = new URL(request.url()).pathname;
-      if (/\/(scale|scale-run|nodes)$/.test(path)) reads.push(path);
+      if (/\/nodes$/.test(path)) reads.push(path);
     });
+    // ADR-0078: the Nodepools tab is everyone's; a cluster's nodes stay an admin's (ADR-0038)
     await openNodes(page, scaleOf({ run: DONE }), { viewer: true, nodes: CARDS });
-    await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveCount(0);
-    // The fixture's file lists no nodepool; a viewer's card does not read the MCE's
-    await expect(page.getByText("Nodepools (0)")).toBeVisible();
-    await expect(page.getByTestId("scale-panel")).toHaveCount(0);
+    await expect(clusterTab(page, "Nodepools")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("scale-panel")).toBeVisible();
+    await expect(page.getByTestId("scale-run")).toBeVisible();
     await expect(page.getByTestId("scale-stepper")).toHaveCount(0);
+    await expect(page.getByTestId("cluster-nodes")).toHaveCount(0);
     await page.waitForTimeout(1_000);
     expect(reads).toEqual([]);
   });

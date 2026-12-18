@@ -74,7 +74,7 @@ export function useClusterWrites(name: string, page: ClusterPageState) {
     setEditYaml(cluster.yaml);
     setEditBase({ yaml: cluster.yaml, lastCommitId: cluster.last_commit_id });
     setWriteError(null);
-    setActiveTab("yaml");
+    setActiveTab("nodepools");
   };
 
   const handleCancelEdit = () => {

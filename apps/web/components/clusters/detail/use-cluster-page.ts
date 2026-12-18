@@ -8,7 +8,7 @@ import { day1Api, day1Keys } from "@/lib/api/day1";
 import { day2Api, day2Keys } from "@/lib/api/day2";
 import { catalogQuery } from "@/lib/api/day2/use-catalog";
 import { clusterQuery } from "@/lib/clusters";
-import { offersNodesTab, requestedTab, shownTab } from "@/lib/cluster-tabs";
+import { requestedTab, requestedView, type NodepoolsView } from "@/lib/cluster-tabs";
 import { useClusterLiveStatus } from "@/lib/live-status";
 import { useMounted } from "@/hooks/use-mounted";
 import { useIsAdmin } from "@/stores/auth-store";
@@ -83,10 +83,9 @@ export function useClusterPage(name: string) {
     queryClient.prefetchQuery(catalogQuery);
   }, [queryClient, chartsQuery, cluster]);
 
-  // `?tab=drift` opens a tab. A viewer never sees the cluster's nodes (ADR-0038): no Nodes tab once the role is known.
-  const [requested, setActiveTab] = useState(() => requestedTab(searchParams.get("tab")));
-  const nodesTab = offersNodesTab({ mounted, isAdmin });
-  const activeTab = shownTab(requested, nodesTab);
+  // `?tab=drift` opens a tab; an old link's `?tab=nodes` or `?tab=yaml` opens Nodepools, YAML's on its YAML view (ADR-0078)
+  const [activeTab, setActiveTab] = useState(() => requestedTab(searchParams.get("tab")));
+  const [view, setView] = useState<NodepoolsView>(() => requestedView(searchParams.get("tab"), searchParams.get("view")));
 
   const day1History = useQuery<CommitEntry[]>({
     queryKey: day1Keys.clusters.history(name),
@@ -104,7 +103,7 @@ export function useClusterPage(name: string) {
 
   return {
     isAdmin, mounted, detail, cluster, isLoading, site, mce, where, liveStatus, driftRead, drift, chartsQuery,
-    nodesTab, activeTab, setActiveTab, day1History, day2History,
+    activeTab, setActiveTab, view, setView, day1History, day2History,
   };
 }
 

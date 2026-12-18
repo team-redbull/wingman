@@ -140,7 +140,7 @@ export function UpgradePanel({
   name: string;
   where: string;
   isAdmin: boolean;
-  /** An admin's: opens the Nodes tab, which a viewer does not have (ADR-0038). */
+  /** An admin's: opens the Nodepools tab, whose nodes a viewer does not get (ADR-0038). */
   onOpenNodesTab?: () => void;
 }) {
   const { data, error } = useUpgradeRun(name, where);

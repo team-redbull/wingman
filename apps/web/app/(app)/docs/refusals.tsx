@@ -43,7 +43,7 @@ const REFUSALS = [
     code: "501 FEATURE_DISABLED",
     see: "“Live status is off”, “Live status is off in this deployment”, or “Nodes need live status from the MCE”",
     why: "This deployment does not read the clusters' live status. It is not an error.",
-    fix: "Nothing to fix. Node types are typed with their zone (r760-mtl-az1) instead of picked, and the Nodes tab lists no NodePools.",
+    fix: "Nothing to fix. Node types are typed with their zone (r760-mtl-az1) instead of picked, and the Nodepools tab lists no nodes.",
   },
   {
     code: "504 AMBIGUOUS_WRITE",

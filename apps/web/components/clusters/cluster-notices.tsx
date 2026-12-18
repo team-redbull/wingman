@@ -12,7 +12,7 @@ export function FileProblems({ problems }: { problems: string[] }) {
       <ul className="mt-2 list-disc pl-6 space-y-0.5 text-status-error-fg/90">
         {problems.map((p, i) => <li key={i} className="break-words">{p}</li>)}
       </ul>
-      <p className="mt-2 text-xs text-muted-foreground">Its values cannot be shown; the YAML tab has the raw file.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Its values cannot be shown; the Nodepools tab&apos;s YAML view has the raw file.</p>
     </div>
   );
 }

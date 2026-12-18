@@ -1,46 +1,19 @@
 "use client";
 
-import { useState } from "react";
 import { Info, Layers, RefreshCw, RotateCcw, TriangleAlert } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/empty-state";
 import { ProblemList } from "@/components/common/problem-list";
-import { KvClusterVms } from "@/components/clusters/kv-cluster-vms";
-import { NodePoolCard, UnassignedServers, type NodeActions } from "@/components/clusters/node-pools";
-import { UninstallNodeDialog, type UninstallTarget } from "@/components/clusters/uninstall-node-dialog";
+import { NodePoolCard, UnassignedServers } from "@/components/clusters/node-pools";
+import type { NodeBoard } from "@/components/clusters/node-board";
 import { ScalePanel } from "@/components/clusters/scale/scale-panel";
 import { CardScaleBelow, CardScaleControl } from "@/components/clusters/scale/scale-pool";
-import { ScaleTab } from "@/components/clusters/scale/scale-tab";
-import { useClusterNodes } from "@/lib/nodes";
 import { liveCardsOf } from "@/lib/scale/model";
 import { cn } from "@/lib/utils";
-import type { ClusterNodes as Nodes, ServerRecord, WorkflowRun } from "@/types";
+import type { ClusterNodes as Nodes } from "@/types";
 
-/** A run started here and the run the server showed then: until a read shows something else, the start is shown. */
-interface Started {
-  run: WorkflowRun;
-  before: WorkflowRun | null;
-}
-
-const sameRun = (a: WorkflowRun | null, b: WorkflowRun | null) =>
-  a === b ||
-  (a !== null && b !== null && a.workflow_id === b.workflow_id && a.status === b.status && a.phase === b.phase && a.error === b.error);
-
-/**
- * How long a start is shown over a read that does not list it yet: the
- * orchestrator's list may lag a workflow it just started, and a re-run has
- * the same workflow id as the run before it.
- */
-const STARTED_GRACE_MS = 60_000;
-
-/** The server's newest run as the page read it, wherever the server is. */
-function fetchedRunOf(data: Nodes, serverId: string): WorkflowRun | null {
-  for (const pool of data.node_pools) {
-    for (const node of pool.nodes) if (node.server?.id === serverId) return node.uninstall;
-  }
-  return data.unassigned.find((s) => s.id === serverId)?.uninstall ?? null;
-}
+const NONE: ReadonlySet<string> = new Set();
 
 function NodesSkeleton() {
   return (
@@ -69,8 +42,8 @@ function NodesSkeleton() {
 }
 
 /** What is unknown or unavailable on this read: said once, above the pools. */
-function Notes({ data, isAdmin }: { data: Nodes; isAdmin: boolean }) {
-  const unavailable = isAdmin && !data.uninstall.available;
+function Notes({ data }: { data: Nodes }) {
+  const unavailable = !data.uninstall.available;
   if (!data.server_scan_error && !data.runs_error && !unavailable) return null;
   return (
     <div className="space-y-1.5">
@@ -102,91 +75,54 @@ function Notes({ data, isAdmin }: { data: Nodes; isAdmin: boolean }) {
   );
 }
 
+/** A failed nodes read, with its Retry. */
+function Failure({ board }: { board: NodeBoard }) {
+  if (!board.error) return null;
+  return (
+    <div className="space-y-2" data-testid="cluster-nodes-error">
+      <ProblemList error={board.error} title="The nodes could not be read" />
+      <button type="button" onClick={() => board.refetch()} disabled={board.isFetching} className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <RotateCcw className={cn("h-3.5 w-3.5", board.isFetching && "animate-spin motion-reduce:animate-none")} aria-hidden />
+        Retry
+      </button>
+    </div>
+  );
+}
+
 /**
- * The cluster page's Nodes tab (the API note's §1): one card per NodePool,
- * as the MCE reports it, with server-scan's link and health for each server,
- * then the servers server-scan places in the cluster that no Machine has.
- * An admin starts the platform's `uninstall-server-from-hc` workflow on a
- * server from here (§2); Wingman starts it and shows its run, and the
- * workflow does its own checks, so a contested server keeps its button.
+ * The Nodepools tab's NodePools that no logical nodepool shows (ADR-0078; an
+ * older cluster's are read as before, ADR-0075 point 8), as the Nodes tab
+ * showed them (the API note's §1): one card per NodePool, as the MCE reports
+ * it, with server-scan's link and health for each server, then the servers
+ * server-scan places in the cluster that no Machine has. An admin starts the
+ * platform's `uninstall-server-from-hc` workflow on a server from here (§2).
  * Above them, the NodePool sizes from the day1 file and Scale (ADR-0062):
  * each card scales its own NodePool, and without cards (live status off, the
  * MCE unread) the sizes' rows do, so Scale needs no live status.
  *
- * A KV cluster's (`kv`) also lists the VMs it runs below them, from
- * server-scan alone, so with live status off too (ADR-0074).
- *
- * Mount it where it is shown: it reads the nodes when mounted (a failed
- * read waits for its Retry; `useClusterNodes`).
+ * `skip`: the NodePools the logical nodepools' zones show, left out here;
+ * with any, the cluster's run shows on its zone's card (`showRun` off) and
+ * nothing is said while nothing is left. A viewer gets the sizes only: day1
+ * refuses a viewer's nodes (ADR-0038). Inside `ScaleTab`.
  */
-export function ClusterNodes({
-  name,
-  where,
-  isAdmin,
-  enabled = true,
-  kv = false,
-}: {
+export function ClusterNodes({ name, where, isAdmin, board, skip = NONE, showRun = true }: {
   name: string;
   /** `?site=&mce=`, as the cluster's other calls send it. */
   where: string;
   isAdmin: boolean;
-  enabled?: boolean;
-  /** A KV cluster: the VMs it runs follow its nodes. */
-  kv?: boolean;
+  board: NodeBoard;
+  skip?: ReadonlySet<string>;
+  showRun?: boolean;
 }) {
-  const [started, setStarted] = useState<Record<string, Started>>({});
-  const [uninstalling, setUninstalling] = useState<{ target: UninstallTarget; trigger: HTMLElement } | null>(null);
-  const { data: read, error, isPending, isFetched, isFetching, refetch } = useClusterNodes(name, where, {
-    enabled,
-    watching: Object.keys(started).length > 0,
-  });
+  const { read, isPending, isFetched, isFetching } = board;
+  const cards = liveCardsOf(read, isFetched);
+  const live = isAdmin ? cards : "none";
+  const scale = <ScalePanel name={name} where={where} live={live} skip={skip} showRun={showRun} />;
+  if (!isAdmin) return scale;
+  const logical = skip.size > 0;
 
-  const onStarted = (server: ServerRecord, run: WorkflowRun) => {
-    const before = read && !read.off ? fetchedRunOf(read.data, server.id) : null;
-    const entry: Started = { run, before };
-    setStarted((prev) => ({ ...prev, [server.id]: entry }));
-    setTimeout(
-      () =>
-        setStarted((prev) => {
-          if (prev[server.id] !== entry) return prev;
-          const next = { ...prev };
-          delete next[server.id];
-          return next;
-        }),
-      STARTED_GRACE_MS
-    );
-  };
-
-  const closeDialog = () => {
-    const trigger = uninstalling?.trigger;
-    setUninstalling(null);
-    // Back to the button that opened it; once a run is shown the button is gone
-    requestAnimationFrame(() => {
-      if (trigger?.isConnected) trigger.focus();
-    });
-  };
-
-  const failure = error ? (
-    <div className="space-y-2" data-testid="cluster-nodes-error">
-      <ProblemList error={error} title="The nodes could not be read" />
-      <button type="button" onClick={() => refetch()} disabled={isFetching} className={buttonVariants({ variant: "outline", size: "sm" })}>
-        <RotateCcw className={cn("h-3.5 w-3.5", isFetching && "animate-spin motion-reduce:animate-none")} aria-hidden />
-        Retry
-      </button>
-    </div>
-  ) : null;
-
-  // Each NodePool the MCE shows as a card scales on it; without cards, on the sizes' rows, which a read again keeps
-  const scale = <ScalePanel name={name} where={where} enabled={enabled} live={liveCardsOf(read, isFetched)} />;
-  // A KV cluster's VMs follow its nodes whatever the MCE read says: they need server-scan only
-  const tab = (children: React.ReactNode) => (
-    <ScaleTab name={name} where={where} isAdmin={isAdmin} enabled={enabled}>
-      {children}
-      {kv && <KvClusterVms name={name} where={where} enabled={enabled} />}
-    </ScaleTab>
-  );
   if (read?.off) {
-    return tab(
+    return (
       <div className="space-y-4">
         {scale}
         <p
@@ -202,55 +138,52 @@ export function ClusterNodes({
   }
 
   const data = read?.data;
-  const actions: NodeActions = {
-    runOf: (serverId, fetched) => {
-      const start = serverId ? started[serverId] : undefined;
-      return start && sameRun(fetched, start.before) ? start.run : fetched;
-    },
-    canUninstall: isAdmin && Boolean(data?.uninstall.available),
-    onUninstall: (target, trigger) => setUninstalling({ target, trigger }),
-  };
-  const pools = data?.node_pools.length ?? 0;
-  const nodes = data?.node_pools.reduce((n, p) => n + p.nodes.filter((x) => x.state !== "missing").length, 0) ?? 0;
+  const pools = data?.node_pools.filter((p) => !skip.has(p.name)) ?? [];
+  const unassigned = data?.unassigned ?? [];
+  const machines = pools.reduce((n, p) => n + p.nodes.filter((x) => x.state !== "missing").length, 0);
+  // With logical nodepools shown, this says something only about what they leave
+  const heading = !logical || pools.length > 0 || unassigned.length > 0;
 
-  return tab(
+  return (
     <div className="space-y-4">
       {scale}
-      <section aria-label={`Nodes of ${name}`} aria-busy={isPending && !error} data-testid="cluster-nodes" className="space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold">Nodes</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground break-words">
-              {data ? (
-                <>
-                  {pools} NodePool{pools !== 1 ? "s" : ""} · {nodes} Machine{nodes !== 1 ? "s" : ""}, as the MCE reports them for{" "}
-                  <span className="font-mono">{data.hosted_cluster}</span>; each server&apos;s name opens it in server-scan.
-                </>
-              ) : (
-                "Each NodePool's Machines, as the MCE reports them, with the server behind each."
-              )}
-            </p>
+      <section aria-label={`Nodes of ${name}`} aria-busy={isPending && !board.error} data-testid="cluster-nodes" className="space-y-4">
+        {heading && (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold">{logical ? "Other NodePools" : "Nodes"}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground break-words">
+                {data ? (
+                  <>
+                    {pools.length} NodePool{pools.length !== 1 ? "s" : ""} · {machines} Machine{machines !== 1 ? "s" : ""}, as the MCE reports them for{" "}
+                    <span className="font-mono">{data.hosted_cluster}</span>; each server&apos;s name opens it in server-scan.
+                  </>
+                ) : (
+                  "Each NodePool's Machines, as the MCE reports them, with the server behind each."
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => board.refetch()}
+              disabled={isFetching}
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "shrink-0 text-muted-foreground")}
+              aria-label="Refresh nodes"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin motion-reduce:animate-none")} aria-hidden />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={isFetching || !enabled}
-            className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "shrink-0 text-muted-foreground")}
-            aria-label="Refresh nodes"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin motion-reduce:animate-none")} aria-hidden />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
+        )}
 
-        {failure}
+        <Failure board={board} />
 
         {!data ? (
-          !failure && <NodesSkeleton />
+          !board.error && !logical && <NodesSkeleton />
         ) : (
           <>
-            <Notes data={data} isAdmin={isAdmin} />
-            {data.node_pools.length === 0 && data.unassigned.length === 0 ? (
+            <Notes data={data} />
+            {data.node_pools.length === 0 && unassigned.length === 0 && !logical ? (
               <EmptyState
                 icon={Layers}
                 title="The MCE lists no NodePool for this cluster"
@@ -260,28 +193,18 @@ export function ClusterNodes({
               />
             ) : (
               <>
-                {data.node_pools.map((pool) => (
+                {pools.map((pool) => (
                   <NodePoolCard
                     key={pool.name}
                     pool={pool}
-                    actions={actions}
+                    actions={board.actions}
                     scale={{ control: <CardScaleControl nodepool={pool.name} />, below: <CardScaleBelow nodepool={pool.name} /> }}
                   />
                 ))}
-                <UnassignedServers servers={data.unassigned} actions={actions} />
+                <UnassignedServers servers={unassigned} actions={board.actions} />
               </>
             )}
           </>
-        )}
-
-        {uninstalling && (
-          <UninstallNodeDialog
-            cluster={name}
-            where={where}
-            target={uninstalling.target}
-            onClose={closeDialog}
-            onStarted={onStarted}
-          />
         )}
       </section>
     </div>

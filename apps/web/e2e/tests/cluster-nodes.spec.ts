@@ -1,5 +1,5 @@
 /**
- * The cluster page's Nodes tab, by NodePool, and the uninstall of a server
+ * The cluster page's Nodepools tab (ADR-0078), an older cluster's NodePools as the Nodes tab drew them, and the uninstall of a server
  * (mocked; docs/notes/2026-11-11-cluster-nodes-api.md). Each NodePool is a
  * card: its summary, an update in progress with its progress, its problems
  * (folded when long), then its Machines, with the one being worked on set
@@ -16,6 +16,7 @@ import {
   anyQuery, BOARD, fulfillProblem, go, injectAdminAuth, injectViewerAuth, json, mockClusterNodes, mockDashboardApis, mockNodePool, mockNodes,
   mockNodesBoard, mockPoolNode, mockServer, mockUninstallNode,
 } from "../fixtures/api-handlers";
+import { clusterTab, openNodepoolsTab } from "../fixtures/cluster-page";
 import type { ClusterDetail, ClusterNodes, DestinationCharts, ServerRecord, WorkflowRun } from "../../types";
 
 const SITE = "site1";
@@ -80,10 +81,10 @@ async function openCluster(
   await go(page, `/clusters/${LARK}?site=${SITE}&mce=${MCE}${tab ? `&tab=${tab}` : ""}`);
 }
 
-/** The cluster page as an admin, on its Nodes tab. */
+/** The cluster page as an admin, on its Nodepools tab (ADR-0078; an older cluster's NodePools, as the Nodes tab drew them). */
 async function openNodesTab(page: Page, nodes: ClusterNodes | ((route: Route) => Promise<void> | void)) {
   await openCluster(page, nodes);
-  await page.getByRole("tab", { name: "Nodes" }).click();
+  await openNodepoolsTab(page);
   return page.getByTestId("cluster-nodes");
 }
 
@@ -115,7 +116,7 @@ async function startUninstall(page: Page, server: string) {
   return dialog;
 }
 
-test.describe("The Nodes tab, by NodePool", () => {
+test.describe("The Nodepools tab, by NodePool (an older cluster, as the Nodes tab drew it)", () => {
   test("one card per NodePool, with its summary in the header and each server linked to server-scan", async ({ page }) => {
     const board = mockNodesBoard();
     const tab = await openNodesTab(page, board);
@@ -415,22 +416,21 @@ test.describe("Uninstall", () => {
 });
 
 test.describe("A viewer never sees the cluster's nodes (ADR-0038, amended 2026-11-23)", () => {
-  test("an admin's page reads the nodes with the page and offers the Nodes tab", async ({ page }) => {
+  test("an admin's page reads the nodes with the page and offers the Nodepools tab", async ({ page }) => {
     const reads = nodeReads(page);
     await openCluster(page, mockNodesBoard());
 
-    await expect(page.getByRole("tab", { name: "Nodes" })).toBeVisible();
+    await expect(clusterTab(page, "Nodepools")).toBeVisible();
     await expect(page.getByRole("button", { name: `Show the nodes of ${R660}` })).toBeVisible();
     await expect.poll(() => reads.length).toBeGreaterThan(0);
   });
 
-  test("no Nodes tab, no nodes on the NodePool cards, and no nodes read", async ({ page }) => {
+  test("no nodes on the NodePool cards or the Nodepools tab, and no nodes read", async ({ page }) => {
     const reads = nodeReads(page);
     const board = mockNodesBoard();
     await openCluster(page, board, { viewer: true });
 
-    await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveCount(0);
+    await expect(clusterTab(page, "Overview")).toHaveAttribute("aria-selected", "true");
     // The file's nodepool and its replicas stay; it opens to no nodes
     const nodepool = page.getByTestId("nodepool-row-0");
     await expect(nodepool).toContainText("dell-r660-site1");
@@ -438,23 +438,29 @@ test.describe("A viewer never sees the cluster's nodes (ADR-0038, amended 2026-1
     await expect(page.getByRole("button", { name: /^Show the nodes of / })).toHaveCount(0);
     await nodepool.click();
     await expect(page.getByTestId("pool-nodes-inline")).toHaveCount(0);
+    // The Nodepools tab is everyone's (ADR-0078), a viewer's with no nodes and no edit
+    await openNodepoolsTab(page);
+    await expect(clusterTab(page, "Nodepools")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("nodepools-board")).toBeVisible();
+    await expect(page.getByTestId("cluster-nodes")).toHaveCount(0);
+    await expect(page.getByTestId("nodepools-edit")).toHaveCount(0);
     await page.waitForTimeout(1_000);
     expect(reads).toEqual([]);
     for (const server of linked(board)) await expect(page.getByText(server.name)).toHaveCount(0);
   });
 
-  test("?tab=nodes opens a viewer's Overview, and an admin's Nodes tab", async ({ page }) => {
+  test("?tab=nodes opens the Nodepools tab: a viewer's with no nodes, an admin's with them", async ({ page }) => {
     const reads = nodeReads(page);
     await openCluster(page, mockNodesBoard(), { viewer: true, tab: "nodes" });
-    await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("nodepool-row-0")).toBeVisible();
+    await expect(clusterTab(page, "Nodepools")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("nodepools-board")).toBeVisible();
     await expect(page.getByTestId("cluster-nodes")).toHaveCount(0);
     await page.waitForTimeout(1_000);
     expect(reads).toEqual([]);
 
     await injectAdminAuth(page);
     await go(page, `/clusters/${LARK}?site=${SITE}&mce=${MCE}&tab=nodes`);
-    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveAttribute("aria-selected", "true");
+    await expect(clusterTab(page, "Nodepools")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("cluster-nodes")).toBeVisible();
   });
 });
@@ -529,8 +535,8 @@ test.describe("The Overview's nodepools open to their nodes", () => {
       await expect(link).toHaveAttribute("target", "_blank");
     }
     await expect(panel).toContainText(`${r660.update!.progress!.updated} of ${r660.update!.progress!.total} updated`);
-    await panel.getByRole("button", { name: /Details and uninstall in the Nodes tab/ }).click();
-    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveAttribute("aria-selected", "true");
+    await panel.getByRole("button", { name: /Details and uninstall in the Nodepools tab/ }).click();
+    await expect(clusterTab(page, "Nodepools")).toHaveAttribute("aria-selected", "true");
   });
 
   test("a NodePool from the site or MCE values, not in the file, is listed and opens too", async ({ page }) => {
@@ -560,7 +566,7 @@ test.describe("The Overview's nodepools open to their nodes", () => {
 });
 
 test.describe("A node's server opens server-scan's own page (ADR-0066)", () => {
-  test("every server on the Nodes tab and the Overview links to server-scan, in a new tab", async ({ page }) => {
+  test("every server on the Nodepools tab and the Overview links to server-scan, in a new tab", async ({ page }) => {
     const board = mockNodesBoard();
     await openNodesTab(page, board);
 
@@ -571,7 +577,7 @@ test.describe("A node's server opens server-scan's own page (ADR-0066)", () => {
     }
     await expect(page.locator('a[href^="/server-scan"]')).toHaveCount(0);
     // The Overview's quick look links the same way
-    await page.getByRole("tab", { name: "Overview" }).click();
+    await clusterTab(page, "Overview").click();
     await page.getByRole("button", { name: `Show the nodes of ${R660}` }).click();
     const inline = page.getByTestId("pool-nodes-inline").getByRole("link", { name: `${BOARD.readyA.name}, its server-scan page (opens in a new tab)`, exact: true });
     await expect(inline).toHaveAttribute("href", BOARD.readyA.url);
