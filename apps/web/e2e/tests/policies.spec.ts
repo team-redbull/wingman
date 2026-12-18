@@ -5,8 +5,8 @@
  */
 
 import { test, expect, type Page } from "@playwright/test";
-import { go, injectAdminAuth, injectViewerAuth, json, mockDashboardApis, mockMachineConfigs } from "../fixtures/api-handlers";
-import { LARK, mockPolicies, SITE1_A } from "../fixtures/policies";
+import { go, injectAdminAuth, injectViewerAuth, json, mockDashboardApis, mockMachineConfigs, mockMR } from "../fixtures/api-handlers";
+import { LARK, mockPolicies, POLICIES, SITE1_A } from "../fixtures/policies";
 
 const CATALOG = {
   ...mockMachineConfigs,
@@ -147,6 +147,31 @@ test.describe("Policies", () => {
     await page.getByRole("button", { name: "Open MR" }).click();
     await expect.poll(() => sent.at(-1)?.method).toBe("DELETE");
     expect(sent.at(-1)?.path).toBe("/api/day1/policies/generic-network?last_commit_id=c0ffee1234567890");
+  });
+
+  test("a replacement nothing uses any more is done, and Retire opens one MR with its old config (ADR-0077)", async ({ page }) => {
+    await injectAdminAuth(page);
+    await mockDashboardApis(page);
+    await page.route("**/api/day1/machine-configs", (route) => json(route, CATALOG));
+    const done = { ...POLICIES[0], name: "ring-buffer-v1", on_from: [], flavors: [], defaults: false, retirement: { done: true, files: ["mc-files/nic-ring-buffer-v1.bu"] } };
+    await mockPolicies(page, [...POLICIES.map((p) => ({ ...p, retirement: p.kind === "replace" ? { done: false, files: [] } : null })), done]);
+    const retired: { path: string; body: unknown }[] = [];
+    await page.route("**/api/day1/policies/ring-buffer-v1/retire", (route) => {
+      retired.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+      return json(route, mockMR({ iid: 33, repo: "day1", title: "[Wingman/Day1] Delete policy ring-buffer-v1" }), 201);
+    });
+    await go(page, "/policies");
+
+    await expect(page.getByTestId("policy-ring-buffer-v1-status")).toHaveText("done");
+    await expect(page.getByTestId("policy-chrony-to-ntp-retire")).toHaveCount(0);
+    await page.getByTestId("policy-ring-buffer-v1-open").click();
+    await expect(page.getByTestId("policy-ring-buffer-v1-retires")).toContainText("Retire deletes mc-files/nic-ring-buffer-v1.bu and this policy");
+    await page.getByTestId("policy-ring-buffer-v1-retire").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByTestId("retire-files")).toHaveText(["mc-files/nic-ring-buffer-v1.bu", "policies/ring-buffer-v1.yaml"].join(""));
+    await dialog.getByRole("button", { name: "Open MR" }).click();
+    await expect(dialog).toBeHidden();
+    expect(retired).toEqual([{ path: "/api/day1/policies/ring-buffer-v1/retire", body: { last_commit_id: "c0ffee1234567890" } }]);
   });
 
   test("a viewer has none", async ({ page }) => {

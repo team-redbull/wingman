@@ -37,10 +37,12 @@ export function ConfigsSection() {
           (an MR opened meanwhile), it is refused (<InlineCode>409 CONFIG_IN_USE</InlineCode>) and says what. While the MR
           is open, the row links it instead of offering Delete.
         </Callout>
-        <Callout type="info" title="Where it tells you">
-          The Infrastructure overview&apos;s <strong>Attention</strong> card counts the unused configs, what is over a
-          limit, and the replacements done or overdue, each linking where it is fixed; the sidebar&apos;s Configs entry
-          carries the unused count.
+        <Callout type="info" title="A replacement that is done">
+          When nothing uses what a replacement policy replaces, the Policies page marks it <strong>done</strong> and offers{" "}
+          <strong>Retire</strong>: one merge request that deletes the old config and the policy together. The
+          Infrastructure overview&apos;s <strong>Attention</strong> card counts the unused configs, what is over a limit,
+          and the replacements done or overdue, each linking where it is fixed; the sidebar&apos;s Configs entry carries
+          the unused count.
         </Callout>
       </div>
     </section>

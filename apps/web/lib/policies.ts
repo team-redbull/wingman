@@ -126,15 +126,20 @@ export function targetOf(doc: PolicyDocument): string {
 /** A network-config replacement: riskier, Wingman cannot check the template fits the NICs. */
 export const isNetworkSwap = (doc: PolicyDocument | null): boolean => Boolean(doc?.spec.replace?.networkConfig);
 
-export type Tone = "quiet" | "warning" | "unknown";
+export type Tone = "quiet" | "warning" | "unknown" | "done";
 
-/** A policy's status, short: `1 over`, `none over`, `17 clusters left` (still on `from`), `unmeasured`. */
+/**
+ * A policy's status, short: `1 over`, `none over`, `17 clusters left` (still
+ * on `from`), `unmeasured`; `done` for a replacement nothing uses the `from`
+ * of any more (ADR-0077), which Retire deletes with its old config.
+ */
 export function statusOf(status: PolicyStatus): { text: string; tone: Tone } {
   if (!status.policy) return { text: "does not load", tone: "warning" };
   if (status.kind === "limit") {
     if (status.unmeasured) return { text: "unmeasured", tone: "unknown" };
     return status.over.length > 0 ? { text: `${status.over.length} over`, tone: "warning" } : { text: "none over", tone: "quiet" };
   }
+  if (status.retirement?.done) return { text: "done", tone: "done" };
   const n = status.on_from.length;
   if (n === 0) return { text: "none left", tone: "quiet" };
   return { text: `${plural(n, "cluster")} left`, tone: status.overdue ? "warning" : "quiet" };

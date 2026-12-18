@@ -82,6 +82,12 @@ describe("a policy's status in a few words", () => {
     expect(statusOf(status(SWAP)).text).toBe("none left");
     expect(statusOf(status(null))).toEqual({ text: "does not load", tone: "warning" });
   });
+
+  it("says a replacement nothing uses the old config of any more is done (ADR-0077)", () => {
+    const done = { retirement: { done: true, files: ["mc-files/old.bu"] } };
+    expect(statusOf(status(SWAP, done))).toEqual({ text: "done", tone: "done" });
+    expect(statusOf(status(SWAP, { retirement: { done: false, files: [] }, on_from: [on("a")] })).text).toBe("1 cluster left");
+  });
 });
 
 describe("the MCEs over a server limit", () => {
