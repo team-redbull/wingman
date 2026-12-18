@@ -80,9 +80,11 @@ only with a change that rolls the NodePool anyway, as an option:**
   upgrade-cluster workflow writes the file itself (ADR-0055): carrying a swap
   needs the workflows team to accept it. Until then, not offered there.
 
-**4. Policies are created and changed in Wingman.** Governance gets a
-**Policies** page: each policy, what it measures, and what is over it or still
-on `from`, linked. **New policy** is a short form per kind (a limit: measure
+**4. Policies are created and changed in Wingman.** A policy is an
+infrastructure object (the user, 2026-12-18): the **Infrastructure** workspace
+gets a **Policies** page in its sidebar, beside Customer MCEs and Inventory
+Management, admins only like the rest of the workspace. It lists each policy,
+what it measures, and what is over it or still on `from`, linked. **New policy** is a short form per kind (a limit: measure
 and maximum; a replacement: `from` and `to` from the `mc-files` catalogue, `to`
 must exist, an optional deadline) with a live preview of its effect ("3
 clusters are over 40 today: they are kept, and cannot grow"). Saving opens the
