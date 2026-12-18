@@ -98,6 +98,20 @@ class Sources:
     """Each file an open day1 merge request deletes, by its path."""
 
 
+@dataclass(frozen=True, slots=True)
+class OpenChanges:
+    """What the open merge requests of both projects add, name and remove."""
+
+    sources: list[Source[Use]]
+    """A source per file a merge request changes, by the words of the lines it adds."""
+    clusters: set[str]
+    """The clusters whose files they add or change, by both their names."""
+    deleting: dict[str, MergeRequestUse]
+    """Each day1 file one deletes, by its path."""
+    adding: dict[str, MergeRequestUse]
+    """Each day1 file one creates, by its path: a new config's name is taken while it is open."""
+
+
 class ConfigSources:
     """Read every source of ADR-0077's rule."""
 
@@ -124,23 +138,20 @@ class ConfigSources:
 
     async def read(self, *, fresh: bool = False) -> Sources:
         """Every source; ``fresh`` reads the merge-request lists anew (a delete's second check)."""
-        if fresh:
-            for reads in self._repos.values():
-                reads.forget_merge_requests()
-        files, policies, defaults, (merge_requests, mr_clusters, deleting) = await asyncio.gather(
+        files, policies, defaults, opened = await asyncio.gather(
             self._clusters.clusters(),
             self._policy_sources(),
             self._defaults(),
-            self._merge_requests(),
+            self.open_changes(fresh=fresh),
         )
         flavors = await self._flavors(files)
         replacements, policy_sources = policies
         found = [s for f in files for s in _cluster_sources(f)]
-        found += flavors + policy_sources + defaults + merge_requests
-        named = mr_clusters | {
+        found += flavors + policy_sources + defaults + opened.sources
+        named = opened.clusters | {
             n for f in files for n in (f.ref.name, f.hosted_cluster.cluster_name)
         }
-        return Sources(tuple(found), frozenset(named), replacements, deleting)
+        return Sources(tuple(found), frozenset(named), replacements, opened.deleting)
 
     # ── Each kind of source ─────────────────────────────────────────────────
 
@@ -202,10 +213,11 @@ class ConfigSources:
             names = input_names([entry.to_input() for entry in reading.defaults.configs])
         return [Source(DefaultsUse(), names)]
 
-    async def _merge_requests(
-        self,
-    ) -> tuple[list[Source[Use]], set[str], dict[str, MergeRequestUse]]:
-        """What open MRs' added lines name (a source per file), their clusters, what they delete."""
+    async def open_changes(self, *, fresh: bool = False) -> OpenChanges:
+        """What the open merge requests change; ``fresh`` reads their lists anew."""
+        if fresh:
+            for reads in self._repos.values():
+                reads.forget_merge_requests()
         limit = asyncio.Semaphore(MAX_DIFFS_AT_ONCE)
         opened = await asyncio.gather(
             *(
@@ -221,23 +233,23 @@ class ConfigSources:
         diffs = await asyncio.gather(
             *(diff(repo, mr) for repo, mrs in zip(self._repos, opened, strict=True) for mr in mrs)
         )
-        found: list[Source[Use]] = []
-        clusters: set[str] = set()
-        deleting: dict[str, MergeRequestUse] = {}
+        found = OpenChanges([], set(), {}, {})
         for use, changes in diffs:
             for change in changes:
+                if use.repo is RepoKey.DAY1 and change.new_file:
+                    found.adding.setdefault(str(change.new_path), use)
                 if change.deleted_file:
                     if use.repo is RepoKey.DAY1:
-                        deleting.setdefault(str(change.old_path), use)
+                        found.deleting.setdefault(str(change.old_path), use)
                     continue
                 if not self._is_source(use.repo, change.new_path):
                     continue
                 cluster = self._cluster_of(change.new_path)
                 if cluster is not None:
-                    clusters.update(cluster)
+                    found.clusters.update(cluster)
                 names = Names(words=added_words(change.diff))
-                found.append(Source(use, names, cluster=cluster[0] if cluster else None))
-        return found, clusters, deleting
+                found.sources.append(Source(use, names, cluster=cluster[0] if cluster else None))
+        return found
 
     def _is_source(self, repo: RepoKey, path: RepoPath) -> bool:
         """A cluster file or a policy (day1), a flavor or the nodepool defaults (specs)."""

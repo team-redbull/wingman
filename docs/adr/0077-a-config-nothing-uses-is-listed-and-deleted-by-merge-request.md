@@ -188,3 +188,45 @@ stays Proposed while the PR is a draft.
 - **The notice** counts what wants an admin: the configs nothing uses and
   no open MR deletes yet (the Unused filter lists both). No metric is
   added.
+
+## Amendment (2026-12-18): New machine config, whose Butane uses `{OPENSHIFT_VERSION}`
+
+The user, after trying the demo: "add a way to create machine config with
+the /configs page and make it must use {OPENSHIFT_VERSION} inside the
+butane".
+
+- **New machine config**, on the Configs page, is a short form: a name and
+  its Butane, which starts as a worker MachineConfig (`variant: openshift`,
+  `version: {OPENSHIFT_VERSION}`, `metadata.name: 99-<name>`, the worker
+  role label) and follows the name until it is edited. Day1 checks it as it
+  is typed (`POST /api/day1/configs/preview`, which writes nothing) and the
+  form marks each rule kept or broken. Tuning profiles and editing an
+  existing config are not part of it.
+- **The rules** are one pure function (`domain/new_machine_config.py`):
+  the Butane reads as one YAML mapping once `{OPENSHIFT_VERSION}` is filled
+  in, its `variant` is `openshift`, it has a `metadata.name`, and its
+  top-level `version` is exactly `{OPENSHIFT_VERSION}` (quoted or not): the
+  platform CI fills it with each cluster's OpenShift version, so the config
+  follows the version of every cluster that names it. The name is a config
+  name the CI resolves to this file (ADR-0027): not `nm-conf`, not ending in
+  a hardware type's `-<hw>`, and not a name `mc-files/` already has in any
+  folder (`legacy/` included) or an open merge request already adds.
+- **Save** opens `[Wingman/Day1] Create config mc-files/<name>.bu` (the
+  `config` resource of the delete, with the `Create` verb, ADR-0007) that
+  adds the one file; another admin approves it. Day1 checks every rule again
+  (`422` listing each, in plain words) and refuses a name taken meanwhile
+  (`409`); GitLab refuses the commit of a file that exists by then
+  (ADR-0006). A review edit of the new file in Approvals keeps the same
+  Butane rules.
+- Merged, the config is listed like any other, Unused until something names
+  it, and its last change says who added it, when.
+
+Verification: `apps/day1-service/tests/unit/domain/test_new_machine_config.py`
+(each rule, a version that is a number, a quoted placeholder, text that is
+not YAML, any text checked without raising, the names the CI resolves
+elsewhere or already has), `apps/day1-service/tests/api/test_config_create_api.py`
+(the preview, the MR another admin approves and the config then listed, a
+name taken by an open MR or by the merged file, a `422` listing each rule, a
+review edit, a viewer refused), `apps/web/lib/new-config.test.ts` and
+`apps/web/e2e/tests/configs.spec.ts` (the starter, the refusal of a numeric
+version, the MR, a taken name).

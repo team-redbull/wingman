@@ -6,6 +6,7 @@ from typing import Protocol
 
 from wingman_day1.domain.changes import (
     ClusterChange,
+    ConfigAddition,
     ConfigRemoval,
     PolicyChange,
     ProvisionResult,
@@ -47,4 +48,12 @@ class ConfigRemovals(Protocol):
 
     async def apply(self, removal: ConfigRemoval) -> ProvisionResult:
         """Propose ``removal``; raises Git errors as they come (never retried)."""
+        ...
+
+
+class ConfigAdditions(Protocol):
+    """Adds a new machine config file by a merge request in the day1 project (ADR-0077)."""
+
+    async def apply(self, addition: ConfigAddition) -> ProvisionResult:
+        """Propose ``addition``; raises Git errors as they come (never retried)."""
         ...

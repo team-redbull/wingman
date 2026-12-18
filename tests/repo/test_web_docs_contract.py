@@ -323,6 +323,8 @@ NOT_SETTINGS: Mapping[str, str] = {
         "a server-scan health tier, add-server's max_health (domain.add_server.MaxHealth)",
     ),
     "REDBULL_WRITE_TOKEN": "the organisation secret CI writes redbull-platform with (ADR-0070)",
+    "OPENSHIFT_VERSION": "the placeholder a new config's Butane holds, which the day1 CI fills "
+    "with each cluster's OpenShift version (domain.new_machine_config, ADR-0077)",
     **dict.fromkeys(METHOD.strip("()").split("|"), "an HTTP method"),
 }
 """Upper-case names the docs may show that no settings class reads, and what they are."""

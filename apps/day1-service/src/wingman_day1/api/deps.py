@@ -21,6 +21,7 @@ from wingman_day1.application.audit import AuditService
 from wingman_day1.application.auth import AuthService
 from wingman_day1.application.cluster_policies import ClusterPolicyService
 from wingman_day1.application.clusters import ClusterService
+from wingman_day1.application.config_create import ConfigCreation
 from wingman_day1.application.configs import ConfigService
 from wingman_day1.application.drift import DriftService
 from wingman_day1.application.imports.service import ImportService
@@ -93,6 +94,8 @@ class Day1Context:
     """One cluster against the policies: its nodes against each limit (ADR-0076)."""
     configs: ConfigService
     """Every machine config and tuning profile, what uses it, and its delete (ADR-0077)."""
+    config_creation: ConfigCreation
+    """New machine config: its rules and its MR (ADR-0077's 2026-12-18 amendment)."""
     status: StatusService | Off
     """Live status; off with ``CLUSTER_STATUS_ENABLED=false`` (no MCE hub)."""
     nodes: NodeService | Off

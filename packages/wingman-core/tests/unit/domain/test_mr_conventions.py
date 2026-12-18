@@ -182,6 +182,12 @@ def test_a_config_delete_names_the_file_by_its_path() -> None:
     assert parse_mr_title(title) == ParsedTitle(Repo.DAY1, Verb.DELETE, ResourceType.CONFIG, path)
     footer = MRMetadata("jane", "delete", ResourceType.CONFIG, path, Repo.DAY1)
     assert parse_mr_description(mr_description("Deleting it", footer)) == footer
+    # and a new machine config is created the same way (ADR-0077's 2026-12-18 amendment)
+    created = mr_title(Repo.DAY1, Verb.CREATE, ResourceType.CONFIG, "mc-files/worker-sctp.bu")
+    assert created == "[Wingman/Day1] Create config mc-files/worker-sctp.bu"
+    assert parse_mr_title(created) == ParsedTitle(
+        Repo.DAY1, Verb.CREATE, ResourceType.CONFIG, "mc-files/worker-sctp.bu"
+    )
 
 
 def test_an_add_on_edit_titled_team_default_reads_as_one_titled_sig_values() -> None:

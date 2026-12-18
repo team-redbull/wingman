@@ -141,6 +141,20 @@ class ConfigRemoval:
 
 
 @dataclass(frozen=True, slots=True)
+class ConfigAddition:
+    """A new machine config file, added by one merge request in the day1 project (ADR-0077).
+
+    The file must not exist: the commit creates it, and GitLab refuses one
+    that does (ADR-0006).
+    """
+
+    path: RepoPath
+    content: str
+    requested_by: User
+    summary: str
+
+
+@dataclass(frozen=True, slots=True)
 class ProvisionResult:
     """What a change produced. Today always a merge request awaiting approval."""
 

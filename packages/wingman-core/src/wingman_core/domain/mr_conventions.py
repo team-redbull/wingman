@@ -24,8 +24,9 @@ Policy:       a platform policy's MR (ADR-0076) is ``[Wingman/Day1] {Create|Upda
               policy {name}`` on a user branch, with ``Resource: policy/{name}``.
 Config:       deleting a config file nothing uses (ADR-0077) is ``[Wingman/Day1] Delete
               config {path}``, the file's path in the day1 repo, with ``Resource:
-              config/{path}``; a done replacement retired with its old config is a
-              ``Delete policy {name}``.
+              config/{path}``; a new machine config is ``Create config {path}`` the same
+              way; a done replacement retired with its old config is a ``Delete policy
+              {name}``.
 Description:  the human text, then a ``---`` line, then ``Author:``,
               ``Action:``, ``Resource: {type}/{name}`` and ``Repo:`` lines.
 Label:        ``wingman`` on every MR Wingman opens; approvals act only on MRs

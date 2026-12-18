@@ -42,6 +42,7 @@ from wingman_day1.domain import paths
 from wingman_day1.domain.changes import (
     ClusterAction,
     ClusterChange,
+    ConfigAddition,
     ConfigRemoval,
     PolicyAction,
     PolicyChange,
@@ -390,6 +391,33 @@ class GitConfigRemovals:
             summary=removal.summary,
             commit_message=(
                 f"Delete {resource} {removal.name}\n\nRequested-by: {removal.requested_by.username}"
+            ),
+        )
+        return ProvisionResult(merge_request)
+
+
+class GitConfigAdditions:
+    """``ConfigAdditions``: a new machine config by one day1 merge request (ADR-0077).
+
+    ``[Wingman/Day1] Create config <path>``, the file created on a new branch.
+    """
+
+    def __init__(self, writer: MergeRequestWriter) -> None:
+        """Open MRs through ``writer`` (the day1 project's)."""
+        self._writer = writer
+
+    async def apply(self, addition: ConfigAddition) -> ProvisionResult:
+        """See ConfigAdditions.apply."""
+        merge_request = await self._writer.open(
+            requested_by=addition.requested_by,
+            verb=Verb.CREATE,
+            resource_type=ResourceType.CONFIG,
+            resource_name=str(addition.path),
+            action="create",
+            changes=[FileChange.create(addition.path, addition.content)],
+            summary=addition.summary,
+            commit_message=(
+                f"Create config {addition.path}\n\nRequested-by: {addition.requested_by.username}"
             ),
         )
         return ProvisionResult(merge_request)
