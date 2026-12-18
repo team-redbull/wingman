@@ -60,3 +60,32 @@ export interface ConfigList {
   /** Sent back with a delete: it guards the file (ADR-0006). */
   last_commit_id: string | null;
 }
+
+// ── New machine config (ADR-0077's 2026-12-18 amendment) ──
+
+/** `POST /api/day1/configs` and its preview. */
+export interface NewConfigRequest {
+  /** Saved as `mc-files/<name>.bu`. */
+  name: string;
+  butane: string;
+}
+
+/** A rule of a new config's Butane. */
+export type ButaneRule = "yaml" | "variant" | "metadata-name" | "version";
+
+/** One rule: kept, broken (`detail` says why), or `null` when unchecked (the YAML broke). */
+export interface ButaneCheck {
+  rule: ButaneRule;
+  ok: boolean | null;
+  detail: string | null;
+}
+
+/** `POST /api/day1/configs/preview`: what the name and the Butane break; nothing is written. */
+export interface NewConfigCheck {
+  /** `mc-files/<name>.bu`; `null` while the name is no config name. */
+  path: string | null;
+  name_problems: string[];
+  /** The file `mc-files/` already resolves the name to: saving is refused. */
+  taken: string | null;
+  checks: ButaneCheck[];
+}

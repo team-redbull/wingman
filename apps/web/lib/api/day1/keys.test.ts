@@ -93,6 +93,7 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["placement.query (none)", day1Keys.placement.query(null), ["placement", null]],
   ["policies.all", day1Keys.policies.all, ["policies"]],
   ["configs.all", day1Keys.configs.all, ["configs"]],
+  ["configs.check", day1Keys.configs.check("{}"), ["configs", "check", "{}"]],
   ["policies.preview", day1Keys.policies.preview("{}"), ["policies", "preview", "{}"]],
   ["nameSuggestion", day1Keys.nameSuggestion(suggestFor), ["name-suggestion", suggestFor]],
   ["nameSuggestion (none)", day1Keys.nameSuggestion(null), ["name-suggestion", null]],

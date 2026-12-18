@@ -6,7 +6,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { go, injectAdminAuth, injectViewerAuth, mockDashboardApis } from "../fixtures/api-handlers";
-import { CONFIGS, CONNTRACK, HUGEPAGES, mockConfigs, RING, RING_V1, SWIFT } from "../fixtures/configs";
+import { CONFIGS, CONNTRACK, created, HUGEPAGES, mockConfigs, RING, RING_V1, SWIFT } from "../fixtures/configs";
 import { openOverview } from "../fixtures/overview";
 import { mockPolicies, POLICIES } from "../fixtures/policies";
 
@@ -105,6 +105,44 @@ test.describe("Configs", () => {
 
     await page.getByTestId(`config-${SWIFT}-delete`).click();
     await expect(page.getByRole("dialog").getByTestId("delete-config-facts")).toContainText("Left by prod-swift-site1");
+  });
+
+  test("New machine config starts from a Butane whose version is {OPENSHIFT_VERSION}, and opens its MR", async ({ page }) => {
+    await openConfigs(page);
+
+    await page.getByTestId("config-new").click();
+    const dialog = page.getByTestId("new-config-dialog");
+    await expect(dialog.getByTestId("new-config-save")).toBeDisabled();
+    await dialog.getByTestId("new-config-name").fill("worker-sctp");
+    await expect(dialog.getByTestId("new-config-path")).toHaveText("mc-files/worker-sctp.bu");
+    const butane = dialog.getByTestId("new-config-butane");
+    await expect(butane).toHaveValue(/^variant: openshift\nversion: \{OPENSHIFT_VERSION\}\nmetadata:\n {2}name: 99-worker-sctp\n/);
+    await expect(dialog.getByTestId("new-config-rule-version")).toContainText("kept");
+    await expect(dialog.getByTestId("new-config-save")).toBeEnabled();
+
+    // A version that is a number is refused in plain words, and Open MR waits
+    await butane.fill((await butane.inputValue()).replace("{OPENSHIFT_VERSION}", "4.18"));
+    await expect(dialog.getByTestId("new-config-rule-version")).toContainText("broken");
+    await expect(dialog.getByTestId("new-config-problem")).toContainText("version is 4.18: it must be exactly {OPENSHIFT_VERSION}");
+    await expect(dialog.getByTestId("new-config-save")).toBeDisabled();
+
+    await butane.fill((await butane.inputValue()).replace("version: 4.18", "version: {OPENSHIFT_VERSION}"));
+    await expect(dialog.getByTestId("new-config-save")).toBeEnabled();
+    created.length = 0;
+    await dialog.getByTestId("new-config-save").click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Config MR !46 opened")).toBeVisible();
+    expect(created).toEqual([{ name: "worker-sctp", butane: expect.stringContaining("version: {OPENSHIFT_VERSION}") }]);
+  });
+
+  test("New machine config says a name is taken", async ({ page }) => {
+    await openConfigs(page);
+
+    await page.getByTestId("config-new").click();
+    const dialog = page.getByTestId("new-config-dialog");
+    await dialog.getByTestId("new-config-name").fill("nic-ring-buffer");
+    await expect(dialog.getByTestId("new-config-name-problem")).toHaveText(`Taken: ${RING}`);
+    await expect(dialog.getByTestId("new-config-save")).toBeDisabled();
   });
 
   test("the Infrastructure overview's Attention card counts what wants an admin, linked", async ({ page }) => {

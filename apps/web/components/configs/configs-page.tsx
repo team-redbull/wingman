@@ -1,19 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { FileCog, Info } from "lucide-react";
+import { FileCog, Info, Plus } from "lucide-react";
 import { FilterPills } from "@/components/clusters/list/filter-pills";
 import { EmptyState } from "@/components/common/empty-state";
 import { Hint } from "@/components/common/hint";
 import { ProblemList } from "@/components/common/problem-list";
 import { SearchBox } from "@/components/common/search-box";
 import { PageHeader } from "@/components/infrastructure/page-parts";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { filterConfigs, GROUPS, isUnused, type ConfigFilter } from "@/lib/configs";
 import type { ConfigItem } from "@/types";
 import { ConfigRow } from "./config-row";
 import { DeleteConfigDialog } from "./delete-config-dialog";
+import { NewConfigDialog } from "./new-config-dialog";
 import { useConfigFilter, useConfigs } from "./use-configs";
 
 /** One kind's rows under its heading; nothing when the filter leaves none. */
@@ -72,19 +74,27 @@ function Body({ filter, query, onDelete }: { filter: ConfigFilter; query: string
  * Configs (ADR-0077), in the Infrastructure workspace: every machine config,
  * network template and tuning profile of the day1 repo, with who uses each
  * and when it last changed. One nothing uses is tagged, and Delete opens a
- * merge request another admin approves; nothing is deleted by itself.
+ * merge request another admin approves; nothing is deleted by itself. New
+ * machine config adds one the same way, its Butane's version
+ * `{OPENSHIFT_VERSION}` (the 2026-12-18 amendment).
  */
 export function ConfigsPage() {
   const [filter, setFilter] = useConfigFilter();
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<ConfigItem | null>(null);
+  const [creating, setCreating] = useState(false);
   const configs = useConfigs();
   const all = configs.data?.configs ?? [];
   const unused = all.filter(isUnused).length;
   return (
     <TooltipProvider delay={300}>
       <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6 animate-in fade-in duration-300">
-        <PageHeader title="Configs" subtitle="Machine configs and tuning profiles, and what uses each. One nothing uses can go." />
+        <PageHeader title="Configs" subtitle="Machine configs and tuning profiles, and what uses each. One nothing uses can go.">
+          <Button onClick={() => setCreating(true)} data-testid="config-new">
+            <Plus aria-hidden />
+            New machine config
+          </Button>
+        </PageHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <FilterPills
             label="Show"
@@ -99,6 +109,7 @@ export function ConfigsPage() {
           <SearchBox value={query} onChange={setQuery} label="Search configs" placeholder="Name, path, cluster or flavor" className="sm:w-72" testId="configs-search" />
         </div>
         <Body filter={filter} query={query} onDelete={setDeleting} />
+        {creating && <NewConfigDialog onClose={() => setCreating(false)} />}
         {deleting && <DeleteConfigDialog config={deleting} lastCommitId={configs.data?.last_commit_id ?? null} onClose={() => setDeleting(null)} />}
       </div>
     </TooltipProvider>

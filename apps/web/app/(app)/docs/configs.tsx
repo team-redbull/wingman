@@ -37,6 +37,16 @@ export function ConfigsSection() {
           (an MR opened meanwhile), it is refused (<InlineCode>409 CONFIG_IN_USE</InlineCode>) and says what. While the MR
           is open, the row links it instead of offering Delete.
         </Callout>
+        <Callout type="info" title="New machine config">
+          <strong>New machine config</strong> is a name and its Butane, saved as{" "}
+          <InlineCode>mc-files/&lt;name&gt;.bu</InlineCode> by a merge request another admin approves. The Butane starts
+          as a worker MachineConfig; its <InlineCode>version</InlineCode> must stay exactly{" "}
+          <InlineCode>{"{OPENSHIFT_VERSION}"}</InlineCode>, which the platform CI fills with each cluster&apos;s OpenShift
+          version, so the config follows every cluster that names it. Its <InlineCode>variant</InlineCode> is{" "}
+          <InlineCode>openshift</InlineCode> and it has a <InlineCode>metadata.name</InlineCode>; each rule is marked as you
+          type, and Wingman checks them again when it opens the merge request. A name{" "}
+          <InlineCode>mc-files/</InlineCode> or an open merge request already has is refused.
+        </Callout>
         <Callout type="info" title="A replacement that is done">
           When nothing uses what a replacement policy replaces, the Policies page marks it <strong>done</strong> and offers{" "}
           <strong>Retire</strong>: one merge request that deletes the old config and the policy together. The

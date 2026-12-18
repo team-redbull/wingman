@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { isApiError } from "@/lib/api-client";
 import type { ConfigFilter } from "@/lib/configs";
 import { toastMrOpened } from "@/lib/mr-toast";
-import type { ConfigList, MRDetail } from "@/types";
+import { useDebounced } from "@/hooks/use-debounced";
+import type { ConfigList, MRDetail, NewConfigCheck, NewConfigRequest } from "@/types";
 
 /**
  * Every config and what uses it (ADR-0077): an admin's read, under
@@ -36,6 +37,38 @@ export function useDeleteConfig(onDone: () => void) {
     },
     onError: (error) => {
       if (isApiError(error, "CONFIG_IN_USE")) queryClient.invalidateQueries({ queryKey: day1Keys.configs.all });
+    },
+  });
+}
+
+/**
+ * What day1 says of a new config's name and Butane, read again a moment after
+ * they change; the last answer stays shown while the next is read. Nothing
+ * while there is no name.
+ */
+export function useNewConfigCheck(request: NewConfigRequest) {
+  const body = useDebounced(request.name ? JSON.stringify(request) : null, 300);
+  return useQuery<NewConfigCheck>({
+    queryKey: day1Keys.configs.check(body ?? ""),
+    queryFn: () => day1Api.configs.check(JSON.parse(body ?? "{}") as NewConfigRequest),
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 10_000,
+  });
+}
+
+/** Open the MR that adds a new config, say so with a link to its review, and read the lists again. */
+export function useCreateConfig(onDone: () => void) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  return useMutation<MRDetail, unknown, NewConfigRequest>({
+    mutationFn: (request) => day1Api.configs.create(request),
+    onSuccess: (mr) => {
+      toastMrOpened(mr, router.push, "Config MR");
+      queryClient.invalidateQueries({ queryKey: day1Keys.configs.all });
+      queryClient.invalidateQueries({ queryKey: day1Keys.approvals.all });
+      onDone();
     },
   });
 }

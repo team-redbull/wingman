@@ -5,7 +5,7 @@
  */
 
 import type { Page, Route } from "@playwright/test";
-import type { ConfigItem, ConfigList, ConfigUsedBy } from "../../types";
+import type { ButaneCheck, ConfigItem, ConfigList, ConfigUsedBy, NewConfigCheck, NewConfigRequest } from "../../types";
 import { fulfillProblem, json, mockMR } from "./api-handlers";
 
 const NOBODY: ConfigUsedBy = { clusters: [], flavors: [], merge_requests: [], policies: [], defaults: false };
@@ -61,15 +61,45 @@ export const CONFIGS: ConfigList = {
 /** Every delete the page sent, as its query. */
 export type Deleted = string[];
 
+/** Every New machine config the page saved. */
+export const created: NewConfigRequest[] = [];
+
+/** day1's check, as far as the specs need it: the version line, and a name the list has. */
+function checkOf({ name, butane }: NewConfigRequest): NewConfigCheck {
+  const version = /^version: (.*)$/m.exec(butane)?.[1]?.trim();
+  const versionCheck: ButaneCheck =
+    version === "{OPENSHIFT_VERSION}"
+      ? { rule: "version", ok: true, detail: null }
+      : { rule: "version", ok: false, detail: `version is ${version}: it must be exactly {OPENSHIFT_VERSION}; the platform CI fills it with each cluster's OpenShift version` };
+  const taken = CONFIGS.configs.find((c) => c.kind === "machine-config" && c.name === name)?.path ?? null;
+  return {
+    path: `mc-files/${name}.bu`,
+    name_problems: [],
+    taken,
+    checks: [
+      { rule: "yaml", ok: true, detail: null },
+      { rule: "variant", ok: true, detail: null },
+      { rule: "metadata-name", ok: true, detail: null },
+      versionCheck,
+    ],
+  };
+}
+
 /**
  * Route the configs API: the list, and a delete that opens an MR, or, for a
  * path in `inUse`, the refusal day1 answers when something names it by then.
  */
 export async function mockConfigs(page: Page, list: ConfigList = CONFIGS, inUse: string[] = []): Promise<Deleted> {
   const deleted: Deleted = [];
+  await page.route("**/api/day1/configs/preview", (route: Route) => json(route, checkOf(route.request().postDataJSON() as NewConfigRequest)));
   await page.route(/\/api\/day1\/configs(\?.*)?$/, async (route: Route) => {
     const request = route.request();
     if (request.method() === "GET") return json(route, list);
+    if (request.method() === "POST") {
+      const { name } = request.postDataJSON() as NewConfigRequest;
+      created.push(request.postDataJSON() as NewConfigRequest);
+      return json(route, mockMR({ iid: 46, repo: "day1", title: `[Wingman/Day1] Create config mc-files/${name}.bu` }), 201);
+    }
     const url = new URL(request.url());
     const path = url.searchParams.get("path") ?? "";
     deleted.push(url.search);
