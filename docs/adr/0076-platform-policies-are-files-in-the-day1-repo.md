@@ -1,0 +1,114 @@
+# ADR-0076: Platform policies are files in the day1 repo: limits that block growth, and machine-config swaps a cluster takes with a change that rolls its nodes
+
+Date: 2026-12-18
+Status: Proposed
+
+## Context
+
+The platform has rules no single flavor owns, and today nothing in Wingman
+knows them (the user, 2026-12-18):
+
+- **Limits.** A hosted cluster has at most 40 nodes; an MCE holds at most
+  240 servers (BareMetalHosts). Some clusters and MCEs are already over.
+- **Replacements.** A machine config is deprecated for another:
+  `workers-chrony-configuration` gives way to `worker-ntp-configuration`.
+  New clusters should get the new one at once; existing clusters should take
+  it with a change that already rolls their nodes, never with an unrelated
+  one, since a machine-config change reboots or replaces every node of the
+  NodePool.
+
+## Decision
+
+**1. A policy is a file in the day1 repo, `policies/<name>.yaml`**, one per
+policy, beside `mc-files/` and `tuning/`, changed only by merge request and
+approved by another admin, as a flavor's merge request is. Two kinds:
+
+```yaml
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: max-nodes-per-cluster
+  description: A hosted cluster has at most 40 nodes.
+spec:
+  limit:
+    measure: cluster-nodes      # every NodePool's replicas, summed
+    max: 40
+```
+
+```yaml
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: chrony-to-ntp
+  description: worker-ntp-configuration replaces workers-chrony-configuration.
+spec:
+  replace:
+    machineConfig:
+      from: workers-chrony-configuration
+      to: worker-ntp-configuration
+    deadline: 2027-03-31        # optional
+```
+
+The measures are a fixed list in Wingman: `cluster-nodes` (a cluster file's
+replicas, summed) and `mce-servers` (the servers server-scan registers to the
+MCE: server-scan is the source of truth for servers and VMs, the user). A new
+measure is code; a new policy of a known kind is a file. No list of who is
+over a limit is kept: Wingman measures it.
+
+**2. A limit blocks growth and keeps what is already over.** A change that
+takes a cluster or an MCE over its limit, or further over it, is refused,
+naming the policy: a create, Edit cluster, a scale, a flavor rollout, and
+Install servers for `mce-servers`. A cluster or MCE already over may shrink
+and take any change that does not grow it.
+
+**3. A replacement applies at once to what is new, and to existing clusters
+only with a change that rolls the NodePool anyway, as an option:**
+
+- The create form, the flavor editor and new NodePools offer `to`, never
+  `from`; a flavor that lists `from` is flagged, and its next version swaps it.
+- **Edit cluster**: when the edit already changes a NodePool's machine configs
+  or tuning, the review offers the swap for that NodePool as a ticked
+  checkbox; the person may untick it. Never with a change of replicas,
+  owners or labels only.
+- **A flavor's rollout** carries it, since the new version lists `to`. A
+  flavor cluster takes it only that way, so an edit never breaks the
+  flavor's lock (ADR-0075 point 2).
+- **The cluster page** shows a pending replacement with an **Apply** button
+  that opens its own MR, for a cluster no other change will reach before the
+  deadline; after the deadline it is overdue.
+- **Upgrades** would be the best carrier (every node is replaced), but the
+  upgrade-cluster workflow writes the file itself (ADR-0055): carrying a swap
+  needs the workflows team to accept it. Until then, not offered there.
+
+**4. Policies are created and changed in Wingman.** Governance gets a
+**Policies** page: each policy, what it measures, and what is over it or still
+on `from`, linked. **New policy** is a short form per kind (a limit: measure
+and maximum; a replacement: `from` and `to` from the `mc-files` catalogue, `to`
+must exist, an optional deadline) with a live preview of its effect ("3
+clusters are over 40 today: they are kept, and cannot grow"). Saving opens the
+MR; editing or removing a policy does the same.
+
+## Alternatives rejected
+
+- **Policies as chart values or deployment settings**: no review, no history,
+  and a change needs a deployment.
+- **Refusing everything over a limit**: existing clusters and MCEs over it
+  would become uneditable.
+- **Forcing the swap into every change**: a "+1 node" edit would roll the
+  whole NodePool (the user: bad practice).
+
+## Consequences
+
+- Day1 reads `policies/` like `mc-files/`, cached, and checks every write path
+  listed in 2 and 3.
+- The check of `mce-servers` depends on server-scan answering; when it does
+  not, Install servers refuses with that reason, as it already does for
+  its own reads.
+- Built in stages: (a) the files, the Policies page and New policy; (b) the
+  limits; (c) replacements in the create form, the flavor editor and Edit
+  cluster; (d) Apply on the cluster page. Upgrades follow if the workflows
+  team accepts.
+
+## Verification
+
+To be named per stage as it is built.
