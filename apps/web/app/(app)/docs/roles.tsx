@@ -25,7 +25,7 @@ export function RolesSection() {
               "See a cluster's nodes, the servers it runs on: each zone's nodes on its Nodepools tab and the nodes under each nodepool",
               "Approve, edit or reject other people's MRs",
               "Start the platform's workflows: Upgrade, Uninstall a server, Install servers and Scale, each where it is set up",
-              "Switch to the Infrastructure workspace: the Customer MCEs, the seeds and their KV clusters, Inventory Management, Quick Links, and the links to Segments Manager and Server Scan",
+              "Switch to the Infrastructure workspace: the Customer MCEs, the seeds and their KV clusters, Inventory Management, the platform's Policies, Quick Links, and the links to Segments Manager and Server Scan",
               "Everything a Viewer can do",
             ].map((item) => (
               <li key={item} className="flex items-center gap-2 text-xs text-muted-foreground">
