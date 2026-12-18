@@ -10,9 +10,11 @@ delete is guarded by the commit it was read at (ADR-0006, ADR-0035).
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 from typing import Final
 
 from wingman_core.domain.errors import NotFoundError
+from wingman_core.domain.freezes import FreezeState
 from wingman_core.domain.users import User
 from wingman_core.ports.clock import Clock, system_clock
 from wingman_day1.application.clusters import ClusterService
@@ -30,6 +32,7 @@ from wingman_day1.domain.errors import (
     ServerScanError,
     StaleError,
 )
+from wingman_day1.domain.freeze_policy import freeze_problems
 from wingman_day1.domain.policies import Measure, Policy, catalog_problems, dump_policy
 from wingman_day1.integrations.server_scan.ports import ServerInventory
 from wingman_day1.ports.changes import PolicyChanges
@@ -96,8 +99,8 @@ class PolicyService:
     # ── Changes ─────────────────────────────────────────────────────────────
 
     async def create(self, policy: Policy, *, user: User) -> ProvisionResult:
-        """Open the MR that adds ``policies/<name>.yaml``."""
-        await self._require_savable(policy)
+        """Open the MR that adds ``policies/<name>.yaml``; a new freeze must end in the future."""
+        await self._require_savable(policy, creating=True)
         if await self._exists(policy.name):
             raise AlreadyInUseError(f"policy {policy.name!r} already exists")
         return await self._changes.apply(
@@ -183,9 +186,45 @@ class PolicyService:
             return None, f"server-scan did not answer: {exc}"
         return server_counts(rows, tree.mces), None
 
-    async def _require_savable(self, policy: Policy) -> None:
-        """``mc-files/`` offers what a replacement names (ADR-0027)."""
+    async def lift(
+        self, name: str, *, user: User, last_commit_id: str | None = None
+    ) -> ProvisionResult:
+        """Lift a freeze early (ADR-0079): its ``until`` becomes now; one not started is removed."""
+        entry = await self._catalog.entry(name)
+        policy = entry.policy
+        freeze = policy.spec.freeze if policy is not None else None
+        if policy is None or freeze is None:
+            raise InvalidInputError(f"policy {name!r} is no freeze", ["only a freeze is lifted"])
+        now = self._clock()
+        state = freeze.freeze(name).state(now)
+        if state is FreezeState.ENDED:
+            raise InvalidInputError(f"freeze {name!r} has ended", ["nothing to lift"])
+        if state is FreezeState.UPCOMING:
+            return await self.delete(name, user=user, last_commit_id=last_commit_id)
+        lifted = now.replace(second=0, microsecond=0) + dt.timedelta(minutes=1)
+        spec = policy.spec.model_copy(
+            update={"freeze": freeze.model_copy(update={"until": lifted})}
+        )
+        current = await self._current(name, last_commit_id)
+        return await self._changes.apply(
+            PolicyChange(
+                PolicyAction.UPDATE,
+                name,
+                user,
+                f"Lifting freeze **{name}**: changes are allowed again once this merges.",
+                content=dump_policy(policy.model_copy(update={"spec": spec})),
+                last_commit_id=current,
+            )
+        )
+
+    async def _require_savable(self, policy: Policy, *, creating: bool = False) -> None:
+        """``mc-files/`` offers what a replacement names (ADR-0027); a freeze's scope exists."""
         problems = catalog_problems(policy, await self._machine_configs.catalog())
+        if policy.spec.freeze is not None:
+            tree = await self._sites.tree()
+            problems += freeze_problems(
+                policy.spec.freeze, tree.sites, [m for _, m in tree.mces], self._clock(), creating
+            )
         if problems:
             raise InvalidPolicyError(f"policy {policy.name!r} cannot be saved", problems)
 

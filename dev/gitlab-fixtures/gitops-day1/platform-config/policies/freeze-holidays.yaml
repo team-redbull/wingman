@@ -1,0 +1,11 @@
+# Fixture (ADR-0079): a holiday freeze of the whole platform, picked ahead:
+# upcoming until it starts.
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: freeze-holidays
+spec:
+  freeze:
+    reason: Holiday change freeze
+    from: '2026-12-24T18:00:00Z'
+    until: '2026-12-27T06:00:00Z'

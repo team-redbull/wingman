@@ -7,7 +7,8 @@ default branch, plus one merge request back into it (ADR-0017):
   ``[Wingman/Day1] Modify cluster <name>`` and the description footer, all
   from ``wingman_core.domain.mr_conventions`` (ADR-0007);
 - labels ``wingman``, the repository's label (``day1``/``specs``) and the action;
-- the commit is authored by the requesting user;
+- the commit is authored by the requesting user, once no active change
+  freeze covers the files it changes (ADR-0079);
 - an update or delete carries the ``last_commit_id`` it was read at (ADR-0006).
 
 Nothing is retried; nothing force-pushes. CI may add its own commits to the
@@ -51,6 +52,7 @@ from wingman_day1.domain.changes import (
     SpecChange,
 )
 from wingman_day1.infrastructure.repositories import CachedRepository
+from wingman_day1.ports.freezes import WriteGate
 
 
 class MergeRequestWriter:
@@ -64,13 +66,18 @@ class MergeRequestWriter:
         repo: Repo,
         label: str,
         clock: Clock,
+        gate: WriteGate | None = None,
     ) -> None:
-        """``repo`` goes into titles and footers, ``label`` onto every MR."""
+        """``repo`` goes into titles and footers, ``label`` onto every MR.
+
+        ``gate`` refuses a commit an active change freeze covers (ADR-0079).
+        """
         self._gitlab = gitlab
         self._repository = repository
         self._repo = repo
         self._label = label
         self._clock = clock
+        self._gate = gate
 
     async def open(
         self,
@@ -118,6 +125,9 @@ class MergeRequestWriter:
         commit_message: str,
     ) -> None:
         """Commit ``changes`` on the new branch ``branch``, cut from the default branch."""
+        if self._gate is not None:
+            paths = [p for c in changes for p in (c.path, c.previous_path) if p is not None]
+            await self._gate.require_open(paths)
         project = await self._repository.project()
         await self._gitlab.commit(
             project.id,

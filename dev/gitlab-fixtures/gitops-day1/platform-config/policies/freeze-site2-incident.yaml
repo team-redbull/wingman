@@ -1,0 +1,14 @@
+# Fixture (ADR-0079): a change freeze of site2 alone, active from December
+# 2026 on the fake stack's clock (the tests' clocks are before it).
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: freeze-site2-incident
+spec:
+  freeze:
+    reason: Storage incident in site2
+    from: '2026-12-01T00:00:00Z'
+    until: '2026-12-31T18:00:00Z'
+    scope:
+      sites: [site2]
+      mces: []

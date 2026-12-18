@@ -38,7 +38,9 @@ from pydantic import (
     model_validator,
 )
 
+from wingman_core.domain.freezes import is_freeze_name
 from wingman_day1.domain.errors import InvalidPolicyError
+from wingman_day1.domain.freeze_policy import FreezeSpec
 from wingman_day1.domain.machine_configs import (
     LEGACY_DIR,
     NETWORK_CONFIG,
@@ -80,6 +82,8 @@ class PolicyKind(StrEnum):
 
     LIMIT = "limit"
     REPLACE = "replace"
+    FREEZE = "freeze"
+    """A change freeze (ADR-0079): its name starts with ``freeze-``, and only a freeze's does."""
 
 
 class _Strict(BaseModel):
@@ -197,15 +201,16 @@ class Replace(_Strict):
 
 
 class PolicySpec(_Strict):
-    """``spec``: exactly one of ``limit`` and ``replace``."""
+    """``spec``: exactly one of ``limit``, ``replace`` and ``freeze`` (ADR-0079)."""
 
     limit: Limit | None = None
     replace: Replace | None = None
+    freeze: FreezeSpec | None = None
 
     @model_validator(mode="after")
     def _one(self) -> PolicySpec:
-        if (self.limit is None) == (self.replace is None):
-            raise ValueError("give exactly one of limit and replace")
+        if sum(kind is not None for kind in (self.limit, self.replace, self.freeze)) != 1:
+            raise ValueError("give exactly one of limit, replace and freeze")
         return self
 
 
@@ -238,14 +243,26 @@ class Policy(_Strict):
 
     @property
     def policy_kind(self) -> PolicyKind:
-        """A limit or a replacement."""
+        """A limit, a replacement or a freeze."""
+        if self.spec.freeze is not None:
+            return PolicyKind.FREEZE
         return PolicyKind.LIMIT if self.spec.limit is not None else PolicyKind.REPLACE
+
+    @model_validator(mode="after")
+    def _freeze_named(self) -> Policy:
+        if is_freeze_name(self.name) != (self.spec.freeze is not None):
+            raise ValueError(
+                "a freeze's name starts with 'freeze-', and only a freeze's does (ADR-0079)"
+            )
+        return self
 
     def summary(self) -> str:
         """The rule in a few words: ``cluster-nodes ≤ 40``, ``chrony → ntp by 2027-03-31``."""
         limit, replace = self.spec.limit, self.spec.replace
         if limit is not None:
             return f"{limit.measure} ≤ {limit.maximum}"
+        if self.spec.freeze is not None:
+            return self.spec.freeze.summary()
         if replace is None:  # never: PolicySpec holds exactly one
             return ""
         by = f" by {replace.deadline.isoformat()}" if replace.deadline else ""

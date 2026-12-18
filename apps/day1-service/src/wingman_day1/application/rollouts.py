@@ -27,8 +27,7 @@ Per cluster, against the flavor's newest version:
   nodepool's hardware, a position the file lacks, a file Wingman cannot
   edit); no MR, the reasons are listed.
 - ``pending``: an MR will open. ``failed``: this replica's last attempt
-  failed; the next run tries again (a read-triggered one after
-  ``RETRY_AFTER``).
+  failed (a change freeze's refusal too, ADR-0079); the next run tries again.
 
 A run opens the pending MRs a few at a time (``MAX_ROLLOUT_CONCURRENCY``),
 and once GitLab stops answering it starts no more. An open sync MR of the
@@ -59,6 +58,7 @@ from wingman_core.domain.errors import (
     GitError,
     GitUnavailableError,
 )
+from wingman_core.domain.freezes import ChangesFrozenError
 from wingman_core.domain.merge_request import MergeRequest, MRState
 from wingman_core.domain.mr_conventions import ROLLOUT_LABEL, WINGMAN_LABEL, rollout_branch
 from wingman_core.domain.users import Role, User
@@ -545,7 +545,7 @@ class RolloutService:
                     # An MR is open for the branch already: another run or replica opened it.
                     self._failures.pop(key, None)
                     return None
-                except GitError as exc:
+                except (GitError, ChangesFrozenError) as exc:
                     if isinstance(exc, GitUnavailableError | AmbiguousWriteError):
                         unanswered.append(ref.name)
                     unconfirmed = isinstance(exc, AmbiguousWriteError)

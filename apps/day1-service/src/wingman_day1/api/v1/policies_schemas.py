@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_serializer
 
 from wingman_day1.api.v1.configs_schemas import RetirementOut
+from wingman_day1.api.v1.freezes_schemas import FreezeOut
 from wingman_day1.application.policy_status import Counted, OnFrom, PolicyStatus
 from wingman_day1.domain.policies import Policy
 
@@ -57,7 +58,7 @@ class PolicyOut(BaseModel):
     """``GET /api/day1/policies``: one policy file, and what it finds today."""
 
     name: str
-    kind: Literal["limit", "replace"] | None
+    kind: Literal["limit", "replace", "freeze"] | None
     """``None`` for a file that does not parse."""
     summary: str
     """The rule in a few words: ``cluster-nodes ≤ 40``, ``a → b by 2027-03-31``."""
@@ -85,6 +86,8 @@ class PolicyOut(BaseModel):
     """A replacement past its deadline."""
     retirement: RetirementOut | None = None
     """A replacement's: done once nothing uses its ``from``, and what Retire deletes (ADR-0077)."""
+    freeze: FreezeOut | None = None
+    """A freeze's: active, upcoming or ended, and who opened it (ADR-0079)."""
 
     @field_serializer("policy")
     def _as_file(self, policy: Policy | None) -> dict[str, object] | None:
@@ -92,8 +95,14 @@ class PolicyOut(BaseModel):
         return policy.model_dump(mode="json", by_alias=True, exclude_none=True) if policy else None
 
     @classmethod
-    def of(cls, status: PolicyStatus, *, retirement: RetirementOut | None = None) -> PolicyOut:
-        """From the status, and a replacement's retirement."""
+    def of(
+        cls,
+        status: PolicyStatus,
+        *,
+        retirement: RetirementOut | None = None,
+        freeze: FreezeOut | None = None,
+    ) -> PolicyOut:
+        """From the status, a replacement's retirement and a freeze's state."""
         entry, policy = status.entry, status.entry.policy
         error = entry.error
         return cls(
@@ -113,6 +122,7 @@ class PolicyOut(BaseModel):
             defaults=status.defaults,
             overdue=status.overdue,
             retirement=retirement,
+            freeze=freeze,
         )
 
 

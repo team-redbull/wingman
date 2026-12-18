@@ -24,6 +24,7 @@ from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.config_create import ConfigCreation
 from wingman_day1.application.configs import ConfigService
 from wingman_day1.application.drift import DriftService
+from wingman_day1.application.freezes import FreezeService
 from wingman_day1.application.imports.service import ImportService
 from wingman_day1.application.inventory import InventoryService
 from wingman_day1.application.kv_clusters import KvClusterService
@@ -92,6 +93,8 @@ class Day1Context:
     """The platform's policies, files in the day1 repo (ADR-0076)."""
     cluster_policies: ClusterPolicyService
     """One cluster against the policies: its nodes against each limit (ADR-0076)."""
+    freezes: FreezeService
+    """Change freezes (ADR-0079): the board the pages show; every write is checked by them."""
     configs: ConfigService
     """Every machine config and tuning profile, what uses it, and its delete (ADR-0077)."""
     config_creation: ConfigCreation

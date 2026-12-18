@@ -182,6 +182,7 @@ def VIEWER_READS(world: World) -> list[tuple[str, str, dict[str, Any] | None]]:
         ("GET", f"/api/day1/specs/{FLAVOR}/drift", None),
         ("GET", f"/api/day1/specs/{FLAVOR}/rollout", None),
         ("GET", "/api/day1/machine-configs", None),
+        ("GET", "/api/day1/freezes", None),
         ("GET", "/api/day1/tuning-profiles", None),
         ("GET", "/api/day1/approvals", None),
         ("GET", f"/api/day1/approvals/{world.mr_iid}", None),

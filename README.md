@@ -294,10 +294,19 @@ A policy is `policies/<name>.yaml` in the day1 repo, a limit (`cluster-nodes` or
 | `POST` | `/api/day1/policies` | Create a policy (opens an MR; 422 when `mc-files/` lacks its `to` or a hardware type, 409 when the name is taken) |
 | `PUT` | `/api/day1/policies/{name}` | Change a policy, guarded by `?last_commit_id=` (opens an MR) |
 | `DELETE` | `/api/day1/policies/{name}` | Remove a policy (opens an MR) |
+| `POST` | `/api/day1/policies/{name}/lift` | Lift a change freeze early (ADR-0079): open the MR that sets its `until` to now, or removes one not started yet (`{last_commit_id}`); a freeze never refuses it |
 | `POST` | `/api/day1/clusters/{name}/policy-swaps` | The replacements an edit of the file (`content`) may take: an offer per policy and NodePool whose configs or tuning the edit changes (none for a flavor cluster, `flavor` set), and `content` with the `chosen` ones written (`null`: every offer); nothing is written to GitLab |
 | `GET` | `/api/day1/clusters/{name}/policies` | The cluster's `nodes` (its replicas summed as the chart renders them) against every `cluster-nodes` limit, each `over` or not; the replacements still `pending` on it (each with its NodePools and `overdue`) and the `flavor` it follows |
 | `POST` | `/api/day1/clusters/{name}/policies/{policy}/apply` | Open the cluster's merge request that takes the pending replacement on every NodePool listing it (`{last_commit_id}`; `422` for a flavor cluster or when nothing lists it) |
 | `POST` | `/api/day1/policies/{name}/retire` | A replacement whose `from` nothing uses any more (`retirement.done` in the list): open one merge request (`[Wingman/Day1] Delete policy <name>`) deleting the `from` files still in the repo (`retirement.files`) and the policy (`{last_commit_id}`; `409 CONFIG_IN_USE` while something names its `from`, `422` for a limit; ADR-0077) |
+
+#### Change freezes (ADR-0079)
+
+A change freeze is a policy named `freeze-…`, `spec.freeze: {reason, from, until, scope: {sites, mces}}` (`from` optional: without it, from when its MR merges; times in UTC; an empty scope is the whole platform), made, changed and lifted by MR like any policy, which another admin approves. While one is active, day1 and day2 refuse every write in its scope with `423 CHANGES_FROZEN` (`details`: `policy`, `reason`, `until`): every day1 and specs MR (a cluster's create, edit, delete, sync, import, Apply or rollout MR, a flavor's, a policy's or a config's), every workflow start (provision-cluster, Scale, an upgrade and its approval, Install servers, an uninstall), the edit of a pending MR, merging in Approvals, and day2's add-on writes and merges. What a write reaches is read from the files it changes (`sites/<site>[/<env>]/mces/<mce>/…` that MCE, `sites/<site>/…` that site, anything else the platform's, which only a whole-platform freeze holds); a workflow from its MCE. A freeze's own MR is never refused. Day2 asks day1 before each write and refuses with `502` when day1 does not answer.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/day1/freezes` | Every change freeze (ADR-0079), newest end first, each `active`, `upcoming` or `ended`, with its reason, `starts`, `started_at` (else when its MR merged), `until`, scope (`whole_platform`, `sites`, and for an admin `mces`) and who opened it; an admin's also lists the freezes' MRs still open (`pending`). Any signed-in user: the red bar is for everyone; day2 asks it before each write |
 
 #### Configs (admins only, ADR-0077)
 
