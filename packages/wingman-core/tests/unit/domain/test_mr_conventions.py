@@ -163,6 +163,17 @@ def test_import_and_sync_titles_parse() -> None:
     assert synced == ParsedTitle(Repo.DAY1, Verb.SYNC, ResourceType.CLUSTER, "ocp4-prod-a-site1")
 
 
+def test_a_policy_title_and_footer_parse() -> None:
+    # ADR-0076: a platform policy is a file in the day1 repo, changed by MR
+    title = mr_title(Repo.DAY1, Verb.CREATE, ResourceType.POLICY, "max-nodes-per-cluster")
+    assert title == "[Wingman/Day1] Create policy max-nodes-per-cluster"
+    assert parse_mr_title(title) == ParsedTitle(
+        Repo.DAY1, Verb.CREATE, ResourceType.POLICY, "max-nodes-per-cluster"
+    )
+    footer = MRMetadata("jane", "update", ResourceType.POLICY, "chrony-to-ntp", Repo.DAY1)
+    assert parse_mr_description(mr_description("Updating policy", footer)) == footer
+
+
 def test_an_add_on_edit_titled_team_default_reads_as_one_titled_sig_values() -> None:
     # Day2 said "team default" before 3.19.1; MRs opened then are still open in GitLab.
     new = mr_title(Repo.DAY2, Verb.UPDATE, ResourceType.ADDON, "redbull/bmhgen", "Sig values")

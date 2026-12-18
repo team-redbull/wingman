@@ -1,0 +1,12 @@
+# Fixture: production's limit is 240 servers. 20 here, so the fake fleet's
+# ocp4-prod-mce-site1-a (23 servers in dev/fleet-fixtures/servers.yaml) is
+# over it and the Policies page has an MCE to show.
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: max-servers-per-mce
+  description: An MCE holds at most 20 servers.
+spec:
+  limit:
+    measure: mce-servers
+    max: 20

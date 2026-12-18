@@ -30,6 +30,7 @@ from wingman_day1.application.network import NetworkService
 from wingman_day1.application.node_types import NodeTypeService
 from wingman_day1.application.nodes import NodeService
 from wingman_day1.application.placement import PlacementService
+from wingman_day1.application.policies import PolicyService
 from wingman_day1.application.quick_links import QuickLinksService
 from wingman_day1.application.rollouts import RolloutService
 from wingman_day1.application.scale import ScaleService
@@ -84,6 +85,8 @@ class Day1Context:
     """Node types and zones, from a hub or the day1 repo (ADR-0072)."""
     platforms: tuple[Platform, ...]
     """segments-manager's and server-scan's own UIs, the sidebar's links out (ADR-0067)."""
+    policies: PolicyService
+    """The platform's policies, files in the day1 repo (ADR-0076)."""
     status: StatusService | Off
     """Live status; off with ``CLUSTER_STATUS_ENABLED=false`` (no MCE hub)."""
     nodes: NodeService | Off

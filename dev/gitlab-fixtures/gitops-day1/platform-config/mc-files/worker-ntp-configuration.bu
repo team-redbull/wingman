@@ -1,0 +1,17 @@
+# Fixture placeholder: the time-sync config that replaces
+# workers-chrony-configuration (policy chrony-to-ntp, ADR-0076). Nothing here
+# is a real server.
+variant: openshift
+version: 4.16.0
+metadata:
+  name: 99-worker-ntp-configuration
+  labels:
+    machineconfiguration.openshift.io/role: worker
+storage:
+  files:
+    - path: /etc/chrony.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          pool ntp.example.invalid iburst maxsources 3

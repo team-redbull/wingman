@@ -1,0 +1,11 @@
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: generic-network
+  description: Every nodepool on the generic network template.
+spec:
+  replace:
+    networkConfig:
+      fromHardware: [dell, dell-data, cisco]
+      toHardware: generic
+    deadline: 2027-06-30

@@ -29,6 +29,11 @@ async def test_the_catalogue_and_defaults_from_the_fixture_repos(
                 "path": "mc-files/worker-kubeletconfig-reserved",
             },
             {
+                "name": "worker-ntp-configuration",
+                "folder": "",
+                "path": "mc-files/worker-ntp-configuration.bu",
+            },
+            {
                 "name": "workers-chrony-configuration",
                 "folder": "",
                 "path": "mc-files/workers-chrony-configuration.bu",

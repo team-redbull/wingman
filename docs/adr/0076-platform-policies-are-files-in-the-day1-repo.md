@@ -131,4 +131,23 @@ MR; editing or removing a policy does the same.
 
 ## Verification
 
-To be named per stage as it is built.
+Stage (a), the files, the Policies page and New policy:
+
+- `apps/day1-service/tests/unit/domain/test_policies.py`: the fixture
+  policies parse and name what `mc-files/` offers; every rule of the
+  document (an unknown key, measure or kind, `from` equal to `to`, `nm-conf`
+  as a machine config, a hardware type twice) is refused at its path; the
+  file is written with its own key names and a plain YAML date, and a
+  limit and a replacement round-trip (property tests); `to` and the
+  hardware types are checked against the catalogue.
+- `apps/day1-service/tests/unit/domain/test_policy_effects.py`: the
+  measure, growth refused and what is over kept, the swaps (by name, by
+  the template the CI renders from, a target already listed), and which
+  NodePools an edit changes.
+- `apps/day1-service/tests/api/test_policies_api.py`: the list with what
+  each policy finds (with and without server-scan), a preview that writes
+  nothing, create, change and remove as day1 MRs another admin approves,
+  a viewer refused, a broken file listed with its error, a stale edit,
+  and a review edit of a policy file kept a policy.
+- `packages/wingman-core/tests/unit/domain/test_mr_conventions.py`: the
+  policy title and footer parse (ADR-0007).

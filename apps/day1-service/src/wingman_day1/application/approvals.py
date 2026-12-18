@@ -9,7 +9,8 @@ Editing an MR's files adds a commit on top of its branch, never a force-push,
 guarded per file by the revision the reviewer saw. A cluster file edited this
 way must keep every automation-owned key as the branch has it, and, with
 ``DAY1_UPGRADES`` on, its versions too (ADR-0055). An edit of a flavor
-cluster's file keeps its flavor's locks (``FlavorLocks``, ADR-0075).
+cluster's file keeps its flavor's locks (``FlavorLocks``, ADR-0075). An edit
+of a policy file must still be a valid policy (ADR-0076).
 
 The list also shows the provision-cluster workflow's open day1 MRs, marked
 as the workflow's; they are reviewed and merged in GitLab, never here: the
@@ -39,7 +40,13 @@ from wingman_day1.application.provision_mrs import provision_merge_requests
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.domain import paths
 from wingman_day1.domain.cluster_file import NO_WORKFLOW_KEYS, WorkflowKeys, edit_problems
-from wingman_day1.domain.errors import InvalidInputError, InvalidSpecError, StaleError
+from wingman_day1.domain.errors import (
+    InvalidInputError,
+    InvalidPolicyError,
+    InvalidSpecError,
+    StaleError,
+)
+from wingman_day1.domain.policies import parse_policy
 from wingman_day1.domain.specs import parse_spec
 from wingman_day1.domain.workflows import (
     PROVISION_WORKFLOW,
@@ -268,5 +275,11 @@ class ApprovalService:
             try:
                 parse_spec(content, expected_name=path.name.removesuffix(paths.SPEC_SUFFIX))
             except InvalidSpecError as exc:
+                raise InvalidInputError(f"the edit of {path} is not valid", exc.problems) from exc
+        policy = paths.policy_of(path) if repo is RepoKey.DAY1 else None
+        if policy is not None:
+            try:
+                parse_policy(content, expected_name=policy)
+            except InvalidPolicyError as exc:
                 raise InvalidInputError(f"the edit of {path} is not valid", exc.problems) from exc
         return FileChange.update(path, content, last_commit_id=current.last_commit_id)

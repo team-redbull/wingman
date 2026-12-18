@@ -34,6 +34,7 @@ async def test_the_overview_is_the_fixture_catalogue_and_defaults(context: Day1C
     assert set(overview.catalog.static) == {
         "nic-ring-buffer",
         "worker-kubeletconfig-reserved",
+        "worker-ntp-configuration",
         "workers-chrony-configuration",
         "kubevirt-worker-tuning",
     }

@@ -9,6 +9,7 @@ ApplicationSets read (ADR-0012)::
     sites/<site>/mces/<mce>/version.yaml     # the hub's own version (day2 reads it)
     sites/<site>/mces/<mce>/hostedClusters/<cluster>.yaml
     mc-files/...                             # machine-config sources CI renders (read only)
+    policies/<name>.yaml                     # the platform's policies (ADR-0076)
     upgrade/ladder.yaml                      # the verified releases (ADR-0034)
     upgrade/mces/<mce>.yaml                  # the minors each MCE can host
 
@@ -34,6 +35,9 @@ SITES: Final = RepoPath("sites")
 HOSTED_CLUSTERS_DIR: Final = "hostedClusters"
 CLUSTER_SUFFIX: Final = ".yaml"
 MC_FILES: Final = RepoPath("mc-files")
+POLICIES: Final = RepoPath("policies")
+"""``policies/<name>.yaml``: limits and replacements, changed by MR (ADR-0076)."""
+POLICY_SUFFIX: Final = ".yaml"
 UPGRADE_LADDER: Final = RepoPath("upgrade/ladder.yaml")
 """The releases the upgrade workflow steps through; the create form offers them (ADR-0034)."""
 
@@ -115,6 +119,19 @@ def parse_hosted_clusters_path(path: RepoPath) -> HostedClustersEntry | None:
     if parts[4] != HOSTED_CLUSTERS_DIR:
         return None
     return HostedClustersEntry(site=parts[1], mce=parts[3], filename=parts[5])
+
+
+def policy_file(name: str) -> RepoPath:
+    """``policies/<name>.yaml``."""
+    return RepoPath.of(*POLICIES.parts, f"{name}{POLICY_SUFFIX}")
+
+
+def policy_of(path: RepoPath) -> str | None:
+    """``policies/<name>.yaml`` → ``<name>``; any other path → ``None``."""
+    parts = path.parts
+    if len(parts) != 2 or parts[0] != POLICIES.value or not parts[1].endswith(POLICY_SUFFIX):
+        return None
+    return parts[1].removesuffix(POLICY_SUFFIX) or None
 
 
 def spec_file(specs_root: str, name: str) -> RepoPath:

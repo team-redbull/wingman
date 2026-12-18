@@ -30,6 +30,8 @@ from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.network import NetworkService
 from wingman_day1.application.placement import PlacementService
+from wingman_day1.application.policies import PolicyService
+from wingman_day1.application.policy_catalog import PolicyCatalog
 from wingman_day1.application.rollouts import RolloutService
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
@@ -47,6 +49,7 @@ from wingman_day1.infrastructure.day2.cached import CachedDay2Addons
 from wingman_day1.infrastructure.hub.cached import CachedHubApi
 from wingman_day1.infrastructure.merge_requests import (
     GitClusterProvisioner,
+    GitPolicyChanges,
     GitRolloutMergeRequests,
     GitSpecChanges,
     MergeRequestWriter,
@@ -91,6 +94,7 @@ def build_context(
     owned = settings.workflow_keys()
     sites = SiteCatalog(day1)
     machine_configs = MachineConfigService(day1, specs_repo)
+    policies = PolicyCatalog(day1)
     specs = _spec_catalog(
         settings, gitlab, specs_repo, machine_configs, infra_envs=owned.infra_envs, clock=clock
     )
@@ -224,6 +228,17 @@ def build_context(
             cache=cache,
         ),
         platforms=platforms(settings, ledger=adapters.ledger, inventory=adapters.inventory),
+        policies=PolicyService(
+            policies,
+            GitPolicyChanges(day1_writer),
+            day1,
+            clusters=clusters,
+            sites=sites,
+            specs=specs,
+            machine_configs=machine_configs,
+            inventory=inventory,
+            clock=clock,
+        ),
         kv_clusters=KvClusterService(
             day1,
             clusters,

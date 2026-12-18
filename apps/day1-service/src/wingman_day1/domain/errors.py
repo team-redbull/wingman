@@ -39,6 +39,10 @@ class InvalidSpecError(InvalidInputError):
     """A spec document is not a valid ClusterSpec."""
 
 
+class InvalidPolicyError(InvalidInputError):
+    """A ``policies/<name>.yaml`` document is not a valid Policy (ADR-0076)."""
+
+
 class InvalidNodepoolDefaultsError(InvalidInputError):
     """``nodepool-defaults.yaml`` exists but is not a valid defaults document."""
 

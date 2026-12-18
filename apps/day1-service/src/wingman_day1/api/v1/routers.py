@@ -22,6 +22,7 @@ from wingman_day1.api.v1 import kv_clusters as kv_clusters_api
 from wingman_day1.api.v1 import kv_vms as kv_vms_api
 from wingman_day1.api.v1 import placement as placement_api
 from wingman_day1.api.v1 import platforms as platforms_api
+from wingman_day1.api.v1 import policies as policies_api
 from wingman_day1.api.v1 import quick_links as quick_links_api
 from wingman_day1.api.v1 import scale as scale_api
 from wingman_day1.api.v1 import sites as sites_api
@@ -45,6 +46,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     placement_api.router,
     quick_links_api.router,
     platforms_api.router,
+    policies_api.router,
     inventory_api.router,
     upgrades_api.router,
     scale_api.router,

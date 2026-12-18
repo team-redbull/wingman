@@ -280,6 +280,19 @@ placement and Inventory Management are admins' reads (`403`). A viewer's answers
 | `GET` | `/api/day1/specs/{name}/rollout` | The rollout of the spec's newest version, one MR per cluster that follows it, from GitLab's state; reading it starts a run when work is pending (ADR-0044) |
 | `POST` | `/api/day1/specs/{name}/rollout` | Reconcile now: open the cluster MRs that are missing, failed ones included (admins; 202) |
 
+#### Policies (admins only, ADR-0076)
+
+A policy is `policies/<name>.yaml` in the day1 repo, a limit (`cluster-nodes` or `mce-servers`, and `max`) or a replacement (`machineConfig: {from, to}` or `networkConfig: {fromHardware, toHardware}`, an optional `deadline`), sent and returned in its file's shape. Every change opens a day1 MR (`[Wingman/Day1] Create policy <name>`) that another admin approves in Approvals.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/day1/policies` | Every policy with what it finds today: a limit's `measured` count and the clusters or MCEs `over` it (`unmeasured` with why, when server-scan does not answer), a replacement's clusters still on `from` (`on_from`, with their NodePools and flavor), the `flavors` that list it and whether the nodepool `defaults` do; `problems` when `mc-files/` lacks what it names; a file that does not parse carries `load_error` |
+| `POST` | `/api/day1/policies/preview` | What a policy would find if it were saved, and whether its name `exists`; nothing is written |
+| `GET` | `/api/day1/policies/{name}` | One policy and what it finds |
+| `POST` | `/api/day1/policies` | Create a policy (opens an MR; 422 when `mc-files/` lacks its `to` or a hardware type, 409 when the name is taken) |
+| `PUT` | `/api/day1/policies/{name}` | Change a policy, guarded by `?last_commit_id=` (opens an MR) |
+| `DELETE` | `/api/day1/policies/{name}` | Remove a policy (opens an MR) |
+
 #### Approvals and audit
 
 An MR is `(repo, iid)`: `?repo=day1` (the default) or `?repo=specs` (ADR-0007).

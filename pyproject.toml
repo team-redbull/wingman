@@ -115,7 +115,7 @@ ignore_decorators = [
     # its validators, pytest its fixtures.
     "@*router.get", "@*router.post", "@*router.put", "@*router.patch", "@*router.delete",
     "@app.get", "@app.exception_handler",
-    "@field_validator", "@model_validator",
+    "@field_validator", "@model_validator", "@field_serializer",
     "@pytest.fixture",
 ]
 ignore_names = [
@@ -130,6 +130,8 @@ ignore_names = [
     # Flavor-file keys (domain/specs.py, extra="forbid"): validated, never read
     # by attribute; dropping one would refuse the files that carry it.
     "apiVersion", "enum", "maximum", "overrideable", "nodepool_ratio",
+    # A policy file's envelope (domain/policies.py, extra="forbid"): validated, never read.
+    "api_version",
     # API model fields only (de)serialised: FastAPI writes them, the web reads
     # them (apps/web/types), or the web sends them.
     "access_role", "access_token", "addon_name", "anaf", "argocd_metadata", "argocd_note",
