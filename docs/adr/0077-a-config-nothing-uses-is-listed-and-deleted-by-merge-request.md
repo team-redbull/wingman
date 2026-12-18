@@ -1,7 +1,7 @@
 # ADR-0077: A machine config or tuning profile nothing uses is listed in Infrastructure and deleted by merge request
 
 Date: 2026-12-18
-Status: Proposed
+Status: Accepted (the user, 2026-12-18, after the live demo: "looks good to me, we can start merging")
 
 ## Context
 
@@ -152,10 +152,9 @@ of the sidebar carries the unused count.
   card; `apps/web/e2e/tests/policies.spec.ts`: a done replacement and
   Retire.
 
-## Notes from the build (2026-12-18, a draft PR)
+## Notes from the build (2026-12-18)
 
-What the build decided where the decision above left it open; the status
-stays Proposed while the PR is a draft.
+What the build decided where the decision above left it open.
 
 - **The API.** `GET /api/day1/configs` lists each file with its `kind`,
   `path`, `state` (`used`, `unused`, `orphaned`), `used_by`,
