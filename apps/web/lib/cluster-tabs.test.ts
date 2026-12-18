@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLUSTER_TABS, offersNodesTab, requestedTab, shownTab } from "@/lib/cluster-tabs";
+import { CLUSTER_TABS, clusterTabHref, offersNodesTab, requestedTab, shownTab } from "@/lib/cluster-tabs";
 
 describe("the cluster page's tabs", () => {
   it("opens the tab ?tab= names, and Overview for anything else", () => {
@@ -18,6 +18,14 @@ describe("the cluster page's tabs", () => {
     // Before mount the persisted store is not read yet: every visitor looks like a viewer
     expect(offersNodesTab({ mounted: false, isAdmin: false })).toBe(true);
     expect(offersNodesTab({ mounted: false, isAdmin: true })).toBe(true);
+  });
+
+  it("links a tab beside the page's site and MCE, or alone for a cluster found by its name", () => {
+    expect(clusterTabHref("ocp4-prod-solr-site1-a", "?site=site1&mce=ocp4-prod-mce-site1-a", "nodes")).toBe(
+      "/clusters/ocp4-prod-solr-site1-a?site=site1&mce=ocp4-prod-mce-site1-a&tab=nodes"
+    );
+    expect(clusterTabHref("a b", "", "nodes")).toBe("/clusters/a%20b?tab=nodes");
+    expect(requestedTab(new URLSearchParams(clusterTabHref("x", "", "nodes").split("?")[1]).get("tab"))).toBe("nodes");
   });
 
   it("shows Overview for a viewer's ?tab=nodes, and every other tab as asked", () => {

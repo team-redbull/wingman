@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   composeName,
+  entryKey,
   fileNames,
   followsRule,
   formNameProblems,
@@ -93,6 +94,15 @@ describe("a cluster file", () => {
     const empty = BASE.replace("  replicas: 1\n", "  replicas: 0\n");
     expect(removedPools(renamed.replace("  replicas: 1\n", "  replicas: 0\n"), empty, "prod-lark-site1")).toEqual([{ name: "prod-lark-site1-storage", empty: true }]);
     expect(removedPools(BASE, BASE, "prod-lark-site1")).toEqual([]);
+  });
+
+  it("keys an entry by its NodePool as day1's entry_key does: a written name, else the derived one with <clusterName> kept", () => {
+    expect(entryKey(0, { name: ZONE, infraEnvName: ZONE })).toBe(ZONE);
+    expect(entryKey(1, { infraEnvName: ZONE })).toBe(`<clusterName>-${ZONE}`);
+    expect(entryKey(1, { agentLabelSelector: { nodeLabelValue: ZONE } })).toBe(`<clusterName>-${ZONE}`);
+    expect(entryKey(2, { replicas: 1 })).toBe("#2");
+    // A NodePool named after its InfraEnv is never the one the chart derived from it
+    expect(entryKey(0, { name: ZONE, infraEnvName: ZONE })).not.toBe(entryKey(0, { infraEnvName: ZONE }));
   });
 
   it("writes an added nodepool's name below its InfraEnv, every other line kept", () => {

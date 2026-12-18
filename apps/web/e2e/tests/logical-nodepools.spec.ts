@@ -18,7 +18,9 @@
  *   node type and deletes an empty NodePool; the cluster page groups by name;
  * - ADR-0075's 2026-12-18 amendment: Edit cluster's Nodepools and YAML views
  *   edit one text, each zone's NodePool is in its tooltip, Add node type takes
- *   a typed node type off the hub, and a card shows the flavor's locks.
+ *   a typed node type off the hub, and a card shows the flavor's locks;
+ *   then an existing NodePool's replicas are read-only, Scale's (ADR-0062
+ *   decision 5), with a link to the Nodes tab; only an added one is stepped.
  * Invented names only.
  */
 
@@ -424,7 +426,10 @@ test.describe("A logical nodepool on the cluster page", () => {
     const gpu = panel.getByTestId("edit-pool-gpu");
     await expect(gpu.getByRole("heading")).toHaveText("gpu");
     await expect(gpu.getByTestId("edit-pool-gpu-nodes")).toHaveText("3 nodes");
-    await expect(gpu.getByTestId("edit-pool-gpu-type-r760-mtl").getByRole("spinbutton")).toHaveCount(3);
+    // Its three NodePools exist: Scale sizes them, so each zone shows its replicas with no stepper
+    const r760 = gpu.getByTestId("edit-pool-gpu-type-r760-mtl");
+    await expect(r760.locator("li[data-by-scale]")).toHaveCount(3);
+    await expect(r760.getByRole("spinbutton")).toHaveCount(0);
     await expect(gpu.getByTestId("edit-pool-gpu-config")).toContainText("workers-chrony-configuration");
     await expect(panel.getByTestId("edit-pool--").getByRole("heading")).toHaveText("no name");
     const zoned = YAML.replace(/(name: (r760-mtl-az(\d))-gpu\n)/g, "$1  nodeLabels:\n    topology.kubernetes.io/zone: az$3\n");
@@ -512,24 +517,18 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     await expect(row(`${C200[0]}-primary`).getByRole("button", { name: /^Delete NodePool/ })).toHaveCount(0);
     await expect(primary).not.toHaveAttribute("data-changed");
 
-    // A zone's NodePool, its kept name and what it was, on hover
-    await row(`${C200[0]}-primary`).getByRole("button", { name: /^One replica more/ }).click();
-    await row(`${C200[0]}-primary`).hover();
-    await expect(tooltip(page)).toContainText(`NodePool ${C200[0]}-primary`);
-    await expect(tooltip(page)).toContainText("Name kept: renaming would replace every node");
-    await expect(tooltip(page)).toContainText("was 2");
-    await expect(primary).toHaveAttribute("data-changed", "");
-    await expect(primary.getByTestId("edit-pool-primary-nodes")).toHaveText("3 nodes");
-    await row(`${C200[0]}-primary`).getByRole("button", { name: /^One replica fewer/ }).click();
-    await expect(editor).toHaveValue(SOLR_YAML);
-    await expect(primary).not.toHaveAttribute("data-changed");
-
-    // A zone at 0 raised: a new NodePool with the nodepool's configuration and its zone label
+    // A zone at 0 raised: a new NodePool with the nodepool's configuration and its zone label, still stepped
     await row(`${C200[2]}-primary`).getByRole("button", { name: /^One replica more/ }).click();
     await expect(editor).toHaveValue(
       `${SOLR_YAML}- infraEnvName: ${C200[2]}\n  name: ${C200[2]}-primary\n  replicas: 1\n  configs:\n    - name: workers-chrony-configuration\n  nodeLabels:\n    topology.kubernetes.io/zone: az3\n`
     );
     await expect(page.getByTestId("edit-checks")).toHaveCount(0);
+    await row(`${C200[2]}-primary`).hover();
+    await expect(tooltip(page)).toContainText(`NodePool ${C200[2]}-primary`);
+    await expect(tooltip(page)).toContainText("New: merging adds it");
+    await expect(row(`${C200[2]}-primary`)).not.toHaveAttribute("data-by-scale");
+    await expect(primary).toHaveAttribute("data-changed", "");
+    await expect(primary.getByTestId("edit-pool-primary-nodes")).toHaveText("3 nodes");
 
     // Another node type: its zones at 0 until one is raised
     await primary.getByTestId("edit-pool-primary-add-node-type").click();
@@ -543,9 +542,45 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     await expect(editor).not.toHaveValue(new RegExp(`name: ${C200[1]}-primary`));
     await expect(row(`${C200[1]}-primary`)).toContainText("Deleted: merging removes it");
     await expect(page.getByTestId("edit-nodepool-names-removed")).toHaveText(`Merging deletes ${C200[1]}-primary (empty)`);
+    // Raising it back would size the NodePool main has: no stepper, nor a way to Scale it here
+    await expect(row(`${C200[1]}-primary`).getByRole("spinbutton")).toHaveCount(0);
+    await expect(row(`${C200[1]}-primary`).getByRole("link")).toHaveCount(0);
   });
 
-  test("Edit cluster offers no delete without live status, and says removing a NodePool with replicas is refused", async ({ page }) => {
+  // ADR-0075's second 2026-12-18 amendment: Scale sizes an existing NodePool (ADR-0062 decision 5)
+  test("Edit cluster shows an existing NodePool's replicas read-only, linking to Scale on the Nodes tab", async ({ page }) => {
+    await openSolr(page, true);
+    await page.getByRole("button", { name: "Edit" }).click();
+    const existing = cell(page, `${C200[0]}-primary`);
+    const value = existing.getByTestId(`edit-pool-primary-row-${C200[0]}-primary-size-value`);
+    await expect(existing).toHaveAttribute("data-by-scale", "");
+    await expect(existing.getByRole("spinbutton")).toHaveCount(0);
+    await expect(existing.getByRole("button", { name: /^One replica/ })).toHaveCount(0);
+    await expect(value).toHaveText("2");
+    await existing.hover();
+    await expect(tooltip(page)).toContainText(`NodePool ${C200[0]}-primary`);
+    await expect(tooltip(page)).toContainText("Name kept: renaming would replace every node");
+    await expect(tooltip(page)).toContainText("Sized by Scale, on the Nodes tab");
+    const nodesTab = `/clusters/${NAME}?site=${SITE}&mce=${MCE}&tab=nodes`;
+    const scale = existing.getByRole("link", { name: `Scale ${C200[0]}-primary on the Nodes tab (new tab)` });
+    await expect(scale).toHaveAttribute("href", nodesTab);
+    await expect(scale).toHaveAttribute("target", "_blank");
+    // A zone with no NodePool keeps its stepper beside them
+    await expect(cell(page, `${C200[2]}-primary`).getByRole("spinbutton")).toHaveValue("0");
+
+    // Changed in YAML (which stays as it is): the block says day1 refuses it
+    await fillFile(page, SOLR_YAML.replace("replicas: 2", "replicas: 3"));
+    await showView(page, "nodepools");
+    await expect(value).toHaveText("3");
+    await expect(existing).toHaveAttribute("data-changed", "");
+    await expect(existing.locator(":scope > span[hidden]")).toContainText("was 2: day1 refuses this, only Scale sizes it");
+
+    // The link opens the cluster page on its Nodes tab
+    await go(page, nodesTab);
+    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("Edit cluster offers no delete without live status, and says removing a NodePool with replicas is refused, pointing to Scale", async ({ page }) => {
     await openSolr(page, false);
     await page.getByRole("button", { name: "Edit" }).click();
     await expect(cell(page, `${C200[1]}-primary`)).toContainText("Deleting needs live status");
@@ -555,6 +590,7 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     await expect(page.getByTestId("edit-nodepool-names-removed-refused")).toHaveText(
       `NodePool ${C200[0]}-primary has replicas: day1 refuses removing it. Scale it to 0 first.`
     );
+    await expect(page.getByTestId("edit-nodepool-names-removed-scale")).toHaveAttribute("href", `/clusters/${NAME}?site=${SITE}&mce=${MCE}&tab=nodes`);
   });
 
   // ADR-0075's 2026-12-18 amendment: two views of one text
@@ -562,19 +598,19 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     await openSolr(page, true);
     await page.getByRole("button", { name: "Edit" }).click();
     await expect(fileText(page)).toBeHidden();
-    await cell(page, `${C200[0]}-primary`).getByRole("button", { name: /^One replica more/ }).click();
-    const raised = SOLR_YAML.replace("replicas: 2", "replicas: 3");
+    await cell(page, `${C200[2]}-primary`).getByRole("button", { name: /^One replica more/ }).click();
+    const raised = `${SOLR_YAML}- infraEnvName: ${C200[2]}\n  name: ${C200[2]}-primary\n  replicas: 1\n  configs:\n    - name: workers-chrony-configuration\n  nodeLabels:\n    topology.kubernetes.io/zone: az3\n`;
 
     await showView(page, "yaml");
     await expect(page.getByTestId("edit-logical-pools")).toBeHidden();
     await expect(fileText(page)).toHaveValue(raised);
-    const typed = raised.replace("replicas: 0", "replicas: 4");
+    const typed = raised.replace(`${C200[2]}-primary\n  replicas: 1`, `${C200[2]}-primary\n  replicas: 4`);
     await fileText(page).fill(typed);
 
     await showView(page, "nodepools");
-    await expect(cell(page, `${C200[0]}-primary`).getByRole("spinbutton")).toHaveValue("3");
-    await expect(cell(page, `${C200[1]}-primary`).getByRole("spinbutton")).toHaveValue("4");
-    await expect(page.getByTestId("edit-pool-primary-nodes")).toHaveText("7 nodes");
+    await expect(cell(page, `${C200[2]}-primary`).getByRole("spinbutton")).toHaveValue("4");
+    await expect(cell(page, `${C200[0]}-primary`).getByTestId(`edit-pool-primary-row-${C200[0]}-primary-size-value`)).toHaveText("2");
+    await expect(page.getByTestId("edit-pool-primary-nodes")).toHaveText("6 nodes");
 
     const patch = page.waitForRequest((req) => req.method() === "PATCH");
     await page.getByRole("button", { name: /review & submit/i }).click();

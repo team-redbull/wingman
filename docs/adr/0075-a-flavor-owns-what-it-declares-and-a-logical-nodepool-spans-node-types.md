@@ -1,7 +1,7 @@
 # ADR-0075: A flavor owns what it declares, the customer owns the rest, and a logical nodepool spans node types with no empty NodePools
 
 Date: 2026-12-17
-Status: Accepted (the user, 2026-12-17: "Let's start building it, I am approving")
+Status: Accepted (the user, 2026-12-17: "Let's start building it, I am approving"); amended 2026-12-18 (Edit cluster is a Nodepools view and a YAML view of one text, one scale-down policy per logical nodepool, a typed node type; then Edit cluster leaves an existing NodePool's size to Scale, ADR-0062 decision 5: its replicas read-only with a link to the Nodes tab, a stepper only on what the edit adds)
 
 ## Context
 
@@ -230,3 +230,48 @@ locks and changes) and the Edit cluster tests of
 `e2e/tests/logical-nodepools.spec.ts` (the two views keep one text, a zone's
 tooltip, the typed node type, the flavor's locks),
 `nodepool-scale-down-policy.spec.ts` and `nodepool-names.spec.ts`.
+
+## Amendment (2026-12-18, later): Edit cluster leaves an existing NodePool's size to Scale
+
+The user (2026-12-18): "assume the scale is on, because it's on in every
+place in our production". While Scale is on, an existing NodePool's
+replicas change only through the update-nodepool workflow, started from
+the cluster page's Nodes tab ([ADR-0062](0062-scale-through-the-update-nodepool-workflow.md)
+decision 5), and day1 refuses any edit that changes them
+(`replicas_ownership.replicas_changes`). The Nodepools view of 3.84.0 still
+showed a − / + on every zone, so a person could raise a zone that already
+had a NodePool and was refused only at **Review & Submit**. Edit cluster
+now asks for nothing day1 will refuse:
+
+- **An existing NodePool's replicas are read-only** in its zone's block: the
+  number where a stepper's number sits (the block keeps its width, so a
+  card's numbers line up whether a block steps or not), and in the +
+  slot a link to the cluster page's Nodes tab (`?tab=nodes`), opened in a
+  new browser tab so the edit stays. Its tooltip adds "Sized by Scale, on
+  the Nodes tab". "Existing" is what day1 holds the replicas to: a NodePool
+  of the file the edit began from (the file on `main`; day1 holds a review
+  edit of a pending merge request to the file on its target branch),
+  matched as day1 matches them, by its NodePool (`lib/nodepool-names.ts`
+  `entryKey`, day1's `entry_key`: a NodePool named `c200-mtl-az1` is not
+  the one the chart derives from that InfraEnv; of one NodePool written
+  twice, the first entry).
+- **A stepper stays on what the edit adds**: a zone with no NodePool (raising
+  it adds one, point 5), a node type added with Add node type, and a
+  NodePool the edit added. A zone whose NodePool the edit deleted (point 6)
+  is read-only at 0: raising it would size the NodePool `main` has.
+- **YAML is unchanged.** Replicas changed there show in the zone's block in
+  the warning colour, its tooltip saying day1 refuses it; day1's refusal
+  already points to Scale. The line for a removed NodePool with replicas
+  ("Scale it to 0 first") links to the Nodes tab too.
+- No setting is read: Scale is taken as on, as everywhere it runs. The
+  scale-down policy select stays on each card: it is configuration, the
+  default update-nodepool reads.
+
+Verification: `components/clusters/edit-nodepools/scale-owned.test.ts`
+(existing against added, a pending merge request held to its target
+branch, a renamed NodePool against a derived name, a NodePool written
+twice, an added and a deleted zone), `lib/nodepool-names.test.ts`
+(`entryKey`), `lib/cluster-tabs.test.ts` (`clusterTabHref`), and
+`e2e/tests/logical-nodepools.spec.ts` (an existing zone has no stepper,
+its tooltip and its link to the Nodes tab, which opens on Nodes; a changed
+one in YAML; added zones stepped; the removed line's link).
