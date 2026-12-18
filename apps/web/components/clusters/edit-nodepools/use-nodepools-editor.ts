@@ -5,13 +5,15 @@
  * nodepool's card (its rows, its configuration and the flavor's locks on it,
  * its one scale-down policy, its nodes, whether the edit changed it), the
  * NodePools of no logical nodepool, and what each control writes to the text:
- * a NodePool's replicas (`withReplicas`), a new NodePool copied from another
+ * the replicas of a NodePool the edit adds (`withReplicas`; an existing
+ * one's are Scale's, `scale-owned.ts`), a new NodePool copied from another
  * of its logical nodepool (`withNodepoolFrom`), an empty NodePool deleted
  * (`withoutNodepool`), the policy on every NodePool of it (`withPoolPolicy`).
  * A write the text's layout does not allow is `refuse`d, the text unchanged.
  */
 
 import { useMemo } from "react";
+import { clusterTabHref } from "@/lib/cluster-tabs";
 import { load } from "@/lib/infra-envs";
 import { renderedName } from "@/lib/nodepool-names";
 import { filePolicies } from "@/lib/nodepool-policy";
@@ -22,6 +24,7 @@ import { baseReplicas, poolSignatures, type BaseReplicas } from "./changes";
 import { configChips, poolLocks, type ConfigChip, type PoolLocks } from "./config";
 import { entriesOf, poolViews, type PoolView, type ZoneRowView } from "./model";
 import { poolPolicy, withPoolPolicy, type PoolPolicy } from "./policy";
+import { ownedRow, scaleOwned } from "./scale-owned";
 import { isEmptyPool, useFlavor, useHubPools, useMceNodeTypes, useMceZones } from "./use-edit-nodepools";
 
 /** Where the view reads the flavor, the MCE and the hub. */
@@ -55,6 +58,10 @@ export interface PoolActions {
   remove: (row: ZoneRowView) => void;
   addNodeType: (pool: PoolView, name: string) => void;
   setPolicy: (card: PoolCard, policy: string | null) => void;
+  /** Whether a row's replicas are Scale's (an existing NodePool's): shown, never stepped. */
+  byScale: (row: ZoneRowView) => boolean;
+  /** The cluster page's Nodes tab, where Scale sizes an existing NodePool. */
+  nodesHref: string;
   /** Whether a row's NodePool is empty, 0 replicas and no node on the hub: only then may it be deleted. */
   isEmpty: (row: ZoneRowView) => boolean;
   /** Live status is off: an empty NodePool cannot be known, so none is offered for deletion. */
@@ -95,6 +102,7 @@ export function useNodepoolsEditor({ text, base, onChange, source, added, setAdd
   const before = useMemo(() => poolSignatures(baseEntries, flavor.names, nodeTypes), [baseEntries, flavor.names, nodeTypes]);
   const now = useMemo(() => poolSignatures(entries, flavor.names, nodeTypes), [entries, flavor.names, nodeTypes]);
   const was = useMemo(() => baseReplicas(baseEntries), [baseEntries]);
+  const owned = useMemo(() => scaleOwned(entries, baseEntries), [entries, baseEntries]);
   const policies = useMemo(() => filePolicies(text), [text]);
 
   const cards = view.pools.map((pool): PoolCard => {
@@ -115,12 +123,15 @@ export function useNodepoolsEditor({ text, base, onChange, source, added, setAdd
     statusOff,
     base: was,
     flavor: flavor.name,
+    byScale: (row) => ownedRow(row, owned),
+    nodesHref: clusterTabHref(source.name, source.where, "nodes"),
     isEmpty: (row) =>
       row.index !== null && isEmptyPool(entries[row.index]?.replicas, hub, renderedName(entries[row.index], source.clusterName) ?? row.name),
     remove: (row) => row.index !== null && apply(withoutNodepool(text, row.index), `delete NodePool ${row.name}`),
     addNodeType: (pool, name) => setAdded((prev) => ({ ...prev, [pool.name]: [...(prev[pool.name] ?? []), name] })),
     setPolicy: (card, policy) => apply(withPoolPolicy(text, members(card.pool), policy), `set the scale-down policy of ${card.pool.name || "no name"}`),
     setReplicas: (pool, row, replicas) => {
+      if (ownedRow(row, owned)) return; // Scale's: day1 refuses the change
       if (row.index !== null) return apply(withReplicas(text, row.index, replicas), `set the replicas of ${row.name}`);
       if (replicas === 0 || pool.source === null) return;
       apply(

@@ -22,6 +22,13 @@ export function offersNodesTab({ mounted, isAdmin }: { mounted: boolean; isAdmin
   return !mounted || isAdmin;
 }
 
+/** The cluster page opened on `tab` (`?tab=`), beside the `?site=&mce=` that place it (`where`, `clusterQuery`'s). */
+export function clusterTabHref(name: string, where: string, tab: ClusterTab): string {
+  const params = new URLSearchParams(where);
+  params.set("tab", tab);
+  return `/clusters/${encodeURIComponent(name)}?${params.toString()}`;
+}
+
 /** The tab shown: Overview in place of a Nodes tab the page does not offer (a viewer's `?tab=nodes`). */
 export function shownTab(tab: ClusterTab, nodesTab: boolean): ClusterTab {
   return tab === "nodes" && !nodesTab ? "overview" : tab;

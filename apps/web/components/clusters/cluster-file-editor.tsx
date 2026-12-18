@@ -26,9 +26,13 @@ const hasPolicies = (text: string): boolean => Boolean(filePolicies(text)?.some(
 
 const TRIGGER = "px-3 text-xs transition-colors duration-100";
 
+/** The Nodepools view's rule, in its info mark. */
+const RULE = "Each zone with nodes is a NodePool. A zone at 0 has none. An existing NodePool is sized by Scale, on the Nodes tab.";
+
 /**
  * The cluster file while it is edited, in two views of one text: **Nodepools**
- * (ADR-0072, ADR-0075: a card per logical nodepool, its nodes per zone, its
+ * (ADR-0072, ADR-0075: a card per logical nodepool, its nodes per zone (an
+ * existing NodePool's read-only: Scale sizes it, ADR-0062), its
  * configuration and its one scale-down policy, Add node type, Delete NodePool
  * for an empty one; with `DAY1_MULTI_INFRAENV_NODEPOOLS` each NodePool's
  * InfraEnvs) and **YAML** (the text). Both edit the same text, so switching
@@ -74,12 +78,20 @@ export function ClusterFileEditor({ value, onChange, mce, base, clusterName, sou
             <TabsTrigger value="yaml" className={TRIGGER} data-testid="edit-view-yaml">YAML</TabsTrigger>
           </TabsList>
           {view === "nodepools" && (
-            <Hint label="How nodepools are written" hint="Each zone with nodes is a NodePool. A zone at 0 has none." className="text-muted-foreground" testId="edit-view-rule">
+            <Hint label="How nodepools are written" hint={RULE} className="text-muted-foreground" testId="edit-view-rule">
               <Info className="size-3.5" aria-hidden />
             </Hint>
           )}
         </div>
-        <EditChecks text={value} base={base} clusterName={clusterName} onChange={onChange} refused={refused} refuse={setRefused} />
+        <EditChecks
+          text={value}
+          base={base}
+          clusterName={clusterName}
+          nodesHref={actions.nodesHref}
+          onChange={onChange}
+          refused={refused}
+          refuse={setRefused}
+        />
         <TabsContent value="nodepools" keepMounted>
           <NodepoolsView cards={cards} others={others} actions={actions} onYaml={() => setView("yaml")}>
             {offersInfraEnvs(schema) && <InfraEnvsSection text={value} onChange={onChange} mce={mce} />}

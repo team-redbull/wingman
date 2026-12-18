@@ -88,6 +88,29 @@ export function renderedName(entry: { name?: unknown; infraEnvName?: unknown }, 
   return text(entry.infraEnvName) ? `${clusterName}-${text(entry.infraEnvName)}` : null;
 }
 
+/** What a derived name keeps for `<clusterName>` when two versions of a file are matched (day1's `DERIVED_PREFIX`). */
+const DERIVED_PREFIX = "<clusterName>";
+
+/** The InfraEnv a file entry draws from, as the chart reads it: `infraEnvName`, else its `agentLabelSelector.nodeLabelValue`. */
+function infraEnvOf(entry: Record<string, unknown>): string {
+  const selector = entry.agentLabelSelector;
+  const label = selector && typeof selector === "object" && !Array.isArray(selector) ? (selector as Record<string, unknown>).nodeLabelValue : undefined;
+  return text(entry.infraEnvName) || text(label);
+}
+
+/**
+ * What matches a file entry with itself in another version of the file, as
+ * day1's `nodepool_names.entry_key` does: its NodePool, its `name`, else the
+ * chart's `<clusterName>-<InfraEnv>` with `<clusterName>` kept as it is, so a
+ * NodePool named `c200-mtl-az1` is never taken for the one the chart derives
+ * from the same InfraEnv; `#<index>` when the entry names none.
+ */
+export function entryKey(index: number, entry: Record<string, unknown>): string {
+  if (text(entry.name)) return text(entry.name);
+  const infraEnv = infraEnvOf(entry);
+  return infraEnv ? `${DERIVED_PREFIX}-${infraEnv}` : `#${index}`;
+}
+
 /** One nodepool entry of the file being edited, by its NodePool. */
 export interface FileName {
   index: number;

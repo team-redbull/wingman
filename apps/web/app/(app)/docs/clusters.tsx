@@ -239,7 +239,10 @@ function ClusterPageDocs() {
               the full value in a tooltip), its <strong>Scale-down</strong> policy, one for every NodePool of it
               (<strong>Mixed</strong> while they differ; where the template writes it or a NodePool has one; it rolls
               no node), and a row per node type with each zone in a small block of its own, its zone and its
-              stepper, the blocks in columns. A zone at 0 has no NodePool (its block dashed) and raising it adds one with the nodepool&apos;s configuration, named{" "}
+              nodes, the blocks in columns. An existing NodePool&apos;s nodes are read-only: <strong>Scale</strong> on
+              the Nodes tab sizes it, and the arrow beside the number opens that tab in a new browser tab, so the
+              edit stays (replicas changed in YAML show in amber: the MR is refused). Only what the edit adds has a
+              stepper. A zone at 0 has no NodePool (its block dashed) and raising it adds one with the nodepool&apos;s configuration, named{" "}
               <InlineCode>{"<InfraEnv>-<name>"}</InlineCode> and labelled with its zone; a zone&apos;s tooltip names its
               NodePool (an existing one keeps its name: renaming would replace every node) and what it was before
               the edit. <strong>Add node type</strong> gives the nodepool another node type&apos;s zones, at 0: one the
