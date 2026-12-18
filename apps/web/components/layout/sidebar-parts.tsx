@@ -39,6 +39,10 @@ export interface SidebarLinkProps {
   icon: LucideIcon;
   /** Marked as where you are. */
   active: boolean;
+  /** Something there wants an admin (configs nothing uses): a small count, none at 0. */
+  count?: number;
+  /** What the count counts, for a screen reader and the rail's tooltip: `3 unused`. */
+  countLabel?: string;
 }
 
 /**
@@ -46,8 +50,9 @@ export interface SidebarLinkProps {
  * `aria-current`. In the rail only the icon shows; the label stays the
  * link's accessible name and shows in a tooltip on hover and focus.
  */
-export function SidebarLink({ href, label, icon: Icon, active }: SidebarLinkProps) {
+export function SidebarLink({ href, label, icon: Icon, active, count, countLabel = "" }: SidebarLinkProps) {
   const { collapsed } = useSidebarRail();
+  const counted = count !== undefined && count > 0 ? `${count} ${countLabel}`.trim() : null;
   return (
     <Tooltip disabled={!collapsed}>
       <TooltipTrigger
@@ -70,9 +75,22 @@ export function SidebarLink({ href, label, icon: Icon, active }: SidebarLinkProp
           )}
         />
         <span className="min-w-0 flex-1 truncate rail:sr-only">{label}</span>
+        {counted && (
+          <>
+            <span
+              aria-hidden
+              className="shrink-0 rounded-full bg-status-warning/15 px-1.5 text-[10px] font-semibold leading-4 tabular-nums text-status-warning-fg rail:absolute rail:right-1 rail:top-1 rail:size-1.5 rail:p-0 rail:text-[0px] rail:bg-status-warning"
+              data-testid="sidebar-count"
+            >
+              {count}
+            </span>
+            <span className="sr-only">, {counted}</span>
+          </>
+        )}
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={10} data-testid="sidebar-tooltip">
         {label}
+        {counted && ` · ${counted}`}
       </TooltipContent>
     </Tooltip>
   );

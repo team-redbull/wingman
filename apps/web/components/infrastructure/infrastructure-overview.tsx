@@ -11,6 +11,7 @@ import { useInventory } from "@/lib/api/inventory";
 import { infrastructureCounts } from "@/lib/infrastructure";
 import { serverCapacity } from "@/lib/overview/capacity";
 import { plural } from "@/lib/utils";
+import { AttentionCard } from "./attention-card";
 import { PageHeader } from "./page-parts";
 import { useAllClusters, useMces } from "./use-infrastructure";
 
@@ -54,9 +55,10 @@ function InfrastructureStats() {
 /**
  * The Infrastructure workspace's home (ADR-0067): what serves the customers'
  * clusters at a glance. The MCEs and seeds from the day1 repo, the KV
- * clusters, and Inventory Management's free servers; then where the tenants'
- * clusters run and each MCE's free servers, the two cards that name MCEs and
- * so left the Customers Overview.
+ * clusters, and Inventory Management's free servers; then what wants an
+ * admin (Attention: unused configs, what is over a limit, replacements done
+ * or overdue, ADR-0077); then where the tenants' clusters run and each MCE's
+ * free servers, the two cards that name MCEs and so left the Customers Overview.
  */
 export function InfrastructureOverview() {
   return (
@@ -68,6 +70,8 @@ export function InfrastructureOverview() {
       </PageHeader>
 
       <InfrastructureStats />
+
+      <AttentionCard />
 
       <div className="grid gap-4 lg:grid-cols-2" data-testid="infrastructure-sections">
         <ClustersBySiteCard />

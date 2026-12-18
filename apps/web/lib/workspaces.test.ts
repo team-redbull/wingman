@@ -11,8 +11,8 @@ describe("the two workspaces (ADR-0067)", () => {
     ]);
   });
 
-  it("put the MCEs, seeds, inventory, policies and Quick Links in Infrastructure, and the rest in Customers", () => {
-    for (const path of ["/infrastructure", "/mces", "/seeds", "/inventory", "/policies", "/quick-links"]) {
+  it("put the MCEs, seeds, inventory, policies, configs and Quick Links in Infrastructure, and the rest in Customers", () => {
+    for (const path of ["/infrastructure", "/mces", "/seeds", "/inventory", "/policies", "/configs", "/quick-links"]) {
       expect(workspaceOf(path, admin), path).toBe("infrastructure");
     }
     for (const path of ["/", "/clusters", "/clusters/new", "/specs", "/specs/agent", "/addons", "/approvals", "/audit", "/lints"]) {

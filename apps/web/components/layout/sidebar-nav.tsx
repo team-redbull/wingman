@@ -2,9 +2,11 @@
 
 import { usePathname } from "next/navigation";
 import {
-  BookOpen, Boxes, ClipboardList, GitPullRequest, Layers, LayoutDashboard, LayoutGrid, Link2, Network, Package,
+  BookOpen, Boxes, ClipboardList, FileCog, GitPullRequest, Layers, LayoutDashboard, LayoutGrid, Link2, Network, Package,
   Scale, ScanSearch, Server, ServerCog, Settings, ShieldAlert, Sprout, type LucideIcon,
 } from "lucide-react";
+import { useConfigs } from "@/components/configs/use-configs";
+import { unusedCount } from "@/lib/configs";
 import { linksOut, type LinkOut } from "@/lib/platforms";
 import type { WorkspaceId } from "@/lib/workspaces";
 import { SidebarExternalLink, SidebarHeading, SidebarLink, SidebarNavList } from "./sidebar-parts";
@@ -16,6 +18,8 @@ interface NavItem {
   href: string;
   icon: LucideIcon;
   exact?: boolean;
+  /** Carries the count of configs nothing uses (ADR-0077). */
+  unusedConfigs?: true;
 }
 
 interface NavGroup {
@@ -67,6 +71,7 @@ const NAV: Record<WorkspaceId, NavGroup[]> = {
         { label: "Seeds & KV Clusters", href: "/seeds", icon: Sprout },
         { label: "Inventory Management", href: "/inventory", icon: Boxes },
         { label: "Policies", href: "/policies", icon: Scale },
+        { label: "Configs", href: "/configs", icon: FileCog, unusedConfigs: true },
       ],
     },
     { label: "Tools", items: [{ label: "Quick Links", href: "/quick-links", icon: Link2 }], linksOut: true },
@@ -86,13 +91,23 @@ export function SidebarNav() {
   const pathname = usePathname();
   const workspace = useWorkspace();
   const out = linksOut(usePlatforms());
+  // Read only where it is shown: the Infrastructure workspace is an admin's
+  const unused = unusedCount(useConfigs(workspace === "infrastructure").data?.configs);
   return (
     <SidebarNavList label="Main">
       {NAV[workspace].map((group, index) => (
         <div key={group.label} className="flex flex-col gap-0.5">
           <SidebarHeading label={group.label} first={index === 0} />
           {group.items.map((item) => (
-            <SidebarLink key={item.href} href={item.href} label={item.label} icon={item.icon} active={isActive(pathname, item)} />
+            <SidebarLink
+              key={item.href}
+              href={item.href}
+              label={item.label}
+              icon={item.icon}
+              active={isActive(pathname, item)}
+              count={item.unusedConfigs ? unused : undefined}
+              countLabel="unused"
+            />
           ))}
           {group.linksOut && out.map((link) => (
             <SidebarExternalLink key={link.id} href={link.href} label={link.label} icon={LINK_OUT_ICONS[link.id]} />
