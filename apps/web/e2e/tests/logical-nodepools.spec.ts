@@ -15,12 +15,16 @@
  * - ADR-0075: a flavor's named nodepool spans several node types (Add node
  *   type), a row at 0 writes no NodePool and a nodepool may be at 0 while the
  *   cluster has a node; Edit cluster sets a logical nodepool's rows, adds a
- *   node type and deletes an empty NodePool; the cluster page groups by name.
+ *   node type and deletes an empty NodePool; the cluster page groups by name;
+ * - ADR-0075's 2026-12-18 amendment: Edit cluster's Nodepools and YAML views
+ *   edit one text, each zone's NodePool is in its tooltip, Add node type takes
+ *   a typed node type off the hub, and a card shows the flavor's locks.
  * Invented names only.
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { go, injectAdminAuth, mockClusterNodes, mockDashboardApis, mockMachineConfigs, mockNodePool, mockNodes, placementAnswer } from "../fixtures/api-handlers";
+import { fileText, fillFile, showView } from "../fixtures/edit-cluster";
 import { fulfillStatusOff, INFRA_ENVS, infraEnvsBody, mockServerSupply, siteServers } from "../fixtures/node-types";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterDetail, ClusterPreview, CreateClusterRequest, Mce, NodeTypeServers, SpecEntry, TemplateField } from "../../types";
@@ -377,8 +381,8 @@ const DETAIL: ClusterDetail = {
 
 const NOT_LINKED = { cluster: NAME, site: SITE, mce: MCE, state: "not_linked", is_drifted: false, spec_name: null, spec_version: null, current_spec_version: null, value_drift: [], addon_drift: [], version_differences: [], error: null, update: null };
 
-async function openCluster(page: Page, drift: Record<string, unknown> = NOT_LINKED, detail: ClusterDetail = DETAIL, routes?: () => Promise<void>) {
-  await base(page);
+async function openCluster(page: Page, drift: Record<string, unknown> = NOT_LINKED, detail: ClusterDetail = DETAIL, routes?: () => Promise<void>, typesOff = false) {
+  await base(page, typesOff);
   await routes?.();
   await page.route(/\/api\/day1\/clusters\/[^/]+\/status\?/, (r) => json(r, {}, 501));
   await page.route(`**/api/day1/clusters/${NAME}?**`, (r) => json(r, detail));
@@ -412,39 +416,44 @@ test.describe("A logical nodepool on the cluster page", () => {
     await expect(page.getByText("adds it to", { exact: false })).toHaveCount(0);
   });
 
-  test("is shown in Edit cluster, and a zone whose configuration differs is said", async ({ page }) => {
+  test("is a card in Edit cluster's Nodepools view, and a zone whose configuration differs is said", async ({ page }) => {
     await openCluster(page);
     await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByTestId("edit-view-nodepools")).toHaveAttribute("aria-selected", "true");
     const panel = page.getByTestId("edit-logical-pools");
     const gpu = panel.getByTestId("edit-pool-gpu");
-    await expect(gpu).toContainText("Nodepool gpu");
+    await expect(gpu.getByRole("heading")).toHaveText("gpu");
+    await expect(gpu.getByTestId("edit-pool-gpu-nodes")).toHaveText("3 nodes");
     await expect(gpu.getByTestId("edit-pool-gpu-type-r760-mtl").getByRole("spinbutton")).toHaveCount(3);
-    await expect(panel.getByTestId("edit-pool--")).toContainText("Nodepool no name");
+    await expect(gpu.getByTestId("edit-pool-gpu-config")).toContainText("workers-chrony-configuration");
+    await expect(panel.getByTestId("edit-pool--").getByRole("heading")).toHaveText("no name");
     const zoned = YAML.replace(/(name: (r760-mtl-az(\d))-gpu\n)/g, "$1  nodeLabels:\n    topology.kubernetes.io/zone: az$3\n");
-    await page.getByLabel("Cluster file").fill(zoned);
+    await fillFile(page, zoned);
+    await showView(page, "nodepools");
     await expect(panel.getByRole("status")).toHaveCount(0);
-    await page.getByLabel("Cluster file").fill(zoned.replace("replicas: 0\n  configs:\n  - name: workers-chrony-configuration", "replicas: 0\n  configs:\n  - name: nic-ring-buffer"));
-    await expect(panel.getByRole("status")).toContainText(`${AZ[1]}-gpu has another configuration than the first NodePool's`);
+    await fillFile(page, zoned.replace("replicas: 0\n  configs:\n  - name: workers-chrony-configuration", "replicas: 0\n  configs:\n  - name: nic-ring-buffer"));
+    await showView(page, "nodepools");
+    await expect(panel.getByRole("status")).toHaveText(`${AZ[1]}-gpu: another configuration than the first NodePool`);
   });
 
   test("Edit cluster adds a new NodePool's zone label in one click, and leaves the existing ones as they are", async ({ page }) => {
     await openCluster(page);
     await page.getByRole("button", { name: "Edit" }).click();
-    const editor = page.getByLabel("Cluster file");
+    const editor = fileText(page);
     const added = `${YAML}- infraEnvName: ${AZ[2]}\n  name: ${AZ[2]}-b\n  replicas: 1\n`;
-    await editor.fill(added);
-    const row = page.getByTestId("edit-nodepool-name-4");
-    await expect(row.getByTestId("edit-nodepool-name-4-zone-problem")).toHaveText(
+    await fillFile(page, added);
+    const line = page.getByTestId("edit-nodepool-name-4-zone");
+    await expect(line.getByTestId("edit-nodepool-name-4-zone-problem")).toHaveText(
       "A new NodePool labels its Nodes with its zone: add topology.kubernetes.io/zone: az3 to its nodeLabels"
     );
     for (const existing of [0, 1, 2, 3]) await expect(page.getByTestId(`edit-nodepool-name-${existing}-zone`)).toHaveCount(0);
-    await row.getByRole("button", { name: "Add its zone label" }).click();
+    await line.getByRole("button", { name: "Add its zone label" }).click();
     await expect(editor).toHaveValue(`${added}  nodeLabels: {"topology.kubernetes.io/zone": "az3"}\n`);
-    await expect(row.getByTestId("edit-nodepool-name-4-zone")).toHaveText("Its Nodes are labelled with its zone, topology.kubernetes.io/zone: az3");
+    await expect(line).toHaveCount(0);
 
     await editor.fill(`${added}  nodeLabels:\n    topology.kubernetes.io/zone: az1\n`);
-    await expect(row.getByTestId("edit-nodepool-name-4-zone-problem")).toHaveText("Its nodeLabels give topology.kubernetes.io/zone: az1, but its zone is az3");
-    await row.getByRole("button", { name: "Set its zone label to az3" }).click();
+    await expect(line.getByTestId("edit-nodepool-name-4-zone-problem")).toHaveText("Its nodeLabels give topology.kubernetes.io/zone: az1, but its zone is az3");
+    await line.getByRole("button", { name: "Set its zone label to az3" }).click();
     await expect(editor).toHaveValue(`${added}  nodeLabels:\n    topology.kubernetes.io/zone: az3\n`);
   });
 });
@@ -463,17 +472,21 @@ const SOLR: ClusterDetail = {
 };
 const SOLR_SPEC = named([{ name_suffix: "primary", node_type: "c200-mtl" }, { name_suffix: "replicas", node_type: "c203-mtl" }]);
 
-async function openSolr(page: Page, live: boolean) {
+async function openSolr(page: Page, live: boolean, typesOff = false, spec: SpecEntry = SOLR_SPEC) {
   await openCluster(page, NOT_LINKED, SOLR, async () => {
-    await page.route("**/api/day1/specs/solr", (r) => json(r, SOLR_SPEC));
+    await page.route("**/api/day1/specs/solr", (r) => json(r, spec));
     if (!live) return;
     const pools = [
       mockNodePool({ name: `${C200[0]}-primary`, wanted: 2, ready: 2, nodes: mockNodePool().nodes.slice(0, 2) }),
       mockNodePool({ name: `${C200[1]}-primary`, wanted: 0, ready: 0, nodes: [] }),
     ];
     await mockClusterNodes(page, NAME, mockNodes({ hosted_cluster: "prod-zoned-site1-a", node_pools: pools }));
-  });
+  }, typesOff);
 }
+
+/** A zone's cell in Edit cluster's card of nodepool `primary`, by its NodePool's name. */
+const cell = (page: Page, name: string) => page.getByTestId(`edit-pool-primary-row-${name}`);
+const tooltip = (page: Page) => page.locator('[data-slot="tooltip-content"]');
 
 test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () => {
   test("the Node pools card groups them by name and node type, the empty one marked", async ({ page }) => {
@@ -490,18 +503,33 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
   test("Edit cluster raises a zone from 0, adds a node type, and deletes only an empty NodePool", async ({ page }) => {
     await openSolr(page, true);
     await page.getByRole("button", { name: "Edit" }).click();
-    const editor = page.getByLabel("Cluster file");
+    const editor = fileText(page);
     const primary = page.getByTestId("edit-pool-primary");
-    await expect(page.getByTestId("edit-pool-replicas")).toContainText("no NodePool: every row at 0");
-    const row = (name: string) => primary.getByTestId(`edit-pool-primary-row-${name}`);
-    await expect(row(`${C200[2]}-primary`)).toContainText(`no NodePool · raising adds ${C200[2]}-primary`);
+    const row = (name: string) => cell(page, name);
+    await expect(page.getByTestId("edit-pool-replicas-none")).toHaveText("No NodePool yet · its first is added in YAML");
+    await expect(row(`${C200[2]}-primary`)).toHaveAttribute("data-none", "");
+    await expect(row(`${C200[2]}-primary`)).toContainText(`Raising adds ${C200[2]}-primary`);
     await expect(row(`${C200[0]}-primary`).getByRole("button", { name: /^Delete NodePool/ })).toHaveCount(0);
+    await expect(primary).not.toHaveAttribute("data-changed");
+
+    // A zone's NodePool, its kept name and what it was, on hover
+    await row(`${C200[0]}-primary`).getByRole("button", { name: /^One replica more/ }).click();
+    await row(`${C200[0]}-primary`).hover();
+    await expect(tooltip(page)).toContainText(`NodePool ${C200[0]}-primary`);
+    await expect(tooltip(page)).toContainText("Name kept: renaming would replace every node");
+    await expect(tooltip(page)).toContainText("was 2");
+    await expect(primary).toHaveAttribute("data-changed", "");
+    await expect(primary.getByTestId("edit-pool-primary-nodes")).toHaveText("3 nodes");
+    await row(`${C200[0]}-primary`).getByRole("button", { name: /^One replica fewer/ }).click();
+    await expect(editor).toHaveValue(SOLR_YAML);
+    await expect(primary).not.toHaveAttribute("data-changed");
 
     // A zone at 0 raised: a new NodePool with the nodepool's configuration and its zone label
     await row(`${C200[2]}-primary`).getByRole("button", { name: /^One replica more/ }).click();
     await expect(editor).toHaveValue(
       `${SOLR_YAML}- infraEnvName: ${C200[2]}\n  name: ${C200[2]}-primary\n  replicas: 1\n  configs:\n    - name: workers-chrony-configuration\n  nodeLabels:\n    topology.kubernetes.io/zone: az3\n`
     );
+    await expect(page.getByTestId("edit-checks")).toHaveCount(0);
 
     // Another node type: its zones at 0 until one is raised
     await primary.getByTestId("edit-pool-primary-add-node-type").click();
@@ -513,17 +541,62 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     // The empty NodePool (0 replicas, no node on the MCE) is deleted from the text
     await row(`${C200[1]}-primary`).getByRole("button", { name: `Delete NodePool ${C200[1]}-primary` }).click();
     await expect(editor).not.toHaveValue(new RegExp(`name: ${C200[1]}-primary`));
-    await expect(page.getByTestId("edit-nodepool-names-removed")).toContainText(`Merging deletes NodePool ${C200[1]}-primary: at 0 replicas, so empty.`);
+    await expect(row(`${C200[1]}-primary`)).toContainText("Deleted: merging removes it");
+    await expect(page.getByTestId("edit-nodepool-names-removed")).toHaveText(`Merging deletes ${C200[1]}-primary (empty)`);
   });
 
   test("Edit cluster offers no delete without live status, and says removing a NodePool with replicas is refused", async ({ page }) => {
     await openSolr(page, false);
     await page.getByRole("button", { name: "Edit" }).click();
-    await expect(page.getByTestId("edit-logical-pools-no-hub")).toContainText("Deleting an empty NodePool needs live status");
+    await expect(cell(page, `${C200[1]}-primary`)).toContainText("Deleting needs live status");
+    await expect(cell(page, `${C200[0]}-primary`)).not.toContainText("Deleting needs live status");
     await expect(page.getByRole("button", { name: /^Delete NodePool/ })).toHaveCount(0);
-    await page.getByLabel("Cluster file").fill(`${SOLR_HEAD}${solrEntry(C200[1], 0)}`);
-    await expect(page.getByTestId("edit-nodepool-names-removed-refused")).toContainText(
-      `NodePool ${C200[0]}-primary: Wingman deletes only an empty NodePool, so day1 refuses removing one with replicas.`
+    await fillFile(page, `${SOLR_HEAD}${solrEntry(C200[1], 0)}`);
+    await expect(page.getByTestId("edit-nodepool-names-removed-refused")).toHaveText(
+      `NodePool ${C200[0]}-primary has replicas: day1 refuses removing it. Scale it to 0 first.`
+    );
+  });
+
+  // ADR-0075's 2026-12-18 amendment: two views of one text
+  test("the Nodepools and YAML views edit one text: a change in each is kept across the switch, and sent", async ({ page }) => {
+    await openSolr(page, true);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(fileText(page)).toBeHidden();
+    await cell(page, `${C200[0]}-primary`).getByRole("button", { name: /^One replica more/ }).click();
+    const raised = SOLR_YAML.replace("replicas: 2", "replicas: 3");
+
+    await showView(page, "yaml");
+    await expect(page.getByTestId("edit-logical-pools")).toBeHidden();
+    await expect(fileText(page)).toHaveValue(raised);
+    const typed = raised.replace("replicas: 0", "replicas: 4");
+    await fileText(page).fill(typed);
+
+    await showView(page, "nodepools");
+    await expect(cell(page, `${C200[0]}-primary`).getByRole("spinbutton")).toHaveValue("3");
+    await expect(cell(page, `${C200[1]}-primary`).getByRole("spinbutton")).toHaveValue("4");
+    await expect(page.getByTestId("edit-pool-primary-nodes")).toHaveText("7 nodes");
+
+    const patch = page.waitForRequest((req) => req.method() === "PATCH");
+    await page.getByRole("button", { name: /review & submit/i }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
+    expect((await patch).postDataJSON().updated_yaml).toBe(typed);
+  });
+
+  test("Add node type takes a typed node type where the hub did not list the MCE's, and the card shows the flavor's locks", async ({ page }) => {
+    const locked = named([{ name_suffix: "primary", node_type: "c200-mtl" }, { name_suffix: "replicas", node_type: "c203-mtl" }]);
+    locked.spec.day1.locked_paths = ["nodepools[0].configs"];
+    await openSolr(page, false, true, locked);
+    await page.getByRole("button", { name: "Edit" }).click();
+    const primary = page.getByTestId("edit-pool-primary");
+    await expect(primary.getByTestId("edit-pool-primary-config").locator("li[data-locked]")).toHaveText(["workers-chrony-configuration, set by flavor solr"]);
+
+    await primary.getByTestId("edit-pool-primary-add-node-type").click();
+    await page.getByPlaceholder("Search or type a node type, e.g. c200-mtl").fill("c200-kv2");
+    await page.getByRole("option", { name: /^c200-kv2/ }).click();
+    await expect(primary.getByTestId("edit-pool-primary-type-c200-kv2").getByRole("spinbutton")).toHaveCount(3);
+    await cell(page, "c200-kv2-az2-primary").getByRole("button", { name: /^One replica more/ }).click();
+    await expect(fileText(page)).toHaveValue(
+      `${SOLR_YAML}- infraEnvName: c200-kv2-az2\n  name: c200-kv2-az2-primary\n  replicas: 1\n  configs:\n    - name: workers-chrony-configuration\n  nodeLabels:\n    topology.kubernetes.io/zone: az2\n`
     );
   });
 });

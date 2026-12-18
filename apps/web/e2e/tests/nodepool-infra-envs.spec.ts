@@ -13,6 +13,7 @@
 
 import { test, expect, type Page, type Route, type Request } from "@playwright/test";
 import { go, injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMR, placementAnswer } from "../fixtures/api-handlers";
+import { fileText, showView } from "../fixtures/edit-cluster";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterDetail, ClusterPreview, ClusterSpec, CreateClusterRequest, Mce, SpecEntry, TemplateField } from "../../types";
 import { INFRA_ENVS, infraEnvsBody } from "../fixtures/node-types";
@@ -253,13 +254,14 @@ test.describe("A nodepool's other InfraEnvs on the cluster page", () => {
   test("Edit cluster picks them per nodepool, edits the file's text, and leaves a Replace NodePool's", async ({ page }) => {
     await openCluster(page, true);
     await page.getByRole("button", { name: "Edit" }).click();
+    await showView(page, "nodepools");
     const panel = page.getByTestId("edit-infra-envs");
-    await expect(panel).toContainText("Node types per nodepool");
+    await expect(panel).toContainText("Also draws from");
     await expect(panel.getByTestId("edit-nodepool-0")).toContainText("its own node type and zone: names the NodePool");
 
     await panel.getByTestId("edit-nodepool-0-infra-envs-add").click();
     await page.getByRole("option", { name: HP }).click();
-    await expect(page.getByLabel("Cluster file")).toHaveValue(
+    await expect(fileText(page)).toHaveValue(
       YAML.replace(`- infraEnvName: ${DELL}\n`, `- infraEnvName: ${DELL}\n  additionalInfraEnvNames: ["${HP}"]\n`)
     );
     // A Replace NodePool would roll every node: shown, not editable
@@ -276,7 +278,7 @@ test.describe("A nodepool's other InfraEnvs on the cluster page", () => {
   test("Edit cluster is the file alone when day1 does not offer them", async ({ page }) => {
     await openCluster(page, false);
     await page.getByRole("button", { name: "Edit" }).click();
-    await expect(page.getByLabel("Cluster file")).toBeVisible();
+    await expect(fileText(page)).toBeVisible();
     await expect(page.getByTestId("edit-infra-envs")).toHaveCount(0);
   });
 });
