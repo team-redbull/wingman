@@ -151,3 +151,40 @@ of the sidebar carries the unused count.
   Used by, Delete as an MR, the refusal, and the overview's Attention
   card; `apps/web/e2e/tests/policies.spec.ts`: a done replacement and
   Retire.
+
+## Notes from the build (2026-12-18, a draft PR)
+
+What the build decided where the decision above left it open; the status
+stays Proposed while the PR is a draft.
+
+- **The API.** `GET /api/day1/configs` lists each file with its `kind`,
+  `path`, `state` (`used`, `unused`, `orphaned`), `used_by`,
+  `replaced_by`, `deleting` and `last_change`, and the commit the list was
+  read at; `DELETE /api/day1/configs?path=&last_commit_id=` names the file
+  by its path, which the MR's title and footer carry too
+  (`config/<path>`). A policy's answer carries its `retirement` (`done`,
+  the `from` files still in the repo); `POST /api/day1/policies/{name}/retire`
+  opens its MR. Every route is an admin's, reads included.
+- **Erring on the side of used**, three choices: the nodepool defaults'
+  plain `nm-conf` (its hardware left to the nodepool) keeps the generic
+  template; a cluster's profile name keeps the shared profile even where
+  the cluster's own variant shadows it; a cluster is known by its file's
+  stem as well as by the chart's `clusterName`, so a variant under either
+  name is not left behind.
+- **Open merge requests**: every open MR of the day1 and the specs
+  project, whoever opened it, up to 1,000 each (the provision-cluster
+  workflow's list already reads that many), by the words of the lines it
+  adds to a cluster file, a flavor, the nodepool defaults or a policy. An
+  MR that deletes a listed file marks the row `deleting` instead of
+  offering Delete; a second delete or retirement of it is `409`.
+- **The second check** reads the merge-request lists anew; the files are
+  the cached snapshot of the repo (ADR-0035), which follows the branch
+  head within the cache TTL, and the delete itself is guarded by GitLab
+  per file.
+- **What is not listed**: `legacy/`, a file a catalogue lists as a problem
+  (a duplicate, a name a template captures, a tuning file that does not
+  parse). A flavor version a cluster names that history no longer holds
+  is not read; the cluster's own file still counts.
+- **The notice** counts what wants an admin: the configs nothing uses and
+  no open MR deletes yet (the Unused filter lists both). No metric is
+  added.
