@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PolicyDocument, PolicyStatus } from "@/types";
-import { documentOf, EMPTY_FORM, formOf, formProblems, limitEffect, replaceEffect, statusOf } from "./policies";
+import { documentOf, EMPTY_FORM, formOf, formProblems, limitEffect, mcesOver, replaceEffect, statusOf } from "./policies";
 
 const LIMIT: PolicyDocument = {
   apiVersion: "wingman.io/v1",
@@ -81,6 +81,16 @@ describe("a policy's status in a few words", () => {
     expect(statusOf(status(NETWORK, { on_from: [on("a")] })).text).toBe("1 cluster left");
     expect(statusOf(status(SWAP)).text).toBe("none left");
     expect(statusOf(status(null))).toEqual({ text: "does not load", tone: "warning" });
+  });
+});
+
+describe("the MCEs over a server limit", () => {
+  it("keeps each MCE once, with the tightest maximum and every policy it is over", () => {
+    const servers = (name: string, max: number, ...mces: string[]) =>
+      status({ ...LIMIT, metadata: { name }, spec: { limit: { measure: "mce-servers", max } } }, { over: mces.map((m) => over(m, 23)) });
+    const found = mcesOver([servers("a", 20, "mce-a"), servers("b", 10, "mce-a", "mce-b"), status(LIMIT, { over: [over("c", 46)] })]);
+    expect([...found.keys()]).toEqual(["mce-a", "mce-b"]);
+    expect(found.get("mce-a")).toEqual({ count: 23, max: 10, policies: ["a", "b"] });
   });
 });
 

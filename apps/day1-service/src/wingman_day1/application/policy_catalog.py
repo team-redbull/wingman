@@ -5,6 +5,9 @@ Read like ``mc-files/`` (ADR-0027): through the cached default-branch reads
 once with the GitLab webhook. A repo without ``policies/`` has none. A file
 that does not parse is listed with its error, never dropped (ADR-0004), and
 counts for nothing: a broken limit blocks no change.
+
+:meth:`PolicyCatalog.require_within` is the one check every write path that
+grows a cluster or an MCE makes (``policy_effects.growth_refusals``).
 """
 
 from __future__ import annotations
@@ -15,8 +18,13 @@ from dataclasses import dataclass
 from wingman_core.domain.errors import NotFoundError
 from wingman_core.domain.git import EntryKind, RepoPath
 from wingman_day1.domain import paths
-from wingman_day1.domain.errors import InvalidPolicyError, ResourceNotFoundError
-from wingman_day1.domain.policies import Policy, parse_policy
+from wingman_day1.domain.errors import (
+    InvalidPolicyError,
+    PolicyLimitError,
+    ResourceNotFoundError,
+)
+from wingman_day1.domain.policies import Measure, Policy, parse_policy
+from wingman_day1.domain.policy_effects import growth_refusals, limits_of
 from wingman_day1.ports.repos import RepoReads
 
 
@@ -32,7 +40,7 @@ class PolicyEntry:
 
 
 class PolicyCatalog:
-    """Read ``policies/``."""
+    """Read ``policies/``; check a change against its limits."""
 
     def __init__(self, day1: RepoReads) -> None:
         """Read through ``day1`` (cached)."""
@@ -66,6 +74,26 @@ class PolicyCatalog:
     async def policies(self) -> list[Policy]:
         """The policies that parse, by name."""
         return [e.policy for e in await self.entries() if e.policy is not None]
+
+    async def limits(self, measure: Measure) -> list[Policy]:
+        """The limits on ``measure``, by name: none means nothing to measure."""
+        return limits_of(await self.policies(), measure)
+
+    async def require_within(
+        self, measure: Measure, *, before: int | None, after: int, subject: str
+    ) -> None:
+        """Refuse a change from ``before`` to ``after`` that breaks a limit on ``measure``.
+
+        ``PolicyLimitError`` (a 422) names each policy it breaks; ``subject``
+        says what grows (``cluster ocp4-prod-a-site1``, ``MCE ocp4-prod-mce-site1-a``).
+        """
+        if before is not None and after <= before:
+            return  # shrinking, or the same: no read needed
+        lines = growth_refusals(
+            await self.policies(), measure, before=before, after=after, subject=subject
+        )
+        if lines:
+            raise PolicyLimitError(f"{subject} would grow over a limit policy", lines)
 
     def path(self, name: str) -> RepoPath:
         """``policies/<name>.yaml``; a name that cannot be a file is no policy."""

@@ -13,6 +13,7 @@ from wingman_day1.domain.policy_effects import (
     growth_refusals,
     input_uses,
     limits_of,
+    nodes_in,
     nodes_of,
     swapped,
     swaps,
@@ -74,8 +75,10 @@ VALUES = read_values(load_values(FILE))
 # ── Limits ───────────────────────────────────────────────────────────────────
 
 
-def test_cluster_nodes_sums_every_nodepools_replicas() -> None:
-    assert nodes_of(VALUES) == 5, "a NodePool without replicas counts 0"
+def test_cluster_nodes_sums_every_nodepools_replicas_as_the_chart_renders_them() -> None:
+    assert nodes_of(VALUES) == 6, "a NodePool without replicas is the chart's 1"
+    assert nodes_in(FILE) == 6
+    assert nodes_in("nodepool: [") == 0, "a file that does not parse is refused elsewhere"
 
 
 def test_growth_over_the_maximum_is_refused_and_names_the_policy() -> None:

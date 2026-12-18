@@ -32,6 +32,15 @@ spec:
       to: worker-ntp-configuration
     deadline: 2027-03-31        # optional`}
       </CodeBlock>
+      <h3 className="text-base font-semibold mt-6 mb-3">A limit blocks growth and keeps what is over</h3>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        A change that takes a cluster or an MCE over a limit, or further over it, is refused, naming the policy: a create,
+        Edit cluster, the edit of a pending merge request, a Scale and a KV cluster&apos;s create for{" "}
+        <InlineCode>cluster-nodes</InlineCode>; Install servers for <InlineCode>mce-servers</InlineCode> (server-scan
+        must answer). A cluster or an MCE already over is kept: it may shrink, and take any change that does not grow
+        it. A cluster over a limit says so under its header (<InlineCode>46 / 40 nodes</InlineCode>), and Customer MCEs
+        marks an MCE over its server limit (<InlineCode>23 / 20 servers</InlineCode>).
+      </p>
       <div className="space-y-3 mt-4">
         <Callout type="info" title="New policy, Edit and Remove open merge requests">
           <strong>New policy</strong> is a short form per kind with a live preview of its effect (&quot;3 clusters are over

@@ -9,6 +9,7 @@ import { ClusterHeader } from "@/components/clusters/cluster-header";
 import { FixAddonDialog } from "@/components/clusters/fix-addon-dialog";
 import { SyncDialog } from "@/components/clusters/sync-dialog";
 import { DeleteClusterDialog } from "@/components/clusters/delete-cluster-dialog";
+import { ClusterPoliciesLine } from "@/components/policies/cluster-policies-line";
 import { isApiError } from "@/lib/api-client";
 import { requestedTab } from "@/lib/cluster-tabs";
 import { computeFullFileDiff } from "@/lib/diff";
@@ -27,7 +28,7 @@ import { useClusterWrites } from "./use-cluster-writes";
 export function ClusterPage({ name }: { name: string }) {
   const page = useClusterPage(name);
   const writes = useClusterWrites(name, page);
-  const { cluster, isLoading, isAdmin, mce, where, drift, driftRead, activeTab, setActiveTab } = page;
+  const { cluster, isLoading, isAdmin, mounted, mce, where, drift, driftRead, activeTab, setActiveTab } = page;
   const { isEditing, editBase, editYaml, fixingAddon, setFixingAddon, fixAllMutation, deleteMutation } = writes;
   const [syncOpen, setSyncOpen] = useState(false);
 
@@ -62,6 +63,8 @@ export function ClusterPage({ name }: { name: string }) {
           deleting: deleteMutation.isPending,
         }}
       />
+
+      {isAdmin && mounted && <ClusterPoliciesLine name={name} where={where} enabled={Boolean(cluster)} />}
 
       <WriteProblem writes={writes} />
 

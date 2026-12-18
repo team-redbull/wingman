@@ -22,6 +22,7 @@ from wingman_day1.application.agent_labels import AgentLabelsService
 from wingman_day1.application.approvals import ApprovalService, RepoKey
 from wingman_day1.application.audit import AuditService
 from wingman_day1.application.auth import AuthService
+from wingman_day1.application.cluster_policies import ClusterPolicyService
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.drift import DriftService
 from wingman_day1.application.flavor_locks import FlavorLocks
@@ -127,6 +128,7 @@ def build_context(
         provision=adapters.provision,
         placement=placement,
         owned=owned,
+        policies=policies,
     )
 
     # A flavor's clusters: drift, sync, rollouts and imports, which ask day2 for add-ons
@@ -191,6 +193,7 @@ def build_context(
             locks=FlavorLocks(specs, machine_configs, naming),
             owned=owned,
             specs=specs,
+            policies=policies,
         ),
         audit=AuditService(repos),
         drift=drift,
@@ -226,6 +229,7 @@ def build_context(
             hub=adapters.hub,
             workflows=adapters.add_server,
             cache=cache,
+            policies=policies,
         ),
         platforms=platforms(settings, ledger=adapters.ledger, inventory=adapters.inventory),
         policies=PolicyService(
@@ -239,6 +243,7 @@ def build_context(
             inventory=inventory,
             clock=clock,
         ),
+        cluster_policies=ClusterPolicyService(policies, clusters),
         kv_clusters=KvClusterService(
             day1,
             clusters,

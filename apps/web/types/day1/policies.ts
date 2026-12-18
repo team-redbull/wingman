@@ -64,6 +64,22 @@ export interface PolicyStatus {
   overdue: boolean;
 }
 
+/** A `cluster-nodes` limit on one cluster. */
+export interface ClusterLimit {
+  policy: string;
+  max: number;
+  /** More nodes than it allows: kept, and it cannot grow. */
+  over: boolean;
+}
+
+/** `GET /api/day1/clusters/{name}/policies`: one cluster against the policies (admins). */
+export interface ClusterPolicies {
+  cluster: string;
+  /** Its NodePools' replicas, summed as the chart renders them; `null` when its file does not parse. */
+  nodes: number | null;
+  limits: ClusterLimit[];
+}
+
 /** `POST /api/day1/policies/preview`. */
 export interface PolicyPreview extends PolicyStatus {
   /** A policy of this name is already in the day1 repo. */

@@ -51,6 +51,8 @@ const clusters = {
   upgradeTargets: (name: string) => ["clusters", name, "upgrade-targets"] as const,
   scaleOptions: (name: string) => ["clusters", name, "scale"] as const,
   scaleRun: (name: string) => ["clusters", name, "scale-run"] as const,
+  /** The cluster against the platform's policies (ADR-0076): under it, so an edit reads it again. */
+  policies: (name: string) => ["clusters", name, "policies"] as const,
 };
 
 const specs = {

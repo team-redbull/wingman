@@ -36,6 +36,7 @@ from wingman_core.domain.users import User
 from wingman_core.ports.gitlab import GitLabPort
 from wingman_day1.application.cluster_flavor import logical_nodepool_problems
 from wingman_day1.application.flavor_locks import FlavorLocks
+from wingman_day1.application.policy_catalog import PolicyCatalog
 from wingman_day1.application.provision_mrs import provision_merge_requests
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.domain import paths
@@ -46,7 +47,8 @@ from wingman_day1.domain.errors import (
     InvalidSpecError,
     StaleError,
 )
-from wingman_day1.domain.policies import parse_policy
+from wingman_day1.domain.policies import Measure, parse_policy
+from wingman_day1.domain.policy_effects import nodes_in
 from wingman_day1.domain.specs import parse_spec
 from wingman_day1.domain.workflows import (
     PROVISION_WORKFLOW,
@@ -90,6 +92,7 @@ class ApprovalService:
         locks: FlavorLocks,
         owned: WorkflowKeys = NO_WORKFLOW_KEYS,
         specs: SpecCatalog | None = None,
+        policies: PolicyCatalog | None = None,
     ) -> None:
         """Act through ``gitlab``; ``repos`` give each project and its cached MR lists.
 
@@ -99,7 +102,8 @@ class ApprovalService:
         versions (``DAY1_UPGRADES``, ADR-0055), its NodePools' replicas as the
         target branch has them (``DAY1_SCALE_NODEPOOLS``, ADR-0062). With ``specs``,
         a review edit of a flavor cluster adds no NodePool of a logical
-        nodepool its flavor lacks (ADR-0075).
+        nodepool its flavor lacks (ADR-0075). With ``policies``, it may not grow
+        the cluster over a ``cluster-nodes`` limit, nor further over one (ADR-0076).
         """
         self._gitlab = gitlab
         self._approvals = Approvals(gitlab)
@@ -107,6 +111,7 @@ class ApprovalService:
         self._locks = locks
         self._owned = owned
         self._specs = specs
+        self._policies = policies
 
     async def pending(self) -> list[Change]:
         """Open Wingman MRs in both projects, newest first, whatever branch they target.
@@ -271,6 +276,13 @@ class ApprovalService:
                 problems = await logical_nodepool_problems(self._specs, current.content, content)
             if problems:
                 raise InvalidInputError(f"the edit of {path} is not valid", problems)
+            if self._policies is not None and entry.cluster is not None:
+                await self._policies.require_within(
+                    Measure.CLUSTER_NODES,
+                    before=nodes_in(current.content),
+                    after=nodes_in(content),
+                    subject=f"cluster {entry.cluster.name}",
+                )
         if repo is RepoKey.SPECS and str(path).endswith(paths.SPEC_SUFFIX):
             try:
                 parse_spec(content, expected_name=path.name.removesuffix(paths.SPEC_SUFFIX))

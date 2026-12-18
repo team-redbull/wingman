@@ -54,6 +54,7 @@ from wingman_day1.domain.kv_create import (
 from wingman_day1.domain.names import HOSTED_CLUSTER_PREFIX, HostedClusterNaming, MceNaming
 from wingman_day1.domain.openshift_versions import unhostable_problems
 from wingman_day1.domain.paths import ClusterRef
+from wingman_day1.domain.policy_effects import nodes_in
 from wingman_day1.domain.rendered_file import render_new_file
 from wingman_day1.domain.template_inputs import build_inputs, check_inputs
 from wingman_day1.domain.workflows import ProvisionRun
@@ -210,6 +211,9 @@ class KvClusterService:
             raise StaleError(
                 f"the next free KV cluster name on {seed} is now {draft.name}, not {name}; reload"
             )
+        await self._clusters.require_nodes(
+            f"cluster {name}", before=None, after=nodes_in(draft.content)
+        )
         logger.info(
             "%s starts provision-cluster for KV cluster %s on seed %s (site %s), a copy of %s",
             user.username,

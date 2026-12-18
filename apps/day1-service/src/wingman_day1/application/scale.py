@@ -93,6 +93,12 @@ class ScaleService:
         pool = _one_nodepool(options, target.nodepool)
         _refuse_named(pool, target)
         _refuse_policy(pool, target)
+        before = sum(p.replicas or 0 for p in options.nodepools)
+        await self._clusters.require_nodes(
+            f"cluster {ref.name}",
+            before=before,
+            after=before - (pool.replicas or 0) + target.replicas,
+        )
         request = ScaleRequest(
             mce_cluster=ref.mce,
             cluster=ref.name,

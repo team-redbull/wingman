@@ -96,3 +96,36 @@ a create, `200` otherwise, the `MRDetail` shape every write returns):
 The MR is approved by another admin in Approvals, like a flavor's; a
 viewer's Approvals never lists it. An edit of the file in review must
 still be a valid policy.
+
+## A limit refuses growth (stage b)
+
+A write that takes a cluster or an MCE over a limit, or further over it,
+answers `422 VALIDATION_ERROR` with `detail` `cluster <name> would grow over
+a limit policy` (or `MCE <name>`) and one line per policy in
+`details.problems`:
+
+```
+policy max-nodes-per-cluster: cluster ocp4-prod-lark-site1 would have 47 nodes (it has 46), over the maximum of 40
+```
+
+- `cluster-nodes`: `POST /clusters/preview` and `POST /clusters` (a new
+  cluster has nothing before, so `(it has …)` is left out), `PATCH
+  /clusters/{name}`, `PUT /approvals/{iid}` for a cluster file, `POST
+  /clusters/{name}/scale`, `POST /seeds/{seed}/kv-clusters`. The count is
+  every NodePool's `replicas`, summed as the chart renders them (none
+  written is 1).
+- `mce-servers`: `POST /inventory/mces/{mce}/infra-envs/{infra_env}/add-servers`,
+  counting the servers server-scan registers to the MCE plus the `count` or
+  the servers named. With such a limit, server-scan not answering is `502
+  DEPENDENCY_UNAVAILABLE`, and nothing starts.
+
+Shrinking, or any change that does not grow the count, passes.
+
+## `GET /api/day1/clusters/{name}/policies?site=&mce=`
+
+```json
+{"cluster": "ocp4-prod-lark-site1", "nodes": 46, "limits": [{"policy": "max-nodes-per-cluster", "max": 40, "over": true}]}
+```
+
+`nodes` is `null` when the file does not parse. The cluster page shows
+`46 / 40 nodes` under its header when a limit is `over`, else nothing.

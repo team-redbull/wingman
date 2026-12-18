@@ -23,7 +23,13 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import cast
 
-from wingman_day1.domain.cluster_file import ClusterValues, NodePoolValues
+from wingman_day1.domain.cluster_file import (
+    ClusterValues,
+    NodePoolValues,
+    load_values,
+    read_values,
+)
+from wingman_day1.domain.errors import InvalidClusterFileError
 from wingman_day1.domain.machine_configs import (
     NETWORK_CONFIG,
     MachineConfigCatalog,
@@ -38,8 +44,19 @@ _NETWORK_PREFIX = f"{NETWORK_CONFIG}-"
 
 
 def nodes_of(values: ClusterValues) -> int:
-    """``cluster-nodes``: every NodePool's ``replicas``, summed (none written is 0)."""
-    return sum(pool.replicas or 0 for pool in values.nodepools)
+    """``cluster-nodes``: every NodePool's ``replicas``, summed, as the chart renders them.
+
+    A NodePool without a whole number of replicas is the chart's default, 1.
+    """
+    return sum(1 if pool.replicas is None else pool.replicas for pool in values.nodepools)
+
+
+def nodes_in(content: str) -> int:
+    """``cluster-nodes`` of a cluster file's text; 0 when it does not parse (refused elsewhere)."""
+    try:
+        return nodes_of(read_values(load_values(content)))
+    except InvalidClusterFileError:
+        return 0
 
 
 def limits_of(policies: Iterable[Policy], measure: Measure) -> list[Policy]:

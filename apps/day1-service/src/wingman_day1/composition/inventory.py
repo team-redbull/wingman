@@ -18,6 +18,7 @@ from wingman_core.ports.clock import Clock
 from wingman_day1.api.deps import Off
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.inventory import InventoryService
+from wingman_day1.application.policy_catalog import PolicyCatalog
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.composition.closers import Close
 from wingman_day1.infrastructure.hub.cached import CachedHubApi
@@ -47,6 +48,7 @@ def inventory_service(
     hub: HubApi | None,
     workflows: AddServerWorkflow | None,
     cache: TtlCache,
+    policies: PolicyCatalog | None = None,
 ) -> InventoryService | Off:
     """The page over the shared caches; off without server-scan.
 
@@ -74,6 +76,7 @@ def inventory_service(
         namespace=settings.mce_infraenv_namespace or None,
         agents=agents,
         excluded_agent_labels=settings.workflow_keys().excluded_agent_labels,
+        policies=policies,
     )
 
 

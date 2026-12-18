@@ -592,6 +592,11 @@ export async function injectViewerAuth(page: Page) {
  */
 export async function mockDashboardApis(page: Page) {
   await page.route("**/api/day1/clusters", (route: Route) => json(route, []));
+  // No policy by default (ADR-0076): the Customer MCEs page and a cluster's page read them
+  await page.route(/\/api\/day1\/policies(\?.*)?$/, (route: Route) => json(route, []));
+  await page.route(/\/api\/day1\/clusters\/[^/]+\/policies(\?.*)?$/, (route: Route) =>
+    json(route, { cluster: "", nodes: null, limits: [] })
+  );
   await page.route("**/api/day1/clusters/drift-summary", (route: Route) => json(route, []));
   await page.route("**/api/day1/clusters/bulk-status", (route: Route) => json(route, {}));
   // Not built yet (ADR-0033): the panel says "Not available yet" until it is.

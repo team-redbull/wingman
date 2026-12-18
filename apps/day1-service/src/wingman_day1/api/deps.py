@@ -19,6 +19,7 @@ from wingman_day1.application.agent_labels import AgentLabelsService
 from wingman_day1.application.approvals import ApprovalService, RepoKey
 from wingman_day1.application.audit import AuditService
 from wingman_day1.application.auth import AuthService
+from wingman_day1.application.cluster_policies import ClusterPolicyService
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.drift import DriftService
 from wingman_day1.application.imports.service import ImportService
@@ -87,6 +88,8 @@ class Day1Context:
     """segments-manager's and server-scan's own UIs, the sidebar's links out (ADR-0067)."""
     policies: PolicyService
     """The platform's policies, files in the day1 repo (ADR-0076)."""
+    cluster_policies: ClusterPolicyService
+    """One cluster against the policies: its nodes against each limit (ADR-0076)."""
     status: StatusService | Off
     """Live status; off with ``CLUSTER_STATUS_ENABLED=false`` (no MCE hub)."""
     nodes: NodeService | Off

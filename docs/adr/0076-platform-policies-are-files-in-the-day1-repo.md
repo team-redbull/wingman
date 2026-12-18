@@ -158,3 +158,16 @@ Stage (a), the files, the Policies page and New policy:
   (linked), New policy for a limit, a replacement and a network
   replacement with its live preview, Edit and Remove as MRs guarded by the
   read, and a viewer refused.
+
+Stage (b), limits block growth and keep what is over:
+
+- `apps/day1-service/tests/api/test_policy_limits_api.py`: a create over
+  the node limit refused and one at it accepted; Edit cluster refused
+  growing over it; a cluster already over kept, shrinking and taking
+  other edits; the edit of a pending MR refused growing; a Scale and a KV
+  cluster's create refused; the cluster's nodes against each limit (a
+  viewer refused); Install servers refused over the server limit and
+  accepted within it, and refused when server-scan does not answer.
+- `apps/web/e2e/tests/policy-limits.spec.ts`: `46 / 40 nodes` under the
+  header when over and nothing when within, an edit's refusal naming the
+  policy, and Customer MCEs marking an MCE over its server limit.

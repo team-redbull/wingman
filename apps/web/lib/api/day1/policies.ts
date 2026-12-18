@@ -6,7 +6,7 @@
  */
 
 import { api } from "@/lib/api-client";
-import type { MRDetail, PolicyDocument, PolicyPreview, PolicyStatus } from "@/types";
+import type { ClusterPolicies, MRDetail, PolicyDocument, PolicyPreview, PolicyStatus } from "@/types";
 
 const POLICIES = "/api/day1/policies";
 
@@ -24,4 +24,7 @@ export const policiesApi = {
   update: (name: string, lastCommitId: string | null, document: PolicyDocument) =>
     api.put<MRDetail>(guarded(name, lastCommitId), document),
   remove: (name: string, lastCommitId: string | null) => api.del<MRDetail>(guarded(name, lastCommitId)),
+  /** One cluster against the policies; `where` is its `?site=&mce=`. */
+  cluster: (name: string, where: string) =>
+    api.get<ClusterPolicies>(`/api/day1/clusters/${encodeURIComponent(name)}/policies${where}`),
 };

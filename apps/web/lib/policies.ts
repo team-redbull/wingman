@@ -140,6 +140,31 @@ export function statusOf(status: PolicyStatus): { text: string; tone: Tone } {
   return { text: `${plural(n, "cluster")} left`, tone: status.overdue ? "warning" : "quiet" };
 }
 
+/** An MCE over an `mce-servers` limit: its servers, the tightest maximum it is over, and the policies. */
+export interface McOver {
+  count: number;
+  max: number;
+  policies: string[];
+}
+
+/** Each MCE over an `mce-servers` limit, by name (the Customer MCEs page shows it). */
+export function mcesOver(policies: readonly PolicyStatus[]): Map<string, McOver> {
+  const found = new Map<string, McOver>();
+  for (const status of policies) {
+    const limit = status.policy?.spec.limit;
+    if (!limit || limit.measure !== "mce-servers") continue;
+    for (const over of status.over) {
+      const was = found.get(over.name);
+      found.set(over.name, {
+        count: over.count,
+        max: was ? Math.min(was.max, limit.max) : limit.max,
+        policies: [...(was?.policies ?? []), status.name],
+      });
+    }
+  }
+  return found;
+}
+
 /** A limit's effect, as the preview says it: "3 clusters are over 40 today: kept, and they cannot grow." */
 export function limitEffect(status: PolicyStatus, max: number, measure: PolicyMeasure): string {
   const { subject } = measureOf(measure);
