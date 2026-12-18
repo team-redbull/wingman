@@ -38,6 +38,8 @@ export function DeleteConfigDialog({ config, lastCommitId, onClose }: {
       isPending={write.isPending}
       confirmLabel="Open MR"
       confirmVariant="destructive"
+      // Something names it now: asking again cannot succeed until that changes
+      confirmDisabled={isApiError(write.error, "CONFIG_IN_USE")}
     >
       <ul className="grid gap-1.5 rounded-lg border bg-muted/30 px-3.5 py-3 text-sm" data-testid="delete-config-facts">
         <li className="font-mono text-[12px] text-foreground">{config.path}</li>

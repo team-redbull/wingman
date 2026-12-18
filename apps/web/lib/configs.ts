@@ -93,18 +93,18 @@ export interface AttentionItem {
   tone: "warning" | "quiet";
 }
 
-/** How many configs nothing names; `undefined` until they are read. */
+/** How many configs nothing names and no open MR deletes yet (what wants an admin); `undefined` until read. */
 export const unusedCount = (configs: readonly ConfigItem[] | undefined): number | undefined =>
-  configs?.filter(isUnused).length;
+  configs?.filter(canDelete).length;
 
 /**
  * What wants an admin, from the configs and the policies already read: the
- * unused configs, what is over a limit, the replacements done and those
- * overdue. Items with nothing in them are left out; an unread source adds none.
+ * unused configs no MR deletes yet, what is over a limit, the replacements
+ * done and those overdue. Items with nothing in them are left out; an unread source adds none.
  */
 export function attentionItems(configs: readonly ConfigItem[] | undefined, policies: readonly PolicyStatus[] | undefined): AttentionItem[] {
   const items: AttentionItem[] = [];
-  const unused = (configs ?? []).filter(isUnused);
+  const unused = (configs ?? []).filter(canDelete);
   const left = unused.filter((c) => c.state === "orphaned").length;
   if (unused.length > 0) {
     items.push({
@@ -115,7 +115,7 @@ export function attentionItems(configs: readonly ConfigItem[] | undefined, polic
       tone: "warning",
       hint: `Nothing names ${unused.length === 1 ? "it" : "them"}: no cluster, flavor, open MR, policy or default.${
         left > 0 ? ` ${left} ${left === 1 ? "is" : "are"} left by deleted clusters.` : ""
-      } Delete opens an MR.`,
+      } Delete opens an MR; one an open MR deletes already is not counted.`,
     });
   }
   const over = (measure: "cluster-nodes" | "mce-servers") =>

@@ -26,7 +26,7 @@ test.describe("Configs", () => {
 
     const link = page.getByRole("navigation").getByRole("link", { name: /^Configs/ });
     await expect(link).toHaveAttribute("aria-current", "page");
-    await expect(link.getByTestId("sidebar-count")).toHaveText("4");
+    await expect(link.getByTestId("sidebar-count")).toHaveText("3");
     for (const group of ["Machine configs", "Network templates", "Tuning profiles"]) {
       await expect(page.getByRole("region", { name: group })).toBeVisible();
     }
@@ -97,7 +97,7 @@ test.describe("Configs", () => {
     const alert = dialog.getByRole("alert");
     await expect(alert).toContainText("Not deleted: something uses it now");
     await expect(alert).toContainText("open merge request !44 in the day1 repo");
-    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Open MR" })).toBeDisabled();
   });
 
   test("a left-behind profile says whose it was", async ({ page }) => {
@@ -112,7 +112,7 @@ test.describe("Configs", () => {
     await openOverview(page, { path: "/infrastructure", before: async () => Promise.all([mockConfigs(page), mockPolicies(page, [...POLICIES, done])]) });
 
     const card = page.getByTestId("attention-card");
-    await expect(card.getByTestId("attention-unused-configs")).toContainText("4unused configs");
+    await expect(card.getByTestId("attention-unused-configs")).toContainText("3unused configs");
     await expect(card.getByTestId("attention-unused-configs").getByRole("link")).toHaveAttribute("href", "/configs?show=unused");
     await expect(card.getByTestId("attention-mces-over")).toContainText("1MCE over a server limit");
     await expect(card.getByTestId("attention-replacements-done")).toContainText("1replacement done");

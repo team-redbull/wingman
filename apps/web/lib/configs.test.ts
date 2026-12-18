@@ -49,7 +49,7 @@ describe("a config row's words (ADR-0077)", () => {
     expect(usedBySummary(config("x"))).toBe("");
     expect(shownName(LEFT)).toBe("prod-swift-site1/tuned-a");
     expect([USED, LEFT, DELETING].map(canDelete)).toEqual([false, true, false]);
-    expect(unusedCount(ALL)).toBe(3);
+    expect(unusedCount(ALL)).toBe(2);
     expect(unusedCount(undefined)).toBeUndefined();
   });
 
@@ -80,7 +80,7 @@ describe("the Attention card's items", () => {
     ];
     const items = attentionItems(ALL, policies);
     expect(items.map((i) => [i.id, i.count, i.label, i.href, i.tone])).toEqual([
-      ["unused-configs", 3, "unused configs", "/configs?show=unused", "warning"],
+      ["unused-configs", 2, "unused configs", "/configs?show=unused", "warning"],
       ["clusters-over", 2, "clusters over a node limit", "/policies", "warning"],
       ["mces-over", 1, "MCE over a server limit", "/policies", "warning"],
       ["replacements-done", 2, "replacements done", "/policies", "quiet"],
