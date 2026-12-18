@@ -1,7 +1,11 @@
-"""``/api/day1/clusters/{name}/policies`` and ``/policy-swaps``: one cluster and the policies.
+"""One cluster and the platform's policies (ADR-0076): ``/api/day1/clusters/{name}/...``.
 
-ADR-0076: its nodes against each limit, and the replacements an edit may
-take with it (Edit cluster's review).
+- ``GET .../policies``: its nodes against each limit, and the replacements
+  still pending on it;
+- ``POST .../policy-swaps``: the replacements an edit may take with it
+  (Edit cluster's review);
+- ``POST .../policies/{policy}/apply``: one merge request that takes a
+  pending replacement.
 
 Admins only (``AdminUser``): a policy is an infrastructure object, so a
 viewer's ``403`` comes before anything is read (ADR-0067). Kept apart from
@@ -12,122 +16,34 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Path, Query
 
 from wingman_core.web.auth import AdminUser
 from wingman_day1.api.deps import Context
-from wingman_day1.api.v1.schemas import MAX_FILE_BYTES, _In
+from wingman_day1.api.v1.cluster_policies_schemas import (
+    ApplyIn,
+    ClusterPoliciesOut,
+    SwapsIn,
+    SwapsOut,
+)
+from wingman_day1.api.v1.schemas import MRDetailOut, change_out
 from wingman_day1.api.v1.visible import cluster_ref
-from wingman_day1.application.cluster_policies import ClusterPolicies
-from wingman_day1.domain.policy_swaps import SwapReview
+from wingman_day1.application.approvals import RepoKey
 
 router = APIRouter(prefix="/api/day1/clusters", tags=["policies"])
 
 Site = Annotated[str | None, Query(max_length=63, description="Site folder")]
 Mce = Annotated[str | None, Query(max_length=63, description="MCE folder")]
-
-
-class ClusterLimitOut(BaseModel):
-    """A ``cluster-nodes`` limit on the cluster."""
-
-    policy: str
-    max: int
-    over: bool
-    """The cluster has more nodes than it allows: kept, and it cannot grow."""
-
-
-class ClusterPoliciesOut(BaseModel):
-    """``GET /api/day1/clusters/{name}/policies``."""
-
-    cluster: str
-    nodes: int | None
-    """Its NodePools' replicas, summed as the chart renders them; ``None``: no parse."""
-    limits: list[ClusterLimitOut]
-
-    @classmethod
-    def of(cls, found: ClusterPolicies) -> ClusterPoliciesOut:
-        """From the use case."""
-        nodes = found.nodes
-        return cls(
-            cluster=found.ref.name,
-            nodes=nodes,
-            limits=[
-                ClusterLimitOut(
-                    policy=limit.policy,
-                    max=limit.maximum,
-                    over=nodes is not None and limit.over(nodes),
-                )
-                for limit in found.limits
-            ],
-        )
+PolicyName = Annotated[str, Path(min_length=1, max_length=63)]
 
 
 @router.get("/{name}/policies")
 async def cluster_policies(
     name: str, context: Context, user: AdminUser, site: Site = None, mce: Mce = None
 ) -> ClusterPoliciesOut:
-    """The cluster's nodes against every ``cluster-nodes`` limit."""
+    """The cluster's nodes against every ``cluster-nodes`` limit, and its pending replacements."""
     ref = await cluster_ref(context, user, name, site, mce)
     return ClusterPoliciesOut.of(await context.cluster_policies.for_cluster(ref))
-
-
-class SwapChoiceIn(_In):
-    """One offer to write: the policy, and the NodePool's index in the edited file."""
-
-    policy: str = Field(min_length=1, max_length=63)
-    nodepool: int = Field(ge=0, le=1000)
-
-
-class SwapsIn(_In):
-    """The edited file, and the offers to write (``null``: every offer)."""
-
-    content: str = Field(max_length=MAX_FILE_BYTES)
-    chosen: list[SwapChoiceIn] | None = Field(default=None, max_length=200)
-
-
-class SwapOfferOut(BaseModel):
-    """A replacement offered for a NodePool the edit already changes."""
-
-    policy: str
-    nodepool: int
-    name: str
-    replaced: list[str]
-    added: list[str]
-    network: bool
-    """Riskier: a template that does not fit the NICs leaves nodes without network."""
-
-
-class SwapsOut(BaseModel):
-    """``POST /api/day1/clusters/{name}/policy-swaps``."""
-
-    offers: list[SwapOfferOut]
-    content: str
-    """The edited file with the chosen offers written: what the merge request should hold."""
-    flavor: str | None
-    """The flavor the cluster follows: no offer, its next version carries the swap."""
-    uneditable: list[str]
-    """Why the chosen offers could not be written; ``content`` is then the edit as sent."""
-
-    @classmethod
-    def of(cls, found: SwapReview) -> SwapsOut:
-        """From the review."""
-        return cls(
-            offers=[
-                SwapOfferOut(
-                    policy=o.policy,
-                    nodepool=o.index,
-                    name=o.nodepool,
-                    replaced=list(o.replaced),
-                    added=list(o.added),
-                    network=o.network,
-                )
-                for o in found.offers
-            ],
-            content=found.content,
-            flavor=found.flavor,
-            uneditable=list(found.uneditable),
-        )
 
 
 @router.post("/{name}/policy-swaps")
@@ -147,3 +63,25 @@ async def policy_swaps(
     ref = await cluster_ref(context, user, name, site, mce)
     chosen = None if body.chosen is None else {(c.policy, c.nodepool) for c in body.chosen}
     return SwapsOut.of(await context.cluster_policies.swaps(ref, body.content, chosen=chosen))
+
+
+@router.post("/{name}/policies/{policy}/apply", status_code=201)
+async def apply_policy(
+    name: str,
+    policy: PolicyName,
+    body: ApplyIn,
+    context: Context,
+    user: AdminUser,
+    site: Site = None,
+    mce: Mce = None,
+) -> MRDetailOut:
+    """Open the cluster's merge request that takes the pending replacement on every NodePool.
+
+    ``422`` for a flavor cluster (its flavor's next version carries it) and
+    when nothing on the cluster lists what the policy replaces.
+    """
+    ref = await cluster_ref(context, user, name, site, mce)
+    result = await context.cluster_policies.apply(
+        ref, policy, user=user, last_commit_id=body.last_commit_id
+    )
+    return change_out(RepoKey.DAY1, result.merge_request)

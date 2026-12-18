@@ -177,3 +177,28 @@ Nothing is written to GitLab:
 
 The review sends the answer's `content` as `PATCH /clusters/{name}`'s
 `updated_yaml`.
+
+## Pending replacements and Apply (stage d)
+
+`GET /api/day1/clusters/{name}/policies` gains:
+
+```json
+"pending": [
+  {"policy": "chrony-to-ntp", "source": "workers-chrony-configuration", "target": "worker-ntp-configuration",
+   "deadline": "2027-03-31", "overdue": false, "network": false,
+   "nodepools": [{"policy": "chrony-to-ntp", "nodepool": 0, "name": "...", "replaced": ["..."], "added": ["..."], "network": false}]}
+],
+"flavor": null
+```
+
+One entry per replacement whose `from` a NodePool still lists; `overdue`
+past its `deadline`; `flavor` the flavor the cluster follows (its next
+version carries the swap, so the page links it instead of Apply).
+
+`POST /api/day1/clusters/{name}/policies/{policy}/apply?site=&mce=`, body
+`{"last_commit_id": "..."}`: `201` with the MR (`[Wingman/Day1] Modify
+cluster <name> to policy <policy>`), which swaps the replacement on every
+NodePool that lists it and passes every check an edit does. `422` for a
+flavor cluster and when nothing on the cluster lists what the policy
+replaces; `404` for a policy that does not exist; `409` when the file
+moved since `last_commit_id`.

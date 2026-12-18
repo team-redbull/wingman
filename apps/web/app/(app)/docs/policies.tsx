@@ -52,6 +52,14 @@ spec:
         machine-config change rolls every node of the NodePool. A flavor cluster takes a replacement only through its
         flavor&apos;s next version, so an edit never breaks the flavor&apos;s lock.
       </p>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        A cluster&apos;s page lists each replacement still pending on it under its header{" "}
+        (<InlineCode>workers-chrony-configuration → worker-ntp-configuration pending · Apply</InlineCode>,{" "}
+        <strong>overdue</strong> after the deadline). <strong>Apply</strong> opens that cluster&apos;s own merge request,
+        swapping it on every NodePool that lists it, for a cluster no other change will reach before the deadline; a
+        flavor cluster names its flavor instead. Upgrades carry no replacement: the upgrade-cluster workflow writes the
+        file itself.
+      </p>
       <div className="space-y-3 mt-4">
         <Callout type="info" title="New policy, Edit and Remove open merge requests">
           <strong>New policy</strong> is a short form per kind with a live preview of its effect (&quot;3 clusters are over

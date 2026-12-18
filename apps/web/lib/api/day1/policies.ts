@@ -27,6 +27,12 @@ export const policiesApi = {
   /** One cluster against the policies; `where` is its `?site=&mce=`. */
   cluster: (name: string, where: string) =>
     api.get<ClusterPolicies>(`/api/day1/clusters/${encodeURIComponent(name)}/policies${where}`),
+  /** One merge request that takes a pending replacement on every NodePool of the cluster. */
+  apply: (name: string, policy: string, where: string, lastCommitId: string | null) =>
+    api.post<MRDetail>(
+      `/api/day1/clusters/${encodeURIComponent(name)}/policies/${encodeURIComponent(policy)}/apply${where}`,
+      { last_commit_id: lastCommitId }
+    ),
   /** The replacements an edit of the cluster's file may take, and the edit with the chosen ones written. */
   swaps: (name: string, where: string, body: PolicySwapsRequest) =>
     api.post<PolicySwaps>(`/api/day1/clusters/${encodeURIComponent(name)}/policy-swaps${where}`, body),

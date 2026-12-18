@@ -148,7 +148,7 @@ async def test_the_cluster_page_reads_its_nodes_against_each_limit(
 ) -> None:
     alice = auth(support.ALICE)
     within = (await client.get(f"{BASE}/policies", headers=alice)).json()
-    assert within == {
+    assert {k: within[k] for k in ("cluster", "nodes", "limits")} == {
         "cluster": LARK,
         "nodes": 5,
         "limits": [{"policy": "max-nodes-per-cluster", "max": 40, "over": False}],

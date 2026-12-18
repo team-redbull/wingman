@@ -20,7 +20,7 @@ export function SwapOffers({ swaps, unticked, onToggle }: {
   if (!swaps || (swaps.offers.length === 0 && swaps.uneditable.length === 0)) return null;
   const networkTicked = swaps.offers.some((o) => o.network && !unticked.has(offerKey(o)));
   return (
-    <section className="mt-3 grid gap-2 rounded-lg border bg-muted/30 px-3 py-2.5" aria-label="Replacements" data-testid="swap-offers">
+    <section className="grid gap-2 rounded-lg border bg-muted/30 px-3 py-2.5" aria-label="Replacements" data-testid="swap-offers">
       <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Repeat2 className="size-3.5" aria-hidden />
         This change rolls these NodePools: take the pending replacements with it

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ReviewDialog } from "@/components/common/review-dialog";
+import { YamlDiffViewer } from "@/components/common/yaml-diff-viewer";
 import { offerKey, SwapOffers } from "@/components/policies/swap-offers";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { computeFullFileDiff } from "@/lib/diff";
@@ -76,14 +77,15 @@ export function ModifyReview({ name, where, open, onOpenChange, base, edited, is
       }}
       title={`Review: Modify Cluster "${name}"`}
       description="Full file shown — green lines added, red lines removed. If the file changed since you started editing, the MR is refused and nothing is overwritten."
-      diff={computeFullFileDiff(base, content)}
       onConfirm={() => onConfirm({ content, summary })}
       isPending={isPending}
       confirmDisabled={settling}
       confirmLabel="Confirm — Create MR"
       size="xl"
     >
+      {/* The decision first, then what it writes */}
       <SwapOffers swaps={swaps.data ?? first.data} unticked={unticked} onToggle={toggle} />
+      <YamlDiffViewer diff={computeFullFileDiff(base, content)} />
     </ReviewDialog>
   );
 }

@@ -72,12 +72,28 @@ export interface ClusterLimit {
   over: boolean;
 }
 
+/** A replacement the cluster still lists the `from` of. */
+export interface PendingSwap {
+  policy: string;
+  /** What it replaces, in a few words: the config, or the hardware types. */
+  source: string;
+  target: string;
+  deadline: string | null;
+  overdue: boolean;
+  network: boolean;
+  nodepools: SwapOffer[];
+}
+
 /** `GET /api/day1/clusters/{name}/policies`: one cluster against the policies (admins). */
 export interface ClusterPolicies {
   cluster: string;
   /** Its NodePools' replicas, summed as the chart renders them; `null` when its file does not parse. */
   nodes: number | null;
   limits: ClusterLimit[];
+  /** The replacements still pending on it (absent before 3.85.0). */
+  pending?: PendingSwap[];
+  /** The flavor it follows: a pending replacement comes through the flavor's next version. */
+  flavor?: string | null;
 }
 
 /** A replacement offered for a NodePool an edit already changes (ADR-0076). */

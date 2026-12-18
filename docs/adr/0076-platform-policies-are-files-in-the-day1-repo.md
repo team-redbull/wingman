@@ -190,3 +190,59 @@ Stage (c), replacements:
 - `apps/web/e2e/tests/policy-replacements.spec.ts`: Edit cluster's review
   checkboxes, ticked, the network risk line, an unticked one left out of
   the MR, and none for a replicas-only edit.
+
+Stage (d), Apply:
+
+- `apps/day1-service/tests/api/test_policy_apply_api.py`: a cluster's
+  pending replacements and their NodePools, overdue past the deadline;
+  Apply's MR swapping every NodePool (`Modify cluster <name> to policy
+  <policy>`); refused for a flavor cluster and where nothing is listed,
+  guarded by the read, an admin's alone.
+- `apps/web/e2e/tests/policy-apply.spec.ts`: the pending line (`pending`,
+  `overdue`), Apply's confirmation and its MR, a network one's risk, and a
+  flavor cluster's link to its flavor instead of Apply.
+
+## Notes from the build (2026-12-18, a draft PR)
+
+What the build decided where the decision above left it open; the status
+stays Proposed while the PR is a draft.
+
+- **The API is the file's shape.** A policy is sent and returned as its
+  file (`apiVersion`, `kind`, `metadata`, `spec`); one more check,
+  `catalog_problems`, holds `to` and the hardware types to `mc-files/` at
+  save, and lists them as `problems` on a stored policy (the catalogue may
+  change after it). A policy file that does not parse is listed with its
+  error and counts for nothing. An MR is `[Wingman/Day1] {Create|Update|
+  Delete} policy <name>` (`ResourceType.POLICY`, ADR-0007); a viewer's
+  Approvals never lists one, and a review edit of a policy file must stay
+  a policy. Every policy route is an admin's, reads included, and so are
+  the cluster page's policy lines.
+- **`cluster-nodes`** counts a NodePool without a whole number of replicas
+  as the chart renders it: 1. It is checked at a create and its preview,
+  Edit cluster, the edit of a pending MR, a Scale and a KV cluster's
+  create. A flavor's sync and rollout are not checked: a flavor sets no
+  replicas (ADR-0040's 2026-12-03 amendment) and a zone at 0 writes no
+  NodePool (ADR-0075), so neither grows a cluster.
+- **`mce-servers`** counts the rows server-scan has with the MCE's name,
+  in any state; server-scan is read only when such a limit exists, and
+  not answering refuses Install servers (`502`). The fixtures' limit is
+  20, not production's 240, so the fake fleet's `ocp4-prod-mce-site1-a`
+  (23 servers) shows over; the inventory tests about the add-server
+  workflow drop it.
+- **New things get `to`** in the web's pickers (the catalogue answer lists
+  the replacements): the nodepool defaults start with `to`, `from` is not
+  offered for a new pick, and an entry that still lists it says `replaced
+  by …`. Day1 does not refuse `from` at create or flavor save: a flavor
+  that lists it is flagged (the Policies page, its entries in the editor)
+  and still creates, so a flavor is never blocked by a policy merged after
+  it; its next version swaps it.
+- **Edit cluster** offers a swap for a NodePool whose configs (as a set)
+  or tuning the edit changes, and for one it adds, matched with the file
+  on main by name and InfraEnv. Day1 writes the ticked swaps into the
+  edited text (`POST /clusters/{name}/policy-swaps`) and the review sends
+  that text, so the diff shown is the MR. The edit of a pending MR checks
+  the limits but offers no swap.
+- **Apply** opens a `Modify cluster <name> to policy <policy>` MR through
+  Edit cluster's own checks; the confirmation lists the NodePools that
+  roll (no diff: the MR has it). A flavor cluster's line links its flavor.
+- **Upgrades** carry nothing, as decided above.

@@ -63,7 +63,7 @@ export function ClusterPage({ name }: { name: string }) {
         }}
       />
 
-      {isAdmin && mounted && <ClusterPoliciesLine name={name} where={where} enabled={Boolean(cluster)} />}
+      {isAdmin && mounted && <ClusterPoliciesLine name={name} where={where} enabled={Boolean(cluster)} lastCommitId={cluster?.last_commit_id ?? null} />}
 
       <WriteProblem writes={writes} />
 

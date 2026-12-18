@@ -243,7 +243,7 @@ def build_context(
             inventory=inventory,
             clock=clock,
         ),
-        cluster_policies=ClusterPolicyService(policies, clusters, machine_configs),
+        cluster_policies=ClusterPolicyService(policies, clusters, machine_configs, clock=clock),
         kv_clusters=KvClusterService(
             day1,
             clusters,

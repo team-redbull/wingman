@@ -226,6 +226,7 @@ class ClusterService:
         user: User,
         summary: str,
         last_commit_id: str | None = None,
+        title_extra: str | None = None,
     ) -> ProvisionResult:
         """Propose a new content for an existing file, guarded by the revision it was read at.
 
@@ -261,6 +262,7 @@ class ClusterService:
                 summary=summary or f"Modify cluster {ref.name} via Wingman",
                 content=content,
                 last_commit_id=expected,
+                title_extra=title_extra,
             )
         )
 
