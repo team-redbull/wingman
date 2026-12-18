@@ -7,7 +7,7 @@ import { cn, formatDateTime } from "@/lib/utils";
 import type { NodeHealth, NodeState, ServerRecord, WorkflowRun } from "@/types";
 
 /**
- * The small marks of the Nodes tab. Quiet when all is well (a dot and muted
+ * The small marks of the Nodepools tab. Quiet when all is well (a dot and muted
  * text), filled when something needs a look, so a board of healthy nodes
  * reads calm and the exception stands out.
  */

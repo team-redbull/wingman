@@ -13,6 +13,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { anyQuery, fulfillProblem, go, injectAdminAuth, injectViewerAuth, json, mockDashboardApis } from "../fixtures/api-handlers";
 import { KV_CLUSTER, SEED } from "../fixtures/overview";
 import { DETAIL, MCE, notDrifted } from "../fixtures/scale";
+import { clusterTab, openNodepoolsTab } from "../fixtures/cluster-page";
 import type { ClusterDetail, DestinationCharts, KvClusterVms, KvVm } from "@/types";
 
 const KV = KV_CLUSTER.name;
@@ -105,13 +106,13 @@ async function openCluster(page: Page, detail: ClusterDetail, vms: Answer = VMS,
 
 async function openNodesTab(page: Page, vms: Answer = VMS) {
   const opened = await openCluster(page, KV_DETAIL, vms);
-  await page.getByRole("tab", { name: "Nodes" }).click();
+  await openNodepoolsTab(page);
   return { ...opened, section: page.getByTestId("kv-vms") };
 }
 
 const vmRow = (page: Page, name: string) => page.getByTestId(`kv-vm-${name}`);
 
-test.describe("A KV cluster's Nodes tab: the VMs it runs", () => {
+test.describe("A KV cluster's Nodepools tab: the VMs it runs, below its NodePools (ADR-0074, ADR-0078)", () => {
   test("below its own nodes, by Customer MCE: tenant clusters, the available ones, then the VMs not installed yet", async ({ page }) => {
     const { reads, section } = await openNodesTab(page);
 
@@ -207,17 +208,18 @@ test.describe("A KV cluster's Nodes tab: the VMs it runs", () => {
 test.describe("Only a KV cluster, only an admin", () => {
   test("a tenant's cluster has no VMs section and never asks for one", async ({ page }) => {
     const { reads } = await openCluster(page, DETAIL);
-    await page.getByRole("tab", { name: "Nodes" }).click();
+    await openNodepoolsTab(page);
     await expect(page.getByTestId("cluster-nodes-off")).toBeVisible();
     await expect(page.getByTestId("kv-vms")).toHaveCount(0);
     expect(reads).toEqual([]);
   });
 
-  test("a viewer has no Nodes tab and never asks for the VMs", async ({ page }) => {
+  test("a viewer's Nodepools tab never asks for the VMs", async ({ page }) => {
     // A viewer never reads a KV cluster (a 404 for them); even on a tenant's page nothing asks
     const { reads } = await openCluster(page, { ...DETAIL, mce: null }, VMS, { viewer: true });
-    await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveCount(0);
+    await expect(clusterTab(page, "Overview")).toBeVisible();
+    await openNodepoolsTab(page);
+    await expect(page.getByTestId("kv-vms")).toHaveCount(0);
     expect(reads).toEqual([]);
   });
 });

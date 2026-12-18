@@ -7,6 +7,7 @@
  */
 import { test, expect, type Page, type Request, type Route } from "@playwright/test";
 import { anyQuery, fulfillProblem, go, held, injectAdminAuth, injectViewerAuth, json, mockDashboardApis } from "../fixtures/api-handlers";
+import { clusterTab } from "../fixtures/cluster-page";
 import type { ClusterDetail, UpgradeRun, UpgradeTargets } from "../../types";
 
 const SITE = "site1";
@@ -252,7 +253,7 @@ test.describe("Upgrade a cluster through the upgrade-cluster workflow", () => {
     await expect(page.getByTestId("upgrade-action")).toBeVisible();
   });
 
-  test("the NodePool rolling now opens the Nodes tab", async ({ page }) => {
+  test("the NodePool rolling now opens the Nodepools tab", async ({ page }) => {
     const rolling = run({
       phase: "nodepool-roll", waiting_for: null, current_step: 1, current_nodepool: POOL_A, control_plane_version: "4.18.56",
     });
@@ -260,10 +261,10 @@ test.describe("Upgrade a cluster through the upgrade-cluster workflow", () => {
     const panel = page.getByTestId("upgrade-panel");
     await expect(panel.getByTestId("upgrade-step").first()).toHaveAttribute("data-state", "done");
     await panel.getByTestId("upgrade-current-nodepool").click();
-    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveAttribute("aria-selected", "true");
+    await expect(clusterTab(page, "Nodepools")).toHaveAttribute("aria-selected", "true");
   });
 
-  test("a viewer sees the NodePool rolling now, with nothing that opens a Nodes tab", async ({ page }) => {
+  test("a viewer sees the NodePool rolling now, with nothing that opens its nodes", async ({ page }) => {
     const rolling = run({
       phase: "nodepool-roll", waiting_for: null, current_step: 1, current_nodepool: POOL_A, control_plane_version: "4.18.56",
     });
@@ -272,7 +273,6 @@ test.describe("Upgrade a cluster through the upgrade-cluster workflow", () => {
     await expect(panel.getByTestId("upgrade-step").first()).toHaveAttribute("data-state", "done");
     await expect(panel.getByTestId("upgrade-plan").getByTitle("Rolling now", { exact: true })).toContainText(POOL_A);
     await expect(panel.getByTestId("upgrade-current-nodepool")).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveCount(0);
   });
 
   test("a viewer sees the run, with no decisions and no Upgrade", async ({ page }) => {

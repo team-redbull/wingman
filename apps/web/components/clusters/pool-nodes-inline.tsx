@@ -12,7 +12,7 @@ import type { NodePoolNodes, PoolNode } from "@/types";
 /**
  * A NodePool of the cluster file, opened on the Overview: its nodes as the MCE
  * reports them, each one linking to its server's page in server-scan. The
- * Nodes tab has the full board (activity, problems, uninstall); this is the
+ * Nodepools tab has the full board (activity, problems, uninstall); this is the
  * quick look.
  */
 
@@ -153,7 +153,7 @@ export function PoolNodesInline({
             onClick={onOpenNodesTab}
             className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
           >
-            Details and uninstall in the Nodes tab <ArrowRight className="h-3 w-3" aria-hidden />
+            Details and uninstall in the Nodepools tab <ArrowRight className="h-3 w-3" aria-hidden />
           </button>
         </div>
       )}

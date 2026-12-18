@@ -10,6 +10,8 @@ import { SizeRow } from "./scale-pool";
 import { ScaleRunCard } from "./scale-run-card";
 import { BUSY_ID, useScaleTab } from "./scale-tab";
 
+const NONE: ReadonlySet<string> = new Set();
+
 function Subtitle({ options, cards }: { options: ScaleOptions; cards: ReadonlySet<string> | null }) {
   const lock = options.flavor ? <>; replicas flavor {options.flavor} locks stay as it sets them</> : null;
   if (!cards) {
@@ -33,14 +35,23 @@ function rowsOf(nodepools: ScaleNodePool[], live: LiveCards): ScaleNodePool[] {
 }
 
 /**
- * The Nodes tab's NodePool sizes, from the cluster's day1 file (ADR-0062,
- * its amendments): with the MCE's cards shown, a line, since each card
- * scales its own NodePool; without them, a row per NodePool, an admin's a
- * stepper. update-nodepool sets one NodePool a run, so there is no total.
+ * The Nodepools tab's NodePool sizes, from the cluster's day1 file (ADR-0062,
+ * its amendments; ADR-0078): with the MCE's cards shown, a line, since each
+ * card scales its own NodePool; without them, a row per NodePool, an admin's
+ * a stepper. update-nodepool sets one NodePool a run, so there is no total.
  * Why nothing can change now is said here, once. The cluster's run shows
- * below it for everyone. Nothing at all while scaling is off.
+ * below it for everyone (`showRun`). The NodePools in `skip` are a logical
+ * nodepool's zones, scaled there: left out, and with none left nothing is
+ * shown. Nothing at all while scaling is off.
  */
-export function ScalePanel({ name, where, enabled = true, live }: { name: string; where: string; enabled?: boolean; live: LiveCards }) {
+export function ScalePanel({ name, where, enabled = true, live, skip = NONE, showRun = true }: {
+  name: string;
+  where: string;
+  enabled?: boolean;
+  live: LiveCards;
+  skip?: ReadonlySet<string>;
+  showRun?: boolean;
+}) {
   const tab = useScaleTab();
   const options = useScaleOptions(name, where, { enabled });
   const run = useScaleRun(name, where, { enabled });
@@ -54,7 +65,13 @@ export function ScalePanel({ name, where, enabled = true, live }: { name: string
     );
   }
   if (!tab) return null;
-  const read = tab.options;
+  const read = skip.size > 0 ? { ...tab.options, nodepools: tab.options.nodepools.filter((p) => p.name === null || !skip.has(p.name)) } : tab.options;
+  const runCard = run.error ? (
+    <ProblemList error={run.error} title="The cluster's update-nodepool run could not be read" />
+  ) : (
+    shown && <ScaleRunCard run={shown} />
+  );
+  if (skip.size > 0 && read.nodepools.length === 0) return showRun ? runCard : null;
   const empty = read.nodepools.length === 0;
   const rows = rowsOf(read.nodepools, live);
   const cards = typeof live === "string" ? null : live;
@@ -90,11 +107,7 @@ export function ScalePanel({ name, where, enabled = true, live }: { name: string
           )
         )}
       </section>
-      {run.error ? (
-        <ProblemList error={run.error} title="The cluster's update-nodepool run could not be read" />
-      ) : (
-        shown && <ScaleRunCard run={shown} />
-      )}
+      {showRun && runCard}
     </div>
   );
 }

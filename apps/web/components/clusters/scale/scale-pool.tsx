@@ -32,7 +32,7 @@ function Held({ pool }: { pool: ScaleNodePool }) {
 }
 
 /** Whether a NodePool's replicas can change now: an admin's, named, a number, and no run of the cluster going. */
-const scalable = (tab: ScaleTabValue, pool: ScaleNodePool): pool is ScaleNodePool & { name: string } =>
+export const scalable = (tab: ScaleTabValue, pool: ScaleNodePool): pool is ScaleNodePool & { name: string } =>
   tab.isAdmin && tab.busy === null && nodepoolBlock(pool) === null;
 
 /**
@@ -60,7 +60,7 @@ function PoolSize({ tab, pool }: { tab: ScaleTabValue; pool: ScaleNodePool }) {
   );
 }
 
-const day1Of = (tab: ScaleTabValue, nodepool: string) => tab.options.nodepools.find((p) => p.name === nodepool) ?? null;
+export const day1Of = (tab: ScaleTabValue, nodepool: string) => tab.options.nodepools.find((p) => p.name === nodepool) ?? null;
 
 /**
  * In a NodePool card's header, beside its ready count: the replicas the

@@ -22,7 +22,7 @@ const POLL_MS = 60_000;
 /**
  * `GET /clusters/{name}/kv-vms{where}`, read where it is shown (`enabled`)
  * and only for an admin. A failed read waits for its Retry and is not read
- * again by a mount (`retryOnMount`), as the Nodes tab's read.
+ * again by a mount (`retryOnMount`), as the Nodepools tab's read.
  */
 export function useKvClusterVms(name: string, where: string, { enabled = true }: { enabled?: boolean } = {}) {
   const admin = useIsAdmin();

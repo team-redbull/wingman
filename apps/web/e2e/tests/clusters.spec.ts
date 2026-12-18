@@ -314,7 +314,7 @@ test.describe("Cluster detail", () => {
       }
     });
 
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByLabel("Cluster file").fill(YAML.replace("replicas: 2", "replicas: 3"));
     await page.getByRole("button", { name: /review & submit/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
@@ -335,7 +335,7 @@ test.describe("Cluster detail", () => {
       }
     });
 
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByLabel("Cluster file").fill(`${YAML}# changed\n`);
     await page.getByRole("button", { name: /review & submit/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: /confirm/i }).click();
@@ -362,7 +362,7 @@ test.describe("Cluster detail", () => {
       }
     });
 
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const notice = page.getByTestId("editing-flavor");
     await expect(notice).toHaveText("Follows agent-standard v1.0.0 · its locked values can't change here");
     await expect(notice.getByRole("link", { name: "agent-standard" })).toHaveAttribute("href", "/specs/agent-standard");

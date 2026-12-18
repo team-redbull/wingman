@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ReviewDialog } from "@/components/common/review-dialog";
 import { ProblemList } from "@/components/common/problem-list";
@@ -10,25 +9,25 @@ import { ClusterHeader } from "@/components/clusters/cluster-header";
 import { FixAddonDialog } from "@/components/clusters/fix-addon-dialog";
 import { SyncDialog } from "@/components/clusters/sync-dialog";
 import { DeleteClusterDialog } from "@/components/clusters/delete-cluster-dialog";
-import { ClusterNodes } from "@/components/clusters/cluster-nodes";
 import { isApiError } from "@/lib/api-client";
 import { requestedTab } from "@/lib/cluster-tabs";
 import { computeFullFileDiff } from "@/lib/diff";
-import { EditingNotice, FileTab, WriteProblem } from "./file-tab";
+import { EditingNotice, WriteProblem } from "./file-tab";
 import { HistoryTab } from "./history-tab";
+import { NodepoolsTab } from "./nodepools-tab";
 import { OverviewTab } from "./overview-tab";
 import { useClusterPage } from "./use-cluster-page";
 import { useClusterWrites } from "./use-cluster-writes";
 
 /**
- * A cluster's page: its header and actions, the Overview, Nodes, YAML, Drift
- * and History tabs, and the dialogs its writes open (modify, delete, sync,
- * fix an add-on).
+ * A cluster's page: its header and actions, the Overview, Nodepools, Drift
+ * and History tabs (ADR-0078: Nodepools holds what the Nodes and YAML tabs
+ * held), and the dialogs its writes open (modify, delete, sync, fix an add-on).
  */
 export function ClusterPage({ name }: { name: string }) {
   const page = useClusterPage(name);
   const writes = useClusterWrites(name, page);
-  const { cluster, isLoading, isAdmin, mounted, mce, where, drift, driftRead, nodesTab, activeTab, setActiveTab } = page;
+  const { cluster, isLoading, isAdmin, mce, where, drift, driftRead, activeTab, setActiveTab } = page;
   const { isEditing, editBase, editYaml, fixingAddon, setFixingAddon, fixAllMutation, deleteMutation } = writes;
   const [syncOpen, setSyncOpen] = useState(false);
 
@@ -75,10 +74,9 @@ export function ClusterPage({ name }: { name: string }) {
           if (!isEditing) setActiveTab(requestedTab(v as string));
         }}
       >
-        <TabsList>
+        <TabsList aria-label="Cluster">
           <TabsTrigger value="overview" disabled={isEditing}>Overview</TabsTrigger>
-          {nodesTab && <TabsTrigger value="nodes" disabled={isEditing}>Nodes</TabsTrigger>}
-          <TabsTrigger value="yaml">YAML</TabsTrigger>
+          <TabsTrigger value="nodepools">Nodepools</TabsTrigger>
           <TabsTrigger value="drift" disabled={isEditing}>
             Drift
             {drift?.state === "drifted" && <span className="ml-1.5 inline-flex h-2 w-2 rounded-full bg-status-warning" />}
@@ -90,19 +88,9 @@ export function ClusterPage({ name }: { name: string }) {
           <OverviewTab name={name} page={page} />
         </TabsContent>
 
-        {/* The servers server-scan places in the cluster, an admin's; read when the tab opens (inactive panels unmount) */}
-        {nodesTab && (
-          <TabsContent value="nodes" className="mt-4">
-            {mounted ? (
-              <ClusterNodes name={name} where={where} isAdmin={isAdmin} enabled={activeTab === "nodes"} kv={cluster?.kind === "kv"} />
-            ) : (
-              <Skeleton className="h-40 w-full rounded-xl" />
-            )}
-          </TabsContent>
-        )}
-
-        <TabsContent value="yaml" className="mt-4">
-          <FileTab name={name} page={page} writes={writes} />
+        {/* The cluster's nodepools, its file and their edit; inactive panels unmount, so its reads start when it opens */}
+        <TabsContent value="nodepools" className="mt-4">
+          <NodepoolsTab name={name} page={page} writes={writes} />
         </TabsContent>
 
         <TabsContent value="drift" className="mt-4 space-y-4">

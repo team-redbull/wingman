@@ -88,9 +88,10 @@ function PolicyPicker({ policy, onChange, locked, flavor, label, testId }: {
 /**
  * A logical nodepool's one configuration in one line (ADR-0075 point 4): its
  * configs, tuning profiles and node labels as muted chips, a lock on what the
- * flavor locks, and its scale-down policy, one for every NodePool of it.
+ * flavor locks, and its scale-down policy, one for every NodePool of it
+ * (`aside` in its place where the policy is not picked: the Nodepools tab's).
  */
-export function ConfigLine({ chips, policy, onPolicy, policyLocked, flavor, name, testId }: {
+export function ConfigLine({ chips, policy, onPolicy, policyLocked, flavor, name, testId, aside }: {
   chips: ConfigChip[];
   policy: PoolPolicy;
   onPolicy: (policy: string | null) => void;
@@ -99,8 +100,9 @@ export function ConfigLine({ chips, policy, onPolicy, policyLocked, flavor, name
   /** The logical nodepool, in a customer's words. */
   name: string;
   testId: string;
+  aside?: React.ReactNode;
 }) {
-  if (chips.length === 0 && policy === null) return null;
+  if (chips.length === 0 && policy === null && !aside) return null;
   return (
     <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-3 pb-2", chips.length === 0 && "justify-end")} data-testid={`${testId}-config`}>
       {chips.length > 0 && (
@@ -120,6 +122,7 @@ export function ConfigLine({ chips, policy, onPolicy, policyLocked, flavor, name
           testId={`${testId}-policy`}
         />
       )}
+      {policy === null && aside}
     </div>
   );
 }

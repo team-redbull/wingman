@@ -63,7 +63,7 @@ export function NodePoolsCard({ values, nodes, flavor = null }: { values: Cluste
   const names = useFlavorNames(flavor);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // Read with the page: a nodepool from the site or MCE values is known only from the MCE.
-  // The Nodes tab shares the query, and day1 caches the MCE reads.
+  // The Nodepools tab shares the query, and day1 caches the MCE reads.
   const query = useClusterNodes(nodes?.name ?? "", nodes?.where ?? "", { enabled: Boolean(nodes) });
   const read = query.data;
   const pools = nodes && read && !read.off ? read.data.node_pools : [];

@@ -28,7 +28,7 @@ export function OverviewTab({ name, page }: { name: string; page: ClusterPageSta
       <FileProblems problems={cluster.problems} />
       <NamingNotice cluster={cluster} />
       <KvZoneNotice cluster={cluster} />
-      <UpgradePanel name={name} where={where} isAdmin={isAdmin} onOpenNodesTab={isAdmin ? () => setActiveTab("nodes") : undefined} />
+      <UpgradePanel name={name} where={where} isAdmin={isAdmin} onOpenNodesTab={isAdmin ? () => setActiveTab("nodepools") : undefined} />
       <div className="grid gap-4 sm:grid-cols-2">
         <ClusterInfoCard cluster={cluster} mastertagAction={<UpgradeAction name={name} where={where} isAdmin={isAdmin} />} />
         <HostedClusterCard cluster={cluster} where={where} />
@@ -49,7 +49,7 @@ export function OverviewTab({ name, page }: { name: string; page: ClusterPageSta
             name,
             where,
             clusterName: cluster.hosted_cluster.cluster_name,
-            onOpenNodesTab: () => setActiveTab("nodes"),
+            onOpenNodesTab: () => setActiveTab("nodepools"),
           } : undefined}
         />
       )}

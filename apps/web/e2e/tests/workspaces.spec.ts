@@ -12,6 +12,7 @@ import { test, expect, type Page, type Request, type Route } from "@playwright/t
 import { go, injectAdminAuth, injectViewerAuth, json, mockDashboardApis, mockMR } from "../fixtures/api-handlers";
 import { KV_CLUSTER, MCES, SEED, WITH_KV } from "../fixtures/overview";
 import { DETAIL, notDrifted } from "../fixtures/scale";
+import { clusterTab } from "../fixtures/cluster-page";
 import type { ClusterDetail } from "@/types";
 
 const KV = KV_CLUSTER.name;
@@ -103,8 +104,8 @@ test.describe("An admin's two workspaces", () => {
     await expect(sidebar(page).getByRole("link", { name: "Seeds & KV Clusters" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to Seeds & KV Clusters" })).toHaveAttribute("href", "/seeds");
     // Managed like any hosted cluster
-    await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Nodes" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    await expect(clusterTab(page, "Nodepools")).toBeVisible();
   });
 
   test("the Clusters list is the customers': no KV cluster", async ({ page }) => {

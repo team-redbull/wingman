@@ -64,7 +64,7 @@ export function humanize(slug: string): string {
  * started here), else every minute. A failed read is shown with its Retry
  * and is not read again by a mount (`retryOnMount`): React Query's default
  * reads a query that failed with no data again for every component that
- * mounts on it, and the Nodes tab mounts some where a read can unmount them
+ * mounts on it, and the Nodepools tab mounts some where a read can unmount them
  * (a scale-down's server picker), which then read in a loop.
  */
 export function nodesQuery(

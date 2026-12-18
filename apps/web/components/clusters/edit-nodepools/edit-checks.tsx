@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Info } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fileNames, followsRule, nameProblem, removedPools, withName, type FileName } from "@/lib/nodepool-names";
 import { cn } from "@/lib/utils";
@@ -79,15 +78,13 @@ function AddedLines({ pool, twice, onName, onZone }: { pool: FileName; twice: bo
  * views, one line each, empty when all is well: a NodePool added by hand
  * that day1 would refuse (its name, ADR-0071; its zone label, ADR-0072), each
  * with its one-click fix; a NodePool removed (merging deletes it when empty;
- * day1 refuses one with replicas, ADR-0075 point 6, and Scale on the Nodes
- * tab takes it to 0); and a change the text's layout did not allow.
+ * day1 refuses one with replicas, ADR-0075 point 6, and Scale takes it to 0,
+ * outside Edit); and a change the text's layout did not allow.
  */
-export function EditChecks({ text, base, clusterName, nodesHref, onChange, refused, refuse }: {
+export function EditChecks({ text, base, clusterName, onChange, refused, refuse }: {
   text: string;
   base: string;
   clusterName: string;
-  /** The cluster page's Nodes tab, where Scale sizes a NodePool. */
-  nodesHref: string;
   onChange: (text: string) => void;
   refused: string | null;
   refuse: (what: string | null) => void;
@@ -117,17 +114,7 @@ export function EditChecks({ text, base, clusterName, nodesHref, onChange, refus
     )),
     ...kept.map((p) => (
       <Line key={`kept-${p.name}`} tone="alert" testId="edit-nodepool-names-removed-refused">
-        NodePool <span className="font-mono">{p.name}</span> has replicas: day1 refuses removing it.{" "}
-        <Link
-          href={nodesHref}
-          target="_blank"
-          className="inline-flex items-center gap-0.5 underline decoration-current/40 underline-offset-2 transition-colors duration-150 hover:decoration-current"
-          data-testid="edit-nodepool-names-removed-scale"
-        >
-          Scale it to 0
-          <ArrowUpRight className="size-3" aria-hidden />
-        </Link>{" "}
-        first.
+        NodePool <span className="font-mono">{p.name}</span> has replicas: day1 refuses removing it. Scale it to 0 first.
       </Line>
     )),
     ...(empty.length > 0

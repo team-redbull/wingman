@@ -1,5 +1,5 @@
 /**
- * The Scale specs' shared page (ADR-0062): the cluster Lark on its Nodes tab
+ * The Scale specs' shared page (ADR-0062): the cluster Lark on its Nodepools tab (ADR-0078)
  * with scaling on, its day1 NodePools, the scale routes mocked and what the
  * page sent, the MCE's NodePools as cards, and the steppers and the
  * confirmation by role. Used by cluster-scale.spec.ts and
@@ -105,7 +105,7 @@ async function mockScale(page: Page, scale: Scale) {
 
 /**
  * The cluster page with scaling on (unless `scale` is `null`: day1's 501, the
- * dashboard mocks' default), on its Nodes tab. Live status is off unless
+ * dashboard mocks' default), on its Nodepools tab. Live status is off unless
  * `nodes` gives the MCE's NodePools, shown as cards, or answers the nodes
  * read itself (a route handler).
  */

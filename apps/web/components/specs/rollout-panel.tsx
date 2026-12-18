@@ -13,7 +13,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ProblemList } from "@/components/common/problem-list";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { approvalHref } from "@/lib/approvals";
-import { clusterHref, placeOf } from "@/lib/clusters";
+import { clusterTabHref } from "@/lib/cluster-tabs";
+import { clusterHref, clusterQuery, placeOf } from "@/lib/clusters";
 import { ROLLOUT_LABEL, ROLLOUT_ORDER, useRollout } from "@/lib/rollout";
 import { cn, formatDateTime, plural } from "@/lib/utils";
 import { writeErrorTitle } from "@/lib/write-errors";
@@ -137,7 +138,7 @@ function ClusterRow({ cluster: c }: { cluster: RolloutCluster }) {
         <MergeRequestLinks cluster={c} />
         {byHand && (
           <Link
-            href={`${clusterHref(c)}&tab=drift`}
+            href={clusterTabHref(c.name, clusterQuery(c.site, c.mce), "drift")}
             className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline"
             aria-label={`Sync ${c.name} by hand`}
           >

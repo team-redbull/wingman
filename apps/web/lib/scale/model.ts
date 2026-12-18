@@ -1,5 +1,5 @@
 /**
- * What the Nodes tab's Scale draws from update-nodepool's data (ADR-0062), as
+ * What the Nodepools tab's Scale draws from update-nodepool's data (ADR-0062), as
  * pure functions. Wingman starts the run and shows it: the plan, the balance
  * rule and the phases are the workflow's, so nothing here spreads a total or
  * lists a phase. A phase or a status the workflow adds is shown humanized.
@@ -154,14 +154,14 @@ export function refusalTitle(error: unknown): string {
 }
 
 /**
- * Which NodePools the Nodes tab shows as cards from the MCE (the NodePool
+ * Which NodePools the Nodepools tab shows as cards from the MCE (the NodePool
  * sizes show the others as rows): their names, `none` (live status off, the
  * nodes unreadable or none listed), or `loading`.
  */
 export type LiveCards = ReadonlySet<string> | "none" | "loading";
 
 /**
- * The cards of the Nodes tab's read. `loading` holds only until the first
+ * The cards of the Nodepools tab's read. `loading` holds only until the first
  * read settles (`settled`: it succeeded or failed once). Reading again after
  * a failure starts with no data, which React Query shows as pending with the
  * error cleared; back at `loading`, the sizes' rows would unmount for the

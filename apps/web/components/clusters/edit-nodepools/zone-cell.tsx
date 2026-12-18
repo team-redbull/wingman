@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { ArrowUpRight, Lock, Trash2 } from "lucide-react";
+import { Lock, Scaling, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ReplicasStepper } from "@/components/clusters/scale/replicas-stepper";
@@ -28,8 +28,8 @@ function CellHint({ row, change, deleteOff, byScale }: { row: ZoneRowView; chang
       )}
       {byScale && change.kind !== "deleted" && (
         <span className="flex items-center gap-1 opacity-80">
-          <ArrowUpRight className="size-3 shrink-0" aria-hidden />
-          Sized by Scale, on the Nodes tab
+          <Scaling className="size-3 shrink-0" aria-hidden />
+          Sized by Scale, outside Edit
         </span>
       )}
       {change.kind === "added" && <span className="opacity-80">New: merging adds it</span>}
@@ -53,8 +53,8 @@ const BLOCK = cn(
  * One zone of a node type (ADR-0072, ADR-0075), a small block of its own (the
  * user, 2026-12-18: "so people can see the divide between them"): its zone,
  * its NodePool's replicas, and the trash for an empty NodePool at its right
- * edge. An existing NodePool's replicas are read-only, with the way to Scale
- * on the Nodes tab, which sizes it (ADR-0062 decision 5); a NodePool the
+ * edge. An existing NodePool's replicas are read-only: Scale sizes it, on the
+ * Nodepools tab outside Edit (ADR-0062 decision 5, ADR-0078); a NodePool the
  * edit adds has a stepper. A zone with no NodePool shows 0 in a dashed
  * block: raising it adds one; a changed one has an accent border and number,
  * a warning one when the text changed an existing NodePool's replicas. Its
@@ -99,14 +99,7 @@ export function ZoneCell({ pool, row, actions, testId, trashSlot }: {
         >
           <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">{zoneLabel(row.zone, row.infraEnv)}</span>
           {byScale ? (
-            <ScaleSize
-              name={row.name}
-              replicas={row.replicas}
-              refused={refused}
-              href={none ? null : actions.nodesHref}
-              describedBy={hintId}
-              testId={`${testId}-size`}
-            />
+            <ScaleSize replicas={row.replicas} refused={refused} testId={`${testId}-size`} />
           ) : row.replicas === null ? (
             <span className="px-2 text-xs text-muted-foreground">in YAML</span>
           ) : (

@@ -16,8 +16,8 @@ const POOL_STYLE: Record<PoolState, string> = {
 
 const POOL_TITLE: Record<PoolState, string> = {
   done: "Rolled",
-  current: "Rolling now: its nodes are on the Nodes tab",
-  alert: "Stopped here: its nodes are on the Nodes tab",
+  current: "Rolling now: its nodes are on the Nodepools tab",
+  alert: "Stopped here: its nodes are on the Nodepools tab",
   next: "Next, after the customer's Continue",
   waiting: "Waiting",
 };
@@ -31,13 +31,13 @@ function StepIcon({ state }: { state: StepState }) {
   return <Circle className="h-4 w-4 text-muted-foreground/50" aria-hidden />;
 }
 
-/** A viewer's chips: there is no Nodes tab to point at (ADR-0038). */
+/** A viewer's chips: there are no nodes to point at (ADR-0038). */
 const POOL_TITLE_NO_NODES: Record<PoolState, string> = { ...POOL_TITLE, current: "Rolling now", alert: "Stopped here" };
 
 /**
  * The run's plan as a list of steps, from "now runs" to the target. Each step
  * is done, under way or pending from the run's own fields; a workers step
- * lists its NodePools, and for an admin (`onOpenNodesTab`) one rolling now opens the Nodes tab.
+ * lists its NodePools, and for an admin (`onOpenNodesTab`) one rolling now opens the Nodepools tab.
  */
 export function PlanSteps({ run, onOpenNodesTab }: { run: UpgradeRun; onOpenNodesTab?: () => void }) {
   const plan = run.plan;

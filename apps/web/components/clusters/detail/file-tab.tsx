@@ -2,16 +2,12 @@
 
 import Link from "next/link";
 import { Edit2, Lock } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Hint } from "@/components/common/hint";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ProblemList } from "@/components/common/problem-list";
 import { StaleAlert } from "@/components/common/stale-alert";
-import { ClusterFileEditor } from "@/components/clusters/cluster-file-editor";
 import { isApiError } from "@/lib/api-client";
 import { writeErrorTitle } from "@/lib/write-errors";
 import type { ClusterMetadata } from "@/types";
-import type { ClusterPageState } from "./use-cluster-page";
 import type { ClusterWrites } from "./use-cluster-writes";
 
 /** A 409 REVISION_CONFLICT: the file moved since this page read it. */
@@ -61,35 +57,5 @@ export function EditingNotice({ automationKeys, metadata }: { automationKeys: st
         </Hint>
       )}
     </div>
-  );
-}
-
-/** The YAML tab: the cluster file, or its editor while it is edited. */
-export function FileTab({ name, page, writes }: { name: string; page: ClusterPageState; writes: ClusterWrites }) {
-  const { cluster, isLoading, mce, where } = page;
-  const clusterName = cluster?.hosted_cluster.cluster_name ?? "";
-  return (
-    <Card className={writes.isEditing ? "py-0" : undefined}>
-      <CardContent className="p-0">
-        {isLoading ? (
-          <div className="p-4 space-y-2">
-            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-4 w-full" />)}
-          </div>
-        ) : writes.isEditing ? (
-          <ClusterFileEditor
-            value={writes.editYaml}
-            onChange={writes.setEditYaml}
-            mce={mce}
-            base={writes.editBase?.yaml ?? ""}
-            clusterName={clusterName}
-            source={{ name, where, mce, clusterName, flavor: cluster?.metadata.spec_name ?? null }}
-          />
-        ) : (
-          <pre className="overflow-auto p-4 text-xs font-mono bg-zinc-950 text-zinc-200 rounded-md leading-5 max-h-[600px]">
-            {cluster?.yaml}
-          </pre>
-        )}
-      </CardContent>
-    </Card>
   );
 }

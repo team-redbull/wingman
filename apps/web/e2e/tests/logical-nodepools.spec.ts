@@ -420,7 +420,7 @@ test.describe("A logical nodepool on the cluster page", () => {
 
   test("is a card in Edit cluster's Nodepools view, and a zone whose configuration differs is said", async ({ page }) => {
     await openCluster(page);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByTestId("edit-view-nodepools")).toHaveAttribute("aria-selected", "true");
     const panel = page.getByTestId("edit-logical-pools");
     const gpu = panel.getByTestId("edit-pool-gpu");
@@ -443,7 +443,7 @@ test.describe("A logical nodepool on the cluster page", () => {
 
   test("Edit cluster adds a new NodePool's zone label in one click, and leaves the existing ones as they are", async ({ page }) => {
     await openCluster(page);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editor = fileText(page);
     const added = `${YAML}- infraEnvName: ${AZ[2]}\n  name: ${AZ[2]}-b\n  replicas: 1\n`;
     await fillFile(page, added);
@@ -507,7 +507,7 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
 
   test("Edit cluster raises a zone from 0, adds a node type, and deletes only an empty NodePool", async ({ page }) => {
     await openSolr(page, true);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editor = fileText(page);
     const primary = page.getByTestId("edit-pool-primary");
     const row = (name: string) => cell(page, name);
@@ -548,9 +548,9 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
   });
 
   // ADR-0075's second 2026-12-18 amendment: Scale sizes an existing NodePool (ADR-0062 decision 5)
-  test("Edit cluster shows an existing NodePool's replicas read-only, linking to Scale on the Nodes tab", async ({ page }) => {
+  test("Edit cluster shows an existing NodePool's replicas read-only: Scale sizes it, outside Edit", async ({ page }) => {
     await openSolr(page, true);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const existing = cell(page, `${C200[0]}-primary`);
     const value = existing.getByTestId(`edit-pool-primary-row-${C200[0]}-primary-size-value`);
     await expect(existing).toHaveAttribute("data-by-scale", "");
@@ -560,11 +560,9 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     await existing.hover();
     await expect(tooltip(page)).toContainText(`NodePool ${C200[0]}-primary`);
     await expect(tooltip(page)).toContainText("Name kept: renaming would replace every node");
-    await expect(tooltip(page)).toContainText("Sized by Scale, on the Nodes tab");
-    const nodesTab = `/clusters/${NAME}?site=${SITE}&mce=${MCE}&tab=nodes`;
-    const scale = existing.getByRole("link", { name: `Scale ${C200[0]}-primary on the Nodes tab (new tab)` });
-    await expect(scale).toHaveAttribute("href", nodesTab);
-    await expect(scale).toHaveAttribute("target", "_blank");
+    await expect(tooltip(page)).toContainText("Sized by Scale, outside Edit");
+    // Scale is on the same tab once the draft is left (ADR-0078): no link out
+    await expect(existing.getByRole("link")).toHaveCount(0);
     // A zone with no NodePool keeps its stepper beside them
     await expect(cell(page, `${C200[2]}-primary`).getByRole("spinbutton")).toHaveValue("0");
 
@@ -574,15 +572,11 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     await expect(value).toHaveText("3");
     await expect(existing).toHaveAttribute("data-changed", "");
     await expect(existing.locator(":scope > span[hidden]")).toContainText("was 2: day1 refuses this, only Scale sizes it");
-
-    // The link opens the cluster page on its Nodes tab
-    await go(page, nodesTab);
-    await expect(page.getByRole("tab", { name: "Nodes" })).toHaveAttribute("aria-selected", "true");
   });
 
-  test("Edit cluster offers no delete without live status, and says removing a NodePool with replicas is refused, pointing to Scale", async ({ page }) => {
+  test("Edit cluster offers no delete without live status, and says removing a NodePool with replicas is refused", async ({ page }) => {
     await openSolr(page, false);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(cell(page, `${C200[1]}-primary`)).toContainText("Deleting needs live status");
     await expect(cell(page, `${C200[0]}-primary`)).not.toContainText("Deleting needs live status");
     await expect(page.getByRole("button", { name: /^Delete NodePool/ })).toHaveCount(0);
@@ -590,13 +584,12 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     await expect(page.getByTestId("edit-nodepool-names-removed-refused")).toHaveText(
       `NodePool ${C200[0]}-primary has replicas: day1 refuses removing it. Scale it to 0 first.`
     );
-    await expect(page.getByTestId("edit-nodepool-names-removed-scale")).toHaveAttribute("href", `/clusters/${NAME}?site=${SITE}&mce=${MCE}&tab=nodes`);
   });
 
   // ADR-0075's 2026-12-18 amendment: two views of one text
   test("the Nodepools and YAML views edit one text: a change in each is kept across the switch, and sent", async ({ page }) => {
     await openSolr(page, true);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(fileText(page)).toBeHidden();
     await cell(page, `${C200[2]}-primary`).getByRole("button", { name: /^One replica more/ }).click();
     const raised = `${SOLR_YAML}- infraEnvName: ${C200[2]}\n  name: ${C200[2]}-primary\n  replicas: 1\n  configs:\n    - name: workers-chrony-configuration\n  nodeLabels:\n    topology.kubernetes.io/zone: az3\n`;
@@ -622,7 +615,7 @@ test.describe("A flavor's logical nodepools on the cluster page (ADR-0075)", () 
     const locked = named([{ name_suffix: "primary", node_type: "c200-mtl" }, { name_suffix: "replicas", node_type: "c203-mtl" }]);
     locked.spec.day1.locked_paths = ["nodepools[0].configs"];
     await openSolr(page, false, true, locked);
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const primary = page.getByTestId("edit-pool-primary");
     await expect(primary.getByTestId("edit-pool-primary-config").locator("li[data-locked]")).toHaveText(["workers-chrony-configuration, set by flavor solr"]);
 

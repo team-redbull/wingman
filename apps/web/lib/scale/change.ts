@@ -1,12 +1,14 @@
 /**
- * The one scale change the Nodes tab holds (ADR-0062, its amendments): one
+ * The one scale change the Nodepools tab holds (ADR-0062, its amendments): one
  * NodePool's replicas, on its card or its NodePool sizes row, sent as one
  * update-nodepool run, with, on a scale-down, one choice of which servers
  * leave (`scale-leave.ts`): the NodePool's own policy (the default, sends
  * nothing), another policy for this run, or exactly as many servers picked
  * as leave. Changing a stepper makes it the change, puts every other stepper
  * back at its value now and drops the choice; setting it back to its value
- * now leaves nothing to send. Sent once, never retried (ADR-0006).
+ * now leaves nothing to send. Sent once, never retried (ADR-0006). `started`
+ * is the NodePool this page last started a run for, which the run itself
+ * says only once it has a result: its zone shows the run (ADR-0078).
  */
 
 import { useRef, useState } from "react";
@@ -22,6 +24,8 @@ export function useScaleChange(name: string, where: string, options: ScaleOption
   const [choice, setChoice] = useState<LeaveChoice>("own");
   const [picked, setPicked] = useState<string | null>(null);
   const [servers, setServers] = useState<string[]>([]);
+  // The NodePool this page last started a run for: a running run does not say which (its result comes at the end)
+  const [started, setStarted] = useState<string | null>(null);
   const start = useStartScale(name, where);
   // A second click lands before the pending state renders: the ref holds the start back
   const sending = useRef(false);
@@ -90,6 +94,7 @@ export function useScaleChange(name: string, where: string, options: ScaleOption
       onSuccess: (run) => {
         reset();
         setChange(null);
+        setStarted(body.nodepool);
         onStarted(run);
       },
       onSettled: () => {
@@ -100,7 +105,7 @@ export function useScaleChange(name: string, where: string, options: ScaleOption
 
   return {
     change: pending, current, asked, direction, leaving, own: own ?? null, choice, policy, servers: ticked, ready,
-    confirming, setConfirming: confirm, start, edit, cancel, choose, choosePolicy, toggleServer, valueOf, send,
+    confirming, setConfirming: confirm, start, edit, cancel, choose, choosePolicy, toggleServer, valueOf, send, started,
   };
 }
 

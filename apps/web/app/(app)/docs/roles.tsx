@@ -22,7 +22,7 @@ export function RolesSection() {
               "Create, edit and delete flavors and clusters; add existing clusters to a flavor and sync them",
               "Install, edit and remove charts",
               "Install a flavor's missing add-ons from a cluster's Drift tab",
-              "See a cluster's nodes, the servers it runs on: its Nodes tab and the nodes under each nodepool",
+              "See a cluster's nodes, the servers it runs on: each zone's nodes on its Nodepools tab and the nodes under each nodepool",
               "Approve, edit or reject other people's MRs",
               "Start the platform's workflows: Upgrade, Uninstall a server, Install servers and Scale, each where it is set up",
               "Switch to the Infrastructure workspace: the Customer MCEs, the seeds and their KV clusters, Inventory Management, Quick Links, and the links to Segments Manager and Server Scan",
@@ -85,8 +85,8 @@ export function RolesSection() {
           <InlineCode>DEV_AUTH_SECRET</InlineCode> of at least 32 characters. A shared deployment uses OpenShift.
         </Callout>
         <Callout type="info" title="A cluster's nodes are for admins">
-          A Viewer sees a cluster, its nodepools and their counts, never the servers it runs on: the cluster page has
-          no <strong>Nodes</strong> tab for them (a link to it opens the Overview), a nodepool opens to no nodes, and
+          A Viewer sees a cluster, its nodepools and their counts, never the servers it runs on: the cluster page&apos;s{" "}
+          <strong>Nodepools</strong> tab shows them its cards read-only, a zone and a nodepool open to no nodes, and
           Wingman does not read them. A Scale run names no server for a Viewer and an upgrade shows no agent proposals;
           what the workflows say in their own words is shown as it is.
         </Callout>

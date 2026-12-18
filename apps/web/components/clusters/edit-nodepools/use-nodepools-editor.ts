@@ -13,7 +13,6 @@
  */
 
 import { useMemo } from "react";
-import { clusterTabHref } from "@/lib/cluster-tabs";
 import { load } from "@/lib/infra-envs";
 import { renderedName } from "@/lib/nodepool-names";
 import { filePolicies } from "@/lib/nodepool-policy";
@@ -60,8 +59,6 @@ export interface PoolActions {
   setPolicy: (card: PoolCard, policy: string | null) => void;
   /** Whether a row's replicas are Scale's (an existing NodePool's): shown, never stepped. */
   byScale: (row: ZoneRowView) => boolean;
-  /** The cluster page's Nodes tab, where Scale sizes an existing NodePool. */
-  nodesHref: string;
   /** Whether a row's NodePool is empty, 0 replicas and no node on the hub: only then may it be deleted. */
   isEmpty: (row: ZoneRowView) => boolean;
   /** Live status is off: an empty NodePool cannot be known, so none is offered for deletion. */
@@ -124,7 +121,6 @@ export function useNodepoolsEditor({ text, base, onChange, source, added, setAdd
     base: was,
     flavor: flavor.name,
     byScale: (row) => ownedRow(row, owned),
-    nodesHref: clusterTabHref(source.name, source.where, "nodes"),
     isEmpty: (row) =>
       row.index !== null && isEmptyPool(entries[row.index]?.replicas, hub, renderedName(entries[row.index], source.clusterName) ?? row.name),
     remove: (row) => row.index !== null && apply(withoutNodepool(text, row.index), `delete NodePool ${row.name}`),

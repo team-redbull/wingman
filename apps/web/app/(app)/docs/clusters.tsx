@@ -207,7 +207,7 @@ nodepool:
   );
 }
 
-/** The cluster page: its tabs and header, and the Nodes tab. */
+/** The cluster page: its tabs and header, and the Nodepools tab. */
 function ClusterPageDocs() {
   return (
     <>
@@ -216,12 +216,24 @@ function ClusterPageDocs() {
         The tabs are <strong>Overview</strong> (the cluster, its HostedCluster and network, nodepools (each of the
         flavor&apos;s nodepools by name and node type, a row with each zone&apos;s replicas and its NodePools under
         it; one at 0 with no node marked <strong>empty</strong>, which Edit cluster may delete), flavor and,
-        when it is on, live status), <strong>Nodes</strong> (below; admins only), <strong>YAML</strong>, <strong>Drift</strong> and <strong>History</strong>{" "}
+        when it is on, live status), <strong>Nodepools</strong> (below), <strong>Drift</strong> and <strong>History</strong>{" "}
         (the cluster file&apos;s commits in the day1 repo, and its chart values&apos; commits in the team repos).
         The header has <strong>GitLab</strong> (the file), <strong>Addons</strong> (its charts) and, for admins,{" "}
         <strong>Edit</strong> and <strong>Delete</strong>. A name off the naming convention is flagged{" "}
         <strong>Off the naming convention</strong>, here and in the list, never hidden: existing clusters keep
         working, and only new names are refused.
+      </p>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        <strong>Nodepools</strong> (since 3.85.0, in place of the Nodes and YAML tabs; an old link to either opens it)
+        shows the file two ways, switched at its top: <strong>Nodepools</strong>, a card per logical nodepool as it
+        is now, each zone a small block with its size and, with live status, its health (<InlineCode>2/2</InlineCode>
+        and a dot; details on hover), and <strong>YAML</strong>, the raw file. For an admin, a zone&apos;s{" "}
+        <strong>− / +</strong> scales that one NodePool now (Scale, below: the card shows the change, and{" "}
+        <strong>Scale up</strong> or <strong>Scale down</strong> asks first), and its chevron opens it to its
+        nodes. <strong>Edit nodepools</strong> (or the header&apos;s <strong>Edit</strong>) turns the tab into a{" "}
+        <strong>Draft</strong>, framed dashed, for one merge request (below). A Viewer sees the same cards, read-only,
+        without nodes. NodePools no logical nodepool holds (an older cluster&apos;s, or one only the MCE has) are
+        shown below the cards as before: their sizes and a card per NodePool with its nodes.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex gap-4 rounded-xl border bg-card p-4">
@@ -229,20 +241,20 @@ function ClusterPageDocs() {
             <Pencil className="h-4 w-4 text-primary" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold mb-1">Edit</p>
+            <p className="text-sm font-semibold mb-1">Edit nodepools</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Two views of one file, switched at the top: <strong>Nodepools</strong> (where the edit opens when
-              the file has a logical nodepool) and <strong>YAML</strong>, the text. Both write the same text, so a
+              The Nodepools tab as a <strong>Draft</strong>: two views of one file, switched at the top:{" "}
+              <strong>Nodepools</strong> (where the edit opens when the file has a logical nodepool) and{" "}
+              <strong>YAML</strong>, the text. Both write the same text, so a
               switch keeps every change; then <strong>Review &amp; Submit</strong> shows the diff and opens a modify MR.
               Nodepools is a card per logical nodepool: its name and nodes (a dot once the edit changed it), its
               configuration in one line (configs, tuning profiles, node labels; a lock on what the flavor locks,
               the full value in a tooltip), its <strong>Scale-down</strong> policy, one for every NodePool of it
               (<strong>Mixed</strong> while they differ; where the template writes it or a NodePool has one; it rolls
               no node), and a row per node type with each zone in a small block of its own, its zone and its
-              nodes, the blocks in columns. An existing NodePool&apos;s nodes are read-only: <strong>Scale</strong> on
-              the Nodes tab sizes it, and the arrow beside the number opens that tab in a new browser tab, so the
-              edit stays (replicas changed in YAML show in amber: the MR is refused). Only what the edit adds has a
-              stepper. A zone at 0 has no NodePool (its block dashed) and raising it adds one with the nodepool&apos;s configuration, named{" "}
+              nodes, the blocks in columns. An existing NodePool&apos;s nodes are read-only: <strong>Scale</strong>{" "}
+              sizes it, on the same tab outside the draft (replicas changed in YAML show in amber: the MR is
+              refused). Only what the edit adds has a stepper. A zone at 0 has no NodePool (its block dashed) and raising it adds one with the nodepool&apos;s configuration, named{" "}
               <InlineCode>{"<InfraEnv>-<name>"}</InlineCode> and labelled with its zone; a zone&apos;s tooltip names its
               NodePool (an existing one keeps its name: renaming would replace every node) and what it was before
               the edit. <strong>Add node type</strong> gives the nodepool another node type&apos;s zones, at 0: one the
@@ -307,8 +319,9 @@ function ClusterPageDocs() {
 
       <h3 className="text-base font-semibold mt-6 mb-3">Nodes</h3>
       <p className="text-sm text-muted-foreground leading-relaxed mb-3">
-        The cluster page&apos;s <strong>Nodes</strong> tab, for admins only (a Viewer never sees a cluster&apos;s servers;
-        see <a href="#roles" className="text-primary hover:underline">Roles &amp; Access</a>), shows each NodePool as the cluster&apos;s MCE reports it.
+        A NodePool&apos;s nodes, for admins only (a Viewer never sees a cluster&apos;s servers;
+        see <a href="#roles" className="text-primary hover:underline">Roles &amp; Access</a>), open from its zone on the
+        Nodepools tab (an older cluster&apos;s NodePools show them below the cards), as the cluster&apos;s MCE reports it.
         Its header sums it up: how many nodes are ready of how many it wants (or the range it autoscales in), the
         version it last finished updating to, whether an update reboots its nodes in place (<strong>InPlace</strong>)
         or replaces them (<strong>Replace</strong>), and which Agents it takes. Under it is one row per Machine: the

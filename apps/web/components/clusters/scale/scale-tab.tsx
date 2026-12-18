@@ -6,10 +6,10 @@ import { useScaleChange, type ScaleChangeState } from "@/lib/scale/change";
 import { changeWords, MAX_REPLICAS } from "@/lib/scale/model";
 import type { ScaleOptions } from "@/types";
 
-/** Where the Nodes tab says, once, why nothing can be scaled now; every stepper points there. */
+/** Where the Nodepools tab says, once, why nothing can be scaled now; every stepper points there. */
 export const BUSY_ID = "scale-busy-reason";
 
-/** What every Scale control on the Nodes tab shares: the day1 file's NodePools, the one change, and why it waits. */
+/** What every Scale control on the Nodepools tab shares: the day1 file's NodePools, the one change, and why it waits. */
 export interface ScaleTabValue {
   cluster: { name: string; where: string };
   options: ScaleOptions;
@@ -21,7 +21,7 @@ export interface ScaleTabValue {
 
 const ScaleTabContext = createContext<ScaleTabValue | null>(null);
 
-/** The Nodes tab's Scale, or `null` while scaling is off or not read yet. */
+/** The Nodepools tab's Scale, or `null` while scaling is off or not read yet. */
 export function useScaleTab(): ScaleTabValue | null {
   return useContext(ScaleTabContext);
 }
@@ -35,7 +35,7 @@ function announcement({ state }: ScaleTabValue): string {
 }
 
 /**
- * Scale's state for the whole Nodes tab (ADR-0062, its amendments): the
+ * Scale's state for the whole Nodepools tab (ADR-0062, its amendments): the
  * NodePool cards and the NodePool sizes share one change, so changing any
  * stepper puts every other back. The change is announced from one place.
  * Nothing while scaling is off.
