@@ -56,6 +56,7 @@ def test_the_fixture_tree_offers_its_static_configs_and_hardware_types() -> None
     assert [(c.folder, c.name) for c in CATALOG.static_configs()] == [
         ("", "nic-ring-buffer"),
         ("", "worker-kubeletconfig-reserved"),
+        ("", "worker-ntp-configuration"),
         ("", "workers-chrony-configuration"),
         ("kubevirt", "kubevirt-worker-tuning"),
     ]

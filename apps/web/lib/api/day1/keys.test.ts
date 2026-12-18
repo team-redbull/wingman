@@ -38,6 +38,8 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["clusters.upgradeRun", day1Keys.clusters.upgradeRun(name), ["clusters", name, "upgrade-run"]],
   ["clusters.upgradeTargets", day1Keys.clusters.upgradeTargets(name), ["clusters", name, "upgrade-targets"]],
   ["clusters.upgrades", day1Keys.clusters.upgrades, ["clusters", "upgrades"]],
+  ["clusters.policies", day1Keys.clusters.policies(name), ["clusters", name, "policies"]],
+  ["clusters.policySwaps", day1Keys.clusters.policySwaps(name, "{}"), ["clusters", name, "policy-swaps", "{}"]],
   ["clusters.scaleOptions", day1Keys.clusters.scaleOptions(name), ["clusters", name, "scale"]],
   ["clusters.scaleRun", day1Keys.clusters.scaleRun(name), ["clusters", name, "scale-run"]],
   // specs
@@ -89,6 +91,8 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["placement.all", day1Keys.placement.all, ["placement"]],
   ["placement.query", day1Keys.placement.query(query), ["placement", query]],
   ["placement.query (none)", day1Keys.placement.query(null), ["placement", null]],
+  ["policies.all", day1Keys.policies.all, ["policies"]],
+  ["policies.preview", day1Keys.policies.preview("{}"), ["policies", "preview", "{}"]],
   ["nameSuggestion", day1Keys.nameSuggestion(suggestFor), ["name-suggestion", suggestFor]],
   ["nameSuggestion (none)", day1Keys.nameSuggestion(null), ["name-suggestion", null]],
   ["flavorClusterPreview", day1Keys.flavorClusterPreview('{"name":"x"}'), ["flavor-cluster-preview", '{"name":"x"}']],

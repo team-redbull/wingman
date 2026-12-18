@@ -22,6 +22,7 @@ from wingman_day1.application.agent_labels import AgentLabelsService
 from wingman_day1.application.approvals import ApprovalService, RepoKey
 from wingman_day1.application.audit import AuditService
 from wingman_day1.application.auth import AuthService
+from wingman_day1.application.cluster_policies import ClusterPolicyService
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.drift import DriftService
 from wingman_day1.application.flavor_locks import FlavorLocks
@@ -30,6 +31,8 @@ from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.network import NetworkService
 from wingman_day1.application.placement import PlacementService
+from wingman_day1.application.policies import PolicyService
+from wingman_day1.application.policy_catalog import PolicyCatalog
 from wingman_day1.application.rollouts import RolloutService
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
@@ -47,6 +50,7 @@ from wingman_day1.infrastructure.day2.cached import CachedDay2Addons
 from wingman_day1.infrastructure.hub.cached import CachedHubApi
 from wingman_day1.infrastructure.merge_requests import (
     GitClusterProvisioner,
+    GitPolicyChanges,
     GitRolloutMergeRequests,
     GitSpecChanges,
     MergeRequestWriter,
@@ -91,6 +95,7 @@ def build_context(
     owned = settings.workflow_keys()
     sites = SiteCatalog(day1)
     machine_configs = MachineConfigService(day1, specs_repo)
+    policies = PolicyCatalog(day1)
     specs = _spec_catalog(
         settings, gitlab, specs_repo, machine_configs, infra_envs=owned.infra_envs, clock=clock
     )
@@ -123,6 +128,7 @@ def build_context(
         provision=adapters.provision,
         placement=placement,
         owned=owned,
+        policies=policies,
     )
 
     # A flavor's clusters: drift, sync, rollouts and imports, which ask day2 for add-ons
@@ -187,6 +193,7 @@ def build_context(
             locks=FlavorLocks(specs, machine_configs, naming),
             owned=owned,
             specs=specs,
+            policies=policies,
         ),
         audit=AuditService(repos),
         drift=drift,
@@ -222,8 +229,21 @@ def build_context(
             hub=adapters.hub,
             workflows=adapters.add_server,
             cache=cache,
+            policies=policies,
         ),
         platforms=platforms(settings, ledger=adapters.ledger, inventory=adapters.inventory),
+        policies=PolicyService(
+            policies,
+            GitPolicyChanges(day1_writer),
+            day1,
+            clusters=clusters,
+            sites=sites,
+            specs=specs,
+            machine_configs=machine_configs,
+            inventory=inventory,
+            clock=clock,
+        ),
+        cluster_policies=ClusterPolicyService(policies, clusters, machine_configs, clock=clock),
         kv_clusters=KvClusterService(
             day1,
             clusters,

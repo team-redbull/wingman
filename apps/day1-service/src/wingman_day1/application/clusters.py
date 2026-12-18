@@ -21,6 +21,7 @@ from wingman_day1.application.flavor_locks import FlavorLocks
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.parsed_files import ParsedFiles
 from wingman_day1.application.placement import PlacementService
+from wingman_day1.application.policy_catalog import PolicyCatalog
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.tree import read_tree
@@ -48,6 +49,8 @@ from wingman_day1.domain.names import (
     NameSuggestion,
 )
 from wingman_day1.domain.paths import ClusterRef
+from wingman_day1.domain.policies import Measure
+from wingman_day1.domain.policy_effects import nodes_in
 from wingman_day1.domain.tuning_profiles import edit_text_problems
 from wingman_day1.domain.workflows import ProvisionRun
 from wingman_day1.ports.changes import ClusterProvisioner
@@ -88,6 +91,7 @@ class ClusterService:
         provision: ProvisionWorkflow,
         placement: PlacementService | None = None,
         owned: WorkflowKeys = NO_WORKFLOW_KEYS,
+        policies: PolicyCatalog | None = None,
     ) -> None:
         """Read through ``day1`` (cached); write through ``provision`` and ``provisioner``.
 
@@ -97,7 +101,8 @@ class ClusterService:
         (ADR-0050). With ``owned``, a modify may not change the keys a
         workflow owns: versions (ADR-0055), NodePool replicas (ADR-0062).
         A modify keeps the locks of the cluster's flavor (ADR-0075), read
-        through ``specs`` and ``machine_configs``.
+        through ``specs`` and ``machine_configs``. With ``policies``, a create
+        or modify may not grow a cluster over a ``cluster-nodes`` limit (ADR-0076).
         """
         self._day1 = day1
         self._provisioner = provisioner
@@ -107,6 +112,7 @@ class ClusterService:
         self._owned = owned
         self._locks = FlavorLocks(specs, machine_configs, naming)
         self._specs = specs
+        self._policies = policies
         self._create = ClusterCreation(
             day1,
             sites,
@@ -116,6 +122,7 @@ class ClusterService:
             provision=provision,
             placement=placement,
             owned=owned,
+            policies=policies,
         )
 
     # ── Reads ───────────────────────────────────────────────────────────────
@@ -219,11 +226,13 @@ class ClusterService:
         user: User,
         summary: str,
         last_commit_id: str | None = None,
+        title_extra: str | None = None,
     ) -> ProvisionResult:
         """Propose a new content for an existing file, guarded by the revision it was read at.
 
         Refused when it breaks a rule of the file (``edit_problems``) or of its
-        tuning profiles, or a lock of the cluster's flavor (``FlavorLocks``, ADR-0075).
+        tuning profiles, or a lock of the cluster's flavor (``FlavorLocks``, ADR-0075),
+        or grows it over a limit policy (ADR-0076).
         """
         current = await self._read(ref)
         expected = await self._expect(ref, current, last_commit_id)
@@ -242,6 +251,9 @@ class ClusterService:
             problems = edit_text_problems(current.content, content, tuning, cluster_name=name)
             problems += await self._locks.problems(ref.name, current.content, content)
         require_valid(problems, message="the edit is not valid")
+        await self.require_nodes(
+            f"cluster {ref.name}", before=nodes_in(current.content), after=nodes_in(content)
+        )
         return await self._provisioner.apply(
             ClusterChange(
                 action=ClusterAction.MODIFY,
@@ -250,6 +262,7 @@ class ClusterService:
                 summary=summary or f"Modify cluster {ref.name} via Wingman",
                 content=content,
                 last_commit_id=expected,
+                title_extra=title_extra,
             )
         )
 
@@ -270,6 +283,17 @@ class ClusterService:
                 last_commit_id=expected,
             )
         )
+
+    async def require_nodes(self, subject: str, *, before: int | None, after: int) -> None:
+        """Refuse growing a cluster over a ``cluster-nodes`` limit, naming it (ADR-0076).
+
+        ``before`` is ``None`` for a new cluster. What is already over is
+        kept: it may shrink, or take a change that does not grow it.
+        """
+        if self._policies is not None:
+            await self._policies.require_within(
+                Measure.CLUSTER_NODES, before=before, after=after, subject=subject
+            )
 
     # ── Internals ───────────────────────────────────────────────────────────
 

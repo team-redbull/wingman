@@ -29,3 +29,4 @@ export * from "./scale";
 export * from "./upgrade";
 export * from "./quick-links";
 export * from "./platforms";
+export * from "./policies";

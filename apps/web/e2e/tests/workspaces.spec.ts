@@ -64,7 +64,7 @@ test.describe("An admin's two workspaces", () => {
     await expect(links.nth(1)).toHaveAttribute("aria-current", "true");
     await expect(sidebar(page).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(await entries(page)).toEqual([
-      "Overview", "Customer MCEs", "Seeds & KV Clusters", "Inventory Management", "Quick Links", "Documentation", "Settings",
+      "Overview", "Customer MCEs", "Seeds & KV Clusters", "Inventory Management", "Policies", "Quick Links", "Documentation", "Settings",
     ]);
 
     // Help's pages keep the workspace you came from

@@ -18,7 +18,7 @@ const REFUSALS = [
   {
     code: "422 VALIDATION_ERROR",
     see: "A red box headed “… fix the following” (or “The change was refused”) listing every problem",
-    why: "The change breaks one or more rules: the naming convention, an automation-owned key, a value the cluster's flavor locks (change the flavor instead), a change of a nodepool's node type or zone that would replace a NodePool and every node, an unconfirmed emergency pin, a lint error the change would add. All of them are listed at once.",
+    why: "The change breaks one or more rules: the naming convention, an automation-owned key, a value the cluster's flavor locks (change the flavor instead), a change of a nodepool's node type or zone that would replace a NodePool and every node, an unconfirmed emergency pin, a lint error the change would add, a platform limit the change would take a cluster or an MCE over (the policy is named). All of them are listed at once.",
     fix: "Fix every listed problem, then submit again.",
   },
   {

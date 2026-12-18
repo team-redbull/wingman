@@ -13,8 +13,9 @@ name the CI reads before the template renders (ADR-0027). Tuning profiles
 must be in ``tuning/`` (ADR-0061), image mirrors usable (ADR-0063), other
 InfraEnvs allowed (ADR-0064), scale-down policies known (ADR-0062), excluded
 Agent labels the deployment's (ADR-0065), each written as given
-(``rendered_file``). The nodepools are the flavor's logical nodepools, each
-named as the flavor names it (ADR-0075, ``flavor_nodepools``).
+(``rendered_file``), and its nodes within every limit policy (ADR-0076).
+The nodepools are the flavor's logical nodepools, each named as the flavor
+names it (ADR-0075, ``flavor_nodepools``).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from wingman_core.domain.users import User
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.placement import PlacementService
 from wingman_day1.application.placement_log import log_placement
+from wingman_day1.application.policy_catalog import PolicyCatalog
 from wingman_day1.application.provision_mrs import provision_merge_requests
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
@@ -54,6 +56,8 @@ from wingman_day1.domain.names import (
 from wingman_day1.domain.openshift_versions import unhostable_problems
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.placement_admission import Admission, Choice, Decision
+from wingman_day1.domain.policies import Measure
+from wingman_day1.domain.policy_effects import nodes_in
 from wingman_day1.domain.specs import ClusterSpec
 from wingman_day1.domain.template_inputs import build_inputs, check_inputs
 from wingman_day1.domain.tuning_profiles import TuningCatalog
@@ -104,12 +108,14 @@ class ClusterCreation:
         provision: ProvisionWorkflow,
         placement: PlacementService | None = None,
         owned: WorkflowKeys = NO_WORKFLOW_KEYS,
+        policies: PolicyCatalog | None = None,
     ) -> None:
         """Read through ``day1`` (cached); start runs through ``provision`` (ADR-0042).
 
         With ``placement``, a new cluster's MCE must pass the placement rule
         (ADR-0050). ``owned``: the keys a workflow owns, which the rendered
-        file leaves alone.
+        file leaves alone. With ``policies``, a new cluster over a
+        ``cluster-nodes`` limit is refused (ADR-0076).
         """
         self._day1 = day1
         self._sites = sites
@@ -119,6 +125,7 @@ class ClusterCreation:
         self._provision = provision
         self._placement = placement
         self._owned = owned
+        self._policies = policies
 
     async def suggest_name(self, *, site: str, mce: str, flavor: str) -> NameSuggestion:
         """A free name for a new cluster from ``flavor`` under ``site``/``mce`` (ADR-0040).
@@ -158,6 +165,13 @@ class ClusterCreation:
         tuning = await self._machine_configs.tuning()
         content = self._render(ref, spec, request.variables, catalog, tuning)
         await self._require_hostable(ref.mce, content)
+        if self._policies is not None:
+            await self._policies.require_within(
+                Measure.CLUSTER_NODES,
+                before=None,
+                after=nodes_in(content),
+                subject=f"cluster {ref.name}",
+            )
         admission = await self._admit(ref, content, request, counted=counted)
         provenance = Provenance(spec.metadata.name, spec.metadata.version, tuple(addons))
         return RenderedCluster(ref, with_provenance(content, provenance), admission)

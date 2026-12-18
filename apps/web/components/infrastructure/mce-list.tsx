@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, ServerCog, TriangleAlert } from "lucide-react";
+import { ChevronRight, Scale, ServerCog, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
+import { Hint } from "@/components/common/hint";
+import { usePolicies } from "@/components/policies/use-policies";
 import { ProblemList } from "@/components/common/problem-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { customerMcesBySite } from "@/lib/infrastructure";
 import { clustersHref } from "@/lib/clusters";
 import { inventoryHref } from "@/lib/inventory/view";
+import { mcesOver, type McOver } from "@/lib/policies";
 import { plural } from "@/lib/utils";
 import type { Mce } from "@/types";
 import { CreateMcePreview } from "./create-mce-preview";
@@ -68,13 +71,31 @@ function ClustersLink({ mce }: { mce: Mce }) {
   );
 }
 
+/** An MCE over a server limit (ADR-0076): `23 / 20 servers`, quiet; the hint names the policies. */
+function OverLimit({ over }: { over: McOver | undefined }) {
+  if (!over) return null;
+  return (
+    <span className="relative z-10">
+      <Hint
+        hint={`Over ${over.policies.join(", ")}: kept, and Install servers cannot add more.`}
+        label="Over a server limit"
+        className="inline-flex items-center gap-1 rounded-full bg-status-warning/12 px-2 py-0.5 text-[11px] font-medium text-status-warning-fg"
+        testId="mce-over-limit"
+      >
+        <Scale aria-hidden className="h-3 w-3" />
+        <span className="tabular-nums">{over.count} / {over.max}</span> servers
+      </Hint>
+    </span>
+  );
+}
+
 /**
  * One Customer MCE. The whole row opens its servers in Inventory Management:
  * the name is the link, stretched over the row, so a click anywhere, a
  * middle-click and the keyboard all reach the same place. Its cluster count
  * is a link of its own, to its hosted clusters.
  */
-function MceRow({ mce }: { mce: Mce }) {
+function MceRow({ mce, over }: { mce: Mce; over?: McOver }) {
   return (
     <tr
       className="group relative border-t transition-colors hover:bg-muted/40 active:bg-muted/60 has-[a:focus-visible]:bg-muted/40"
@@ -93,6 +114,7 @@ function MceRow({ mce }: { mce: Mce }) {
           </Link>
           {/* Above the stretched link, so its tooltip opens rather than the row */}
           <span className="relative z-10"><OffConvention problems={mce.naming_problems} testId="mce-off-convention" /></span>
+          <OverLimit over={over} />
         </div>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:hidden" data-testid="mce-row-facts">
           {mce.env && <Chip>{mce.env}</Chip>}
@@ -113,7 +135,7 @@ function MceRow({ mce }: { mce: Mce }) {
   );
 }
 
-function SiteMces({ site, mces }: { site: string; mces: Mce[] }) {
+function SiteMces({ site, mces, over }: { site: string; mces: Mce[]; over: Map<string, McOver> }) {
   return (
     <section className="space-y-2" aria-label={`Site ${site}`} data-testid="mce-site" data-site={site}>
       <SiteHeading site={site} count={plural(mces.length, "MCE")} />
@@ -130,7 +152,7 @@ function SiteMces({ site, mces }: { site: string; mces: Mce[] }) {
             </tr>
           </thead>
           <tbody>
-            {mces.map((mce) => <MceRow key={mce.name} mce={mce} />)}
+            {mces.map((mce) => <MceRow key={mce.name} mce={mce} over={over.get(mce.name)} />)}
           </tbody>
         </table>
       </div>
@@ -140,6 +162,8 @@ function SiteMces({ site, mces }: { site: string; mces: Mce[] }) {
 
 function Body() {
   const mces = useMces();
+  // Each MCE over a server limit (ADR-0076); the list stands without it
+  const over = mcesOver(usePolicies().data ?? []);
   if (mces.isLoading) {
     return (
       <div className="space-y-2" aria-busy="true" data-testid="mces-loading">
@@ -159,7 +183,7 @@ function Body() {
       />
     );
   }
-  return <div className="space-y-6">{sites.map((group) => <SiteMces key={group.site} site={group.site} mces={group.items} />)}</div>;
+  return <div className="space-y-6">{sites.map((group) => <SiteMces key={group.site} site={group.site} mces={group.items} over={over} />)}</div>;
 }
 
 /**

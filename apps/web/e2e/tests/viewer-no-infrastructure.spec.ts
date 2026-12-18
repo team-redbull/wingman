@@ -123,7 +123,7 @@ test.describe("a viewer reads no infrastructure (ADR-0068)", () => {
     await go(page, "/docs");
     const contents = page.getByRole("navigation", { name: "Contents" });
     await expect(contents.getByRole("link", { name: "Clusters", exact: true })).toBeVisible();
-    for (const admins of ["Workspaces", "Cluster Workflows", "Inventory Management", "Quick Links", "Special Features", "File Locations"]) {
+    for (const admins of ["Workspaces", "Cluster Workflows", "Inventory Management", "Policies", "Quick Links", "Special Features", "File Locations"]) {
       await expect(contents.getByRole("link", { name: admins, exact: true })).toHaveCount(0);
     }
     await expect(page.locator("#inventory")).toHaveCount(0);

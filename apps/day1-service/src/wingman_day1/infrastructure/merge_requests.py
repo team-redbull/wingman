@@ -1,4 +1,4 @@
-"""Proposing changes as merge requests: the ``ClusterProvisioner`` and the specs' writer.
+"""Proposing changes as merge requests: the ``ClusterProvisioner``, the specs and policies writers.
 
 Each change is exactly one commit on a new branch cut from the project's
 default branch, plus one merge request back into it (ADR-0017):
@@ -42,6 +42,8 @@ from wingman_day1.domain import paths
 from wingman_day1.domain.changes import (
     ClusterAction,
     ClusterChange,
+    PolicyAction,
+    PolicyChange,
     ProvisionResult,
     SpecAction,
     SpecChange,
@@ -259,6 +261,8 @@ def _commit_message(change: ClusterChange) -> str:
 
 
 def _title_extra(change: ClusterChange) -> str:
+    if change.title_extra:
+        return change.title_extra
     if change.action is ClusterAction.SYNC and change.spec_name:
         return f"to spec {change.spec_name} v{change.spec_version}"
     if change.action is ClusterAction.IMPORT:
@@ -313,5 +317,46 @@ class GitSpecChanges:
                 f"Requested-by: {change.requested_by.username}"
             ),
             title_extra=f"to v{change.version}" if change.action is SpecAction.UPDATE else "",
+        )
+        return ProvisionResult(merge_request)
+
+
+_POLICY_VERBS: Final = {
+    PolicyAction.CREATE: Verb.CREATE,
+    PolicyAction.UPDATE: Verb.UPDATE,
+    PolicyAction.DELETE: Verb.DELETE,
+}
+
+
+class GitPolicyChanges:
+    """``PolicyChanges``: a policy change becomes a merge request in the day1 project (ADR-0076)."""
+
+    def __init__(self, writer: MergeRequestWriter) -> None:
+        """Open MRs through ``writer`` (the day1 project's)."""
+        self._writer = writer
+
+    async def apply(self, change: PolicyChange) -> ProvisionResult:
+        """See PolicyChanges.apply."""
+        path = paths.policy_file(change.name)
+        if change.action is PolicyAction.DELETE:
+            file_change = FileChange.delete(path, last_commit_id=change.last_commit_id)
+        elif change.action is PolicyAction.CREATE:
+            file_change = FileChange.create(path, change.content or "")
+        else:
+            file_change = FileChange.update(
+                path, change.content or "", last_commit_id=change.last_commit_id
+            )
+        verb = _POLICY_VERBS[change.action]
+        merge_request = await self._writer.open(
+            requested_by=change.requested_by,
+            verb=verb,
+            resource_type=ResourceType.POLICY,
+            resource_name=change.name,
+            action=str(change.action),
+            changes=[file_change],
+            summary=change.summary,
+            commit_message=(
+                f"{verb} policy {change.name}\n\nRequested-by: {change.requested_by.username}"
+            ),
         )
         return ProvisionResult(merge_request)

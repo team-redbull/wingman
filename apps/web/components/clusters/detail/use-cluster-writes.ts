@@ -111,11 +111,12 @@ export function useClusterWrites(name: string, page: ClusterPageState) {
     onError: (e) => onWriteError(e, "Delete"),
   });
 
+  /** The file the review confirmed (with the replacements it took, ADR-0076), and its summary. */
   const modifyMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: ({ content, summary }: { content: string; summary: string }) =>
       day1Api.clusters.modify(name, where, {
-        updated_yaml: editYaml,
-        change_summary: `Modify cluster ${name} via Wingman`,
+        updated_yaml: content,
+        change_summary: summary,
         last_commit_id: editBase!.lastCommitId,
       } satisfies ModifyClusterRequest),
     onSuccess: (mr) => {

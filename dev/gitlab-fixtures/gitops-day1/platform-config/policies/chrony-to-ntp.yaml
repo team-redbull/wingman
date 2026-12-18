@@ -1,0 +1,11 @@
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: chrony-to-ntp
+  description: worker-ntp-configuration replaces workers-chrony-configuration.
+spec:
+  replace:
+    machineConfig:
+      from: workers-chrony-configuration
+      to: worker-ntp-configuration
+    deadline: 2027-03-31

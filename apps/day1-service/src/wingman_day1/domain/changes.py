@@ -1,4 +1,4 @@
-"""The changes day1 asks for: an existing cluster modified or deleted; a spec created or changed.
+"""The changes day1 asks for: a cluster modified or deleted; a spec or a policy created or changed.
 
 They say *what* should change, not how: a :class:`ClusterChange` becomes one
 commit on a new branch plus a merge request (ADR-0017). A new cluster is not
@@ -35,6 +35,14 @@ class SpecAction(StrEnum):
     DELETE = "delete"
 
 
+class PolicyAction(StrEnum):
+    """What happens to a policy file (ADR-0076); the values are the MR label and footer action."""
+
+    CREATE = "create"
+    UPDATE = "update"
+    DELETE = "delete"
+
+
 @dataclass(frozen=True, slots=True)
 class ClusterChange:
     """One existing cluster file to replace or remove, on behalf of a user.
@@ -52,6 +60,8 @@ class ClusterChange:
     last_commit_id: str | None = None
     spec_name: str | None = None
     spec_version: str | None = None
+    title_extra: str | None = None
+    """A modify's words after the cluster's name in the MR title, for people (ADR-0007)."""
 
     def __post_init__(self) -> None:
         """Reject combinations that cannot be applied."""
@@ -80,6 +90,25 @@ class SpecChange:
         if (self.action is SpecAction.DELETE) != (self.content is None):
             raise ValueError("a delete carries no content; a create or update needs content")
         if self.action is not SpecAction.CREATE and not self.last_commit_id:
+            raise ValueError(f"a {self.action} needs the last_commit_id it was read at")
+
+
+@dataclass(frozen=True, slots=True)
+class PolicyChange:
+    """One ``policies/<name>.yaml`` to create, replace or remove, on behalf of a user."""
+
+    action: PolicyAction
+    name: str
+    requested_by: User
+    summary: str
+    content: str | None = None
+    last_commit_id: str | None = None
+
+    def __post_init__(self) -> None:
+        """Reject combinations that cannot be applied."""
+        if (self.action is PolicyAction.DELETE) != (self.content is None):
+            raise ValueError("a delete carries no content; a create or update needs content")
+        if self.action is not PolicyAction.CREATE and not self.last_commit_id:
             raise ValueError(f"a {self.action} needs the last_commit_id it was read at")
 
 

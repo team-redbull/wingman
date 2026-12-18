@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import {
   BookOpen, Boxes, ClipboardList, GitPullRequest, Layers, LayoutDashboard, LayoutGrid, Link2, Network, Package,
-  ScanSearch, Server, ServerCog, Settings, ShieldAlert, Sprout, type LucideIcon,
+  Scale, ScanSearch, Server, ServerCog, Settings, ShieldAlert, Sprout, type LucideIcon,
 } from "lucide-react";
 import { linksOut, type LinkOut } from "@/lib/platforms";
 import type { WorkspaceId } from "@/lib/workspaces";
@@ -66,6 +66,7 @@ const NAV: Record<WorkspaceId, NavGroup[]> = {
         { label: "Customer MCEs", href: "/mces", icon: ServerCog },
         { label: "Seeds & KV Clusters", href: "/seeds", icon: Sprout },
         { label: "Inventory Management", href: "/inventory", icon: Boxes },
+        { label: "Policies", href: "/policies", icon: Scale },
       ],
     },
     { label: "Tools", items: [{ label: "Quick Links", href: "/quick-links", icon: Link2 }], linksOut: true },

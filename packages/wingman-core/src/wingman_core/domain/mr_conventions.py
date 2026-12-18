@@ -20,6 +20,8 @@ Title:        ``[Wingman/{repo}] {Verb} {resource_type} {resource_name}[ {extra}
               others are for people, so their wording may change: day2's edit
               of an add-on said ``team default`` before 3.19.1 and says
               ``Sig values`` since (ADR-0043's amendment), parsed the same.
+Policy:       a platform policy's MR (ADR-0076) is ``[Wingman/Day1] {Create|Update|Delete}
+              policy {name}`` on a user branch, with ``Resource: policy/{name}``.
 Description:  the human text, then a ``---`` line, then ``Author:``,
               ``Action:``, ``Resource: {type}/{name}`` and ``Repo:`` lines.
 Label:        ``wingman`` on every MR Wingman opens; approvals act only on MRs
@@ -84,6 +86,8 @@ class ResourceType(StrEnum):
     CLUSTER = "cluster"
     SPEC = "spec"
     ADDON = "addon"
+    POLICY = "policy"
+    """A platform policy, ``policies/<name>.yaml`` in the day1 repo (ADR-0076)."""
 
 
 def _branch_safe(text: str) -> str:

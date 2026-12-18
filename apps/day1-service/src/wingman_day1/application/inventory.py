@@ -48,6 +48,7 @@ from typing import Final
 from wingman_core.domain.users import User
 from wingman_day1.application.clusters import ClusterFile, ClusterService
 from wingman_day1.application.named_infra_envs import named_by_files
+from wingman_day1.application.policy_catalog import PolicyCatalog
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.domain.add_server import (
     AddServerRequest,
@@ -79,6 +80,7 @@ from wingman_day1.domain.inventory import (
     zoneless,
 )
 from wingman_day1.domain.names import dns_label_problems
+from wingman_day1.domain.policies import Measure
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.domain.used_agents import (
     Unguarded,
@@ -171,6 +173,7 @@ class InventoryService:
         namespace: str | None,
         agents: HubApi | None = None,
         excluded_agent_labels: Sequence[str] = (),
+        policies: PolicyCatalog | None = None,
     ) -> None:
         """``hub`` lists InfraEnvs (``None``: live status off); ``workflows`` is the orchestrator.
 
@@ -178,7 +181,9 @@ class InventoryService:
         hub list is unknown. ``namespace`` is where InfraEnvs are listed and is
         sent to the workflow when set (the orchestrator's default is ``inventory``).
         ``agents`` reads the used Agents (cached for seconds; ``None``: not
-        read); ``excluded_agent_labels`` is ``DAY1_EXCLUDED_AGENT_LABELS``.
+        read); ``excluded_agent_labels`` is ``DAY1_EXCLUDED_AGENT_LABELS``. With
+        ``policies``, an install may not take the MCE over an ``mce-servers``
+        limit (ADR-0076).
         """
         self._sites = sites
         self._clusters = clusters
@@ -190,6 +195,7 @@ class InventoryService:
         self._agents = agents
         self._excluded = bool(excluded_agent_labels)
         self._used_labels = used_labels(excluded_agent_labels)
+        self._policies = policies
 
     @property
     def runs_availability(self) -> Availability:
@@ -298,6 +304,7 @@ class InventoryService:
         below_healthy = max_health is not MaxHealth.HEALTHY
         await self._require_pool(mce, infra_env)
         names = await self._offered(server_names) if server_names else ()
+        await self._require_within_limits(mce, count if count is not None else len(names))
         request = AddServerRequest(
             mce, infra_env, self._namespace, count, names, max_health=max_health
         )
@@ -329,6 +336,20 @@ class InventoryService:
             extra={"event": "servers_add_started", **event, "workflow_ids": ids},
         )
         return result
+
+    async def _require_within_limits(self, mce: str, adding: int) -> None:
+        """Refuse an install that takes ``mce`` over an ``mce-servers`` limit (ADR-0076).
+
+        Its servers are server-scan's rows that name it; they are read only
+        when such a limit exists, and server-scan not answering refuses the
+        install with that reason.
+        """
+        if self._policies is None or not await self._policies.limits(Measure.MCE_SERVERS):
+            return
+        current = sum(1 for row in await self._inventory.rows() if row.mce == mce)
+        await self._policies.require_within(
+            Measure.MCE_SERVERS, before=current, after=current + adding, subject=f"MCE {mce}"
+        )
 
     async def _offered(self, names: Sequence[str]) -> tuple[str, ...]:
         """server-scan's own spelling of each named server; any not offered is a 422."""

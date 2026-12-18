@@ -51,6 +51,10 @@ const clusters = {
   upgradeTargets: (name: string) => ["clusters", name, "upgrade-targets"] as const,
   scaleOptions: (name: string) => ["clusters", name, "scale"] as const,
   scaleRun: (name: string) => ["clusters", name, "scale-run"] as const,
+  /** The cluster against the platform's policies (ADR-0076): under it, so an edit reads it again. */
+  policies: (name: string) => ["clusters", name, "policies"] as const,
+  /** An edit's replacement offers, by the request's JSON (ADR-0076). */
+  policySwaps: (name: string, body: string) => ["clusters", name, "policy-swaps", body] as const,
 };
 
 const specs = {
@@ -107,6 +111,13 @@ const seeds = {
   kvDraft: (seed: string, choices: KvChoices) => ["seeds", seed, "kv-cluster-draft", choices] as const,
 };
 
+/** The platform's policies (ADR-0076): a write or a merged policy MR reads them again. */
+const policies = {
+  all: ["policies"] as const,
+  /** A policy form's preview, by the document's JSON. */
+  preview: (body: string) => ["policies", "preview", body] as const,
+};
+
 const placement = {
   all: ["placement"] as const,
   query: (query: PlacementQuery | null) => ["placement", query] as const,
@@ -119,6 +130,7 @@ export const day1Keys = {
   audit,
   fleet,
   placement,
+  policies,
   seeds,
   /** The new-cluster form's name suggestion for `{site, mce, flavor}`. */
   nameSuggestion: (params: Record<string, string> | null) => ["name-suggestion", params] as const,

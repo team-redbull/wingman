@@ -14,6 +14,7 @@ from wingman_day1.api.v1 import agent_labels as agent_labels_api
 from wingman_day1.api.v1 import approvals as approvals_api
 from wingman_day1.api.v1 import audit as audit_api
 from wingman_day1.api.v1 import auth as auth_api
+from wingman_day1.api.v1 import cluster_policies as cluster_policies_api
 from wingman_day1.api.v1 import cluster_status as cluster_status_api
 from wingman_day1.api.v1 import clusters as clusters_api
 from wingman_day1.api.v1 import flavor_addons as flavor_addons_api
@@ -22,6 +23,7 @@ from wingman_day1.api.v1 import kv_clusters as kv_clusters_api
 from wingman_day1.api.v1 import kv_vms as kv_vms_api
 from wingman_day1.api.v1 import placement as placement_api
 from wingman_day1.api.v1 import platforms as platforms_api
+from wingman_day1.api.v1 import policies as policies_api
 from wingman_day1.api.v1 import quick_links as quick_links_api
 from wingman_day1.api.v1 import scale as scale_api
 from wingman_day1.api.v1 import sites as sites_api
@@ -45,6 +47,8 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     placement_api.router,
     quick_links_api.router,
     platforms_api.router,
+    policies_api.router,
+    cluster_policies_api.router,
     inventory_api.router,
     upgrades_api.router,
     scale_api.router,

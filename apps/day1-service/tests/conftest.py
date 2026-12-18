@@ -313,6 +313,21 @@ async def push(gitlab: InMemoryGitLab, path: str, *, branch: str, file: str, con
     await gitlab.commit(pid, branch=branch, message="outside push [skip ci]", changes=[change])
 
 
+SERVER_LIMIT = "policies/max-servers-per-mce.yaml"
+"""The fixture's 20-server limit (ADR-0076): the fake fleet's site1-a (23 servers) is over it."""
+
+
+async def without_server_limit(gitlab: InMemoryGitLab) -> None:
+    """Remove the fixture's server limit from day1's main, for tests about installs, not it."""
+    pid = await project_id(gitlab, DAY1)
+    await gitlab.commit(
+        pid,
+        branch="main",
+        message="no server limit [skip ci]",
+        changes=[FileChange.delete(RepoPath(SERVER_LIMIT))],
+    )
+
+
 async def provisioned(
     gitlab: InMemoryGitLab, start: Mapping[str, str], *, site: str = PROD_SITE
 ) -> str:
@@ -384,6 +399,7 @@ class Support:
     seeded = staticmethod(seeded)
     project_id = staticmethod(project_id)
     push = staticmethod(push)
+    without_server_limit = staticmethod(without_server_limit)
     provisioned = staticmethod(provisioned)
     open_provision_mr = staticmethod(open_provision_mr)
 

@@ -15,6 +15,7 @@ import { GitOpsSection } from "./gitops";
 import { HomeSection } from "./home";
 import { InventorySection } from "./inventory";
 import { OverviewSection } from "./overview";
+import { PoliciesSection } from "./policies";
 import { QuickLinksSection } from "./quick-links";
 import { RefusalsSection } from "./refusals";
 import { RolesSection } from "./roles";
@@ -44,7 +45,7 @@ function NavLink({ href, label, active }: { href: string; label: string; active?
 
 /**
  * Every section, in order. `admin`: about the infrastructure (the workspaces,
- * the server workflows, Inventory, Quick Links, the MCEs' upgrade rules, the
+ * the server workflows, Inventory, Policies, Quick Links, the MCEs' upgrade rules, the
  * repo's folders), so not a viewer's: a customer never learns of it (ADR-0068).
  */
 const NAV_SECTIONS: { id: string; label: string; Section: () => React.ReactNode; admin?: true }[] = [
@@ -58,6 +59,7 @@ const NAV_SECTIONS: { id: string; label: string; Section: () => React.ReactNode;
   { id: "clusters", label: "Clusters", Section: ClustersSection },
   { id: "cluster-workflows", label: "Cluster Workflows", Section: ClusterWorkflowsSection, admin: true },
   { id: "inventory", label: "Inventory Management", Section: InventorySection, admin: true },
+  { id: "policies", label: "Policies", Section: PoliciesSection, admin: true },
   { id: "addons", label: "Day2 Addons", Section: AddonsSection },
   { id: "drift", label: "Drift Detection", Section: DriftSection },
   { id: "approvals", label: "Approvals", Section: ApprovalsSection },

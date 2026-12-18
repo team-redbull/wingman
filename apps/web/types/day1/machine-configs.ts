@@ -38,6 +38,16 @@ export interface NodepoolDefaults {
   problems: string[];
 }
 
+/** What a replacement policy replaces (ADR-0076): new nodepools get `to`, never `from`. */
+export interface Replacement {
+  policy: string;
+  kind: "machine-config" | "network-config";
+  /** A static config's name, or a hardware type. */
+  from: string;
+  to: string;
+  deadline: string | null;
+}
+
 /** `GET /api/day1/machine-configs` (any session). */
 export interface MachineConfigs {
   /** Always `"nm-conf"`. */
@@ -47,4 +57,6 @@ export interface MachineConfigs {
   nodepool_defaults: NodepoolDefaults;
   /** Files in `mc-files/` that are not offered, and why (for admins). */
   problems: string[];
+  /** What the replacement policies replace; absent before 3.85.0. */
+  replacements?: Replacement[];
 }

@@ -55,6 +55,15 @@ class FixedClock:
         return datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 
 
+@pytest.fixture(autouse=True)
+async def _no_server_limit(support: Any, gitlab: InMemoryGitLab) -> None:
+    """These tests are about the add-server workflow: the fixture's server limit is not theirs.
+
+    The fake fleet's site1-a is over it (ADR-0076); ``test_policy_limits_api.py`` keeps it.
+    """
+    await support.without_server_limit(gitlab)
+
+
 @pytest.fixture
 def inventory() -> FakeServerInventory:
     rows = load_fleet(default_fleet_file())[0]

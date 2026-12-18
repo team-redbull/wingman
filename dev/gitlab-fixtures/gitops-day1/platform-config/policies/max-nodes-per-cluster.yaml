@@ -1,0 +1,9 @@
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: max-nodes-per-cluster
+  description: A hosted cluster has at most 40 nodes.
+spec:
+  limit:
+    measure: cluster-nodes
+    max: 40
