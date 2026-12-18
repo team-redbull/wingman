@@ -1,7 +1,7 @@
 # ADR-0076: Platform policies are files in the day1 repo: limits that block growth, and machine-config swaps a cluster takes with a change that rolls its nodes
 
 Date: 2026-12-18
-Status: Proposed
+Status: Accepted (the user, 2026-12-18, after the live demo: "looks good to me, we can start merging")
 
 ## Context
 
@@ -202,10 +202,9 @@ Stage (d), Apply:
   `overdue`), Apply's confirmation and its MR, a network one's risk, and a
   flavor cluster's link to its flavor instead of Apply.
 
-## Notes from the build (2026-12-18, a draft PR)
+## Notes from the build (2026-12-18)
 
-What the build decided where the decision above left it open; the status
-stays Proposed while the PR is a draft.
+What the build decided where the decision above left it open.
 
 - **The API is the file's shape.** A policy is sent and returned as its
   file (`apiVersion`, `kind`, `metadata`, `spec`); one more check,
