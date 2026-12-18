@@ -46,9 +46,10 @@ Operations of the other dependencies (day1):
 | `workflows` | `list_runs`, `get_run`, `start_uninstall`, `start_provision`, `upgrade_targets`, `start_upgrade`, `decide_upgrade`, `start_add_server`, `start_update_nodepool` |
 | `segments_manager` | `get_segment` |
 
-day2 calls one system beside GitLab: the day1 service (`dependency="day1"`), with one
-`operation`, `flavor_addons`: what a hosted cluster's flavor lists, read before an add-on is
-removed from it (ADR-0075, point 9).
+day2 calls one system beside GitLab: the day1 service (`dependency="day1"`), with two
+`operation`s: `flavor_addons`, what a hosted cluster's flavor lists, read before an add-on is
+removed from it (ADR-0075, point 9); and `freezes`, the change freezes, read before each
+commit, approval and merge (ADR-0079).
 
 The Segments and Server Scan areas' values are retired with their areas
 (removed in 3.52.1, ADR-0066):
