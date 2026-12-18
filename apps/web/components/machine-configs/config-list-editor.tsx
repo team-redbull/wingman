@@ -13,13 +13,18 @@ import {
   folderLabel,
   hardwareOptions as hardwareOptionsOf,
   isNetworkEntry,
+  replacementOf,
   writtenAs,
 } from "@/lib/machine-configs";
+import { ReplacedMark } from "./replaced-mark";
 import type { ConfigEntry, MachineConfigs } from "@/types";
 
 const NETWORK_GROUP = "Network (one per nodepool)";
 
-/** The picker's choices: the network entry first, then every static config grouped by folder. */
+/**
+ * The picker's choices: the network entry first, then every static config grouped by folder.
+ * A config a replacement policy replaces is not offered (ADR-0076): an entry that has it keeps it.
+ */
 function nameOptions(catalog: MachineConfigs | undefined, entries: ConfigEntry[]): ComboboxOption[] {
   const used = new Set(entries.map((e) => e.name));
   const network: ComboboxOption = {
@@ -29,7 +34,7 @@ function nameOptions(catalog: MachineConfigs | undefined, entries: ConfigEntry[]
     group: NETWORK_GROUP,
     disabled: used.has(NETWORK_CONFIG),
   };
-  const statics = (catalog?.static_configs ?? []).map((c) => ({
+  const statics = (catalog?.static_configs ?? []).filter((c) => !replacementOf(catalog, { name: c.name })).map((c) => ({
     value: c.name,
     label: c.name,
     description: c.path,
@@ -37,6 +42,14 @@ function nameOptions(catalog: MachineConfigs | undefined, entries: ConfigEntry[]
     disabled: used.has(c.name),
   }));
   return [network, ...statics];
+}
+
+/** The options with the entry's own config in them, chosen and enabled, though it is replaced. */
+function withOwn(options: ComboboxOption[], entry: ConfigEntry, catalog: MachineConfigs | undefined): ComboboxOption[] {
+  const listed = options.map((o) => (o.value === entry.name ? { ...o, disabled: false } : o));
+  const by = replacementOf(catalog, entry);
+  if (!by || isNetworkEntry(entry)) return listed;
+  return [...listed, { value: entry.name, label: entry.name, description: `Replaced by ${by.to} (${by.policy})` }];
 }
 
 /**
@@ -94,7 +107,7 @@ export function ConfigListEditor({
     [entries, catalog, perNodepool]
   );
   const options = useMemo(() => nameOptions(catalog, entries), [catalog, entries]);
-  const hardwareOptions = useMemo<ComboboxOption[]>(() => hardwareOptionsOf(catalog), [catalog]);
+  const hardwareOptions = (keep: string | null): ComboboxOption[] => hardwareOptionsOf(catalog, keep);
   // A network entry starts as generic when mc-files/ has the generic template (per nodepool, it takes none here)
   const startHardware = perNodepool ? null : defaultHardware(catalog);
 
@@ -128,6 +141,7 @@ export function ConfigListEditor({
             ))}
           </ul>
         )}
+        {entries.map((entry, i) => <ReplacedMark key={i} by={replacementOf(catalog, entry)} testId={`${testId}-entry-${i}-replaced`} />)}
       </div>
     );
   }
@@ -135,7 +149,7 @@ export function ConfigListEditor({
   const hardwarePicker = (entry: ConfigEntry, index: number) => (
     <Combobox
       className="w-40 shrink-0"
-      options={hardwareOptions}
+      options={hardwareOptions(entry.hardware ?? null)}
       value={entry.hardware ?? null}
       onValueChange={(hardware) => set(index, { name: NETWORK_CONFIG, hardware })}
       placeholder="Hardware…"
@@ -180,6 +194,7 @@ export function ConfigListEditor({
                 {network && name && (
                   <p className="pl-1 font-mono text-[11px] text-muted-foreground" data-testid={`${testId}-entry-${index}-written`}>{name}</p>
                 )}
+                <ReplacedMark by={replacementOf(catalog, entry)} testId={`${testId}-entry-${index}-replaced`} />
                 {shown.length > 0 && (
                   <ul className="pl-1 text-xs text-destructive" role="alert">
                     {shown.map((p) => (
@@ -209,7 +224,7 @@ export function ConfigListEditor({
               <div className="flex items-start gap-2">
                 <Combobox
                   className="min-w-0 flex-1"
-                  options={options.map((o) => (o.value === entry.name ? { ...o, disabled: false } : o))}
+                  options={withOwn(options, entry, catalog)}
                   value={entry.name || null}
                   onValueChange={(value) =>
                     value && set(index, value === NETWORK_CONFIG ? { name: value, hardware: entry.hardware ?? startHardware } : { name: value })
@@ -235,6 +250,7 @@ export function ConfigListEditor({
               {network && name && !perNodepool && (
                 <p className="pl-1 font-mono text-[11px] text-muted-foreground" data-testid={`${testId}-entry-${index}-written`}>{name}</p>
               )}
+              <ReplacedMark by={replacementOf(catalog, entry)} testId={`${testId}-entry-${index}-replaced`} />
               {network && perNodepool && (
                 <p className="pl-1 text-[11px] text-muted-foreground">Each nodepool&apos;s own network config, for the hardware it chooses</p>
               )}

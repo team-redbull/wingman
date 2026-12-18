@@ -171,3 +171,22 @@ Stage (b), limits block growth and keep what is over:
 - `apps/web/e2e/tests/policy-limits.spec.ts`: `46 / 40 nodes` under the
   header when over and nothing when within, an edit's refusal naming the
   policy, and Customer MCEs marking an MCE over its server limit.
+
+Stage (c), replacements:
+
+- `apps/day1-service/tests/unit/domain/test_policy_swaps.py`: two
+  replacements on one NodePool written as one change, comments kept; a
+  layout the editor cannot handle left as sent, with the reason.
+- `apps/day1-service/tests/api/test_policy_swaps_api.py`: the catalogue's
+  `replacements`; no offer for a replicas-only edit; both offers, ticked,
+  for an edit of a NodePool's configs, written in that NodePool only and
+  the CI block kept; an unticked offer not written; none for a flavor
+  cluster; none for an edit that does not parse; a viewer refused.
+- `apps/web/lib/machine-configs.test.ts`: what replaces a config or a
+  hardware type, not offered for a new pick but kept on its entry, and the
+  nodepool defaults starting with `to`.
+- `apps/web/e2e/tests/flavor-create.spec.ts`: the create form starts a
+  nodepool with `to`, never offers `from`, and marks a flavor's `from`.
+- `apps/web/e2e/tests/policy-replacements.spec.ts`: Edit cluster's review
+  checkboxes, ticked, the network risk line, an unticked one left out of
+  the MR, and none for a replicas-only edit.

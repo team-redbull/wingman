@@ -129,3 +129,51 @@ Shrinking, or any change that does not grow the count, passes.
 
 `nodes` is `null` when the file does not parse. The cluster page shows
 `46 / 40 nodes` under its header when a limit is `over`, else nothing.
+
+## Replacements in the pickers (stage c): `GET /api/day1/machine-configs`
+
+Gains `replacements`, one entry per config or hardware type a replacement
+policy replaces:
+
+```json
+"replacements": [
+  {"policy": "chrony-to-ntp", "kind": "machine-config", "from": "workers-chrony-configuration", "to": "worker-ntp-configuration", "deadline": "2027-03-31"},
+  {"policy": "generic-network", "kind": "network-config", "from": "dell", "to": "generic", "deadline": "2027-06-30"}
+]
+```
+
+The web offers `to` and not `from` for a new pick, fills a new nodepool's
+defaults with `to`, and marks an entry that still lists `from`.
+
+## `POST /api/day1/clusters/{name}/policy-swaps?site=&mce=` (stage c)
+
+Body `{"content": "<the edited file>", "chosen": [{"policy": "...", "nodepool": 0}] | null}`.
+Nothing is written to GitLab:
+
+```json
+{
+  "offers": [
+    {"policy": "chrony-to-ntp", "nodepool": 0, "name": "prod-lark-site1-dell-r660-site1-128c-1024gb-5tb",
+     "replaced": ["workers-chrony-configuration"], "added": ["worker-ntp-configuration"], "network": false}
+  ],
+  "content": "<the edited file with the chosen offers written>",
+  "flavor": null,
+  "uneditable": []
+}
+```
+
+- An offer per replacement policy and NodePool of the edited file whose
+  configs or tuning the edit changes, or that it adds (matched with the
+  file on main by name and InfraEnv); a change of replicas, owners or
+  labels alone has none. `added` is empty when the NodePool already lists
+  the target.
+- `chosen: null` writes every offer (the review's checkboxes start
+  ticked); a list writes those. Several on one NodePool are one change of
+  its `configs`, every other line kept byte for byte.
+- A flavor cluster: no offer, `flavor` names it (its next version carries
+  the swap, ADR-0075 point 2). An edit that does not parse: no offer.
+- `uneditable`: why the chosen offers could not be written (a layout the
+  editor does not handle); `content` is then the edit as sent.
+
+The review sends the answer's `content` as `PATCH /clusters/{name}`'s
+`updated_yaml`.

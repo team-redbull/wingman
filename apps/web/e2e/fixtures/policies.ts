@@ -36,7 +36,7 @@ const status = (policy: PolicyDocument, patch: Partial<PolicyStatus> = {}): Poli
 });
 
 export const LARK = "ocp4-prod-lark-site1";
-export const HERON = "ocp4-prod-heron-site1";
+const HERON = "ocp4-prod-heron-site1";
 export const SITE1_A = "ocp4-prod-mce-site1-a";
 
 export const POLICIES: PolicyStatus[] = [
@@ -125,7 +125,7 @@ const pool = (infra: string, replicas: number, configs: string[]) => ({
   configs, node_labels: {}, tuning_config: null,
 });
 
-export const LARK_DETAIL: ClusterDetail = {
+const LARK_DETAIL: ClusterDetail = {
   name: LARK,
   site: "site1",
   mce: SITE1_A,

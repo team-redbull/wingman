@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ReviewDialog } from "@/components/common/review-dialog";
 import { ProblemList } from "@/components/common/problem-list";
 import { ClusterDriftPanel } from "@/components/clusters/cluster-drift";
 import { ClusterHeader } from "@/components/clusters/cluster-header";
@@ -12,9 +11,9 @@ import { DeleteClusterDialog } from "@/components/clusters/delete-cluster-dialog
 import { ClusterPoliciesLine } from "@/components/policies/cluster-policies-line";
 import { isApiError } from "@/lib/api-client";
 import { requestedTab } from "@/lib/cluster-tabs";
-import { computeFullFileDiff } from "@/lib/diff";
 import { EditingNotice, WriteProblem } from "./file-tab";
 import { HistoryTab } from "./history-tab";
+import { ModifyReview } from "./modify-review";
 import { NodepoolsTab } from "./nodepools-tab";
 import { OverviewTab } from "./overview-tab";
 import { useClusterPage } from "./use-cluster-page";
@@ -114,18 +113,19 @@ export function ClusterPage({ name }: { name: string }) {
         </TabsContent>
       </Tabs>
 
-      {/* Modify review: the edit against the file it started from */}
-      <ReviewDialog
-        open={writes.reviewOpen}
-        onOpenChange={writes.setReviewOpen}
-        title={`Review: Modify Cluster "${name}"`}
-        description="Full file shown — green lines added, red lines removed. If the file changed since you started editing, the MR is refused and nothing is overwritten."
-        diff={editBase ? computeFullFileDiff(editBase.yaml, editYaml) : undefined}
-        onConfirm={() => writes.modifyMutation.mutate()}
-        isPending={writes.modifyMutation.isPending}
-        confirmLabel="Confirm — Create MR"
-        size="xl"
-      />
+      {/* Modify review: the edit against the file it started from, with the replacements it may take */}
+      {editBase && (
+        <ModifyReview
+          name={name}
+          where={where}
+          open={writes.reviewOpen}
+          onOpenChange={writes.setReviewOpen}
+          base={editBase.yaml}
+          edited={editYaml}
+          isPending={writes.modifyMutation.isPending}
+          onConfirm={(request) => writes.modifyMutation.mutate(request)}
+        />
+      )}
 
       <DeleteClusterDialog
         open={writes.deleteReviewOpen}

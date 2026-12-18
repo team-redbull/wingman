@@ -41,6 +41,17 @@ spec:
         it. A cluster over a limit says so under its header (<InlineCode>46 / 40 nodes</InlineCode>), and Customer MCEs
         marks an MCE over its server limit (<InlineCode>23 / 20 servers</InlineCode>).
       </p>
+      <h3 className="text-base font-semibold mt-6 mb-3">A replacement reaches new things at once, existing clusters with a change that rolls them</h3>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        The create form, the flavor editor and a new nodepool offer the new config and start with it where the nodepool
+        defaults name the old one; the old one is not offered, and where it is still listed it says{" "}
+        <InlineCode>replaced by …</InlineCode> (a flavor that lists it swaps it in its next version). In{" "}
+        <strong>Edit cluster</strong>, when the edit already changes a NodePool&apos;s machine configs or tuning (or adds
+        one), Review &amp; Submit offers each pending replacement for it as a ticked checkbox you may untick; the diff and
+        the merge request hold the ticked ones. A change of replicas, owners or labels alone is offered none, since a
+        machine-config change rolls every node of the NodePool. A flavor cluster takes a replacement only through its
+        flavor&apos;s next version, so an edit never breaks the flavor&apos;s lock.
+      </p>
       <div className="space-y-3 mt-4">
         <Callout type="info" title="New policy, Edit and Remove open merge requests">
           <strong>New policy</strong> is a short form per kind with a live preview of its effect (&quot;3 clusters are over

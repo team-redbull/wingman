@@ -6,7 +6,7 @@
  */
 
 import { api } from "@/lib/api-client";
-import type { ClusterPolicies, MRDetail, PolicyDocument, PolicyPreview, PolicyStatus } from "@/types";
+import type { ClusterPolicies, MRDetail, PolicyDocument, PolicyPreview, PolicyStatus, PolicySwaps, PolicySwapsRequest } from "@/types";
 
 const POLICIES = "/api/day1/policies";
 
@@ -27,4 +27,7 @@ export const policiesApi = {
   /** One cluster against the policies; `where` is its `?site=&mce=`. */
   cluster: (name: string, where: string) =>
     api.get<ClusterPolicies>(`/api/day1/clusters/${encodeURIComponent(name)}/policies${where}`),
+  /** The replacements an edit of the cluster's file may take, and the edit with the chosen ones written. */
+  swaps: (name: string, where: string, body: PolicySwapsRequest) =>
+    api.post<PolicySwaps>(`/api/day1/clusters/${encodeURIComponent(name)}/policy-swaps${where}`, body),
 };

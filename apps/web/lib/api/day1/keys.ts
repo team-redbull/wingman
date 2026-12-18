@@ -53,6 +53,8 @@ const clusters = {
   scaleRun: (name: string) => ["clusters", name, "scale-run"] as const,
   /** The cluster against the platform's policies (ADR-0076): under it, so an edit reads it again. */
   policies: (name: string) => ["clusters", name, "policies"] as const,
+  /** An edit's replacement offers, by the request's JSON (ADR-0076). */
+  policySwaps: (name: string, body: string) => ["clusters", name, "policy-swaps", body] as const,
 };
 
 const specs = {

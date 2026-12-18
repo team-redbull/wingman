@@ -80,6 +80,36 @@ export interface ClusterPolicies {
   limits: ClusterLimit[];
 }
 
+/** A replacement offered for a NodePool an edit already changes (ADR-0076). */
+export interface SwapOffer {
+  policy: string;
+  /** The NodePool's index in the edited file. */
+  nodepool: number;
+  /** The NodePool the chart renders. */
+  name: string;
+  replaced: string[];
+  added: string[];
+  /** Riskier: a template that does not fit the NICs leaves nodes without network. */
+  network: boolean;
+}
+
+/** `POST /api/day1/clusters/{name}/policy-swaps`. */
+export interface PolicySwaps {
+  offers: SwapOffer[];
+  /** The edited file with the chosen offers written: what the merge request should hold. */
+  content: string;
+  /** The flavor the cluster follows: no offer, its next version carries the swap. */
+  flavor: string | null;
+  /** Why the chosen offers could not be written; `content` is then the edit as sent. */
+  uneditable: string[];
+}
+
+/** The body of `POST /api/day1/clusters/{name}/policy-swaps`: `chosen` `null` takes every offer. */
+export interface PolicySwapsRequest {
+  content: string;
+  chosen: { policy: string; nodepool: number }[] | null;
+}
+
 /** `POST /api/day1/policies/preview`. */
 export interface PolicyPreview extends PolicyStatus {
   /** A policy of this name is already in the day1 repo. */

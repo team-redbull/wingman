@@ -246,7 +246,7 @@ function NodepoolCard({
                   <Network className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                   <Combobox
                     className="w-56"
-                    options={hardwareOptions(catalog)}
+                    options={hardwareOptions(catalog, hardware)}
                     value={hardware}
                     onValueChange={(hw) => update((d) => setPoolHardware(d, index, hw))}
                     placeholder={catalogLoading ? "Loading hardware types…" : "Choose hardware…"}

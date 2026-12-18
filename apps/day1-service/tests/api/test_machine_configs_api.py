@@ -19,7 +19,10 @@ async def test_the_catalogue_and_defaults_from_the_fixture_repos(
 ) -> None:
     response = await client.get(URL, headers=auth(support.VIEWER))
     assert response.status_code == 200, response.text
-    assert response.json() == {
+    body = response.json()
+    # What the fixture's replacement policies replace (ADR-0076): test_policy_swaps_api.py
+    assert len(body.pop("replacements")) == 4
+    assert body == {
         "network_config": "nm-conf",
         "static_configs": [
             {"name": "nic-ring-buffer", "folder": "", "path": "mc-files/nic-ring-buffer.bu"},

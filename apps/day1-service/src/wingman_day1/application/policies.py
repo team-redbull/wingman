@@ -89,6 +89,10 @@ class PolicyService:
         fleet = await self._fleet([policy])
         return status_of(PolicyEntry(policy.name, policy), fleet), exists
 
+    async def replacements(self) -> list[Policy]:
+        """The replacement policies that parse, by name: what new nodepools never get."""
+        return [p for p in await self._catalog.policies() if p.spec.replace is not None]
+
     # ── Changes ─────────────────────────────────────────────────────────────
 
     async def create(self, policy: Policy, *, user: User) -> ProvisionResult:

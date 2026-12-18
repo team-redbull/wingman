@@ -10,7 +10,7 @@
  */
 
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { injectAdminAuth, mockDashboardApis, mockMachineConfigsWithGeneric } from "../fixtures/api-handlers";
+import { injectAdminAuth, mockDashboardApis, mockMachineConfigs, mockMachineConfigsWithGeneric } from "../fixtures/api-handlers";
 import { ClusterNewPage } from "../pages/cluster-new.page";
 import type { ClusterPreview, CreateClusterRequest, Mce, Problem, SpecEntry, TemplateField } from "../../types";
 import { fulfillStatusOff, INFRA_ENVS } from "../fixtures/node-types";
@@ -265,6 +265,34 @@ test.describe("Create form: a flavor's locks and presets", () => {
       [{ name: "nm-conf", hardware: "dell-data" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }],
       [{ name: "nm-conf", hardware: "cisco" }, { name: "workers-chrony-configuration" }, { name: "nic-ring-buffer" }],
     ]);
+  });
+
+  test("a replacement policy's new config is what a nodepool starts with and is offered, never the old (ADR-0076)", async ({ page }) => {
+    await setup(page);
+    await page.route("**/api/day1/machine-configs", (r: Route) =>
+      json(r, {
+        ...mockMachineConfigs,
+        static_configs: [...mockMachineConfigs.static_configs, { name: "worker-ntp-configuration", folder: "", path: "mc-files/worker-ntp-configuration.bu" }],
+        replacements: [{ policy: "chrony-to-ntp", kind: "machine-config", from: "workers-chrony-configuration", to: "worker-ntp-configuration", deadline: null }],
+      })
+    );
+    const form = new ClusterNewPage(page);
+    await start(form, "agent-standard");
+
+    const list = configs(page, 0);
+    await expect(list.getByRole("combobox", { name: /^Nodepool 1 configs: entry \d$/ })).toHaveText(
+      picked(["nm-conf", "worker-ntp-configuration", "nic-ring-buffer"])
+    );
+    await list.getByTestId("nodepool-0-configs-add").click();
+    await expect(page.getByRole("option", { name: /^worker-kubeletconfig-reserved/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /^workers-chrony-configuration/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // A flavor that still lists the old one keeps it, marked: its next version swaps it
+    await start(form, "agent-baseline");
+    const mark = configs(page, 0).getByTestId("nodepool-0-configs-entry-1-replaced").getByRole("button");
+    await expect(mark).toHaveText("replaced by worker-ntp-configuration");
+    await expect(mark).toHaveAccessibleDescription(/a flavor's next version swaps it/);
   });
 
   test("the nodepool defaults fill a nodepool the flavor does not set, and one added here", async ({ page }) => {

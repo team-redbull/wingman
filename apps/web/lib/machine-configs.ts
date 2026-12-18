@@ -7,7 +7,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { day1Api, day1Keys } from "@/lib/api/day1";
-import type { ConfigEntry, MachineConfigs } from "@/types";
+import type { ConfigEntry, MachineConfigs, Replacement } from "@/types";
 
 /** The entry name that stands for the cluster's own network config. */
 export const NETWORK_CONFIG = "nm-conf";
@@ -43,13 +43,44 @@ export function defaultHardware(catalog: MachineConfigs | undefined): string | n
   return catalog?.hardware_types.some((h) => h.generic) ? GENERIC_HARDWARE : null;
 }
 
-/** Hardware types as picker options: the generic one first (day1's order), named for what it is. */
-export function hardwareOptions(catalog: MachineConfigs | undefined): { value: string; label: string; description: string }[] {
-  return (catalog?.hardware_types ?? []).map((h) =>
-    h.generic
-      ? { value: h.name, label: h.name, description: `Any hardware: ${h.template}, written as plain ${NETWORK_CONFIG}` }
-      : { value: h.name, label: h.name, description: h.template }
-  );
+/**
+ * What replaces a static config (`kind` machine-config) or a hardware type
+ * (network-config) by a replacement policy (ADR-0076); `undefined` when nothing does.
+ */
+export function replacementOf(catalog: MachineConfigs | undefined, entry: ConfigEntry): Replacement | undefined {
+  const network = isNetworkEntry(entry);
+  const from = network ? entry.hardware : entry.name;
+  if (!from) return undefined;
+  return catalog?.replacements?.find((r) => r.from === from && r.kind === (network ? "network-config" : "machine-config"));
+}
+
+/** `entries` with every replaced config or hardware type swapped for what replaces it, each once. */
+function withReplacements(entries: ConfigEntry[], catalog: MachineConfigs | undefined): ConfigEntry[] {
+  const swapped = entries.map((entry) => {
+    const by = replacementOf(catalog, entry);
+    if (!by) return entry;
+    return isNetworkEntry(entry) ? { name: NETWORK_CONFIG, hardware: by.to } : { name: by.to };
+  });
+  return swapped.filter((entry, index) => swapped.findIndex((e) => e.name === entry.name && e.hardware === entry.hardware) === index);
+}
+
+/**
+ * Hardware types as picker options: the generic one first (day1's order), named for what it is.
+ * A type a replacement policy replaces is offered only as `keep` (the entry's own), marked replaced.
+ */
+export function hardwareOptions(
+  catalog: MachineConfigs | undefined,
+  keep: string | null = null
+): { value: string; label: string; description: string }[] {
+  return (catalog?.hardware_types ?? []).flatMap((h) => {
+    const by = replacementOf(catalog, { name: NETWORK_CONFIG, hardware: h.name });
+    if (by) return h.name === keep ? [{ value: h.name, label: h.name, description: `Replaced by ${by.to} (${by.policy})` }] : [];
+    return [
+      h.generic
+        ? { value: h.name, label: h.name, description: `Any hardware: ${h.template}, written as plain ${NETWORK_CONFIG}` }
+        : { value: h.name, label: h.name, description: h.template },
+    ];
+  });
 }
 
 /** Network entries without hardware get `hardware` (the default); others are kept. */
@@ -82,12 +113,13 @@ export function cleanEntry(entry: ConfigEntry): ConfigEntry {
 /**
  * Copies of the defaults a new nodepool starts with; none when the file is
  * missing or unusable. An `nm-conf` the file leaves to the nodepool starts as
- * generic when the catalogue has the generic template.
+ * generic when the catalogue has the generic template. What a replacement
+ * policy replaces starts as what replaces it (ADR-0076).
  */
 export function defaultConfigs(catalog: MachineConfigs | undefined): ConfigEntry[] {
   const defaults = catalog?.nodepool_defaults;
   if (!defaults || defaults.error) return [];
-  return withHardware(defaults.configs.map(cleanEntry), defaultHardware(catalog));
+  return withReplacements(withHardware(defaults.configs.map(cleanEntry), defaultHardware(catalog)), catalog);
 }
 
 /** Read a template input value as config entries; anything else in the list is dropped. */
