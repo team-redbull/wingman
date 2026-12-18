@@ -33,14 +33,30 @@ function CellHint({ row, change, deleteOff }: { row: ZoneRowView; change: CellCh
   );
 }
 
+/** A zone's block: one width, so a card's zones line up in columns; its state on the block itself. */
+const BLOCK = cn(
+  "group/pool flex w-full items-center gap-2 rounded-md border border-border/70 bg-muted/30 py-1 pr-1 pl-2.5 sm:w-[13.5rem]",
+  "transition-[border-color,background-color] duration-150 hover:bg-muted/50",
+  "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50"
+);
+
 /**
- * One zone of a node type (ADR-0072, ADR-0075): its zone, its NodePool's
- * replicas, and the trash for an empty NodePool. A zone with no NodePool shows
- * 0, dimmed in a dashed frame: raising it adds one. Its NodePool, whether the
- * name is kept and what changed are in its tooltip (hover or focus) and in
- * the stepper's description.
+ * One zone of a node type (ADR-0072, ADR-0075), a small block of its own (the
+ * user, 2026-12-18: "so people can see the divide between them"): its zone,
+ * its NodePool's replicas, and the trash for an empty NodePool at its right
+ * edge. A zone with no NodePool shows 0 in a dashed block: raising it adds
+ * one; a changed one has an accent border and number. Its NodePool, whether
+ * the name is kept and what changed are in its tooltip (hover anywhere on
+ * the block, or focus) and in the stepper's description.
  */
-export function ZoneCell({ pool, row, actions, testId }: { pool: PoolView; row: ZoneRowView; actions: PoolActions; testId: string }) {
+export function ZoneCell({ pool, row, actions, testId, trashSlot }: {
+  pool: PoolView;
+  row: ZoneRowView;
+  actions: PoolActions;
+  testId: string;
+  /** Another block of the card has a trash: this one keeps its place, so the steppers line up. */
+  trashSlot: boolean;
+}) {
   const hintId = useId();
   const change = cellChange(row, actions.base);
   const none = row.index === null;
@@ -48,14 +64,19 @@ export function ZoneCell({ pool, row, actions, testId }: { pool: PoolView; row: 
   const deleteOff = !none && row.replicas === 0 && actions.statusOff;
   const hint = <CellHint row={row} change={change} deleteOff={deleteOff} />;
   return (
-    <li className="group/pool sm:w-48" data-testid={testId} data-none={none ? "" : undefined} data-changed={change.changed ? "" : undefined}>
+    <li className="w-full sm:w-auto" data-testid={testId} data-none={none ? "" : undefined} data-changed={change.changed ? "" : undefined}>
       <Tooltip>
-        <TooltipTrigger closeOnClick={false} render={<div className="flex w-fit items-center gap-1.5" />}>
-          <span className="min-w-7 font-mono text-[11px] whitespace-nowrap text-muted-foreground sm:w-12">{zoneLabel(row.zone, row.infraEnv)}</span>
+        <TooltipTrigger
+          closeOnClick={false}
+          render={<div />}
+          className={cn(BLOCK, none && "border-dashed border-muted-foreground/40 bg-transparent", change.changed && "border-primary/60 bg-primary/5")}
+          data-testid={`${testId}-block`}
+        >
+          <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">{zoneLabel(row.zone, row.infraEnv)}</span>
           {row.replicas === null ? (
-            <span className="text-xs text-muted-foreground">in YAML</span>
+            <span className="px-2 text-xs text-muted-foreground">in YAML</span>
           ) : (
-            <span className={cn("rounded-lg", none && "opacity-60 outline-1 outline-offset-1 outline-dashed outline-muted-foreground/50")}>
+            <span className={cn(none && !change.changed && "opacity-60")}>
               <ReplicasStepper
                 name={`${row.name} (${poolLabel(pool.name)})`}
                 value={row.replicas}
@@ -63,7 +84,7 @@ export function ZoneCell({ pool, row, actions, testId }: { pool: PoolView; row: 
                 disabled={false}
                 changed={change.changed && change.kind !== "deleted"}
                 describedBy={hintId}
-                quiet
+                bare
               />
             </span>
           )}
@@ -80,6 +101,7 @@ export function ZoneCell({ pool, row, actions, testId }: { pool: PoolView; row: 
               <Trash2 />
             </Button>
           )}
+          {!empty && trashSlot && <span className="size-6 shrink-0" aria-hidden />}
         </TooltipTrigger>
         <TooltipContent className={TIP}>{hint}</TooltipContent>
       </Tooltip>

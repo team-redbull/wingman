@@ -20,6 +20,8 @@ const QUIET_FRAME = cn(
 );
 const QUIET_ICON = "opacity-50 group-hover/pool:opacity-100 group-focus-within/stepper:opacity-100 pointer-coarse:opacity-100";
 const QUIET_FIELD = "border-transparent group-hover/pool:border-border group-focus-within/stepper:border-border pointer-coarse:border-border";
+/** Inside a frame of its own (Edit cluster's zone block): never its own frame or ring. */
+const BARE_FRAME = "border-transparent bg-transparent shadow-none dark:bg-transparent";
 
 /** The − and + of a stepper: the press shows at once, on the button and its icon. */
 const stepClass = cn(
@@ -45,6 +47,7 @@ export function ReplicasStepper({
   describedBy,
   inputId,
   quiet = false,
+  bare = false,
 }: {
   /** The NodePool: it names the group and its buttons. */
   name: string;
@@ -57,9 +60,11 @@ export function ReplicasStepper({
   /** For focus to come back to after a change is cancelled. */
   inputId?: string;
   quiet?: boolean;
+  /** Quiet, inside a frame its parent draws: no frame or ring of its own, `changed` colours the number only. */
+  bare?: boolean;
 }) {
   const shown = Number.isNaN(value) ? 0 : value;
-  const hushed = quiet && !changed;
+  const hushed = (quiet || bare) && !changed;
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
@@ -75,8 +80,8 @@ export function ReplicasStepper({
       className={cn(
         "group/stepper inline-flex shrink-0 items-stretch overflow-hidden rounded-lg border bg-background shadow-xs dark:bg-input/30",
         "transition-[border-color,box-shadow,background-color] duration-150",
-        hushed && QUIET_FRAME,
-        changed && "border-primary/70 ring-3 ring-primary/15",
+        bare ? BARE_FRAME : hushed && QUIET_FRAME,
+        changed && !bare && "border-primary/70 ring-3 ring-primary/15",
         disabled && "shadow-none"
       )}
     >
@@ -110,7 +115,7 @@ export function ReplicasStepper({
         className={cn(
           "w-11 min-w-0 border-x bg-transparent text-center text-sm font-semibold tabular-nums outline-none",
           "focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:text-muted-foreground",
-          hushed && QUIET_FIELD,
+          (hushed || bare) && QUIET_FIELD,
           changed && "text-primary"
         )}
       />

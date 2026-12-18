@@ -238,15 +238,15 @@ function ClusterPageDocs() {
               configuration in one line (configs, tuning profiles, node labels; a lock on what the flavor locks,
               the full value in a tooltip), its <strong>Scale-down</strong> policy, one for every NodePool of it
               (<strong>Mixed</strong> while they differ; where the template writes it or a NodePool has one; it rolls
-              no node), and a row per node type with each zone&apos;s stepper. A zone at 0 has no NodePool (its
-              stepper dimmed in a dashed frame) and raising it adds one with the nodepool&apos;s configuration, named{" "}
+              no node), and a row per node type with each zone in a small block of its own, its zone and its
+              stepper, the blocks in columns. A zone at 0 has no NodePool (its block dashed) and raising it adds one with the nodepool&apos;s configuration, named{" "}
               <InlineCode>{"<InfraEnv>-<name>"}</InlineCode> and labelled with its zone; a zone&apos;s tooltip names its
               NodePool (an existing one keeps its name: renaming would replace every node) and what it was before
               the edit. <strong>Add node type</strong> gives the nodepool another node type&apos;s zones, at 0: one the
               MCE lists, or, where its hub did not list them (live status off), one typed by name like{" "}
               <InlineCode>c200-kv2</InlineCode>, spread over the MCE&apos;s zones. A nodepool the flavor does not declare
               is never added: the MR is refused. The trash on a zone deletes an empty NodePool, at 0 replicas with
-              no node on the MCE (never without live status: its tooltip says so), and the MR is refused for a
+              no node on the MCE (never without live status: its tooltip says so); a changed zone&apos;s block has an accent border, and the MR is refused for a
               NodePool that still has replicas: scale it to 0 first. A card says when a NodePool&apos;s configuration
               is no longer the others&apos;: the text edits each NodePool, so change every one alike. NodePools named
               before the rule are one line, <strong>other NodePools</strong>, that opens YAML.

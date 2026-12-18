@@ -191,7 +191,9 @@ YAML); both write the same text, so a switch keeps every change. The
 Nodepools view is a card per logical nodepool: its name and nodes, its one
 configuration in a line (configs, tuning profiles, node labels, a lock on
 what the flavor locks there), and a row per node type with its zones inline,
-each a stepper; a zone's NodePool name (kept, never renamed; or the one
+each a small block of one width (its zone and its stepper; the user: "wrap
+it inside a small block so people can see the divide between them"), dashed
+with no NodePool and with an accent border once changed; a zone's NodePool name (kept, never renamed; or the one
 raising it adds), what it was, and why it cannot be deleted are in the
 zone's tooltip. The NodePools of no logical nodepool (an older cluster's,
 point 8) are one line that opens YAML. What a person must still fix (a
