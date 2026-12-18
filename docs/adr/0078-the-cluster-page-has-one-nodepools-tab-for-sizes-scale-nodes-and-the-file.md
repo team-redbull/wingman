@@ -1,7 +1,7 @@
 # ADR-0078: The cluster page has one Nodepools tab for sizes, Scale, nodes and the file
 
 Date: 2026-12-18
-Status: Proposed (the user accepted the design, 2026-12-18; amends ADR-0062, ADR-0075 and ADR-0038)
+Status: Accepted (the user, 2026-12-18, after the live demo: "looks good to me, we can start merging"); amends ADR-0062, ADR-0075 and ADR-0038
 
 ## Context
 

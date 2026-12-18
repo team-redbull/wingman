@@ -1,7 +1,7 @@
 # ADR-0075: A flavor owns what it declares, the customer owns the rest, and a logical nodepool spans node types with no empty NodePools
 
 Date: 2026-12-17
-Status: Accepted (the user, 2026-12-17: "Let's start building it, I am approving"); amended 2026-12-18 (Edit cluster is a Nodepools view and a YAML view of one text, one scale-down policy per logical nodepool, a typed node type; then Edit cluster leaves an existing NodePool's size to Scale, ADR-0062 decision 5: its replicas read-only with a link to the Nodes tab, a stepper only on what the edit adds); amended by ADR-0078 (proposed: Edit cluster is the Nodepools tab's draft mode, Edit nodepools, and the link is gone: Scale is on the same tab)
+Status: Accepted (the user, 2026-12-17: "Let's start building it, I am approving"); amended 2026-12-18 (Edit cluster is a Nodepools view and a YAML view of one text, one scale-down policy per logical nodepool, a typed node type; then Edit cluster leaves an existing NodePool's size to Scale, ADR-0062 decision 5: its replicas read-only with a link to the Nodes tab, a stepper only on what the edit adds); amended by ADR-0078: Edit cluster is the Nodepools tab's draft mode, Edit nodepools, and the link is gone: Scale is on the same tab)
 
 ## Context
 
