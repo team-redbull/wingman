@@ -6,7 +6,7 @@ import datetime as dt
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from wingman_core.domain.git import RepoPath
@@ -178,6 +178,9 @@ _labels = st.from_regex(r"[a-z][a-z0-9]{0,8}(-[a-z0-9]{1,6}){0,2}", fullmatch=Tr
     maximum=st.integers(min_value=1, max_value=100_000),
     description=st.text(max_size=80),
 )
+# PyYAML wrote a NEL raw in a single-quoted scalar, which read back as a space
+@example(name="a", measure=Measure.CLUSTER_NODES, maximum=1, description="\x85")
+@example(name="a", measure=Measure.CLUSTER_NODES, maximum=1, description="שלום\x85")
 def test_a_limit_round_trips_through_its_file(
     name: str, measure: Measure, maximum: int, description: str
 ) -> None:

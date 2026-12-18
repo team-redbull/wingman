@@ -283,7 +283,12 @@ def dump_policy(policy: Policy) -> str:
     replace = policy.spec.replace
     if replace is not None and replace.deadline is not None:
         document["spec"]["replace"]["deadline"] = replace.deadline
-    return yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
+    text = yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
+    # PyYAML writes a NEL (U+0085) raw in a single-quoted scalar, which reads back as a
+    # space: a document that would not read back the same has every non-ASCII escaped
+    if yaml.safe_load(text) != document:
+        text = yaml.safe_dump(document, sort_keys=False)
+    return text
 
 
 def catalog_problems(policy: Policy, catalog: MachineConfigCatalog) -> list[str]:
