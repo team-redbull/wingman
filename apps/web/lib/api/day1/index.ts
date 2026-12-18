@@ -7,7 +7,7 @@
  * and its reads), cluster-workflows.ts (the workflows day1 starts on it) and
  * scale.ts (its NodePools through update-nodepool) are all `day1Api.clusters`;
  * seeds.ts is a seed's next KV cluster (ADR-0069); policies.ts the platform's
- * policies (ADR-0076).
+ * policies (ADR-0076); configs.ts the configs and what uses each (ADR-0077).
  * The review and audit routes cover day2's MRs too (approvals.ts says why).
  * The calls answer what day1 answers: a page keeps its own handling of a 501
  * FEATURE_DISABLED or a 404.
@@ -18,6 +18,7 @@ import { auditApi } from "./audit";
 import { authApi, serviceBuild } from "./auth";
 import { clusterWorkflowsApi } from "./cluster-workflows";
 import { clustersApi } from "./clusters";
+import { configsApi } from "./configs";
 import { fleetApi } from "./fleet";
 import { policiesApi } from "./policies";
 import { scaleApi } from "./scale";
@@ -34,6 +35,7 @@ export const day1Api = {
   fleet: fleetApi,
   seeds: seedsApi,
   policies: policiesApi,
+  configs: configsApi,
 };
 
 export { day1Keys } from "./keys";

@@ -49,7 +49,7 @@ async def test_the_service_reads_the_fixture_catalogue(context: Day1Context) -> 
         "tuned-readahead",
         "tuned-sysctl-baseline",
     ]
-    assert list(found.variants) == ["prod-lark-site1"]
+    assert list(found.variants) == ["prod-lark-site1", "prod-swift-site1"]
 
 
 async def test_no_tuning_folder_is_an_empty_catalogue_that_says_so(gitlab: InMemoryGitLab) -> None:

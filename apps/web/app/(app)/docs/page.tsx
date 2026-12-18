@@ -5,6 +5,7 @@ import { BookOpen, Boxes, ChevronRight, GitBranch, RefreshCw, Shield } from "luc
 import { AddonsSection } from "./addons";
 import { ApprovalsSection } from "./approvals";
 import { AuditSection } from "./audit";
+import { ConfigsSection } from "./configs";
 import { ClusterWorkflowsSection } from "./cluster-workflows";
 import { ClustersSection } from "./clusters";
 import { ConceptsSection } from "./concepts";
@@ -45,7 +46,7 @@ function NavLink({ href, label, active }: { href: string; label: string; active?
 
 /**
  * Every section, in order. `admin`: about the infrastructure (the workspaces,
- * the server workflows, Inventory, Policies, Quick Links, the MCEs' upgrade rules, the
+ * the server workflows, Inventory, Policies, Configs, Quick Links, the MCEs' upgrade rules, the
  * repo's folders), so not a viewer's: a customer never learns of it (ADR-0068).
  */
 const NAV_SECTIONS: { id: string; label: string; Section: () => React.ReactNode; admin?: true }[] = [
@@ -60,6 +61,7 @@ const NAV_SECTIONS: { id: string; label: string; Section: () => React.ReactNode;
   { id: "cluster-workflows", label: "Cluster Workflows", Section: ClusterWorkflowsSection, admin: true },
   { id: "inventory", label: "Inventory Management", Section: InventorySection, admin: true },
   { id: "policies", label: "Policies", Section: PoliciesSection, admin: true },
+  { id: "configs", label: "Configs", Section: ConfigsSection, admin: true },
   { id: "addons", label: "Day2 Addons", Section: AddonsSection },
   { id: "drift", label: "Drift Detection", Section: DriftSection },
   { id: "approvals", label: "Approvals", Section: ApprovalsSection },

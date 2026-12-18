@@ -62,6 +62,15 @@ export interface PolicyStatus {
   flavors: string[];
   defaults: boolean;
   overdue: boolean;
+  /** A replacement's (ADR-0077): done once nothing uses its `from`, and what Retire deletes; `null` for a limit. */
+  retirement?: PolicyRetirement | null;
+}
+
+/** A replacement that is done retires with the `from` files still in the repo, by one MR (ADR-0077). */
+export interface PolicyRetirement {
+  done: boolean;
+  /** The `from` files still in the repo; the policy's own file goes with them. */
+  files: string[];
 }
 
 /** A `cluster-nodes` limit on one cluster. */

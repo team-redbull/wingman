@@ -56,7 +56,7 @@ export function OverviewSection() {
         <FeatureCard
           icon={Server}
           title="Two Workspaces"
-          description="Customers for the tenants' clusters, flavors and add-ons; Infrastructure, for admins, for the Customer MCEs, the seeds and their KV clusters, Inventory Management, the platform's Policies, and links to segments-manager's and server-scan's own UIs."
+          description="Customers for the tenants' clusters, flavors and add-ons; Infrastructure, for admins, for the Customer MCEs, the seeds and their KV clusters, Inventory Management, the platform's Policies and Configs, and links to segments-manager's and server-scan's own UIs."
         />
       </div>
 

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { AlertTriangle, ChevronRight, Pencil, Repeat2, Ruler, Trash2 } from "lucide-react";
 import { Hint } from "@/components/common/hint";
-import { PRESS, TIP } from "@/components/clusters/edit-nodepools/styles";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { IconAction } from "@/components/common/icon-action";
+import { PRESS } from "@/components/clusters/edit-nodepools/styles";
+import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { clusterHref } from "@/lib/clusters";
 import { inventoryHref } from "@/lib/inventory/view";
@@ -16,37 +17,10 @@ const TONES: Record<Tone, string> = {
   quiet: "bg-muted text-muted-foreground",
   warning: "bg-status-warning/12 text-status-warning-fg",
   unknown: "border border-dashed text-muted-foreground",
+  done: "bg-status-ready/12 text-status-ready-fg",
 };
 
 const LINK = "font-mono text-[12px] text-foreground hover:text-primary hover:underline underline-offset-2";
-
-/** A quiet icon button whose name is its tooltip; both open a merge request's form. */
-function IconAction({ label, onClick, testId, danger = false, children }: {
-  label: string;
-  onClick: () => void;
-  testId: string;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        type="button"
-        aria-label={label}
-        onClick={onClick}
-        data-testid={testId}
-        className={cn(
-          "flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted pointer-coarse:size-10",
-          danger ? "hover:text-status-error-fg" : "hover:text-foreground",
-          PRESS
-        )}
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent className={TIP}>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 /** The rule in a few words: `Cluster nodes ≤ 40`, `a → b`. */
 function Rule({ status }: { status: PolicyStatus }) {
@@ -82,8 +56,16 @@ function Found({ status }: { status: PolicyStatus }) {
       </ul>
     );
   }
+  const retirement = status.retirement;
   return (
     <div className="grid gap-2">
+      {retirement?.done && (
+        <p className="text-xs text-muted-foreground" data-testid={`policy-${status.name}-retires`}>
+          Nothing uses {sourceOf(doc)} any more. Retire deletes{" "}
+          {retirement.files.map((f) => <span key={f} className="font-mono text-[12px] text-foreground">{f}</span>)}
+          {retirement.files.length > 0 ? " and " : " "}this policy by one merge request.
+        </p>
+      )}
       {status.on_from.length > 0 && (
         <ul className="grid gap-1 sm:grid-cols-2" data-testid={`policy-${status.name}-clusters`}>
           {status.on_from.map((c) => (
@@ -117,9 +99,17 @@ function Found({ status }: { status: PolicyStatus }) {
 /**
  * One policy (ADR-0076): its name and rule, what it finds today as one short
  * status, and, opened, who that is, linked. Edit and Remove open merge
- * requests; their names are in their tooltips.
+ * requests; their names are in their tooltips. A replacement nothing uses
+ * the `from` of any more is done, and Retire deletes it with its old config
+ * (ADR-0077).
  */
-export function PolicyCard({ status, onEdit, onRemove }: { status: PolicyStatus; onEdit: () => void; onRemove: () => void }) {
+export function PolicyCard({ status, onEdit, onRemove, onRetire }: {
+  status: PolicyStatus;
+  onEdit: () => void;
+  onRemove: () => void;
+  /** A done replacement's Retire (ADR-0077). */
+  onRetire: () => void;
+}) {
   const shown = statusOf(status);
   const doc = status.policy;
   const deadline = doc?.spec.replace?.deadline;
@@ -153,6 +143,11 @@ export function PolicyCard({ status, onEdit, onRemove }: { status: PolicyStatus;
             <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-data-[panel-open]:rotate-90 motion-reduce:transition-none" />
           </CollapsibleTrigger>
           <div className="flex shrink-0 items-center">
+            {status.retirement?.done && (
+              <Button variant="outline" size="sm" className={cn("mr-1 h-7", PRESS)} onClick={onRetire} data-testid={`policy-${status.name}-retire`}>
+                Retire
+              </Button>
+            )}
             {status.policy && (
               <IconAction label={`Edit ${status.name}`} onClick={onEdit} testId={`policy-${status.name}-edit`}>
                 <Pencil className="size-3.5" aria-hidden />

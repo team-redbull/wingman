@@ -15,18 +15,21 @@ import { PolicyDialog } from "./policy-dialog";
 import { usePolicies, usePolicyWrite } from "./use-policies";
 
 /** One kind's policies under its heading; nothing when there are none. */
-function Group({ title, policies, onEdit, onRemove }: {
+function Group({ title, policies, onEdit, onRemove, onRetire }: {
   title: string;
   policies: PolicyStatus[];
   onEdit: (p: PolicyStatus) => void;
   onRemove: (p: PolicyStatus) => void;
+  onRetire: (p: PolicyStatus) => void;
 }) {
   if (policies.length === 0) return null;
   return (
     <section className="grid gap-2" aria-label={title}>
       <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h2>
       <ul className="grid gap-2">
-        {policies.map((p) => <PolicyCard key={p.name} status={p} onEdit={() => onEdit(p)} onRemove={() => onRemove(p)} />)}
+        {policies.map((p) => (
+          <PolicyCard key={p.name} status={p} onEdit={() => onEdit(p)} onRemove={() => onRemove(p)} onRetire={() => onRetire(p)} />
+        ))}
       </ul>
     </section>
   );
@@ -51,7 +54,34 @@ function RemoveDialog({ policy, onClose }: { policy: PolicyStatus; onClose: () =
   );
 }
 
-function Body({ onEdit, onRemove }: { onEdit: (p: PolicyStatus) => void; onRemove: (p: PolicyStatus) => void }) {
+/** Retire a done replacement (ADR-0077): one merge request deleting its old config and the policy. */
+function RetireDialog({ policy, onClose }: { policy: PolicyStatus; onClose: () => void }) {
+  const write = usePolicyWrite(onClose);
+  const files = [...(policy.retirement?.files ?? []), `policies/${policy.name}.yaml`];
+  return (
+    <ReviewDialog
+      open
+      onOpenChange={(open) => { if (!open && !write.isPending) onClose(); }}
+      title={`Retire ${policy.name}?`}
+      description="Nothing uses what it replaces any more. Opens one merge request that deletes these files; another admin approves it."
+      onConfirm={() => write.mutate({ action: "retire", name: policy.name, lastCommitId: policy.last_commit_id })}
+      isPending={write.isPending}
+      confirmLabel="Open MR"
+      confirmVariant="destructive"
+    >
+      <ul className="grid gap-1 rounded-lg border bg-muted/30 px-3.5 py-3 font-mono text-[12px]" data-testid="retire-files">
+        {files.map((f) => <li key={f}>{f}</li>)}
+      </ul>
+      {write.error != null && <ProblemList error={write.error} title="The policy was not retired" className="mt-3" />}
+    </ReviewDialog>
+  );
+}
+
+function Body({ onEdit, onRemove, onRetire }: {
+  onEdit: (p: PolicyStatus) => void;
+  onRemove: (p: PolicyStatus) => void;
+  onRetire: (p: PolicyStatus) => void;
+}) {
   const policies = usePolicies();
   if (policies.isLoading) {
     return (
@@ -63,6 +93,7 @@ function Body({ onEdit, onRemove }: { onEdit: (p: PolicyStatus) => void; onRemov
   }
   if (policies.error) return <ProblemList error={policies.error} title="The policies could not be read from the day1 repo" />;
   const all = policies.data ?? [];
+  const actions = { onEdit, onRemove, onRetire };
   if (all.length === 0) {
     return (
       <EmptyState
@@ -76,9 +107,9 @@ function Body({ onEdit, onRemove }: { onEdit: (p: PolicyStatus) => void; onRemov
   }
   return (
     <div className="grid gap-6">
-      <Group title="Limits" policies={all.filter((p) => p.kind === "limit")} onEdit={onEdit} onRemove={onRemove} />
-      <Group title="Replacements" policies={all.filter((p) => p.kind === "replace")} onEdit={onEdit} onRemove={onRemove} />
-      <Group title="Not loaded" policies={all.filter((p) => p.kind === null)} onEdit={onEdit} onRemove={onRemove} />
+      <Group title="Limits" policies={all.filter((p) => p.kind === "limit")} {...actions} />
+      <Group title="Replacements" policies={all.filter((p) => p.kind === "replace")} {...actions} />
+      <Group title="Not loaded" policies={all.filter((p) => p.kind === null)} {...actions} />
     </div>
   );
 }
@@ -93,6 +124,7 @@ function Body({ onEdit, onRemove }: { onEdit: (p: PolicyStatus) => void; onRemov
 export function PoliciesPage() {
   const [editing, setEditing] = useState<PolicyStatus | "new" | null>(null);
   const [removing, setRemoving] = useState<PolicyStatus | null>(null);
+  const [retiring, setRetiring] = useState<PolicyStatus | null>(null);
   return (
     <TooltipProvider delay={300}>
       <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6 animate-in fade-in duration-300">
@@ -102,9 +134,10 @@ export function PoliciesPage() {
             New policy
           </Button>
         </PageHeader>
-        <Body onEdit={setEditing} onRemove={setRemoving} />
+        <Body onEdit={setEditing} onRemove={setRemoving} onRetire={setRetiring} />
         {editing !== null && <PolicyDialog editing={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
         {removing && <RemoveDialog policy={removing} onClose={() => setRemoving(null)} />}
+        {retiring && <RetireDialog policy={retiring} onClose={() => setRetiring(null)} />}
       </div>
     </TooltipProvider>
   );

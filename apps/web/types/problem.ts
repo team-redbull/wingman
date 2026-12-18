@@ -37,7 +37,9 @@ export type ErrorCode =
   /** 409: a named server is already being added, or every slot of the pool is busy (ADR-0057). */
   | "ADD_SERVER_ALREADY_RUNNING"
   /** 409: an update-nodepool run, or an upgrade-cluster run, of the cluster is running (ADR-0062). */
-  | "SCALE_ALREADY_RUNNING";
+  | "SCALE_ALREADY_RUNNING"
+  /** 409: a config file to delete is named by something now; `details.problems` says what (ADR-0077). */
+  | "CONFIG_IN_USE";
 
 /** One entry of FastAPI's own request validation (`details.errors`). */
 export interface RequestFieldError {

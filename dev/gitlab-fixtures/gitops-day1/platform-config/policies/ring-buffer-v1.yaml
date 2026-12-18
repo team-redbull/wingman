@@ -1,0 +1,10 @@
+apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: ring-buffer-v1
+  description: nic-ring-buffer replaces nic-ring-buffer-v1, its first version.
+spec:
+  replace:
+    machineConfig:
+      from: nic-ring-buffer-v1
+      to: nic-ring-buffer

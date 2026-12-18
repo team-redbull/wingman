@@ -69,6 +69,7 @@ class ErrorCode(StrEnum):
     UPGRADE_TARGETS_REFUSED = "UPGRADE_TARGETS_REFUSED"
     ADD_SERVER_ALREADY_RUNNING = "ADD_SERVER_ALREADY_RUNNING"
     SCALE_ALREADY_RUNNING = "SCALE_ALREADY_RUNNING"
+    CONFIG_IN_USE = "CONFIG_IN_USE"
 
     @property
     def slug(self) -> str:
@@ -246,6 +247,13 @@ class ScaleAlreadyRunning(AppError):
 
     status = 409
     code = ErrorCode.SCALE_ALREADY_RUNNING
+
+
+class ConfigInUse(AppError):
+    """A config file nothing used when listed is named by something now: not deleted (ADR-0077)."""
+
+    status = 409
+    code = ErrorCode.CONFIG_IN_USE
 
 
 _GIT_ERRORS: tuple[tuple[type[GitError], type[AppError]], ...] = (

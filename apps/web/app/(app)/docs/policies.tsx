@@ -60,6 +60,12 @@ spec:
         flavor cluster names its flavor instead. Upgrades carry no replacement: the upgrade-cluster workflow writes the
         file itself.
       </p>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        When nothing uses what a replacement replaces any more (no cluster, flavor, open merge request or default, the
+        rule of the Configs page), its row says <strong>done</strong> and offers <strong>Retire</strong>: one merge
+        request that deletes the old config&apos;s files still in <InlineCode>mc-files/</InlineCode> and the policy
+        together, approved by another admin.
+      </p>
       <div className="space-y-3 mt-4">
         <Callout type="info" title="New policy, Edit and Remove open merge requests">
           <strong>New policy</strong> is a short form per kind with a live preview of its effect (&quot;3 clusters are over

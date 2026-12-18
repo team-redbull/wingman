@@ -33,6 +33,8 @@ async def test_the_overview_is_the_fixture_catalogue_and_defaults(context: Day1C
     overview = await context.machine_configs.overview()
     assert set(overview.catalog.static) == {
         "nic-ring-buffer",
+        "nic-ring-buffer-v1",
+        "worker-hugepages-1g",
         "worker-kubeletconfig-reserved",
         "worker-ntp-configuration",
         "workers-chrony-configuration",

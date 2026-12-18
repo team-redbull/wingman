@@ -43,6 +43,7 @@ async def test_the_fixture_policies_are_listed_with_what_each_finds(
         "generic-network",
         "max-nodes-per-cluster",
         "max-servers-per-mce",
+        "ring-buffer-v1",
     ]
     nodes_limit = found["max-nodes-per-cluster"]
     assert (nodes_limit["kind"], nodes_limit["summary"]) == ("limit", "cluster-nodes ≤ 40")

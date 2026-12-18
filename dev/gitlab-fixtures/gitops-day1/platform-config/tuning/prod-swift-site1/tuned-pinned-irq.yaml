@@ -1,0 +1,18 @@
+# Placeholder variant for a cluster that has no file any more (prod-swift-site1):
+# the Configs page lists it as left by a deleted cluster (ADR-0077).
+apiVersion: tuned.openshift.io/v1
+kind: Tuned
+metadata:
+  name: tuned-pinned-irq
+spec:
+  profile:
+  - name: tuned-pinned-irq
+    data: |
+      [main]
+      summary=Keep interrupts off the pinned CPUs (swift's own)
+      include=openshift-node-performance-performance-pinned
+      [sysctl]
+      kernel.timer_migration=0
+  recommend:
+  - priority: 19
+    profile: tuned-pinned-irq

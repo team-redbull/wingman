@@ -18,6 +18,7 @@ from wingman_core.web.errors import (
     AlreadyExists,
     AmbiguousWrite,
     AppError,
+    ConfigInUse,
     DependencyUnavailable,
     FeatureDisabled,
     Forbidden,
@@ -39,6 +40,7 @@ from wingman_day1.domain.errors import (
     AmbiguousDecisionError,
     AmbiguousNameError,
     AmbiguousStartError,
+    ConfigInUseError,
     Day1Error,
     Day2UnavailableError,
     HubDeniedError,
@@ -67,6 +69,7 @@ from wingman_day1.domain.errors import (
 )
 
 _MAPPING: Final[tuple[tuple[type[Day1Error], type[AppError]], ...]] = (
+    (ConfigInUseError, ConfigInUse),  # before InvalidInputError: it carries problems too
     (InvalidInputError, ValidationFailed),
     (ResourceNotFoundError, NotFound),
     (AlreadyInUseError, AlreadyExists),

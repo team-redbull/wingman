@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_serializer
 
+from wingman_day1.api.v1.configs_schemas import RetirementOut
 from wingman_day1.application.policy_status import Counted, OnFrom, PolicyStatus
 from wingman_day1.domain.policies import Policy
 
@@ -82,6 +83,8 @@ class PolicyOut(BaseModel):
     """``nodepool-defaults.yaml`` still lists ``from``; a new nodepool gets ``to`` instead."""
     overdue: bool = False
     """A replacement past its deadline."""
+    retirement: RetirementOut | None = None
+    """A replacement's: done once nothing uses its ``from``, and what Retire deletes (ADR-0077)."""
 
     @field_serializer("policy")
     def _as_file(self, policy: Policy | None) -> dict[str, object] | None:
@@ -89,8 +92,8 @@ class PolicyOut(BaseModel):
         return policy.model_dump(mode="json", by_alias=True, exclude_none=True) if policy else None
 
     @classmethod
-    def of(cls, status: PolicyStatus) -> PolicyOut:
-        """From the status."""
+    def of(cls, status: PolicyStatus, *, retirement: RetirementOut | None = None) -> PolicyOut:
+        """From the status, and a replacement's retirement."""
         entry, policy = status.entry, status.entry.policy
         error = entry.error
         return cls(
@@ -109,6 +112,7 @@ class PolicyOut(BaseModel):
             flavors=list(status.flavors),
             defaults=status.defaults,
             overdue=status.overdue,
+            retirement=retirement,
         )
 
 

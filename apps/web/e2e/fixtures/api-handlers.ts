@@ -594,6 +594,8 @@ export async function mockDashboardApis(page: Page) {
   await page.route("**/api/day1/clusters", (route: Route) => json(route, []));
   // No policy by default (ADR-0076): the Customer MCEs page and a cluster's page read them
   await page.route(/\/api\/day1\/policies(\?.*)?$/, (route: Route) => json(route, []));
+  // No config by default (ADR-0077): the Infrastructure sidebar's count and its overview read them
+  await page.route(/\/api\/day1\/configs(\?.*)?$/, (route: Route) => json(route, { configs: [], last_commit_id: null }));
   await page.route(/\/api\/day1\/clusters\/[^/]+\/policies(\?.*)?$/, (route: Route) =>
     json(route, { cluster: "", nodes: null, limits: [] })
   );

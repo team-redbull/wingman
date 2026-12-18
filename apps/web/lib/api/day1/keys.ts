@@ -118,6 +118,13 @@ const policies = {
   preview: (body: string) => ["policies", "preview", body] as const,
 };
 
+/** Every config and what uses it (ADR-0077): a delete, a policy write or a merged MR reads it again. */
+const configs = {
+  all: ["configs"] as const,
+  /** A New machine config form's check, by the request's JSON. */
+  check: (body: string) => ["configs", "check", body] as const,
+};
+
 const placement = {
   all: ["placement"] as const,
   query: (query: PlacementQuery | null) => ["placement", query] as const,
@@ -128,6 +135,7 @@ export const day1Keys = {
   specs,
   approvals,
   audit,
+  configs,
   fleet,
   placement,
   policies,

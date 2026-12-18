@@ -24,6 +24,9 @@ export const policiesApi = {
   update: (name: string, lastCommitId: string | null, document: PolicyDocument) =>
     api.put<MRDetail>(guarded(name, lastCommitId), document),
   remove: (name: string, lastCommitId: string | null) => api.del<MRDetail>(guarded(name, lastCommitId)),
+  /** One MR deleting a done replacement and its `from` files still in the repo (ADR-0077). */
+  retire: (name: string, lastCommitId: string | null) =>
+    api.post<MRDetail>(`${policyPath(name)}/retire`, { last_commit_id: lastCommitId }),
   /** One cluster against the policies; `where` is its `?site=&mce=`. */
   cluster: (name: string, where: string) =>
     api.get<ClusterPolicies>(`/api/day1/clusters/${encodeURIComponent(name)}/policies${where}`),

@@ -17,6 +17,7 @@ from wingman_day1.api.v1 import auth as auth_api
 from wingman_day1.api.v1 import cluster_policies as cluster_policies_api
 from wingman_day1.api.v1 import cluster_status as cluster_status_api
 from wingman_day1.api.v1 import clusters as clusters_api
+from wingman_day1.api.v1 import configs as configs_api
 from wingman_day1.api.v1 import flavor_addons as flavor_addons_api
 from wingman_day1.api.v1 import inventory as inventory_api
 from wingman_day1.api.v1 import kv_clusters as kv_clusters_api
@@ -49,6 +50,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     platforms_api.router,
     policies_api.router,
     cluster_policies_api.router,
+    configs_api.router,
     inventory_api.router,
     upgrades_api.router,
     scale_api.router,
