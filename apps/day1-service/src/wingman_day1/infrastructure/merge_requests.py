@@ -1,4 +1,4 @@
-"""Proposing changes as merge requests: the ``ClusterProvisioner``, the specs and policies writers.
+"""Proposing changes as merge requests: the ``ClusterProvisioner`` and the other writers.
 
 Each change is exactly one commit on a new branch cut from the project's
 default branch, plus one merge request back into it (ADR-0017):
@@ -42,6 +42,7 @@ from wingman_day1.domain import paths
 from wingman_day1.domain.changes import (
     ClusterAction,
     ClusterChange,
+    ConfigRemoval,
     PolicyAction,
     PolicyChange,
     ProvisionResult,
@@ -357,6 +358,38 @@ class GitPolicyChanges:
             summary=change.summary,
             commit_message=(
                 f"{verb} policy {change.name}\n\nRequested-by: {change.requested_by.username}"
+            ),
+        )
+        return ProvisionResult(merge_request)
+
+
+class GitConfigRemovals:
+    """``ConfigRemovals``: files nothing uses go by one day1 merge request (ADR-0077).
+
+    ``[Wingman/Day1] Delete config <path>`` for one config, ``Delete policy
+    <name>`` for a done replacement retired with its ``from`` files.
+    """
+
+    def __init__(self, writer: MergeRequestWriter) -> None:
+        """Open MRs through ``writer`` (the day1 project's)."""
+        self._writer = writer
+
+    async def apply(self, removal: ConfigRemoval) -> ProvisionResult:
+        """See ConfigRemovals.apply."""
+        resource = ResourceType.CONFIG if removal.policy is None else ResourceType.POLICY
+        merge_request = await self._writer.open(
+            requested_by=removal.requested_by,
+            verb=Verb.DELETE,
+            resource_type=resource,
+            resource_name=removal.name,
+            action="delete",
+            changes=[
+                FileChange.delete(path, last_commit_id=commit)
+                for path, commit in zip(removal.paths, removal.last_commit_ids, strict=True)
+            ],
+            summary=removal.summary,
+            commit_message=(
+                f"Delete {resource} {removal.name}\n\nRequested-by: {removal.requested_by.username}"
             ),
         )
         return ProvisionResult(merge_request)

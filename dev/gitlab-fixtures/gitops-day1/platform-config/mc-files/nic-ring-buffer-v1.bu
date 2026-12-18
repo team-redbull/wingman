@@ -1,0 +1,18 @@
+# Fixture placeholder: the first version of nic-ring-buffer, which policy
+# ring-buffer-v1 replaced (ADR-0076). No cluster, flavor or default names it
+# any more, so the policy is done and retires with this file (ADR-0077).
+# Nothing here is a real server.
+variant: openshift
+version: 4.16.0
+metadata:
+  name: 99-worker-nic-ring-buffer-v1
+  labels:
+    machineconfiguration.openshift.io/role: worker
+storage:
+  files:
+    - path: /etc/udev/rules.d/99-nic-ring-buffer.rules
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          ACTION=="add", SUBSYSTEM=="net", RUN+="/sbin/ethtool -G %k rx 2048 tx 2048"

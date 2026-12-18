@@ -47,6 +47,10 @@ class PolicyLimitError(InvalidInputError):
     """A change takes a cluster or an MCE over a limit policy, or further over it (ADR-0076)."""
 
 
+class ConfigInUseError(InvalidInputError):
+    """A config file to delete is named by something now; ``problems`` says what (ADR-0077)."""
+
+
 class InvalidNodepoolDefaultsError(InvalidInputError):
     """``nodepool-defaults.yaml`` exists but is not a valid defaults document."""
 

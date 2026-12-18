@@ -22,6 +22,10 @@ Title:        ``[Wingman/{repo}] {Verb} {resource_type} {resource_name}[ {extra}
               ``Sig values`` since (ADR-0043's amendment), parsed the same.
 Policy:       a platform policy's MR (ADR-0076) is ``[Wingman/Day1] {Create|Update|Delete}
               policy {name}`` on a user branch, with ``Resource: policy/{name}``.
+Config:       deleting a config file nothing uses (ADR-0077) is ``[Wingman/Day1] Delete
+              config {path}``, the file's path in the day1 repo, with ``Resource:
+              config/{path}``; a done replacement retired with its old config is a
+              ``Delete policy {name}``.
 Description:  the human text, then a ``---`` line, then ``Author:``,
               ``Action:``, ``Resource: {type}/{name}`` and ``Repo:`` lines.
 Label:        ``wingman`` on every MR Wingman opens; approvals act only on MRs
@@ -88,6 +92,8 @@ class ResourceType(StrEnum):
     ADDON = "addon"
     POLICY = "policy"
     """A platform policy, ``policies/<name>.yaml`` in the day1 repo (ADR-0076)."""
+    CONFIG = "config"
+    """A machine config, network template or tuning profile file of the day1 repo (ADR-0077)."""
 
 
 def _branch_safe(text: str) -> str:

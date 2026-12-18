@@ -1,0 +1,13 @@
+# Fixture placeholder: a config no cluster, flavor or default names, so the
+# Configs page lists it as unused (ADR-0077). Nothing here is a real server.
+variant: openshift
+version: 4.16.0
+metadata:
+  name: 99-worker-hugepages-1g
+  labels:
+    machineconfiguration.openshift.io/role: worker
+openshift:
+  kernel_arguments:
+    - default_hugepagesz=1G
+    - hugepagesz=1G
+    - hugepages=16

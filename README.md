@@ -296,6 +296,16 @@ A policy is `policies/<name>.yaml` in the day1 repo, a limit (`cluster-nodes` or
 | `POST` | `/api/day1/clusters/{name}/policy-swaps` | The replacements an edit of the file (`content`) may take: an offer per policy and NodePool whose configs or tuning the edit changes (none for a flavor cluster, `flavor` set), and `content` with the `chosen` ones written (`null`: every offer); nothing is written to GitLab |
 | `GET` | `/api/day1/clusters/{name}/policies` | The cluster's `nodes` (its replicas summed as the chart renders them) against every `cluster-nodes` limit, each `over` or not; the replacements still `pending` on it (each with its NodePools and `overdue`) and the `flavor` it follows |
 | `POST` | `/api/day1/clusters/{name}/policies/{policy}/apply` | Open the cluster's merge request that takes the pending replacement on every NodePool listing it (`{last_commit_id}`; `422` for a flavor cluster or when nothing lists it) |
+| `POST` | `/api/day1/policies/{name}/retire` | A replacement whose `from` nothing uses any more (`retirement.done` in the list): open one merge request (`[Wingman/Day1] Delete policy <name>`) deleting the `from` files still in the repo (`retirement.files`) and the policy (`{last_commit_id}`; `409 CONFIG_IN_USE` while something names its `from`, `422` for a limit; ADR-0077) |
+
+#### Configs (admins only, ADR-0077)
+
+Every file Wingman reads as a config: `mc-files/`'s static configs (not `legacy/`) and network templates, `tuning/`'s profiles and each cluster's variants. A file is used when a cluster file on main (its NodePools' `configs` and `tuningConfig`, its `mcFiles`; a network name counts for its template), a flavor (its latest version and every older one a cluster is on), an open day1 or specs merge request (any word on a line it adds), a replacement policy's `to`, or the nodepool defaults names it; a text that does not parse counts by its words. Nothing is deleted by itself.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/day1/configs` | Every config with its `kind`, `path`, `state` (`used`, `unused`, or `orphaned`: a tuning variant whose cluster has no file), `used_by` (clusters with their NodePools, flavors with their versions, open merge requests, policies, `defaults`), `replaced_by` (the replacements whose `from` it is), `deleting` (an open MR that deletes it) and `last_change`; `last_commit_id`, the commit they were read at |
+| `DELETE` | `/api/day1/configs` | Open the day1 merge request that deletes one file nothing uses (`?path=&last_commit_id=`; `[Wingman/Day1] Delete config <path>`), checked again with fresh merge-request lists: `409 CONFIG_IN_USE` when something names it now (`details.problems` says what), `409` when an open MR already deletes it or the file moved since the read, `404` for a path that is no listed config |
 
 #### Approvals and audit
 

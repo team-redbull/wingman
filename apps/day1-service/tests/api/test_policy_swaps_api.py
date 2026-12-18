@@ -51,6 +51,13 @@ async def test_the_catalogue_says_what_each_replacement_replaces(
             }
             for hardware in ("dell", "dell-data", "cisco")
         ),
+        {
+            "policy": "ring-buffer-v1",
+            "kind": "machine-config",
+            "from": "nic-ring-buffer-v1",
+            "to": "nic-ring-buffer",
+            "deadline": None,
+        },
     ]
 
 

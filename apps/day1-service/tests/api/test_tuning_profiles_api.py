@@ -125,6 +125,7 @@ async def test_the_catalogue_from_the_fixture_repo(
                 "Tuned",
                 "Keep interrupts off the pinned CPUs",
                 requires_performance_profile="performance-pinned",
+                clusters=["prod-swift-site1"],
             ),
             profile(
                 "tuned-readahead",

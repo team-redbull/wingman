@@ -174,6 +174,16 @@ def test_a_policy_title_and_footer_parse() -> None:
     assert parse_mr_description(mr_description("Updating policy", footer)) == footer
 
 
+def test_a_config_delete_names_the_file_by_its_path() -> None:
+    # ADR-0077: a config file nothing uses is deleted by MR, named by its path in the day1 repo
+    path = "tuning/prod-swift-site1/tuned-pinned-irq.yaml"
+    title = mr_title(Repo.DAY1, Verb.DELETE, ResourceType.CONFIG, path)
+    assert title == f"[Wingman/Day1] Delete config {path}"
+    assert parse_mr_title(title) == ParsedTitle(Repo.DAY1, Verb.DELETE, ResourceType.CONFIG, path)
+    footer = MRMetadata("jane", "delete", ResourceType.CONFIG, path, Repo.DAY1)
+    assert parse_mr_description(mr_description("Deleting it", footer)) == footer
+
+
 def test_an_add_on_edit_titled_team_default_reads_as_one_titled_sig_values() -> None:
     # Day2 said "team default" before 3.19.1; MRs opened then are still open in GitLab.
     new = mr_title(Repo.DAY2, Verb.UPDATE, ResourceType.ADDON, "redbull/bmhgen", "Sig values")

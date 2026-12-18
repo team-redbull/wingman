@@ -1,4 +1,4 @@
-"""The changes day1 asks for: a cluster modified or deleted; a spec or a policy created or changed.
+"""The changes day1 asks for: clusters, specs, policies, and configs nothing uses (ADR-0077).
 
 They say *what* should change, not how: a :class:`ClusterChange` becomes one
 commit on a new branch plus a merge request (ADR-0017). A new cluster is not
@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from wingman_core.domain.git import RepoPath
 from wingman_core.domain.merge_request import MergeRequest
 from wingman_core.domain.users import User
 from wingman_day1.domain.paths import ClusterRef
@@ -110,6 +111,33 @@ class PolicyChange:
             raise ValueError("a delete carries no content; a create or update needs content")
         if self.action is not PolicyAction.CREATE and not self.last_commit_id:
             raise ValueError(f"a {self.action} needs the last_commit_id it was read at")
+
+
+@dataclass(frozen=True, slots=True)
+class ConfigRemoval:
+    """Config files nothing uses, removed by one merge request in the day1 project (ADR-0077).
+
+    A config's own delete removes its one file; a done replacement's
+    retirement (``policy`` set) removes the policy file and the ``from``
+    files still in the repo. Each file is guarded by the commit it was read at.
+    """
+
+    name: str
+    """The config's path, or the policy's name: the MR's resource (ADR-0007)."""
+    paths: tuple[RepoPath, ...]
+    last_commit_ids: tuple[str, ...]
+    """One per path: the commit each was read at (ADR-0006, ADR-0035)."""
+    requested_by: User
+    summary: str
+    policy: str | None = None
+    """The replacement policy retired with its ``from`` files; ``None`` for a config's delete."""
+
+    def __post_init__(self) -> None:
+        """Reject a removal that removes nothing, or a path without its guard."""
+        if not self.paths:
+            raise ValueError("a removal removes at least one file")
+        if len(self.last_commit_ids) != len(self.paths) or not all(self.last_commit_ids):
+            raise ValueError("each removed file needs the last_commit_id it was read at")
 
 
 @dataclass(frozen=True, slots=True)

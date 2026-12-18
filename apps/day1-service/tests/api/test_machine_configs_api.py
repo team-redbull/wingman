@@ -21,11 +21,21 @@ async def test_the_catalogue_and_defaults_from_the_fixture_repos(
     assert response.status_code == 200, response.text
     body = response.json()
     # What the fixture's replacement policies replace (ADR-0076): test_policy_swaps_api.py
-    assert len(body.pop("replacements")) == 4
+    assert len(body.pop("replacements")) == 5
     assert body == {
         "network_config": "nm-conf",
         "static_configs": [
             {"name": "nic-ring-buffer", "folder": "", "path": "mc-files/nic-ring-buffer.bu"},
+            {
+                "name": "nic-ring-buffer-v1",
+                "folder": "",
+                "path": "mc-files/nic-ring-buffer-v1.bu",
+            },
+            {
+                "name": "worker-hugepages-1g",
+                "folder": "",
+                "path": "mc-files/worker-hugepages-1g.bu",
+            },
             {
                 "name": "worker-kubeletconfig-reserved",
                 "folder": "",

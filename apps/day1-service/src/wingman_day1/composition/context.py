@@ -38,6 +38,7 @@ from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
 from wingman_day1.application.sync import SyncService
 from wingman_day1.composition.adapters import Adapters
+from wingman_day1.composition.configs import config_service
 from wingman_day1.composition.hubs import node_service, node_type_service, status_service
 from wingman_day1.composition.inventory import inventory_service
 from wingman_day1.composition.kv import kv_vm_service
@@ -244,6 +245,17 @@ def build_context(
             clock=clock,
         ),
         cluster_policies=ClusterPolicyService(policies, clusters, machine_configs, clock=clock),
+        configs=config_service(
+            day1=day1,
+            specs_repo=specs_repo,
+            clusters=clusters,
+            specs=specs,
+            machine_configs=machine_configs,
+            policies=policies,
+            naming=naming,
+            specs_root=settings.specs_root_path,
+            writer=day1_writer,
+        ),
         kv_clusters=KvClusterService(
             day1,
             clusters,
