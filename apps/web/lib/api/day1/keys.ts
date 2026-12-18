@@ -107,6 +107,13 @@ const seeds = {
   kvDraft: (seed: string, choices: KvChoices) => ["seeds", seed, "kv-cluster-draft", choices] as const,
 };
 
+/** The platform's policies (ADR-0076): a write or a merged policy MR reads them again. */
+const policies = {
+  all: ["policies"] as const,
+  /** A policy form's preview, by the document's JSON. */
+  preview: (body: string) => ["policies", "preview", body] as const,
+};
+
 const placement = {
   all: ["placement"] as const,
   query: (query: PlacementQuery | null) => ["placement", query] as const,
@@ -119,6 +126,7 @@ export const day1Keys = {
   audit,
   fleet,
   placement,
+  policies,
   seeds,
   /** The new-cluster form's name suggestion for `{site, mce, flavor}`. */
   nameSuggestion: (params: Record<string, string> | null) => ["name-suggestion", params] as const,

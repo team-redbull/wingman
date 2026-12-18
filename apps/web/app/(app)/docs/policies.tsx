@@ -1,0 +1,49 @@
+import { Scale } from "lucide-react";
+import { Callout, CodeBlock, InlineCode, SectionHeader } from "./docs-parts";
+
+/** The docs page's "Policies" section, `#policies` (ADR-0076). */
+export function PoliciesSection() {
+  return (
+    <section>
+      <SectionHeader id="policies" icon={Scale} title="Policies" subtitle="The platform's rules no flavor owns: limits and replacements" badge="Admins" />
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        <strong>Policies</strong>, in the Infrastructure workspace&apos;s sidebar, lists the platform&apos;s policies. Each is a
+        file in the day1 repo, <InlineCode>policies/&lt;name&gt;.yaml</InlineCode>, of one of two kinds. A{" "}
+        <strong>limit</strong> counts <InlineCode>cluster-nodes</InlineCode> (a cluster file&apos;s replicas, summed) or{" "}
+        <InlineCode>mce-servers</InlineCode> (the servers server-scan registers to the MCE) against a maximum. A{" "}
+        <strong>replacement</strong> names a machine config deprecated for another, or the cluster&apos;s own network config
+        moved from some hardware types&apos; templates to another&apos;s, with an optional deadline.
+      </p>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        Each row says what the policy finds today, measured on every read: how many clusters or MCEs are over a limit, or
+        how many clusters still list what a replacement replaces. Open a row to see who, linked; a replacement also names
+        the flavors that still list it (their next version swaps it).
+      </p>
+      <CodeBlock language="policies/chrony-to-ntp.yaml">
+{`apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: chrony-to-ntp
+  description: worker-ntp-configuration replaces workers-chrony-configuration.
+spec:
+  replace:
+    machineConfig:
+      from: workers-chrony-configuration
+      to: worker-ntp-configuration
+    deadline: 2027-03-31        # optional`}
+      </CodeBlock>
+      <div className="space-y-3 mt-4">
+        <Callout type="info" title="New policy, Edit and Remove open merge requests">
+          <strong>New policy</strong> is a short form per kind with a live preview of its effect (&quot;3 clusters are over
+          40 today: kept, and they cannot grow.&quot;). A replacement&apos;s <InlineCode>to</InlineCode> must be in{" "}
+          <InlineCode>mc-files/</InlineCode>, and its hardware types templates there. Saving, editing or removing opens a
+          merge request in the day1 repo, which another admin approves in Approvals; nothing changes until it merges.
+        </Callout>
+        <Callout type="warning" title="A network-config replacement is riskier">
+          If the new template does not fit a server&apos;s NICs, its nodes come back without network, and Wingman cannot
+          check that. Apply it on one cluster per hardware type first.
+        </Callout>
+      </div>
+    </section>
+  );
+}

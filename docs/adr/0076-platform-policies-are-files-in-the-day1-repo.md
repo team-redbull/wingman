@@ -151,3 +151,10 @@ Stage (a), the files, the Policies page and New policy:
   and a review edit of a policy file kept a policy.
 - `packages/wingman-core/tests/unit/domain/test_mr_conventions.py`: the
   policy title and footer parse (ADR-0007).
+- `apps/web/lib/policies.test.ts`: the form round-trips each kind, sends
+  nothing incomplete, and the status and preview sentences.
+- `apps/web/e2e/tests/policies.spec.ts`: the page in Infrastructure's
+  sidebar, limits then replacements with what each finds, opened to who
+  (linked), New policy for a limit, a replacement and a network
+  replacement with its live preview, Edit and Remove as MRs guarded by the
+  read, and a viewer refused.

@@ -3,7 +3,7 @@
  * their hosted clusters, flavors, add-ons, approvals, audit and lints.
  * **Infrastructure**, for admins only, is what serves them: the Customer
  * MCEs and sites, the seeds and their KV clusters, Inventory Management
- * (herzi fills the customers' demand), Quick Links, and the systems the team
+ * (herzi fills the customers' demand), the platform's Policies, Quick Links, and the systems the team
  * keeps apart from Wingman. A viewer is always in Customers and never sees
  * the switch; day1 refuses what Infrastructure reads to anyone else.
  */
@@ -37,7 +37,7 @@ export const WORKSPACES: readonly Workspace[] = [
 ];
 
 /** Pages only Infrastructure has; each is an admin's (day1 refuses a viewer). */
-const INFRASTRUCTURE_PATHS = ["/infrastructure", "/mces", "/seeds", "/inventory", "/quick-links"] as const;
+const INFRASTRUCTURE_PATHS = ["/infrastructure", "/mces", "/seeds", "/inventory", "/policies", "/quick-links"] as const;
 /** Pages both workspaces show, under Help: they keep the workspace you came from. */
 const SHARED_PATHS = ["/docs", "/settings"] as const;
 
