@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Copy, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { ProvisionRunPanel } from "@/components/clusters/provision-run";
 import { ProblemList } from "@/components/common/problem-list";
 import { buttonVariants } from "@/components/ui/button";
@@ -10,8 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Skeleton } from "@/components/ui/skeleton";
 import { isApiError } from "@/lib/api-client";
 import { MAX_KV_WORKERS } from "@/lib/kv-clusters";
-import type { KvChoices, KvDraft, ProvisionRun } from "@/types";
+import type { CreateKvCluster, KvChoices, KvDraft, ProvisionRun } from "@/types";
 import { KvClusterFields, OWNER_KEYS, type Owner } from "./kv-cluster-fields";
+import { KvClusterSources } from "./kv-cluster-sources";
 import { useCreateKvCluster, useKvDraft } from "./use-kv-cluster";
 
 /** Where the dialog starts: a zone (the warning's) and the workers (the standby size). */
@@ -28,38 +29,54 @@ function workersOf(text: string): number | null {
   return /^\d+$/.test(text.trim()) && n >= 1 && n <= MAX_KV_WORKERS ? n : null;
 }
 
-/** What the model gives, or that there is none. */
-function ModelLine({ draft }: { draft: KvDraft }) {
-  if (draft.model === null) {
-    return (
-      <p className="text-xs text-muted-foreground" data-testid="kv-draft-model">
-        No KV cluster exists to copy: give the owner. The file gets no machine configs and no tuning profiles.
-      </p>
-    );
-  }
-  const { name, configs, tuning_config: tuning } = draft.model;
-  const tuned = Array.isArray(tuning) ? tuning.join(", ") : tuning;
+/** The owner the dialog sends: every number typed or the flavor's, else `null` (not asked yet). */
+function askedOwner(typed: Owner, fixed: Record<string, string>): Owner | null {
+  const owner: Owner = { ...typed, ...fixed };
+  return OWNER_KEYS.every((key) => /^\d{1,10}$/.test(owner[key])) ? owner : null;
+}
+
+/** The create's body: the draft's choices, the name and the KV flavor's version it showed. */
+function createBody(shown: KvDraft, name: string, workers: number, owner: Owner | null): CreateKvCluster {
+  const { zone, infra_env, mastertag, flavor, sources } = shown;
+  return {
+    name, zone, infra_env, mastertag, workers, owner: sources.owner === "request" ? owner : null,
+    flavor_version: flavor?.version ?? null,
+  };
+}
+
+/** With no KV cluster to copy: what nothing gives. */
+function NoModelLine({ draft }: { draft: KvDraft }) {
+  if (draft.model !== null) return null;
+  const { owner, configs } = draft.sources;
   return (
     <p className="text-xs text-muted-foreground" data-testid="kv-draft-model">
-      <Copy aria-hidden className="mr-1 inline h-3 w-3 align-[-2px]" />
-      The same as <span className="font-mono text-foreground">{name}</span>: its owner,
-      {configs.length > 0 ? ` its ${configs.length} machine configs` : " no machine configs"}
-      {tuned ? ` and tuning ${tuned}` : ""}.
+      No KV cluster exists to copy{owner === "request" ? ": give the owner" : ""}.
+      {configs === "none" ? " The file gets no machine configs." : ""}
     </p>
   );
 }
 
 /** After the start: the run, then what follows the merge. */
-function Created({ run, site }: { run: ProvisionRun; site: string }) {
+function Created({ run, site, draft }: { run: ProvisionRun; site: string; draft: KvDraft | undefined }) {
+  const flavor = draft?.flavor;
+  const cluster = encodeURIComponent(run.cluster);
   return (
     <div className="grid gap-4" data-testid="kv-created">
       <ProvisionRunPanel started={run} />
       <section className="rounded-xl border p-4 text-sm" aria-labelledby="kv-after-merge">
         <h3 id="kv-after-merge" className="font-semibold">After the merge</h3>
         <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-muted-foreground">
+          {flavor && flavor.addons.length > 0 && (
+            <li>
+              Install flavor <span className="font-mono text-foreground">{flavor.name}</span>&apos;s add-ons
+              ({flavor.addons.map((a) => a.split(" ")[0]).join(", ")}) from its{" "}
+              <Link href={`/clusters/${cluster}?tab=drift`} className="text-primary hover:underline" data-testid="kv-after-flavor-addons">Drift tab</Link>:
+              Fix all asks day2 for them, in your name.
+            </li>
+          )}
           <li>
             Install the <span className="font-mono text-foreground">vm-lifecycle-worker</span> add-on on it through day2,
-            from its <Link href={`/clusters/${encodeURIComponent(run.cluster)}/addons`} className="text-primary hover:underline" data-testid="kv-after-addons">add-ons page</Link>:
+            from its <Link href={`/clusters/${cluster}/addons`} className="text-primary hover:underline" data-testid="kv-after-addons">add-ons page</Link>:
             {" "}<span className="font-mono">kvCluster</span> {run.cluster}, <span className="font-mono">site</span> {site},{" "}
             <span className="font-mono">vlanId</span> the segment the run reserves, <span className="font-mono">vmMacPrefix</span>{" "}
             <span className="font-mono">0e</span> and that VLAN.
@@ -77,9 +94,11 @@ function Created({ run, site }: { run: ProvisionRun; site: string }) {
 /**
  * Create a KV cluster on a seed (ADR-0069): no form to fill, the draft is
  * the whole file, and an admin may change only the zone, the version, the
- * InfraEnv and the workers. Create starts provision-cluster with exactly the
- * draft's file and the name it showed; the run then shows as a tenant
- * create's does. Mount it while open: its state is one create's.
+ * InfraEnv and the workers. The file follows the KV clusters' flavor when
+ * there is one (its 2026-12-19 amendment), and the dialog says where each
+ * part comes from. Create starts provision-cluster with exactly the draft's
+ * file, the name and the flavor version it showed; the run then shows as a
+ * tenant create's does. Mount it while open: its state is one create's.
  */
 export function KvClusterDialog({ seed, start, onClose }: { seed: string; start: KvDialogStart; onClose: () => void }) {
   const [zone, setZone] = useState<string | null>(start.zone);
@@ -88,9 +107,13 @@ export function KvClusterDialog({ seed, start, onClose }: { seed: string; start:
   const [workersText, setWorkersText] = useState(String(start.workers));
   const [owner, setOwner] = useState<Owner>(NO_OWNER);
   const workers = workersOf(workersText);
-  const ownerGiven = OWNER_KEYS.every((key) => /^\d{1,10}$/.test(owner[key]));
-  const choices: KvChoices = { zone, mastertag, infra_env: infraEnv, workers: workers ?? start.workers, owner: ownerGiven ? owner : null };
+  const [fixedOwner, setFixedOwner] = useState<Record<string, string>>({});
+  const asked = askedOwner(owner, fixedOwner);
+  const choices: KvChoices = { zone, mastertag, infra_env: infraEnv, workers: workers ?? start.workers, owner: asked };
   const draft = useKvDraft(seed, choices);
+  // The numbers the flavor sets are its own, never typed: kept from the last draft
+  const flavorOwner = draft.data?.flavor?.owner ?? {};
+  if (JSON.stringify(flavorOwner) !== JSON.stringify(fixedOwner)) setFixedOwner(flavorOwner);
   const create = useCreateKvCluster(seed);
   const pending = create.isPending;
   const settled = isApiError(create.error, "AMBIGUOUS_WRITE");
@@ -101,8 +124,7 @@ export function KvClusterDialog({ seed, start, onClose }: { seed: string; start:
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canCreate || !shown?.name) return;
-    const { name, zone: z, infra_env, mastertag: tag } = shown;
-    create.mutate({ name, zone: z, infra_env, mastertag: tag, workers: workers ?? shown.workers, owner: shown.model ? null : owner });
+    create.mutate(createBody(shown, shown.name, workers ?? shown.workers, asked));
   };
   const chooseZone = (next: string | null) => {
     setZone(next);
@@ -116,24 +138,25 @@ export function KvClusterDialog({ seed, start, onClose }: { seed: string; start:
           <DialogHeader>
             <DialogTitle>Create a KV cluster</DialogTitle>
             <DialogDescription>
-              On <span className="font-mono">{seed}</span>, the same as the KV clusters before it, through the platform&apos;s
-              provision-cluster workflow: it reserves the segment and opens the merge request.
+              On <span className="font-mono">{seed}</span>, through the platform&apos;s provision-cluster workflow: it
+              reserves the segment and opens the merge request.
             </DialogDescription>
           </DialogHeader>
           {create.data ? (
-            <Created run={create.data} site={shown?.site ?? ""} />
+            <Created run={create.data} site={shown?.site ?? ""} draft={shown} />
           ) : draft.isLoading ? (
             <div className="grid gap-2"><Skeleton className="h-5 w-64" /><Skeleton className="h-40 w-full" /></div>
           ) : draft.error ? (
             <ProblemList error={draft.error} title="The draft could not be read" />
           ) : shown ? (
             <>
+              <KvClusterSources draft={shown} />
               <KvClusterFields
                 draft={shown} zone={zone} mastertag={mastertag} infraEnv={infraEnv} workers={workersText} owner={owner}
                 onZone={chooseZone} onMastertag={setMastertag} onInfraEnv={setInfraEnv} onWorkers={setWorkersText} onOwner={setOwner}
                 disabled={pending || settled}
               />
-              <ModelLine draft={shown} />
+              <NoModelLine draft={shown} />
               {workers === null && <ProblemList lines={[`Workers are 1 to ${MAX_KV_WORKERS}.`]} title="Not ready to create" />}
               {shown.problems.length > 0 && <ProblemList lines={shown.problems} title="Not ready to create" />}
               {shown.yaml && (

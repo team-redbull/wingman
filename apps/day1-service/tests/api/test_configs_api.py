@@ -111,7 +111,7 @@ async def test_templates_and_tuning_profiles_are_used_as_the_ci_resolves_them(
     dell_data = rows["mc-files/templates/nm-conf-template-dell-data.bu"]
     assert clusters(dell_data) == {LARK}, "the longest suffix, not -dell"
     generic = rows["mc-files/templates/nm-conf-template.bu"]
-    assert {f["name"] for f in generic["used_by"]["flavors"]} == {"agent-gpu"}
+    assert {f["name"] for f in generic["used_by"]["flavors"]} == {"agent-gpu", "kv"}
     assert generic["used_by"]["policies"] == ["generic-network"]
 
     variant = rows["tuning/prod-lark-site1/tuned-network-latency.yaml"]

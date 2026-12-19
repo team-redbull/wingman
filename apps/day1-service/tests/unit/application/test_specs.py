@@ -40,6 +40,7 @@ async def test_the_catalog_lists_every_spec_with_the_shared_template(
         "agent-gpu",
         "agent-single",
         "agent-standard",
+        "kv",
     ]
     assert all(e.spec is not None and "nodepool:" in e.spec.spec.day1.template for e in entries)
 

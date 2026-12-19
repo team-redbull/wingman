@@ -60,8 +60,9 @@ function Choice({
 
 /**
  * What a KV cluster's dialog shows and lets an admin choose (ADR-0069): the
- * derived name, the zone, the version, the InfraEnv, the workers, and the
- * owner only when no KV cluster exists to copy it from.
+ * derived name, the zone, the version, the InfraEnv (the KV flavor's node
+ * type pre-fills it), the workers, and the owner only when nothing gives it:
+ * no KV cluster to copy, and the flavor sets none (or not every number).
  */
 export function KvClusterFields({
   draft, zone, mastertag, infraEnv, workers, owner, onZone, onMastertag, onInfraEnv, onWorkers, onOwner, disabled,
@@ -82,6 +83,9 @@ export function KvClusterFields({
   const workersId = useId();
   const [low, high] = draft.standby_workers;
   const from = draft.infra_envs_from === "hub" ? "read from the seed's hub" : "named by the seed's KV cluster files (live status is off)";
+  const prefill = draft.sources.infra_env === "flavor" && draft.flavor?.node_type
+    ? ` Pre-filled from flavor ${draft.flavor.name}'s node type ${draft.flavor.node_type}.`
+    : "";
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="grid min-w-0 gap-1 sm:col-span-2">
@@ -100,7 +104,7 @@ export function KvClusterFields({
       />
       <Choice
         label="InfraEnv" testId="kv-draft-infra-env" options={draft.infra_envs} value={infraEnv ?? draft.infra_env} onChange={onInfraEnv}
-        disabled={disabled} hint={`The zone's bare-metal pool, <flavor>-mtl-<zone>, ${from}.`}
+        disabled={disabled} hint={`The zone's bare-metal pool, <flavor>-mtl-<zone>, ${from}.${prefill}`}
       />
       <div className="grid min-w-0 gap-1">
         <Label htmlFor={workersId} hint={`1 to ${draft.max_workers} (the capacity policy's maxNodes). A standby KV cluster is built with ${low} to ${high}.`}>
@@ -111,16 +115,20 @@ export function KvClusterFields({
           onChange={(e) => onWorkers(e.target.value)} data-testid="kv-draft-workers" className={INPUT}
         />
       </div>
-      {draft.model === null && (
+      {draft.sources.owner === "request" && (
         <fieldset className="grid gap-2 sm:col-span-2" data-testid="kv-draft-owner">
           <legend className="text-xs font-medium text-muted-foreground">Owner: no KV cluster exists to copy it from</legend>
           <div className="grid grid-cols-3 gap-2">
-            {OWNER_KEYS.map((key) => (
-              <input
-                key={key} aria-label={`Owner ${key}`} placeholder={key} inputMode="numeric" value={owner[key]} disabled={disabled}
-                onChange={(e) => onOwner({ ...owner, [key]: e.target.value.trim() })} className={`${INPUT} font-mono`}
-              />
-            ))}
+            {OWNER_KEYS.map((key) => {
+              const fixed = draft.flavor?.owner[key];
+              return (
+                <input
+                  key={key} aria-label={`Owner ${key}`} placeholder={key} inputMode="numeric" value={fixed ?? owner[key]}
+                  disabled={disabled} readOnly={fixed !== undefined} title={fixed !== undefined ? `Set by flavor ${draft.flavor?.name}` : undefined}
+                  onChange={(e) => onOwner({ ...owner, [key]: e.target.value.trim() })} className={`${INPUT} font-mono read-only:bg-muted/40`}
+                />
+              );
+            })}
           </div>
         </fieldset>
       )}

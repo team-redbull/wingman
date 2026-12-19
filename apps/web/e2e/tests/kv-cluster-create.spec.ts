@@ -5,13 +5,15 @@
  * warned, with a Create pre-filled with the standby size. The dialog is
  * day1's draft, read again as a choice changes; Create starts
  * provision-cluster with the name the draft showed and shows its run, then
- * what follows the merge.
+ * what follows the merge. The file follows the KV clusters' flavor when there
+ * is one (ADR-0069's 2026-12-19 amendment), and the dialog says where each
+ * part comes from; with none of that name, it says so and copies the model.
  */
 
 import { test, expect, type Page, type Request, type Route } from "@playwright/test";
 import { go, injectAdminAuth, json, mockDashboardApis } from "../fixtures/api-handlers";
 import { KV_CLUSTER, MCES, SEED, UPGRADES_OFF } from "../fixtures/overview";
-import type { ClusterStatus, KvDraft, ProvisionRun } from "@/types";
+import type { ClusterStatus, KvDraft, KvFlavor, ProvisionRun } from "@/types";
 
 const NEXT = "ocp4-prod-kv-site1-az1-d";
 
@@ -28,19 +30,35 @@ const CLUSTERS = [...UPGRADES_OFF, kv("b", 12), kv("a", 40), kv("c", 3, ["nodepo
 
 const YAML = (infraEnv: string, workers: number) =>
   `owner:\n  merkaz: "1000"\n\nmastertag: 4.18.56\n\nnodepool:\n  - infraEnvName: ${infraEnv}\n    replicas: ${workers}\n`;
+const HEADER = '# specName: "kv"\n# specVersion: "1.0.0"\n';
 
-function draft(query: URLSearchParams): KvDraft {
+/** The fixtures' KV flavor: its node type pre-fills the zone's pool, its configs locked. */
+const KV_FLAVOR: KvFlavor = {
+  name: "kv", version: "1.0.0", node_type: "c200-mtl", gives: ["configs", "NodePool name", "node type", "add-ons"],
+  addons: ["redbull/cluster-roles main"], locked: ["nodepools[*].configs"], owner: {},
+};
+
+/** Day1's draft: from the flavor when there is one (and `-b` follows it), else the model alone. */
+function draft(query: URLSearchParams, flavor: KvFlavor | null): KvDraft {
   const workers = Number(query.get("workers") ?? 3);
-  const infraEnv = query.get("infra_env");
+  const infraEnv = query.get("infra_env") ?? (flavor ? "c200-mtl-az1" : null);
+  const fromFlavor = flavor !== null && infraEnv === "c200-mtl-az1" && !query.get("infra_env");
   return {
     seed: SEED, site: "site1", name: NEXT, zone: "az1", zones: ["az1"],
     mastertag: query.get("mastertag") ?? "4.18.56", versions: ["4.18.56", "4.17.58"],
     infra_env: infraEnv, infra_envs: ["c200-mtl-az1", "r760-mtl-az1"], infra_envs_from: "hub",
     workers, default_workers: 3, max_workers: 40, standby_workers: [1, 5],
-    model: { name: "ocp4-prod-kv-site1-az1-b", site: "site1", seed: SEED, configs: ["workers-chrony-configuration"], tuning_config: null },
+    model: {
+      name: "ocp4-prod-kv-site1-az1-b", site: "site1", seed: SEED, configs: ["workers-chrony-configuration"], tuning_config: null,
+      flavor: flavor ? "kv" : null, flavor_version: flavor ? "1.0.0" : null,
+    },
+    kv_flavor: "kv", flavor_status: flavor ? "used" : "missing", flavor,
+    sources: {
+      owner: "model", configs: flavor ? "flavor" : "model", tuning: "none", infra_env: fromFlavor ? "flavor" : "seed",
+    },
     owner: { merkaz: "1000", anaf: "10", mador: "1" },
     path: `sites/site1/mces/${SEED}/hostedClusters/${NEXT}.yaml`,
-    yaml: infraEnv ? YAML(infraEnv, workers) : null,
+    yaml: infraEnv ? `${flavor ? HEADER : ""}${YAML(infraEnv, workers)}` : null,
     problems: infraEnv ? [] : ["choose the InfraEnv: c200-mtl-az1, r760-mtl-az1"],
   };
 }
@@ -50,7 +68,7 @@ const RUN: ProvisionRun = {
   merge_request_url: "https://gitlab.example/gitops-day1/platform-config/-/merge_requests/7", merge_request_state: "open",
 };
 
-async function setUp(page: Page) {
+async function setUp(page: Page, flavor: KvFlavor | null = null) {
   const drafts: URLSearchParams[] = [];
   const creates: unknown[] = [];
   await injectAdminAuth(page);
@@ -60,7 +78,7 @@ async function setUp(page: Page) {
   await page.route(`**/api/day1/seeds/${SEED}/kv-cluster-draft**`, (route: Route) => {
     const query = new URL(route.request().url()).searchParams;
     drafts.push(query);
-    return json(route, draft(query));
+    return json(route, draft(query, flavor));
   });
   await page.route(`**/api/day1/seeds/${SEED}/kv-clusters`, (route: Route) => {
     creates.push(route.request().postDataJSON());
@@ -126,6 +144,10 @@ test.describe("Create KV cluster", () => {
     await expect(box.getByTestId("kv-draft-name")).toHaveText(NEXT);
     await expect(box.getByTestId("kv-draft-zone")).toHaveText("az1");
     await expect(box.getByTestId("kv-draft-model")).toContainText("ocp4-prod-kv-site1-az1-b");
+    // No flavor named kv here: said in one line, and the model gives the owner and configs
+    await expect(box.getByTestId("kv-draft-flavor-missing")).toContainText("No flavor named kv: copies ocp4-prod-kv-site1-az1-b");
+    await expect(box.getByTestId("kv-draft-model")).toContainText("owner · configs");
+    await expect(box.getByTestId("kv-draft-flavor")).toHaveCount(0);
     // Two bare-metal pools: a choice, and Create waits for it
     await expect(box.getByText("choose the InfraEnv: c200-mtl-az1, r760-mtl-az1")).toBeVisible();
     await expect(box.getByTestId("kv-create")).toBeDisabled();
@@ -140,7 +162,7 @@ test.describe("Create KV cluster", () => {
     await box.getByTestId("kv-create").click();
     await sent;
     expect(creates).toEqual([
-      { name: NEXT, zone: "az1", infra_env: "r760-mtl-az1", mastertag: "4.18.56", workers: 5, owner: null },
+      { name: NEXT, zone: "az1", infra_env: "r760-mtl-az1", mastertag: "4.18.56", workers: 5, owner: null, flavor_version: null },
     ]);
 
     await expect(box.getByTestId("provision-run")).toBeVisible();
@@ -149,6 +171,40 @@ test.describe("Create KV cluster", () => {
     await expect(box.getByTestId("kv-after-addons")).toHaveAttribute("href", `/clusters/${NEXT}/addons`);
     await expect(box.getByText("HighNodeUtilization")).toBeVisible();
     await expect(box.getByTestId("kv-create")).toHaveCount(0);
+    await expect(box.getByTestId("kv-after-flavor-addons")).toHaveCount(0);
+  });
+
+  test("with the KV flavor: the file follows it, each part's source is shown, and Create sends its version", async ({ page }) => {
+    const { creates } = await setUp(page, KV_FLAVOR);
+    await go(page, "/seeds");
+
+    await seed(page).getByTestId("seed-create-kv").click();
+    const box = dialog(page);
+    // It follows kv, as the imported -b does, linked to the flavor's page
+    const follows = box.getByTestId("kv-draft-flavor");
+    await expect(follows).toContainText("kv");
+    await expect(follows).toContainText("v1.0.0");
+    await expect(follows).toContainText("configs · NodePool name · node type · add-ons");
+    await expect(box.getByTestId("kv-draft-flavor-link")).toHaveAttribute("href", "/specs/kv");
+    await expect(box.getByTestId("kv-draft-flavor-alike")).toHaveText("like ocp4-prod-kv-site1-az1-b");
+    await expect(box.getByTestId("kv-draft-flavor-missing")).toHaveCount(0);
+    // The seed gives the name, zone and version; the flavor's node type the pool; the model only the owner
+    await expect(box.getByTestId("kv-draft-seed")).toContainText("name · zone · version");
+    await expect(box.getByTestId("kv-draft-seed")).not.toContainText("InfraEnv");
+    await expect(box.getByTestId("kv-draft-model")).toContainText("ocp4-prod-kv-site1-az1-b");
+    await expect(box.getByTestId("kv-draft-model")).toContainText("owner");
+    await expect(box.getByTestId("kv-draft-model")).not.toContainText("configs");
+    await expect(box.getByRole("combobox", { name: "InfraEnv" })).toContainText("c200-mtl-az1");
+    await expect(box.getByTestId("kv-draft-yaml")).toContainText('# specName: "kv"');
+
+    await box.getByTestId("kv-create").click();
+    await expect(box.getByTestId("provision-run")).toBeVisible();
+    expect(creates).toEqual([
+      { name: NEXT, zone: "az1", infra_env: "c200-mtl-az1", mastertag: "4.18.56", workers: 3, owner: null, flavor_version: "1.0.0" },
+    ]);
+    // Its add-ons are installed after the merge, from the cluster's Drift tab
+    await expect(box.getByTestId("kv-after-flavor-addons")).toHaveAttribute("href", `/clusters/${NEXT}?tab=drift`);
+    await expect(box.getByTestId("kv-created")).toContainText("cluster-roles");
   });
 
   test("a refused create shows day1's words and sends nothing more", async ({ page }) => {

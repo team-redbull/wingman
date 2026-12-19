@@ -288,6 +288,7 @@ def build_context(
             naming=naming,
             owned=owned,
             hub_infra_envs=None if isinstance(status, Off) else status.infra_envs,
+            kv_flavor=settings.day1_kv_flavor,
         ),
         node_types=node_type_service(settings, sites, clusters, status, inventory),
         kv_vms=kv_vm_service(settings, clusters, day1, inventory, naming=naming),

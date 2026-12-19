@@ -9,6 +9,38 @@ export interface KvModel {
   configs: string[];
   /** Its first NodePool's `tuningConfig`: one profile, several, or none. */
   tuning_config: string | string[] | null;
+  /** The flavor its header names (an imported KV cluster's is the KV flavor); `null`: none. */
+  flavor: string | null;
+  flavor_version: string | null;
+}
+
+/** The KV clusters' flavor a new one follows (ADR-0069's 2026-12-19 amendment). */
+export interface KvFlavor {
+  name: string;
+  /** Its newest version: the file's `specVersion`. */
+  version: string;
+  /** Its node type: the pre-fill of the zone's bare-metal pool. */
+  node_type: string | null;
+  /** What it declares, in words (configs, node labels, tuning, ..., add-ons). */
+  gives: string[];
+  /** Its add-ons, `team/name version`: requested in the header, installed after the merge. */
+  addons: string[];
+  /** Its locked paths: none can be changed in the dialog. */
+  locked: string[];
+  /** The owner numbers it sets: never asked, never replaced. */
+  owner: Record<string, string>;
+}
+
+export type KvSource = "flavor" | "model" | "request" | "seed" | "none";
+
+/** Where the parts of the file the dialog does not choose come from. */
+export interface KvSources {
+  /** `flavor` (every number), `model`, or `request` (asked: nothing else gives it). */
+  owner: KvSource;
+  configs: KvSource;
+  tuning: KvSource;
+  /** `flavor`: its node type's pool in the zone; `seed`: the seed's, or the one chosen. */
+  infra_env: KvSource;
 }
 
 /** The new KV cluster's file as Wingman fills it, and why it cannot be created yet. */
@@ -35,6 +67,13 @@ export interface KvDraft {
   standby_workers: [number, number];
   /** `null` when no KV cluster exists: the owner is then the request's, and no configs. */
   model: KvModel | null;
+  /** `DAY1_KV_FLAVOR`: the name of the flavor a new KV cluster follows. */
+  kv_flavor: string;
+  /** `missing`: no flavor of that name, the model alone; `unreadable`: a problem, never a fallback. */
+  flavor_status: "used" | "missing" | "unreadable";
+  /** The flavor, while `flavor_status` is `used`. */
+  flavor: KvFlavor | null;
+  sources: KvSources;
   owner: Record<string, string>;
   path: string | null;
   /** The file provision-cluster gets; `null` while `problems` say why not. */
@@ -55,4 +94,6 @@ export interface KvChoices {
 /** `POST /seeds/{seed}/kv-clusters`: the choices and the name the draft showed (another is a 409). */
 export interface CreateKvCluster extends KvChoices {
   name: string;
+  /** The KV flavor's version the draft showed, `null` for none: another now is a 409. */
+  flavor_version?: string | null;
 }

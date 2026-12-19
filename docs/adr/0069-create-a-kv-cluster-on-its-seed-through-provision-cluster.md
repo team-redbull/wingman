@@ -1,7 +1,7 @@
 # ADR-0069: An admin creates a KV cluster on its seed through provision-cluster, the same as the ones before it, and sees each zone's fill order
 
 Date: 2026-11-24
-Status: Accepted
+Status: Accepted; amended 2026-12-19 (a new KV cluster follows the KV clusters' flavor, found by its name)
 
 ## Context
 
@@ -86,7 +86,8 @@ every check a tenant's file passes (`rendered_file.render_new_file`, now
 shared with a flavor's create), and must hold each NodePool's zone as written
 (`kv_zone_problems`, ADR-0067's amendment): a template that does not write
 `nodeLabels` is refused. A KV cluster has no flavor, so its file has no
-provenance header.
+provenance header. *(Since 2026-12-19 it follows the KV clusters' flavor
+when one exists, and has its header: the amendment below.)*
 
 ### 2. Two routes, admins only
 
@@ -146,7 +147,8 @@ before it is needed.
 
 - **A flavor for KV clusters**: the user's "exactly the same"; a flavor is a
   form, versions and per-cluster merge requests, and a KV cluster has nothing
-  a person chooses but its zone, size and version.
+  a person chooses but its zone, size and version. *(Reversed 2026-12-19:
+  production made one, and the amendment below builds from it.)*
 - **Loosening the tenant create to accept a seed**: the tenant create's
   placement, flavor locks and env rules do not apply, and the refusal keeps a
   tenant's cluster off a seed (ADR-0067 §4).
@@ -208,3 +210,80 @@ before it is needed.
   warning) and `apps/web/e2e/tests/kv-cluster-create.spec.ts` (the fill order,
   the warning's pre-filled Create, the dialog's draft, a choice, the run and
   what follows the merge).
+
+## Amendment (2026-12-19): a new KV cluster follows the KV clusters' flavor, found by its name
+
+### Context
+
+The platform team made a flavor for its KV clusters, `kv`, and imported the
+KV clusters already there into it (their files carry its header). The user
+(2026-12-19): "About the create KV cluster: it uses a flavor, and the button
+of the create kv-cluster doesn't pull from the flavor kv." And: "I have
+created a flavor for the KV clusters I already have and imported them.
+Currently the flavor name is just `kv`. Inside the seed tab I was selecting
+Create KV cluster, and this option is not bound to the flavor." Their
+decision: **Wingman finds the KV flavor by its name.**
+
+### Decision
+
+1. **The flavor by name.** `DAY1_KV_FLAVOR` (the chart's `day1.kvFlavor`),
+   `kv` by default, names the flavor; its newest version is used.
+2. **When it exists, the draft is built from it**, as a tenant's create from
+   a flavor is ([ADR-0075](0075-a-flavor-owns-what-it-declares-and-a-logical-nodepool-spans-node-types.md):
+   a flavor owns what it declares, a node type is a pre-fill;
+   `domain/kv_flavor.py`, `application/kv_flavor.py`):
+
+   | Part | From |
+   |---|---|
+   | Name, zone, mastertag and versions, the zone's pools | The seed, as in §1 |
+   | The pool | The InfraEnv chosen; else the flavor's node type in the zone (`<node type>-<zone>`, a bare-metal pool) when the seed has it; else §1's rule. Without a hub, the node type's pool is offered too, unchecked, as the create form offers a node type's zones (ADR-0072's 2026-12-02 amendment) |
+   | Workers | The dialog's: a flavor sets no replicas (ADR-0040's 2026-12-03 amendment) |
+   | The nodepool's configs, node labels, tuning profiles, scale-down policy, name, and the image mirrors | The flavor, what it declares (a preset or a lock); the zone label is Wingman's, added at the render (ADR-0072's 2026-11-28 amendment) |
+   | Owner | The numbers the flavor sets, then the model's |
+   | The configs or tuning profiles a flavor does not declare | The model's, as in §1: they are the customer's, and the KV clusters before it have them |
+   | Add-ons | The flavor's, recorded in the header's `wingmanAddons` and installed after the merge as a tenant's are: the cluster's Drift tab lists them as missing, and its Fix all or a sync asks day2 for their merge requests in the admin's name (ADR-0016, ADR-0044's 2026-11-25 amendment) |
+
+   The variables go over the flavor's presets, its locks are checked and
+   applied, its logical nodepool's name given, and the file is rendered
+   through `rendered_file.render_new_file` with every check, then gets the
+   provenance header (`specName`, `specVersion`, `wingmanAddons`), exactly as
+   a tenant's create writes it. The new KV cluster follows the flavor from its
+   first commit, and its drift is read from the start. A model imported into
+   the flavor agrees with it, and the flavor still gives what it declares.
+   A KV cluster has one NodePool, so a flavor that declares more than one
+   nodepool is a problem. Nothing the flavor locks can be changed in the
+   dialog: its choices are the zone, the version, the pool and the workers,
+   none lockable, and the owner it asks only for numbers nothing else gives.
+3. **No flavor of that name: the fallback**, §1's model alone and no header,
+   and the draft says so (`flavor_status: missing`): the dialog shows "No
+   flavor named kv" with the model it copies. Never a silent fallback. A
+   flavor that exists but cannot be read, or cannot be rendered, is a
+   problem (`unreadable`, or the render's problems), never a fallback.
+4. **The dialog shows where each part comes from**: the flavor and its
+   version, linked to its page, with what it gives, its add-ons and its
+   locks in a hint; the seed; the model, for what it still copies; and when
+   the model follows the same flavor, that the new cluster follows it as
+   the imported ones do.
+5. **The create sends the flavor's version it showed** (`flavor_version`,
+   `null` for none): another one now is a 409, as a name taken since the
+   draft is, so a person never sends a file they did not see. A body without
+   it is not checked.
+6. **Unchanged**: admins only, a viewer's 403 before anything is read; the
+   provision-cluster start (the file as the body); never retried (ADR-0006);
+   the tenant create still refuses a seed. The tenant create form still lists
+   every flavor, `kv` included (the user did not ask to hide it).
+
+### Verification
+
+`apps/day1-service/tests/unit/domain/test_kv_flavor.py` (what the flavor
+gives, the model only the rest even when imported, the owner, the node type's
+pool, one nodepool), `tests/unit/application/test_kv_draft.py` (each part's
+source, the header and the requested add-ons, the fallback without a header,
+an unreadable flavor), `tests/api/test_kv_create_flavor_api.py` (both routes
+with the fixtures' `kv` flavor, the cluster linked after the merge, the
+flavor version's 409, a flavor with two nodepools, an unreadable one),
+`tests/api/test_kv_create_api.py` (the fallback, with a flavor name no
+specs project has), `tests/unit/test_settings.py` and
+`tests/repo/test_chart_env_contract.py` (the setting), and
+`apps/web/e2e/tests/kv-cluster-create.spec.ts` (the dialog with the flavor and
+with the fallback).

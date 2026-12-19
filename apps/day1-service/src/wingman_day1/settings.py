@@ -22,6 +22,7 @@ from wingman_core.settings import Environment, RuntimeSettings
 from wingman_day1.domain.cluster_file import WorkflowKeys
 from wingman_day1.domain.excluded_agent_labels import parse as parse_agent_labels
 from wingman_day1.domain.excluded_agent_labels import setting_problems as agent_label_problems
+from wingman_day1.domain.kv_flavor import DEFAULT_KV_FLAVOR
 from wingman_day1.domain.quick_links_generated import (
     DEFAULT_ARGOCD_TEMPLATE,
     DEFAULT_CONSOLE_TEMPLATE,
@@ -107,6 +108,13 @@ class Day1Settings(BaseSettings):
     # any other zone the day1 repo shows on the site (its seeds, KV clusters,
     # InfraEnv names). Empty: the repo's zones alone.
     day1_default_zones: str = ",".join(DEFAULT_ZONES)
+
+    # ── The KV clusters' flavor (ADR-0069's 2026-12-19 amendment) ────────────
+    # Create KV cluster builds the new file from the flavor of this name (its
+    # newest version: what it declares, its add-ons, its header) and the model
+    # KV cluster gives only the rest. No flavor of that name: the model alone,
+    # as before, and the dialog says so.
+    day1_kv_flavor: str = DEFAULT_KV_FLAVOR
 
     # ── Live status stream ───────────────────────────────────────────────────
     day1_status_poll_seconds: float = Field(default=30.0, ge=5, le=600)
@@ -251,6 +259,13 @@ class Day1Settings(BaseSettings):
     def _convention_zones(cls, value: str) -> str:
         if problems := zones_problems(parse_zones(value)):
             raise ValueError(f"{ZONES_SETTING}: {'; '.join(problems)}")
+        return value
+
+    @field_validator("day1_kv_flavor")
+    @classmethod
+    def _flavor_name(cls, value: str) -> str:
+        if not _DNS_LABEL.match(value):
+            raise ValueError(f"DAY1_KV_FLAVOR: {value!r} is no flavor name (a DNS-1123 label)")
         return value
 
     @property

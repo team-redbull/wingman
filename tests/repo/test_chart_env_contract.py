@@ -364,6 +364,20 @@ def test_the_default_zones_are_three_azs_also_for_values_kept_from_before() -> N
         assert "defaultZones" in refused.stderr, wrong
 
 
+def test_the_kv_flavor_is_kv_also_for_values_kept_from_before() -> None:
+    """ADR-0069's 2026-12-19 amendment: ``day1.kvFlavor`` sets DAY1_KV_FLAVOR, ``kv`` by
+    default and for values without the key; a name that is no flavor's, the schema refuses."""
+    assert render()["wingman-config"]["data"]["DAY1_KV_FLAVOR"] == "kv"
+    kept = render("--set", "day1.kvFlavor=null")["wingman-config"]["data"]
+    assert kept["DAY1_KV_FLAVOR"] == "kv"
+    named = render("--set", "day1.kvFlavor=kv-clusters")["wingman-config"]["data"]
+    assert named["DAY1_KV_FLAVOR"] == "kv-clusters"
+    for wrong in ("KV", "kv_flavor", "-kv"):
+        refused = template("--set", f"day1.kvFlavor={wrong}")
+        assert refused.returncode != 0, wrong
+        assert "kvFlavor" in refused.stderr, wrong
+
+
 TLS_VERIFY = {
     "auth.sslVerify": "OPENSHIFT_SSL_VERIFY",
     "clusterStatus.sslVerify": "MCE_SSL_VERIFY",
