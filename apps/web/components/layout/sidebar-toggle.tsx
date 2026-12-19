@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { isApplePlatform } from "@/lib/keyboard";
 import { sidebarShortcutLabel } from "@/lib/sidebar-rail";
 import { useSidebarRail } from "./use-sidebar-rail";
 
@@ -10,7 +11,7 @@ const noSubscription = () => () => {};
 
 /** The shortcut as this platform writes it; only in the browser, where the tooltip renders. */
 function ShortcutHint() {
-  const shortcut = useSyncExternalStore(noSubscription, () => sidebarShortcutLabel(navigator.platform), () => "Ctrl+B");
+  const shortcut = useSyncExternalStore(noSubscription, () => sidebarShortcutLabel(isApplePlatform(navigator)), () => "Ctrl+B");
   return (
     <kbd className="rounded-sm bg-background/20 px-1 font-sans text-[11px]" data-slot="kbd">
       {shortcut}

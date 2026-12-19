@@ -57,7 +57,7 @@ export function isSidebarShortcut(event: ShortcutEvent): boolean {
   return isB && !isTyping(event.target);
 }
 
-/** The shortcut as this platform writes it: ⌘B on Apple's, Ctrl+B elsewhere. */
-export function sidebarShortcutLabel(platform: string): string {
-  return /Mac|iPhone|iPad|iPod/.test(platform) ? "⌘B" : "Ctrl+B";
+/** The shortcut as this platform writes it: ⌘B on Apple's (`isApplePlatform`), Ctrl+B elsewhere. */
+export function sidebarShortcutLabel(apple: boolean): string {
+  return apple ? "⌘B" : "Ctrl+B";
 }
