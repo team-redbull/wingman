@@ -1,7 +1,7 @@
 # ADR-0016: Day1 records a spec's addons and their overrides; it never writes day2, and unknown drift is not "in sync"
 
 Date: 2026-11-07
-Status: Accepted; superseded in part by ADR-0025 (version differences), ADR-0036 (drift also compares the flavor's locked values) and ADR-0044 (a flavor's rollout asks day2 for the add-ons a new version needs); amended 2026-11-25 by ADR-0037's amendment (a sync and an import ask day2 too); amended 2026-12-17 (ADR-0075, point 9: a flavor's add-ons stay on its clusters, and day2 asks day1 what a cluster's flavor lists)
+Status: Accepted; superseded in part by ADR-0025 (version differences), ADR-0036 (drift also compares the flavor's locked values) and ADR-0044 (a flavor's rollout asks day2 for the add-ons a new version needs); amended 2026-11-25 by ADR-0037's amendment (a sync and an import ask day2 too); amended 2026-12-17 (ADR-0075, point 9: a flavor's add-ons stay on its clusters, and day2 asks day1 what a cluster's flavor lists); amended 2026-12-19 (day1's own session towards day2 is an admin, so a KV cluster's add-ons are read)
 
 Since ADR-0044 (2026-11-12), when a flavor's new version lists add-ons a
 cluster lacks, day1 asks the day2 service to open their install MRs (one
@@ -42,7 +42,8 @@ is day2's decision.
   changes after create.
 - Day1 asks day2 with its own short-lived viewer session
   (`system:wingman-day1`), not a forwarded user token, so the cached answer
-  does not depend on who asked first.
+  does not depend on who asked first. (*An admin session since
+  2026-12-19: the last amendment.*)
 
 ## Alternatives rejected
 
@@ -135,3 +136,38 @@ and metrics), `tests/repo/test_day1_flavors_contract.py` (day2's adapter
 and session against day1's app), `apps/web/components/addons/destination/model.test.ts`
 (the reason) and `apps/web/e2e/tests/day2-charts.spec.ts` (the disabled
 remove, and another add-on's still offered).
+
+## Amendment (2026-12-19): day1's own session towards day2 is an admin
+
+Found in production (2026-12-19), once a KV cluster was linked to a flavor
+for the first time: its flavor drift said "day2 did not answer: day2
+answered 404 listing addons of <the KV cluster>". Day1 asked day2 as
+`system:wingman-day1` with the **viewer** role, and since ADR-0068 a viewer
+is never told of a KV cluster, a seed or an MCE: day2 answers such a
+viewer 404, as for a missing cluster. Every other read of the same add-ons
+(the cluster's Add-ons tab, an admin's own calls) was 200, so only day1's
+drift saw it. Two decisions met: this ADR's service session (a viewer) and
+ADR-0068's rule (3.57), and ADR-0075's flavor add-ons (3.82) made a KV
+cluster's drift ask day2.
+
+- **Day1's own session towards day2 is an admin** (`composition/app.py`
+  `SERVICE_USER`), as day2's own session towards day1 already is (ADR-0079).
+  It is still short-lived (5 minutes), minted in process, and used for one
+  read only: `HttpDay2Addons.installed` (installs are asked in the user's
+  name, ADR-0044).
+- **Nothing a viewer reads changes.** Drift is computed once for every
+  cluster and cached; each route filters it per caller (`seen` and
+  `shown`/`all_shown` in `api/v1/clusters.py` and `api/v1/specs.py`): a
+  viewer's drift summary still has no KV cluster, and a viewer opening one
+  still gets the missing cluster's 404. The cached answer still does not
+  depend on who asked first, which is why day1 asks as itself at all.
+- **Rejected: a service exemption in day2's viewer rule.** It would put a
+  second, hidden kind of viewer into ADR-0068's one rule; the admin role is
+  what a service that filters for its callers already is.
+
+Verification: `tests/repo/test_day2_addons_contract.py` (day1's
+`HttpDay2Addons` with the session day1 issues, against day2's app: a
+tenant's and a KV cluster's add-ons are answered; the KV case fails with
+the viewer role, as in production), and
+`apps/day1-service/tests/api/test_cluster_kinds_api.py` (a viewer still
+receives no KV cluster in the list, the drift summary or a drift read).

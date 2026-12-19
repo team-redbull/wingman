@@ -138,8 +138,11 @@ answers through `api/v1/visible.py`'s `View`, from one topology read:
 
 The redactor's names are `Topology.infrastructure`: every MCE-level folder,
 the hub's name and its two Argo CDs' (`prod-hub`, `prod-hub-upi`), each UPI
-cluster's and each KV cluster's. Day1's drift reads a tenant's add-ons as a
-viewer (`system:wingman-day1`) by its name; its `?mce=` is ignored.
+cluster's and each KV cluster's. Day1's drift reads a cluster's add-ons as itself
+(`system:wingman-day1`): a viewer until 2026-12-19, an admin since, because
+a viewer's session is refused a KV cluster and left its flavor drift unknown
+(ADR-0016's 2026-12-19 amendment); day1 then filters the drift per caller,
+so a viewer still never receives a KV cluster's.
 `tests/api/test_viewer_reads_api.py` reads every route a viewer may call,
 with an install open on a tenant, an MCE hub, the hub, a UPI and a KV
 cluster, a default of the hosted clusters and of the MCEs open, and a

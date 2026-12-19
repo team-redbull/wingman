@@ -32,8 +32,14 @@ from wingman_day1.composition.context import build_context
 from wingman_day1.settings import Day1Settings, check_runtime
 
 SERVICE = "day1"
-SERVICE_USER: Final = User(username="system:wingman-day1", role=Role.VIEWER)
-"""Who day1 is when it asks day2 for installed addons (a short-lived viewer session)."""
+SERVICE_USER: Final = User(username="system:wingman-day1", role=Role.ADMIN)
+"""Who day1 is when it asks day2 for installed addons (a short-lived admin session).
+
+An admin, as day2's own session towards day1 is: drift is computed once for
+every cluster and each route filters it per caller (``seen``, ``shown``). A
+viewer's session is never told of a KV cluster (ADR-0068), so its flavor drift
+stayed unknown (ADR-0016's 2026-12-19 amendment).
+"""
 SERVICE_TOKEN_TTL: Final = timedelta(minutes=5)
 
 
