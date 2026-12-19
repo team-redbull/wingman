@@ -12,7 +12,9 @@ import pytest
 from fastapi import FastAPI
 from starlette.types import Message
 
+from wingman_core.domain.git import FileChange, RepoPath
 from wingman_core.domain.users import User
+from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.hub import FakeHubApi
 
@@ -122,6 +124,38 @@ async def test_bulk_status_has_an_entry_for_every_cluster(
     assert set(statuses) == {HERZI, "ocp4-prod-hawk-site1"}
     assert statuses[HERZI]["error"] is None
     assert statuses["ocp4-prod-hawk-site1"]["error"].startswith("HubObjectNotFound:")
+
+
+async def test_bulk_status_lists_the_tree_once_and_reads_no_history(
+    client: httpx.AsyncClient,
+    auth: Auth,
+    support: Any,
+    gitlab: InMemoryGitLab,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Each cluster listed the whole day1 tree again and looked up its file's
+    # history, so the cost grew with the square of the clusters (ADR-0041's
+    # 2026-12-19 amendment). On a new pod (cold caches), 40 clusters:
+    names = [f"ocp4-prod-bulk{i:02d}-site1" for i in range(40)]
+    folder = f"sites/site1/mces/{MCE}/hostedClusters"
+    changes = [
+        FileChange.create(RepoPath(f"{folder}/{name}.yaml"), f"vlanId: {i}\n")
+        for i, name in enumerate(names)
+    ]
+    pid = await support.project_id(gitlab, support.DAY1)
+    await gitlab.commit(pid, branch="main", message="forty clusters", changes=changes)
+    reads = support.count_reads(monkeypatch, gitlab)
+    route = "/api/day1/clusters/bulk-status"
+
+    named = {"clusters": [{"name": name, "mce": MCE} for name in names]}
+    answer = await client.post(route, json=named, headers=auth(support.ALICE))
+    assert (len(answer.json()), reads["tree"], reads["history"]) == (40, 1, 0)
+
+    reads.clear()
+    unnamed = {"clusters": [{"name": name} for name in names]}
+    answer = await client.post(route, json=unnamed, headers=auth(support.VIEWER))
+    # A viewer's answer lists it once more, for the names it hides
+    assert (len(answer.json()), reads["tree"], reads["history"]) == (40, 2, 0)
 
 
 async def test_many_open_pages_share_one_read_of_the_hub(

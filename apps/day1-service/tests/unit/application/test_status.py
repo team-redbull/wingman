@@ -191,6 +191,24 @@ async def test_bulk_status_gives_every_cluster_an_entry(context: Day1Context) ->
     assert statuses["ocp4-prod-hawk-site1"].error is not None
 
 
+async def test_many_statuses_share_one_listing_and_read_no_history(
+    context: Day1Context, support: Any, gitlab: InMemoryGitLab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # One listing of the day1 tree for every cluster, and the HostedCluster read
+    # from the file alone, never its history (ADR-0041's 2026-12-19 amendment)
+    assert isinstance(context.status, StatusService)
+    reads = support.count_reads(monkeypatch, gitlab)
+    asked = [(HERZI, MCE), ("ocp4-prod-hawk-site1", MCE), ("ocp4-prod-new-site1", MCE)]
+    statuses = await context.status.statuses(asked)
+    assert set(statuses) == {name for name, _ in asked}
+    assert statuses[HERZI].namespace == "hcp-prod-herzi-site1"
+    assert (reads["tree"], reads["history"]) == (1, 0)
+
+    reads.clear()
+    assert (await context.status.status(HERZI, MCE)).error is None
+    assert (reads["tree"], reads["history"]) == (1, 0)
+
+
 async def test_infraenvs_come_from_the_hub_and_an_unconfigured_mce_raises(
     context: Day1Context,
 ) -> None:

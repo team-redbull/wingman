@@ -8,7 +8,8 @@ ApplicationSet turns it into an Application too.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Final
 
 from wingman_core.domain.cluster_kinds import HostedClusterKind, MceKind, mce_kind
@@ -25,17 +26,32 @@ _MCE_DEPTH: Final = 4  # sites/<site>/mces/<mce>
 
 @dataclass(frozen=True, slots=True)
 class Day1Tree:
-    """Sites, MCEs and hostedClusters entries at the default branch."""
+    """Sites, MCEs and hostedClusters entries at the default branch.
+
+    Its cluster files are sorted and indexed by name once, when it is made:
+    bulk status finds every cluster in one tree (ADR-0041's 2026-12-19 amendment).
+    """
 
     sites: tuple[str, ...]
     mces: tuple[tuple[str, str], ...]
     """``(site, mce)`` pairs."""
     entries: tuple[HostedClustersEntry, ...]
+    _clusters: tuple[ClusterRef, ...] = field(init=False, repr=False, compare=False)
+    _by_name: Mapping[str, tuple[ClusterRef, ...]] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Sort the cluster files and index them by name."""
+        clusters = tuple(sorted(ref for e in self.entries if (ref := e.cluster) is not None))
+        by_name: dict[str, tuple[ClusterRef, ...]] = {}
+        for ref in clusters:
+            by_name[ref.name] = (*by_name.get(ref.name, ()), ref)
+        object.__setattr__(self, "_clusters", clusters)  # frozen: set once, here
+        object.__setattr__(self, "_by_name", by_name)
 
     @property
     def clusters(self) -> list[ClusterRef]:
         """Every cluster file, sorted by site, MCE and name."""
-        return sorted(ref for e in self.entries if (ref := e.cluster) is not None)
+        return list(self._clusters)
 
     def stray_files(self, site: str, mce: str) -> list[str]:
         """Files under an MCE's ``hostedClusters/`` that are not ``<name>.yaml``."""
@@ -44,8 +60,8 @@ class Day1Tree:
         )
 
     def find(self, name: str) -> list[ClusterRef]:
-        """Clusters with this file stem, under any MCE."""
-        return [ref for ref in self.clusters if ref.name == name]
+        """Clusters with this file stem, under any MCE, sorted as :attr:`clusters`."""
+        return list(self._by_name.get(name, ()))
 
     @property
     def infrastructure(self) -> Redactor:

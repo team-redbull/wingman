@@ -117,7 +117,7 @@ pod's, again, and a viewer's), then each main day1 read, on a repo of
 following a flavor). Each line has its wall and CPU time, how many times
 the day1 tree was listed and how many file histories GitLab was asked. Run
 it at two sizes: a time that grows faster than the clusters is a read
-repeated per cluster:
+repeated per cluster (ADR-0041's 2026-12-19 amendment):
 
 ```bash
 uv run python scripts/dev/bench_day1_status.py --clusters 200

@@ -1,7 +1,7 @@
 # ADR-0041: Reads refresh in the background, a merge costs what it changed, and a new replica warms itself
 
 Date: 2026-11-12
-Status: Accepted; amended 2026-11-13 (day2's chart repo lookups were missed: they too answer stale while one read refreshes them) and 2026-12-11 (day2 reads again what every page starts from every 45 s, while someone used it in the last 30 minutes; a chart repo's project and versions may be answered up to 10 minutes old)
+Status: Accepted; amended 2026-11-13 (day2's chart repo lookups were missed: they too answer stale while one read refreshes them), 2026-12-11 (day2 reads again what every page starts from every 45 s, while someone used it in the last 30 minutes; a chart repo's project and versions may be answered up to 10 minutes old) and 2026-12-19 (live status finds every cluster in one listing of the day1 tree, and reads the HostedCluster's name without the file's history)
 
 ## Context
 
@@ -277,3 +277,52 @@ its own, so none warms another's reads:
 
 A new pod's first load (1.3 to 1.7 s) is unchanged: the warm-up pays it as
 the pod starts.
+
+## Amendment (2026-12-19): live status finds every cluster in one listing, and reads no history
+
+The user was told bulk status slowed down with the square of the clusters,
+and it did. `StatusService.status` found each cluster with
+`ClusterService.locate`, which listed the whole day1 tree again
+(`read_tree`: every file path of the repo turned into sorted entries, then
+parsed), and read the file with its last change (`ClusterService.get`): a
+history lookup per cluster, only to learn the HostedCluster's name. A
+viewer's request also found each name with `Day1Tree.find`, which sorted
+every cluster again. The clusters list and the overview ask for every
+cluster's status every 2 minutes.
+
+- **One listing per request.** `POST /bulk-status` finds every cluster in the
+  listing it already reads (`StatusService.statuses(..., tree=)`, then
+  `ClusterService.locate(..., tree=)`); `statuses` without one reads one.
+- **The HostedCluster is read from the file alone**
+  (`ClusterService.hosted_cluster`), never its history: what the file
+  renders does not depend on who changed it last. The single status and its
+  stream take the same path. A failed history lookup can no longer fail a
+  status read, and a new pod no longer asks GitLab for every file's history
+  at once (bulk status had no bound on them; the list keeps 16).
+- **`Day1Tree` sorts and indexes its cluster files once**, when it is made:
+  `find` is a lookup. A viewer's approvals and audit find each merge
+  request's cluster the same way.
+- The answers, errors and a viewer's redaction are unchanged: a file found
+  once under the MCE asked for is read; none, or two, is derived from the
+  name, as before.
+
+**Measured** with `scripts/dev/bench_day1_status.py` (generated cluster
+files, each a distinct text, over six MCEs; the hub answers at once and
+GitLab without latency, so the times are Wingman's own CPU; a request holds
+at most 500 clusters, so 1,000 is two), before → after:
+
+| Clusters | New pod, no warm-up | Warm | A viewer's, warm | Tree listings per request | File histories asked, new pod |
+|---|---|---|---|---|---|
+| 50 | 0.10 s → 0.08 s | 0.014 s → 0.002 s | 0.015 s → 0.002 s | 51 → 1 | 50 → 0 |
+| 200 | 0.41 s → 0.26 s | 0.13 s → 0.005 s | 0.14 s → 0.006 s | 201 → 1 | 200 → 0 |
+| 500 | 1.48 s → 0.63 s | 0.72 s → 0.011 s | 0.80 s → 0.015 s | 501 → 1 | 500 → 0 |
+| 1,000 | 4.66 s → 1.26 s | 3.02 s → 0.024 s | 3.31 s → 0.035 s | 1,002 → 2 | 1,000 → 0 |
+
+What a new pod still pays is the archive and the first parse of every file,
+which the warm-up pays as the pod starts. A viewer's request lists the tree
+once more, for the names it hides.
+
+Pinned by day1 `tests/api/test_status_api.py` (bulk status over 40 clusters
+on a new pod lists the tree once, twice for a viewer, and asks no history)
+and `tests/unit/application/test_status.py` (`statuses` without a listing
+reads one; one status reads no history).

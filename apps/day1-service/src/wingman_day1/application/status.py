@@ -17,6 +17,7 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 
 from wingman_day1.application.clusters import ClusterService
+from wingman_day1.application.tree import Day1Tree
 from wingman_day1.domain import agent_zones
 from wingman_day1.domain.errors import AmbiguousNameError, HubError, ResourceNotFoundError
 from wingman_day1.domain.names import HostedClusterNaming, HostedClusterRef
@@ -55,17 +56,23 @@ class StatusService:
         self._infraenv_namespace = infraenv_namespace
         self._used_labels = tuple(used_agent_labels)
 
-    async def hosted_cluster_of(self, name: str, mce: str) -> HostedClusterRef:
-        """The HostedCluster a cluster file renders; derived from the name when not merged yet."""
+    async def hosted_cluster_of(
+        self, name: str, mce: str, *, tree: Day1Tree | None = None
+    ) -> HostedClusterRef:
+        """The HostedCluster a cluster file renders; derived from the name when not merged yet.
+
+        The file is found in ``tree`` (else in a new listing) and read without
+        its history (ADR-0041's 2026-12-19 amendment).
+        """
         try:
-            ref = await self._clusters.locate(name, mce=mce)
-            return (await self._clusters.get(ref)).hosted_cluster
+            ref = await self._clusters.locate(name, mce=mce, tree=tree)
+            return await self._clusters.hosted_cluster(ref)
         except (ResourceNotFoundError, AmbiguousNameError):
             return self._naming.for_file(name)
 
-    async def status(self, name: str, mce: str) -> LiveStatus:
-        """One cluster's live status; hub failures land in ``error``."""
-        target = await self.hosted_cluster_of(name, mce)
+    async def status(self, name: str, mce: str, *, tree: Day1Tree | None = None) -> LiveStatus:
+        """One cluster's live status; hub failures land in ``error``. ``tree``: as above."""
+        target = await self.hosted_cluster_of(name, mce, tree=tree)
         try:
             hosted = await self._hub.hosted_cluster(
                 mce, namespace=target.namespace, name=target.name
@@ -83,9 +90,17 @@ class StatusService:
             return live_status(name, hosted, [], node_pool_error=str(exc))
         return live_status(name, hosted, pools)
 
-    async def statuses(self, clusters: Sequence[tuple[str, str]]) -> dict[str, LiveStatus]:
-        """Many ``(name, mce)`` at once; every one gets an entry, failed or not."""
-        results = await asyncio.gather(*(self.status(name, mce) for name, mce in clusters))
+    async def statuses(
+        self, clusters: Sequence[tuple[str, str]], *, tree: Day1Tree | None = None
+    ) -> dict[str, LiveStatus]:
+        """Many ``(name, mce)`` at once; every one gets an entry, failed or not.
+
+        Every file is found in one listing: ``tree``, the caller's, else one read here.
+        """
+        listing = tree if tree is not None else await self._clusters.tree()
+        results = await asyncio.gather(
+            *(self.status(name, mce, tree=listing) for name, mce in clusters)
+        )
         return {status.cluster_name: status for status in results}
 
     async def infra_envs(self, mce: str) -> list[str]:

@@ -7,7 +7,8 @@ sites). The MCE hub is the fake, answering at once, so the times are
 Wingman's own work. Each line says the wall time, the CPU time, how many
 times the day1 tree was listed (each listing walks every file of the repo)
 and how many file histories GitLab was asked (``list_commits``, one GitLab
-call each).
+call each). ADR-0041's 2026-12-19 amendment has the numbers before and after
+bulk status found every cluster in one listing.
 
 - ``bulk-status cold``: a new pod's first ``POST /clusters/bulk-status`` for
   every cluster, without the warm-up (a request holds at most 500);

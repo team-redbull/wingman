@@ -24,7 +24,7 @@ from wingman_day1.application.placement import PlacementService
 from wingman_day1.application.policy_catalog import PolicyCatalog
 from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.specs import SpecCatalog
-from wingman_day1.application.tree import read_tree
+from wingman_day1.application.tree import Day1Tree, read_tree
 from wingman_day1.domain.changes import ClusterAction, ClusterChange, ProvisionResult
 from wingman_day1.domain.cluster_delete import delete_confirm_problems, delete_summary
 from wingman_day1.domain.cluster_file import (
@@ -142,15 +142,28 @@ class ClusterService:
         loaded = await asyncio.gather(*(one(ref) for ref in tree.clusters))
         return [c for c in loaded if c is not None]
 
+    async def tree(self) -> Day1Tree:
+        """Where every cluster file is: one listing of the day1 repo, for many ``locate``."""
+        return await read_tree(self._day1)
+
     async def locate(
-        self, name: str, *, site: str | None = None, mce: str | None = None
+        self,
+        name: str,
+        *,
+        site: str | None = None,
+        mce: str | None = None,
+        tree: Day1Tree | None = None,
     ) -> ClusterRef:
-        """Where a cluster is. With ``site`` and ``mce`` it is taken as given."""
+        """Where a cluster is. With ``site`` and ``mce`` it is taken as given.
+
+        Found in ``tree``, a listing the caller already read, else in a new one.
+        """
         if site and mce:
             return ClusterRef(site, mce, name)
+        listing = tree if tree is not None else await read_tree(self._day1)
         matches = [
             ref
-            for ref in (await read_tree(self._day1)).find(name)
+            for ref in listing.find(name)
             if (site is None or ref.site == site) and (mce is None or ref.mce == mce)
         ]
         if not matches:

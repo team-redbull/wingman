@@ -74,7 +74,7 @@ async def bulk_status(
         found = tree.find(item.name)
         if len(found) == 1 and sees_cluster(user, item.name, mce=found[0].mce):
             asked.append((item.name, found[0].mce))
-    results = await status.statuses(asked)
+    results = await status.statuses(asked, tree=tree)
     names = await redactor(context, user)
     return {name: _out(s, user, names) for name, s in results.items()}
 
