@@ -11,6 +11,8 @@ import { day1Api, day1Keys } from "@/lib/api/day1";
 import { buttonVariants } from "@/components/ui/button";
 import { ReviewDialog } from "@/components/common/review-dialog";
 import { ProblemList } from "@/components/common/problem-list";
+import { useFrozen } from "@/components/freezes/use-freezes";
+import { frozenHint, PLATFORM as WHOLE_PLATFORM } from "@/lib/freezes";
 import { configProblems } from "@/components/machine-configs/config-list-editor";
 import { asNewFile, computeLineDiff } from "@/lib/diff";
 import { defaultConfigs, useMachineConfigs } from "@/lib/machine-configs";
@@ -92,6 +94,8 @@ export function FlavorEditor({
   const [draft, setDraft] = useState<FlavorDraft>(initial);
   const update = useCallback((change: (d: FlavorDraft) => FlavorDraft) => setDraft(change), []);
   const [attempted, setAttempted] = useState(false);
+  // A flavor is the platform's: only a whole-platform change freeze holds its save (ADR-0079)
+  const frozen = useFrozen(WHOLE_PLATFORM);
   const [reviewOpen, setReviewOpen] = useState(false);
   const active = useActiveSection();
   const disclosure = useDisclosure(spec?.metadata.name ?? null, draft.keys);
@@ -406,9 +410,10 @@ export function FlavorEditor({
         onConfirm={() => save.mutate()}
         isPending={save.isPending}
         confirmLabel={isNew ? "Confirm — Create Flavor MR" : "Confirm — Update Flavor MR"}
-        confirmDisabled={!diff}
+        confirmDisabled={!diff || frozen !== null}
       >
         {!diff && <p className="py-4 text-center text-sm italic text-muted-foreground">Nothing changed.</p>}
+        {frozen && <p className="mt-3 rounded-lg bg-red-600/10 px-3 py-2 text-sm text-red-700 dark:text-red-300" data-testid="flavor-frozen">{frozenHint(frozen)}</p>}
       </ReviewDialog>
     </div>
   );

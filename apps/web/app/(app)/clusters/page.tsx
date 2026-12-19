@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, useState, useMemo } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Server, TriangleAlert } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -18,10 +17,13 @@ import { EmptyState, EmptyStateLink } from "@/components/common/empty-state";
 import { Pagination, PageSizePicker } from "@/components/common/pagination";
 import { ProblemList } from "@/components/common/problem-list";
 import { RefreshButton } from "@/components/common/refresh-button";
+import { FrozenLink } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
 import { useBulkStatus } from "@/hooks/use-bulk-status";
 import { useListState } from "@/hooks/use-list-state";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import type { OwnerKey } from "@/lib/clusters";
+import { PLATFORM } from "@/lib/freezes";
 import { plural } from "@/lib/utils";
 import { tenantClusters } from "@/lib/workspaces";
 import { useIsAdmin } from "@/stores/auth-store";
@@ -121,9 +123,7 @@ export default function ClustersPage() {
         <div className="flex items-center gap-2 shrink-0">
           <RefreshButton queryKey={day1Keys.clusters.all} fetching={isFetching} title="Refresh clusters" />
           {isAdmin && (
-            <Link href="/clusters/new" className={buttonVariants({ size: "sm" })}>
-              <Plus className="h-4 w-4 mr-1.5" />New Cluster
-            </Link>
+            <NewClusterLink />
           )}
         </div>
       </div>
@@ -204,5 +204,15 @@ export default function ClustersPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** New Cluster, held by a whole-platform change freeze (ADR-0079); a scoped one holds the form's MCE. */
+function NewClusterLink() {
+  const frozen = useFrozen(PLATFORM);
+  return (
+    <FrozenLink freeze={frozen} href="/clusters/new" className={buttonVariants({ size: "sm" })} testId="clusters-new-cluster">
+      <Plus className="h-4 w-4 mr-1.5" />New Cluster
+    </FrozenLink>
   );
 }

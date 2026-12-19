@@ -17,6 +17,9 @@ import { FilePreview, MessageField, WriteError, type PlannedFile } from "@/compo
 import { VersionField } from "@/components/addons/version-field";
 import { useValuesPreview } from "@/components/addons/use-values-preview";
 import type { DestinationRef } from "@/components/addons/installed-chart/installed-chart-card";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
+import { destinationTarget } from "@/lib/freezes";
 import type { OpenedChanges } from "@/components/addons/change-result";
 import type { AddonTemplate, CatalogEntry, InstallBody, ValuesPreview } from "@/types/day2";
 
@@ -194,6 +197,8 @@ export function AvailableChartCard({
   const [writeError, setWriteError] = useState<unknown>(null);
   const preview = useInstallPreview(entry, destination, choice, open);
   const blocker = installBlocker(entry, choice, preview.data);
+  // A change freeze over the destination's MCE or site holds the install (ADR-0079)
+  const frozen = useFrozen(destinationTarget(destination.id));
 
   const install = useMutation({
     mutationFn: () =>
@@ -260,16 +265,18 @@ export function AvailableChartCard({
                 </button>
               ) : (
                 !selecting && (
-                  <button
-                    type="button"
-                    onClick={() => setOpen(true)}
-                    disabled={Boolean(readOnlyReason)}
-                    title={readOnlyReason ?? undefined}
-                    className={cn(buttonVariants({ size: "sm" }), "h-7 gap-1.5 active:scale-[0.97]")}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Install
-                  </button>
+                  <FrozenHint freeze={frozen} testId="addon-install-frozen">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(true)}
+                      disabled={Boolean(readOnlyReason) || frozen !== null}
+                      title={readOnlyReason ?? undefined}
+                      className={cn(buttonVariants({ size: "sm" }), "h-7 gap-1.5 active:scale-[0.97]")}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Install
+                    </button>
+                  </FrozenHint>
                 )
               ))}
           </div>

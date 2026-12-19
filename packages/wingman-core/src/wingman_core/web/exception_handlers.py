@@ -13,8 +13,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from wingman_core.application.approvals import SelfApprovalError, UnmanagedProjectError
 from wingman_core.domain.errors import GitError
+from wingman_core.domain.freezes import ChangesFrozenError
 from wingman_core.web.errors import (
     AppError,
+    ChangesFrozen,
     ErrorCode,
     NotFound,
     SelfApproval,
@@ -109,6 +111,16 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(UnmanagedProjectError)
     async def handle_unmanaged(request: Request, exc: UnmanagedProjectError) -> JSONResponse:
         return await handle_app_error(request, NotFound(str(exc)))
+
+    @app.exception_handler(ChangesFrozenError)
+    async def handle_frozen(request: Request, exc: ChangesFrozenError) -> JSONResponse:
+        freeze = exc.freeze
+        details = {
+            "policy": freeze.name,
+            "reason": freeze.reason,
+            "until": freeze.until.isoformat(),
+        }
+        return await handle_app_error(request, ChangesFrozen(str(exc), details=details))
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(

@@ -1,13 +1,15 @@
-"""HttpDay1Flavors against day1's flavor-addons answer (MockTransport), and its metrics."""
+"""HttpDay1Flavors against day1's flavor-addons and freezes answers (MockTransport), metrics."""
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable
 
 import httpx
 import pytest
 from prometheus_client import CollectorRegistry
 
+from wingman_core.domain.freezes import Freeze
 from wingman_core.domain.users import Role, User
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_day2.domain.clusters import ClusterRef
@@ -116,3 +118,65 @@ async def test_each_call_is_counted_as_a_day1_dependency() -> None:
     with pytest.raises(Day1UnavailableError):
         await adapter.flavor_addons(HERZI, as_user=JANE)
     assert _sample(down, "wingman_dependency_requests_total", **labels, outcome="unavailable") == 1
+
+
+# ── The change freezes (ADR-0079) ───────────────────────────────────────────
+
+BOARD = {
+    "now": "2026-12-19T10:00:00Z",
+    "freezes": [
+        {
+            "name": "freeze-site2-incident",
+            "reason": "Storage",
+            "state": "active",
+            "starts": "2026-12-01T00:00:00Z",
+            "started_at": "2026-12-01T00:00:00Z",
+            "until": "2026-12-31T18:00:00Z",
+            "whole_platform": False,
+            "sites": ["site2"],
+            "mces": ["ocp4-prep-mce-site2-a"],
+            "opened_by": "alice",
+            "approved_at": None,
+            "last_commit_id": "a" * 40,
+        }
+    ],
+    "pending": [],
+}
+
+
+async def test_the_freezes_are_asked_as_the_service_an_admin_whoever_writes() -> None:
+    adapter, seen = client(lambda _: httpx.Response(200, json=BOARD))
+    assert await adapter.freezes() == [
+        Freeze(
+            "freeze-site2-incident",
+            "Storage",
+            dt.datetime(2026, 12, 31, 18, tzinfo=dt.UTC),
+            dt.datetime(2026, 12, 1, tzinfo=dt.UTC),
+            ("site2",),
+            ("ocp4-prep-mce-site2-a",),
+        )
+    ]
+    (request,) = seen
+    assert request.url.path == "/api/day1/freezes"
+    assert request.headers["Authorization"] == "Bearer session-of-wingman-day2"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"freezes": None},
+        {"freezes": [{**BOARD["freezes"][0], "mces": None}]},  # a viewer's answer
+        {"freezes": [{**BOARD["freezes"][0], "until": "2026-12-31T18:00:00"}]},
+        {"freezes": [{**BOARD["freezes"][0], "until": None}]},
+    ],
+)
+async def test_an_answer_that_cannot_be_judged_is_day1_unavailable_never_no_freeze(
+    answer: object,
+) -> None:
+    metrics = WingmanMetrics(CollectorRegistry(), component="day2", version="0", commit="0")
+    adapter, _ = client(lambda _: httpx.Response(200, json=answer), metrics)
+    with pytest.raises(Day1UnavailableError) as raised:
+        await adapter.freezes()
+    assert raised.value.detail == "day1 reading the change freezes: its answer could not be read"
+    labels = {"dependency": "day1", "operation": "freezes", "outcome": "error"}
+    assert _sample(metrics, "wingman_dependency_requests_total", **labels) == 1

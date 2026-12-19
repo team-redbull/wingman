@@ -3,13 +3,14 @@
 Reads go through these repositories, which cache (ADR-0011); writes and merge
 requests go through ``wingman_core.ports.gitlab.GitLabPort`` directly, and
 every write calls :meth:`SigsRepository.invalidate` for the project it changed.
-The day1 service is asked what day1 alone knows (``Day1Flavors``).
+The day1 service is asked what day1 alone knows (``Day1Flavors``, ``Day1Freezes``).
 """
 
 from __future__ import annotations
 
 from typing import Protocol
 
+from wingman_core.domain.freezes import Freeze
 from wingman_core.domain.git import AccessLevel, Commit, FileContent, Project, RepoPath
 from wingman_core.domain.merge_request import MergeRequest
 from wingman_core.domain.users import User
@@ -92,6 +93,22 @@ class Day1Flavors(Protocol):
         Raises ``Day1UnavailableError`` when day1 does not answer usefully.
         """
         ...
+
+
+class Day1Freezes(Protocol):
+    """The change freezes, day1's policies (ADR-0079), asked before each day2 write."""
+
+    async def freezes(self) -> list[Freeze]:
+        """Every freeze day1 reads, active or not.
+
+        Raises ``Day1UnavailableError`` when day1 does not answer usefully: a
+        write is then refused, since the freezes are unknown, never none.
+        """
+        ...
+
+
+class Day1Service(Day1Flavors, Day1Freezes, Protocol):
+    """The day1 service, as day2 asks it."""
 
 
 class ChartRepository(Protocol):

@@ -18,7 +18,7 @@ function Item({ item }: { item: AttentionItem }) {
         href={item.href}
         className="group flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150 hover:bg-muted/60"
       >
-        <span className={cn("min-w-7 text-right text-lg font-semibold leading-7 tabular-nums", item.tone === "warning" ? "text-status-warning-fg" : "text-foreground")}>
+        <span className={cn("min-w-7 text-right text-lg font-semibold leading-7 tabular-nums", item.tone === "danger" ? "text-red-600 dark:text-red-400" : item.tone === "warning" ? "text-status-warning-fg" : "text-foreground")}>
           {item.count}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>

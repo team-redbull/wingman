@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from wingman_core.web.auth import AdminUser
 from wingman_day1.api.deps import Context
 from wingman_day1.api.v1.configs_schemas import RetirementOut
+from wingman_day1.api.v1.freezes_schemas import FreezeOut, LiftIn
 from wingman_day1.api.v1.policies_schemas import PolicyOut, PolicyPreviewOut
 from wingman_day1.api.v1.schemas import MRDetailOut, change_out
 from wingman_day1.application.approvals import RepoKey
@@ -39,13 +40,19 @@ class RetireIn(BaseModel):
 async def list_policies(context: Context, user: AdminUser) -> list[PolicyOut]:
     """Every policy, with who is over a limit or still on a replacement's ``from``.
 
-    A replacement says whether it is done, and what Retire deletes (ADR-0077).
+    A replacement says whether it is done, and what Retire deletes (ADR-0077);
+    a freeze, whether it is active, upcoming or ended (ADR-0079).
     """
-    statuses, retirements = await asyncio.gather(
-        context.policies.overview(), context.configs.retirements()
+    statuses, retirements, board = await asyncio.gather(
+        context.policies.overview(), context.configs.retirements(), context.freezes.board()
     )
+    freezes = {view.freeze.name: FreezeOut.of(view) for view in board.freezes}
     return [
-        PolicyOut.of(status, retirement=RetirementOut.of(retirements.get(status.entry.name)))
+        PolicyOut.of(
+            status,
+            retirement=RetirementOut.of(retirements.get(status.entry.name)),
+            freeze=freezes.get(status.entry.name),
+        )
         for status in statuses
     ]
 
@@ -60,10 +67,15 @@ async def preview_policy(policy: Policy, context: Context, user: AdminUser) -> P
 @router.get("/{name}")
 async def get_policy(name: Name, context: Context, user: AdminUser) -> PolicyOut:
     """One policy and what it finds."""
-    status, retirements = await asyncio.gather(
-        context.policies.get(name), context.configs.retirements()
+    status, retirements, board = await asyncio.gather(
+        context.policies.get(name), context.configs.retirements(), context.freezes.board()
     )
-    return PolicyOut.of(status, retirement=RetirementOut.of(retirements.get(name)))
+    view = next((v for v in board.freezes if v.freeze.name == name), None)
+    return PolicyOut.of(
+        status,
+        retirement=RetirementOut.of(retirements.get(name)),
+        freeze=FreezeOut.of(view) if view is not None else None,
+    )
 
 
 @router.post("", status_code=201)
@@ -105,4 +117,14 @@ async def retire_policy(
     for a limit or a file that does not parse (Remove deletes those).
     """
     result = await context.configs.retire(name, user=user, last_commit_id=body.last_commit_id)
+    return change_out(RepoKey.DAY1, result.merge_request)
+
+
+@router.post("/{name}/lift", status_code=201)
+async def lift_freeze(name: Name, body: LiftIn, context: Context, user: AdminUser) -> MRDetailOut:
+    """Open the MR that lifts a freeze early: ``until`` now, or removed if not started (ADR-0079).
+
+    A second admin approves it, as any policy's; a freeze never refuses it.
+    """
+    result = await context.policies.lift(name, user=user, last_commit_id=body.last_commit_id)
     return change_out(RepoKey.DAY1, result.merge_request)

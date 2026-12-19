@@ -1,5 +1,7 @@
 // ── Platform policies (ADR-0076; docs/notes/2026-12-18-platform-policies-api.md) ──
 
+import type { Freeze, FreezeSpec } from "./freezes";
+
 /** What a limit counts: a cluster's replicas summed, or the servers server-scan registers to an MCE. */
 export type PolicyMeasure = "cluster-nodes" | "mce-servers";
 
@@ -20,7 +22,7 @@ export interface PolicyDocument {
   apiVersion: "wingman.io/v1";
   kind: "Policy";
   metadata: { name: string; description?: string };
-  spec: { limit?: PolicyLimit; replace?: PolicyReplace };
+  spec: { limit?: PolicyLimit; replace?: PolicyReplace; freeze?: FreezeSpec };
 }
 
 /** A cluster or an MCE over a limit. */
@@ -44,8 +46,8 @@ export interface PolicyOnFrom {
 /** `GET /api/day1/policies`: one policy file, and what it finds today. */
 export interface PolicyStatus {
   name: string;
-  /** `null` for a file that does not parse. */
-  kind: "limit" | "replace" | null;
+  /** `null` for a file that does not parse; a freeze is ADR-0079's. */
+  kind: "limit" | "replace" | "freeze" | null;
   /** The rule in a few words: `cluster-nodes ≤ 40`, `a → b by 2027-03-31`. */
   summary: string;
   policy: PolicyDocument | null;
@@ -64,6 +66,8 @@ export interface PolicyStatus {
   overdue: boolean;
   /** A replacement's (ADR-0077): done once nothing uses its `from`, and what Retire deletes; `null` for a limit. */
   retirement?: PolicyRetirement | null;
+  /** A freeze's state, scope and who opened it (ADR-0079); `null` for the other kinds. */
+  freeze?: Freeze | null;
 }
 
 /** A replacement that is done retires with the `from` files still in the repo, by one MR (ADR-0077). */

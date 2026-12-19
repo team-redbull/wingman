@@ -39,7 +39,9 @@ export type ErrorCode =
   /** 409: an update-nodepool run, or an upgrade-cluster run, of the cluster is running (ADR-0062). */
   | "SCALE_ALREADY_RUNNING"
   /** 409: a config file to delete is named by something now; `details.problems` says what (ADR-0077). */
-  | "CONFIG_IN_USE";
+  | "CONFIG_IN_USE"
+  /** 423: a change freeze covers the write; `details` name its `policy`, `reason` and `until` (ADR-0079). */
+  | "CHANGES_FROZEN";
 
 /** One entry of FastAPI's own request validation (`details.errors`). */
 export interface RequestFieldError {

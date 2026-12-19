@@ -40,6 +40,8 @@ async def test_the_fixture_policies_are_listed_with_what_each_finds(
     found = await listed(client, auth, support)
     assert list(found) == [
         "chrony-to-ntp",
+        "freeze-holidays",
+        "freeze-site2-incident",
         "generic-network",
         "max-nodes-per-cluster",
         "max-servers-per-mce",

@@ -95,6 +95,7 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["configs.all", day1Keys.configs.all, ["configs"]],
   ["configs.check", day1Keys.configs.check("{}"), ["configs", "check", "{}"]],
   ["policies.preview", day1Keys.policies.preview("{}"), ["policies", "preview", "{}"]],
+  ["policies.freezes", day1Keys.policies.freezes, ["policies", "freezes"]],
   ["nameSuggestion", day1Keys.nameSuggestion(suggestFor), ["name-suggestion", suggestFor]],
   ["nameSuggestion (none)", day1Keys.nameSuggestion(null), ["name-suggestion", null]],
   ["flavorClusterPreview", day1Keys.flavorClusterPreview('{"name":"x"}'), ["flavor-cluster-preview", '{"name":"x"}']],

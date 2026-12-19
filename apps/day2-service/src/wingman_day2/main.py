@@ -48,12 +48,13 @@ from wingman_day2.api.v1 import router
 from wingman_day2.api.v1.errors import register_day2_errors
 from wingman_day2.application.services import Day2Services
 from wingman_day2.infrastructure.day1_service import HttpDay1Flavors
+from wingman_day2.infrastructure.frozen_gitlab import FrozenGitLab
 from wingman_day2.infrastructure.repositories import (
     GitLabChartRepository,
     GitLabDay1Repository,
     GitLabSigsRepository,
 )
-from wingman_day2.ports import Day1Flavors
+from wingman_day2.ports import Day1Service
 from wingman_day2.settings import FAKE_GITLAB_URL, Config, load_config
 
 KEEP_WARM_EVERY: Final = 45.0
@@ -95,14 +96,15 @@ def create_app(
     config: Config | None = None,
     *,
     gitlab: GitLabPort | None = None,
-    flavors: Day1Flavors | None = None,
+    flavors: Day1Service | None = None,
     clock: Clock = system_clock,
     registry: CollectorRegistry | None = None,
 ) -> FastAPI:
     """The day2 service. Tests pass ``config``, ``gitlab``, ``flavors``; production, none.
 
     Without ``config`` it reads the environment; without ``flavors``, it asks the day1
-    service at ``DAY1_SERVICE_URL`` (ADR-0075).
+    service at ``DAY1_SERVICE_URL`` (ADR-0075) for a cluster's flavor add-ons and,
+    before each write, for the change freezes (ADR-0079).
     """
     config = config or load_config()
     metrics = WingmanMetrics(
@@ -196,7 +198,7 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.day2 = Day2Services.build(
-        gitlab=port,
+        gitlab=FrozenGitLab(port, flavors, clock),
         sigs=sigs,
         day1=day1,
         charts=charts,

@@ -10,6 +10,8 @@ import { SidebarToggle } from "./sidebar-toggle";
 import { SidebarRailContext, useSidebarRailState } from "./use-sidebar-rail";
 import { WorkspaceContext, useWorkspaceOfPage } from "./use-workspace";
 import { WorkspaceSwitch } from "./workspace-switch";
+import { FreezeBar } from "@/components/freezes/freeze-bar";
+import { FreezeButton } from "@/components/freezes/freeze-button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 
 /** The desktop sidebar's element: the toggle names it as what it controls. */
@@ -35,7 +37,8 @@ function SidebarContent({ desktop = false }: { desktop?: boolean }) {
 
 /**
  * The shell: the sidebar of the workspace you are in, the top bar with the
- * switch between the workspaces (admins only, ADR-0067), and the page.
+ * switch between the workspaces (admins only, ADR-0067) and the change
+ * freeze's bar and button (ADR-0079), and the page.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -75,7 +78,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <WorkspaceSwitch />
-            <div className="flex-1" />
+            {/* The change freeze (ADR-0079): the red bar fills the empty middle, so nothing moves */}
+            <FreezeBar />
+            <FreezeButton />
             <UserMenu />
           </header>
 

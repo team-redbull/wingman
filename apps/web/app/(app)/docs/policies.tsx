@@ -5,7 +5,7 @@ import { Callout, CodeBlock, InlineCode, SectionHeader } from "./docs-parts";
 export function PoliciesSection() {
   return (
     <section>
-      <SectionHeader id="policies" icon={Scale} title="Policies" subtitle="The platform's rules no flavor owns: limits and replacements" badge="Admins" />
+      <SectionHeader id="policies" icon={Scale} title="Policies" subtitle="The platform's rules no flavor owns: limits, replacements and change freezes" badge="Admins" />
       <p className="text-sm text-muted-foreground leading-relaxed mb-4">
         <strong>Policies</strong>, in the Infrastructure workspace&apos;s sidebar, lists the platform&apos;s policies. Each is a
         file in the day1 repo, <InlineCode>policies/&lt;name&gt;.yaml</InlineCode>, of one of two kinds. A{" "}
@@ -78,6 +78,36 @@ spec:
           check that. Apply it on one cluster per hardware type first.
         </Callout>
       </div>
+      <h3 className="text-base font-semibold mt-6 mb-3" id="change-freeze">A change freeze stops every change in its scope</h3>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        The red <strong>Freeze changes</strong> button in the top bar opens a freeze for an incident, a holiday or a
+        migration: a reason, when it ends (in your time; the file keeps UTC), when it starts (now, or a picked time,
+        upcoming until then) and where (the whole platform, or chosen sites and MCEs). A freeze is a third kind of
+        policy, <InlineCode>policies/freeze-….yaml</InlineCode>, so saving opens its merge request and a second admin
+        approves it; until then the top bar says &quot;Freeze waiting for approval&quot;.
+      </p>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        While it is active, every page shows a red bar to everyone (&quot;Changes frozen until … · reason · scope&quot;,
+        who opened it on hover), the write buttons in its scope are disabled with the freeze in their hint, and day1 and
+        day2 refuse every write in scope (<InlineCode>423 CHANGES_FROZEN</InlineCode>): a cluster&apos;s create, edit,
+        delete, sync, import and rollout, Scale, upgrades, Install servers, an uninstall, a KV cluster&apos;s create,
+        add-ons, and merging in Approvals. Flavors, policies and configs are the platform&apos;s: only a whole-platform
+        freeze holds them. A freeze&apos;s own merge request is never refused: <strong>Lift</strong> on the bar (or on
+        its row in the Freezes list above the policies) opens the one that ends it now, and a second admin approves it
+        too. Runs already started, merges made in GitLab itself and the platform&apos;s CI are out of its reach.
+      </p>
+      <CodeBlock language="policies/freeze-20261219-1000.yaml">
+{`apiVersion: wingman.io/v1
+kind: Policy
+metadata:
+  name: freeze-20261219-1000
+spec:
+  freeze:
+    reason: Storage incident in site2
+    from: '2026-12-19T10:00:00Z'      # optional: absent, from when it merges
+    until: '2026-12-21T18:00:00Z'
+    scope: {sites: [site2], mces: []} # absent: the whole platform`}
+      </CodeBlock>
     </section>
   );
 }

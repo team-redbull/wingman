@@ -5,6 +5,8 @@ import { ArrowLeft, Edit2, ExternalLink, Eye, Package, Sprout, Trash2, X } from 
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FlavorStateBadge } from "@/components/clusters/drift-badge";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
 import { updateOf } from "@/components/clusters/cluster-drift";
 import { chartsHref } from "@/lib/day2";
 import { isKvCluster } from "@/lib/workspaces";
@@ -22,35 +24,46 @@ export interface ClusterHeaderActions {
   deleting: boolean;
 }
 
-/** An admin's buttons: Edit and Delete, or while editing, Cancel and Review & Submit. */
-function AdminButtons({ actions }: { actions: ClusterHeaderActions }) {
+/**
+ * An admin's buttons: Edit and Delete, or while editing, Cancel and Review &
+ * Submit. A change freeze over the cluster's MCE or site disables the writes,
+ * with the freeze in their hint (ADR-0079).
+ */
+function AdminButtons({ actions, cluster }: { actions: ClusterHeaderActions; cluster: ClusterDetail }) {
   const { editing, unchanged } = actions;
+  const frozen = useFrozen({ site: cluster.site, mce: cluster.mce });
   if (editing) {
     return (
       <>
         <button onClick={actions.onCancelEdit} className={buttonVariants({ variant: "outline", size: "sm" })}>
           <X className="h-4 w-4 mr-1.5" />Cancel
         </button>
-        <button
-          onClick={actions.onReview}
-          disabled={unchanged}
-          title={unchanged ? "No changes to submit" : undefined}
-          className={buttonVariants({ size: "sm" })}
-        >
-          <Eye className="h-4 w-4 mr-1.5" />
-          {unchanged ? "No Changes" : "Review & Submit"}
-        </button>
+        <FrozenHint freeze={frozen}>
+          <button
+            onClick={actions.onReview}
+            disabled={unchanged || frozen !== null}
+            title={unchanged ? "No changes to submit" : undefined}
+            className={buttonVariants({ size: "sm" })}
+          >
+            <Eye className="h-4 w-4 mr-1.5" />
+            {unchanged ? "No Changes" : "Review & Submit"}
+          </button>
+        </FrozenHint>
       </>
     );
   }
   return (
     <>
-      <button className={buttonVariants({ variant: "outline", size: "sm" })} onClick={actions.onEdit}>
-        <Edit2 className="h-4 w-4 mr-1.5" />Edit
-      </button>
-      <button className={buttonVariants({ variant: "destructive", size: "sm" })} onClick={actions.onDelete} disabled={actions.deleting}>
-        <Trash2 className="h-4 w-4 mr-1.5" />Delete
-      </button>
+      <FrozenHint freeze={frozen} testId="cluster-edit-frozen">
+        <button className={buttonVariants({ variant: "outline", size: "sm" })} onClick={actions.onEdit} disabled={frozen !== null} data-testid="cluster-edit">
+          <Edit2 className="h-4 w-4 mr-1.5" />Edit
+        </button>
+      </FrozenHint>
+      <FrozenHint freeze={frozen} testId="cluster-delete-frozen">
+        <button className={buttonVariants({ variant: "destructive", size: "sm" })} onClick={actions.onDelete} disabled={actions.deleting || frozen !== null}>
+          <Trash2 className="h-4 w-4 mr-1.5" />Delete
+        </button>
+      </FrozenHint>
     </>
   );
 }
@@ -115,7 +128,7 @@ export function ClusterHeader({ name, mce, loading = false, cluster, drift, isAd
           <Link href={chartsHref(name, mce ?? cluster.mce ?? undefined)} className={buttonVariants({ variant: "outline", size: "sm" })}>
             <Package className="h-4 w-4 mr-1.5" />Addons
           </Link>
-          {isAdmin && actions && <AdminButtons actions={actions} />}
+          {isAdmin && actions && <AdminButtons actions={actions} cluster={cluster} />}
         </div>
       )}
     </div>

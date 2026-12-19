@@ -141,7 +141,7 @@ export function InventoryPage() {
             {data.mces.length} MCE{data.mces.length === 1 ? "" : "s"}
           </p>
           {isAdmin && (
-            <InstallServersButton availability={data.add_servers} onOpen={() => setTarget({ mce: view.mce?.mce ?? null, infraEnv: null })} />
+            <InstallServersButton availability={data.add_servers} target={view.mce ? { site: view.mce.site, mce: view.mce.mce } : {}} onOpen={() => setTarget({ mce: view.mce?.mce ?? null, infraEnv: null })} />
           )}
         </div>
       </header>

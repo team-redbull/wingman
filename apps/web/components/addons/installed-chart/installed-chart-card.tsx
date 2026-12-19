@@ -1,6 +1,8 @@
 "use client";
 
 import { ReviewDialog } from "@/components/common/review-dialog";
+import { useFrozen } from "@/components/freezes/use-freezes";
+import { destinationTarget, frozenHint } from "@/lib/freezes";
 import { FilePreview, MessageField, WriteError } from "@/components/addons/file-preview";
 import type { OpenedChanges } from "@/components/addons/change-result";
 import type { CatalogEntry, InstalledChart } from "@/types/day2";
@@ -44,11 +46,14 @@ export function InstalledChartCard({
 }) {
   const state = useInstalledChart({ chart, destination, onOpened, reloadChart });
   const { setWriteError, update, remove } = state;
+  // A change freeze over the destination holds the removal, with the freeze as the reason (ADR-0079)
+  const frozen = useFrozen(destinationTarget(destination.id));
+  const blocked = frozen ? frozenHint(frozen) : removeBlock;
 
   return (
     <>
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm" data-testid={`installed-${chart.team}-${chart.name}`}>
-        <ChartHeader chart={chart} destination={destination} isAdmin={isAdmin} removeBlock={removeBlock} state={state} />
+        <ChartHeader chart={chart} destination={destination} isAdmin={isAdmin} removeBlock={blocked} state={state} />
         {state.expanded && <ChartBody chart={chart} destination={destination} catalog={catalog} isAdmin={isAdmin} state={state} />}
       </div>
 

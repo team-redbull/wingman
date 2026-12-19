@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { FileCog, Info, Plus } from "lucide-react";
 import { FilterPills } from "@/components/clusters/list/filter-pills";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
+import { PLATFORM } from "@/lib/freezes";
 import { EmptyState } from "@/components/common/empty-state";
 import { Hint } from "@/components/common/hint";
 import { ProblemList } from "@/components/common/problem-list";
@@ -86,14 +89,18 @@ export function ConfigsPage() {
   const configs = useConfigs();
   const all = configs.data?.configs ?? [];
   const unused = all.filter(isUnused).length;
+  // A config is the platform's: only a whole-platform freeze holds it (ADR-0079)
+  const frozen = useFrozen(PLATFORM);
   return (
     <TooltipProvider delay={300}>
       <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6 animate-in fade-in duration-300">
         <PageHeader title="Configs" subtitle="Machine configs and tuning profiles, and what uses each. One nothing uses can go.">
-          <Button onClick={() => setCreating(true)} data-testid="config-new">
-            <Plus aria-hidden />
-            New machine config
-          </Button>
+          <FrozenHint freeze={frozen} testId="config-new-frozen">
+            <Button onClick={() => setCreating(true)} disabled={frozen !== null} data-testid="config-new">
+              <Plus aria-hidden />
+              New machine config
+            </Button>
+          </FrozenHint>
         </PageHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <FilterPills

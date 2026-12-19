@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Eye } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { ProvisionRunPanel } from "@/components/clusters/provision-run";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
 import { cn } from "@/lib/utils";
 import { useIsAdmin } from "@/stores/auth-store";
 import type { SpecEntry } from "@/types";
@@ -60,6 +62,8 @@ export function CreateCluster() {
   const isAdmin = useIsAdmin();
   const flow = useCreateCluster();
   const { step, selectedSpec, submit } = flow;
+  // A change freeze over the picked MCE or its site holds the create (ADR-0079)
+  const frozen = useFrozen({ site: flow.where.site, mce: flow.placed.mce });
 
   if (!isAdmin) {
     return (
@@ -123,15 +127,17 @@ export function CreateCluster() {
             <button onClick={flow.back} className={buttonVariants({ variant: "outline" })}>
               <ArrowLeft className="h-4 w-4 mr-1.5" />Back
             </button>
-            <button
-              onClick={flow.handleReview}
-              disabled={pending}
-              data-testid="review-button"
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <Eye className="h-4 w-4" />
-              {pending ? "Rendering preview…" : "Review & Create"}
-            </button>
+            <FrozenHint freeze={frozen} testId="review-button-frozen">
+              <button
+                onClick={flow.handleReview}
+                disabled={pending || frozen !== null}
+                data-testid="review-button"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <Eye className="h-4 w-4" />
+                {pending ? "Rendering preview…" : "Review & Create"}
+              </button>
+            </FrozenHint>
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ uncached, as a cluster's upgrade run is: the page polls it while it runs.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Final
 
 from wingman_core.observability.metrics import WingmanMetrics
@@ -53,10 +54,13 @@ def scale_service(
     settings: Day1Settings,
     workflow: ScaleWorkflow | None,
     clusters: ClusterService,
+    *,
+    guard: Callable[[ScaleWorkflow], ScaleWorkflow] = lambda w: w,
 ) -> ScaleService | Off:
     """The scale use case while Scale is on.
 
     The fake fleet's workflow reads each cluster's NodePools and policies from its day1 file.
+    ``guard`` wraps the workflow last: the change freeze's check (ADR-0079).
     """
     if not settings.scale_nodepools or workflow is None:
         return Off(SCALE_OFF)
@@ -76,4 +80,4 @@ def scale_service(
                 ]
 
             workflow.read_pools_with(pools)
-    return ScaleService(workflow, clusters)
+    return ScaleService(guard(workflow), clusters)

@@ -70,6 +70,7 @@ class ErrorCode(StrEnum):
     ADD_SERVER_ALREADY_RUNNING = "ADD_SERVER_ALREADY_RUNNING"
     SCALE_ALREADY_RUNNING = "SCALE_ALREADY_RUNNING"
     CONFIG_IN_USE = "CONFIG_IN_USE"
+    CHANGES_FROZEN = "CHANGES_FROZEN"
 
     @property
     def slug(self) -> str:
@@ -254,6 +255,13 @@ class ConfigInUse(AppError):
 
     status = 409
     code = ErrorCode.CONFIG_IN_USE
+
+
+class ChangesFrozen(AppError):
+    """A write in an active change freeze's scope (ADR-0079); ``details`` name it, why, until."""
+
+    status = 423
+    code = ErrorCode.CHANGES_FROZEN
 
 
 _GIT_ERRORS: tuple[tuple[type[GitError], type[AppError]], ...] = (

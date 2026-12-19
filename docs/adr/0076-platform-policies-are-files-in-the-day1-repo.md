@@ -1,7 +1,7 @@
 # ADR-0076: Platform policies are files in the day1 repo: limits that block growth, and machine-config swaps a cluster takes with a change that rolls its nodes
 
 Date: 2026-12-18
-Status: Accepted (the user, 2026-12-18, after the live demo: "looks good to me, we can start merging")
+Status: Accepted (the user, 2026-12-18, after the live demo: "looks good to me, we can start merging"); amended by ADR-0079 (a change freeze is a third kind of policy)
 
 ## Context
 

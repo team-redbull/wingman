@@ -25,7 +25,13 @@ export function isAmbiguousWrite(error: unknown): boolean {
  */
 export function writeErrorTitle(error: unknown, refused = "The change was refused"): string {
   if (isAmbiguousWrite(error)) return AMBIGUOUS_WRITE_HINT;
+  if (isChangesFrozen(error)) return "Changes are frozen here";
   return isTeamReadOnlyError(error) ? "This team is read-only in Wingman" : refused;
+}
+
+/** A change freeze covers the write (`CHANGES_FROZEN`, ADR-0079): nothing was written; its detail says until when and why. */
+export function isChangesFrozen(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "CHANGES_FROZEN";
 }
 
 /**

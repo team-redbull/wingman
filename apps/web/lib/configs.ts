@@ -89,8 +89,8 @@ export interface AttentionItem {
   label: string;
   href: string;
   hint: string;
-  /** `quiet`: good news that still wants a step (a replacement done); `warning` for the rest. */
-  tone: "warning" | "quiet";
+  /** `quiet`: good news that still wants a step (a replacement done); `danger`: changes are frozen; `warning` for the rest. */
+  tone: "warning" | "quiet" | "danger";
 }
 
 /** How many configs nothing names and no open MR deletes yet (what wants an admin); `undefined` until read. */
@@ -104,6 +104,16 @@ export const unusedCount = (configs: readonly ConfigItem[] | undefined): number 
  */
 export function attentionItems(configs: readonly ConfigItem[] | undefined, policies: readonly PolicyStatus[] | undefined): AttentionItem[] {
   const items: AttentionItem[] = [];
+  // The change freezes first (ADR-0079): while one is active, nothing in its scope changes
+  const freezes = (state: "active" | "upcoming") => (policies ?? []).filter((p) => p.freeze?.state === state).length;
+  const active = freezes("active");
+  if (active > 0) {
+    items.push({ id: "freezes-active", count: active, label: active === 1 ? "active freeze" : "active freezes", href: "/policies", hint: "Every write in its scope is refused until it ends; Lift ends it early by an MR.", tone: "danger" });
+  }
+  const upcoming = freezes("upcoming");
+  if (upcoming > 0) {
+    items.push({ id: "freezes-upcoming", count: upcoming, label: upcoming === 1 ? "upcoming freeze" : "upcoming freezes", href: "/policies", hint: "Picked ahead: it starts on its own at its time.", tone: "quiet" });
+  }
   const unused = (configs ?? []).filter(canDelete);
   const left = unused.filter((c) => c.state === "orphaned").length;
   if (unused.length > 0) {

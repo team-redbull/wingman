@@ -1,4 +1,6 @@
-"""Day2 asks day1 what a cluster's flavor lists, and reads day1's answer (ADR-0075, point 9).
+"""Day2 asks day1 what a cluster's flavor lists and the change freezes, and reads the answers.
+
+ADR-0075, point 9, and ADR-0079.
 
 Each side is tested on its own with a stand-in for the other (day1's
 ``test_flavor_addons_api.py``, day2's ``test_day1_service.py`` over a mocked
@@ -79,3 +81,17 @@ async def test_day2_reads_what_day1_answers_with_the_session_day2_issues() -> No
     )
     assert lark.lists("redbull", "cluster-roles")
     assert herzi == FlavorAddons(HERZI.name)
+
+
+async def test_day2_reads_day1_s_freezes_with_the_session_day2_issues() -> None:
+    gitlab = InMemoryGitLab()
+    seed_fake(gitlab, load_fixture_projects(default_fixture_root()))
+    tokens = SessionTokens(SECRET, ttl=SERVICE_TOKEN_TTL)
+    day1 = HttpDay1Flavors(
+        base_url="http://wingman-day1:8001", token=tokens.issue, transport=await _day1(gitlab)
+    )
+    found = {f.name: f for f in await day1.freezes()}
+    await day1.aclose()
+    assert set(found) == {"freeze-holidays", "freeze-site2-incident"}
+    assert found["freeze-site2-incident"].sites == ("site2",)
+    assert found["freeze-holidays"].whole_platform

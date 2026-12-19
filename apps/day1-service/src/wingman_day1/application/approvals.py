@@ -57,6 +57,7 @@ from wingman_day1.domain.workflows import (
     WorkflowName,
     provision_branch_stem,
 )
+from wingman_day1.ports.freezes import WriteGate
 from wingman_day1.ports.repos import RepoReads
 
 
@@ -95,6 +96,7 @@ class ApprovalService:
         owned: WorkflowKeys = NO_WORKFLOW_KEYS,
         specs: SpecCatalog | None = None,
         policies: PolicyCatalog | None = None,
+        freezes: WriteGate | None = None,
     ) -> None:
         """Act through ``gitlab``; ``repos`` give each project and its cached MR lists.
 
@@ -106,6 +108,8 @@ class ApprovalService:
         a review edit of a flavor cluster adds no NodePool of a logical
         nodepool its flavor lacks (ADR-0075). With ``policies``, it may not grow
         the cluster over a ``cluster-nodes`` limit, nor further over one (ADR-0076).
+        With ``freezes``, merging or editing an MR an active change freeze
+        covers is refused, by the files it changes (ADR-0079).
         """
         self._gitlab = gitlab
         self._approvals = Approvals(gitlab)
@@ -114,6 +118,7 @@ class ApprovalService:
         self._owned = owned
         self._specs = specs
         self._policies = policies
+        self._freezes = freezes
 
     async def pending(self) -> list[Change]:
         """Open Wingman MRs in both projects, newest first, whatever branch they target.
@@ -157,6 +162,10 @@ class ApprovalService:
     async def approve(self, repo: RepoKey, iid: int, *, sha: str, approver: User) -> Change:
         """Approve and merge the reviewed commit; the approver may not be the requester."""
         ref = await self._ref(repo, iid)
+        if self._freezes is not None:
+            diffs = await self._gitlab.merge_request_diff(ref)
+            paths = [p for d in diffs for p in (d.old_path, d.new_path)]
+            await self._freezes.require_open(paths)
         merged = await self._approvals.approve(
             ref, approver=approver, reviewed_sha=sha, managed=await self._managed()
         )
@@ -203,6 +212,8 @@ class ApprovalService:
             )
         if not files:
             raise InvalidInputError("nothing to commit", ["no files were sent"])
+        if self._freezes is not None:
+            await self._freezes.require_open([RepoPath(path) for path in files])
         changes = [
             await self._guarded_update(
                 repo,

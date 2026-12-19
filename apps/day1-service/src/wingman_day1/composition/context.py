@@ -7,6 +7,7 @@ of it, so a page that polls asks it at most once per replica per TTL.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Final
 
 from wingman_core.domain.mr_conventions import Repo
@@ -26,6 +27,14 @@ from wingman_day1.application.cluster_policies import ClusterPolicyService
 from wingman_day1.application.clusters import ClusterService
 from wingman_day1.application.drift import DriftService
 from wingman_day1.application.flavor_locks import FlavorLocks
+from wingman_day1.application.freezes import FreezeService
+from wingman_day1.application.frozen_workflows import (
+    FrozenAddServer,
+    FrozenProvision,
+    FrozenScale,
+    FrozenUninstall,
+    FrozenUpgrade,
+)
 from wingman_day1.application.imports.service import ImportService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
@@ -60,6 +69,7 @@ from wingman_day1.infrastructure.repositories import CachedRepository
 from wingman_day1.infrastructure.rollout_events import MetricRolloutEvents
 from wingman_day1.integrations.segments_manager import compose as segments_manager
 from wingman_day1.integrations.server_scan import compose as server_scan
+from wingman_day1.ports.freezes import WriteGate
 from wingman_day1.ports.hub import HubApi
 from wingman_day1.settings import Day1Settings
 
@@ -97,10 +107,16 @@ def build_context(
     sites = SiteCatalog(day1)
     machine_configs = MachineConfigService(day1, specs_repo)
     policies = PolicyCatalog(day1)
+    # A change freeze refuses every write in its scope: each MR's commit, each workflow start
+    freezes = FreezeService(policies, day1, clock=clock)
+    adapters = _frozen(adapters, freezes)
     specs = _spec_catalog(
-        settings, gitlab, specs_repo, machine_configs, infra_envs=owned.infra_envs, clock=clock
+        settings, gitlab, specs_repo, machine_configs, infra_envs=owned.infra_envs, clock=clock,
+        gate=freezes,
+    )  # fmt: skip
+    day1_writer = MergeRequestWriter(
+        gitlab, day1, repo=Repo.DAY1, label="day1", clock=clock, gate=freezes
     )
-    day1_writer = MergeRequestWriter(gitlab, day1, repo=Repo.DAY1, label="day1", clock=clock)
     provisioner = GitClusterProvisioner(day1_writer)
     rollout_writer = GitRolloutMergeRequests(gitlab, day1, day1_writer)
     # server-scan behind one cache: the Nodes tab, placement, Inventory and the KV VMs share it
@@ -206,6 +222,7 @@ def build_context(
             owned=owned,
             specs=specs,
             policies=policies,
+            freezes=freezes,
         ),
         audit=AuditService(repos),
         drift=drift,
@@ -227,7 +244,9 @@ def build_context(
         placement=placement,
         quick_links=quick_links_service(settings, sites),
         upgrades=upgrade_service(settings, adapters.upgrade, clusters, cache),
-        scale=scale_service(settings, adapters.scale, clusters),
+        scale=scale_service(
+            settings, adapters.scale, clusters, guard=lambda w: FrozenScale(w, freezes)
+        ),
         agent_labels=(
             AgentLabelsService(clusters, day1, owned.excluded_agent_labels)
             if owned.excluded_agent_labels
@@ -256,6 +275,7 @@ def build_context(
             clock=clock,
         ),
         cluster_policies=ClusterPolicyService(policies, clusters, machine_configs, clock=clock),
+        freezes=freezes,
         configs=configs,
         config_creation=config_creation,
         kv_clusters=KvClusterService(
@@ -300,9 +320,12 @@ def _spec_catalog(
     *,
     infra_envs: bool,
     clock: Clock,
+    gate: WriteGate | None = None,
 ) -> SpecCatalog:
     """The flavors, whose changes are merge requests into the specs repo."""
-    writer = MergeRequestWriter(gitlab, specs_repo, repo=Repo.SPECS, label="specs", clock=clock)
+    writer = MergeRequestWriter(
+        gitlab, specs_repo, repo=Repo.SPECS, label="specs", clock=clock, gate=gate
+    )
     return SpecCatalog(
         specs_repo,
         GitSpecChanges(writer, specs_root=settings.specs_root_path),
@@ -323,6 +346,17 @@ def _auth(
         admin_groups=auth.admin_groups,
         viewer_groups=auth.viewer_groups,
         dev_secret=dev_secret,
+    )
+
+
+def _frozen(adapters: Adapters, freezes: FreezeService) -> Adapters:
+    """The workflows behind the change freeze (ADR-0079); Scale's is wrapped by its own wiring."""
+    return replace(
+        adapters,
+        provision=FrozenProvision(adapters.provision, freezes),
+        uninstall=FrozenUninstall(adapters.uninstall, freezes) if adapters.uninstall else None,
+        add_server=FrozenAddServer(adapters.add_server, freezes) if adapters.add_server else None,
+        upgrade=FrozenUpgrade(adapters.upgrade, freezes) if adapters.upgrade else None,
     )
 
 

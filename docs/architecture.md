@@ -139,7 +139,10 @@ orchestrator and segments-manager with fakes seeded from `dev/fleet-fixtures/`
    MCEs, placement and Inventory Management are admins' reads, a KV cluster
    is a missing cluster for a viewer and every list leaves it out, in day1
    and day2 alike (`domain/visibility.py` in each). Nobody approves their own
-   change (`403 SELF_APPROVAL`).
+   change (`403 SELF_APPROVAL`). While a change freeze covers a write, day1
+   and day2 refuse it (`423 CHANGES_FROZEN`, ADR-0079): day1 at its one
+   merge request writer, its workflow ports and Approvals; day2 at the GitLab
+   port its use cases write through, asking day1 for the freezes.
 
 Locally, `DEV_AUTH_ENABLED` with a `DEV_AUTH_SECRET` of 32 or more characters
 replaces OpenShift (`POST /api/auth/dev-login`); settings refuse a weak secret.
