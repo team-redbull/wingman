@@ -1,7 +1,7 @@
 # ADR-0079: A change freeze is a policy: a red button opens it, a second admin approves it, and every write in its scope is refused until it ends
 
 Date: 2026-12-19
-Status: Proposed
+Status: Accepted (the user, 2026-12-19: "Ok I am approving the freeze")
 
 ## Context
 
