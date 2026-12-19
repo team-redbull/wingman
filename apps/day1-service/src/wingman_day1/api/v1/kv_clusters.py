@@ -59,7 +59,9 @@ async def create_kv_cluster(
     """Start provision-cluster on the seed with the draft's file (ADR-0042): 202 with the run.
 
     ``422`` with the draft's problems, ``409`` when the next free name is no
-    longer ``name``; the orchestrator's own refusals are shown in its words.
+    longer ``name`` or the KV flavor's version is no longer ``flavor_version``
+    (when sent); the orchestrator's own refusals are shown in its words.
     Never retried (ADR-0006).
     """
-    return ProvisionRunOut.of(await kv.create(seed, body.name, body.choices(), user=user))
+    run = await kv.create(seed, body.name, body.choices(), user=user, seen=body.seen())
+    return ProvisionRunOut.of(run)

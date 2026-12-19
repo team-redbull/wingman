@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from wingman_day1.domain.cluster_file import ClusterValues
+from wingman_day1.domain.cluster_header import Provenance
 from wingman_day1.domain.kind_names import describe_kv_cluster
 from wingman_day1.domain.kv_clusters import MAX_KV_WORKERS, ZONE_LABEL
 from wingman_day1.domain.machine_configs import GENERIC_HARDWARE, NETWORK_CONFIG
@@ -105,6 +106,9 @@ class KvModel:
     """Its first NodePool's ``tuningConfig``, as written (``None`` when it has none)."""
     infra_envs: tuple[str, ...]
     """Every NodePool's ``infraEnvName``: the pools it draws from, first one first."""
+    flavor: str | None = None
+    """The flavor its header names: an imported KV cluster follows the KV flavor."""
+    flavor_version: str | None = None
 
     @property
     def letter(self) -> str:
@@ -112,8 +116,10 @@ class KvModel:
         return describe_kv_cluster(self.ref.name, site=self.ref.site).sequence or ""
 
 
-def model_of(ref: ClusterRef, values: ClusterValues) -> KvModel:
-    """What a KV cluster's file gives a new one."""
+def model_of(
+    ref: ClusterRef, values: ClusterValues, provenance: Provenance | None = None
+) -> KvModel:
+    """What a KV cluster's file gives a new one, and the flavor its header names."""
     owner = values.owner or {}
     first = values.nodepools[0] if values.nodepools else None
     return KvModel(
@@ -126,6 +132,8 @@ def model_of(ref: ClusterRef, values: ClusterValues) -> KvModel:
         configs=first.configs if first else (),
         tuning_config=first.tuning_config if first else None,
         infra_envs=tuple(p.infra_env_name for p in values.nodepools if p.infra_env_name),
+        flavor=provenance.spec_name if provenance else None,
+        flavor_version=provenance.spec_version if provenance else None,
     )
 
 
@@ -156,6 +164,15 @@ def _config_entry(name: str, model_cluster: str) -> dict[str, str]:
     return {"name": name}
 
 
+def model_configs(model: KvModel, model_cluster: str) -> list[dict[str, str]]:
+    """The model's configs as inputs; ``model_cluster`` is its clusterName.
+
+    Its own network config (``nm-conf-<its clusterName>-<hw>``) is given back
+    as ``{name: nm-conf, hardware: <hw>}``, so it is expanded for the new cluster.
+    """
+    return [_config_entry(name, model_cluster) for name in model.configs]
+
+
 @dataclass(frozen=True, slots=True)
 class KvPool:
     """The one NodePool a new KV cluster gets."""
@@ -180,7 +197,7 @@ def kv_inputs(
         "node_labels": {ZONE_LABEL: pool.zone},
     }
     if model is not None and model.configs:
-        nodepool["configs"] = [_config_entry(name, model_cluster) for name in model.configs]
+        nodepool["configs"] = model_configs(model, model_cluster)
     if model is not None and model.tuning_config not in (None, "", []):
         nodepool["tuning_config"] = model.tuning_config
     owners = {f"owner_{key}": owner[key] for key in OWNER_FIELDS if key in owner}

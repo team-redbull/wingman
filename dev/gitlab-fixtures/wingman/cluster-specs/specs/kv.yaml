@@ -1,0 +1,33 @@
+apiVersion: wingman.io/v1
+kind: ClusterSpec
+metadata:
+  name: kv
+  description: "KV clusters: a seed's bare-metal hypervisors, which host the tenants' VM workers"
+  version: "1.0.0"
+  labels:
+    platform: agent
+spec:
+  day1:
+    # The flavor Create KV cluster follows (DAY1_KV_FLAVOR, ADR-0069's
+    # 2026-12-19 amendment): one nodepool, the seed's zone and pool, the
+    # dialog's workers. Locked as a rule (ADR-0029): every KV cluster's
+    # NodePool has exactly these configs, nm-conf its own network config.
+    locked_paths:
+      - nodepools[*].configs
+    values:
+      nodepools:
+        # The logical nodepool's name (ADR-0075): its NodePool is <InfraEnv>-hypervisors.
+        - name_suffix: hypervisors
+          # The pre-fill for the zone's bare-metal pool, <node type>-<zone> (ADR-0075 point 3).
+          node_type: c200-mtl
+          configs:
+            - name: nm-conf
+              hardware: generic
+            - name: workers-chrony-configuration
+            - name: kubevirt-worker-tuning
+  day2:
+    addons:
+      - team: redbull
+        name: cluster-roles
+        version: main
+        overrideable: []

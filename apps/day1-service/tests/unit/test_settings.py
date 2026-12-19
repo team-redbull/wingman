@@ -434,3 +434,15 @@ def test_the_zone_label_split_is_off_by_default_and_travels_with_the_workflow_ke
     assert dev().workflow_keys().zone_label_split is False
     monkeypatch.setenv("DAY1_ZONE_LABEL_SPLIT", "true")
     assert dev().workflow_keys().zone_label_split is True
+
+
+def test_the_kv_flavor_is_named_kv_by_default_and_must_be_a_flavor_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR-0069's 2026-12-19 amendment: Create KV cluster follows the flavor of this name."""
+    assert dev().day1_kv_flavor == "kv"
+    monkeypatch.setenv("DAY1_KV_FLAVOR", "kv-clusters")
+    assert dev().day1_kv_flavor == "kv-clusters"
+    for wrong in ("", "KV", "kv_flavor", "-kv"):
+        with pytest.raises(ValidationError, match="DAY1_KV_FLAVOR"):
+            dev(day1_kv_flavor=wrong)

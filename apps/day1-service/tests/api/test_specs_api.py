@@ -49,6 +49,7 @@ async def test_the_list_carries_the_legacy_spec_shape_and_the_template(
         "agent-gpu",
         "agent-single",
         "agent-standard",
+        "kv",  # the KV clusters' flavor (ADR-0069's 2026-12-19 amendment)
     ]
     single = specs[3]
     assert set(single) >= {"apiVersion", "kind", "metadata", "spec", "load_error", "warnings"}

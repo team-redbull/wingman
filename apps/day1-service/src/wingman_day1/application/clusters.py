@@ -184,6 +184,10 @@ class ClusterService:
         """
         return (await self._load(ref, with_commit=False)).hosted_cluster
 
+    async def read(self, ref: ClusterRef) -> ClusterFile:
+        """One cluster file without its last change: its text, values and header."""
+        return await self._load(ref, with_commit=False)
+
     async def values(self, ref: ClusterRef) -> ClusterValues | None:
         """The file's values; ``None`` when it does not parse. Reads the file only, not its history.
 

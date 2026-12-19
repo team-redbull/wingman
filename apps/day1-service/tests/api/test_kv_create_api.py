@@ -5,6 +5,11 @@ The fixtures' seed ``ocp4-prod-seed-site1-az1-a`` (default mastertag
 each one NodePool from ``r760-mtl-az1``; the conftest's hub has no access to
 the seed, so its InfraEnvs are the ones those files name. A new KV cluster's
 NodePool is named after its InfraEnv (ADR-0071).
+
+These tests name a KV flavor that does not exist (``DAY1_KV_FLAVOR``), so the
+draft is the model's alone, as before ADR-0069's 2026-12-19 amendment and
+as it still is without one; ``test_kv_create_flavor_api.py`` builds it from
+the fixtures' ``kv`` flavor.
 """
 
 from __future__ import annotations
@@ -14,6 +19,8 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
+import pytest
+from fastapi import FastAPI
 
 from wingman_core.domain.git import FileChange, RepoPath
 from wingman_core.domain.users import User
@@ -24,6 +31,8 @@ from wingman_day1.infrastructure.fakes.hub import FakeHubApi
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
 
 Auth = Callable[[User], dict[str, str]]
+NO_FLAVOR = "none-such"
+"""A KV flavor no specs project has: the fallback, the model alone."""
 SEED = "ocp4-prod-seed-site1-az1-a"
 DRAFT = f"/api/day1/seeds/{SEED}/kv-cluster-draft"
 CREATE = f"/api/day1/seeds/{SEED}/kv-clusters"
@@ -50,13 +59,37 @@ nodepool:
 """
 
 
+@pytest.fixture
+def app(
+    support: Any,
+    gitlab: InMemoryGitLab,
+    hub: FakeHubApi,
+    clock: Any,
+    provision: FakeProvisionWorkflow,
+) -> FastAPI:
+    """The shared app, with a KV flavor that does not exist."""
+    return support.build_app(
+        gitlab=gitlab,
+        hub=hub,
+        identity=None,
+        day2=FakeDay2Addons(),
+        clock=clock,
+        provision=provision,
+        day1_kv_flavor=NO_FLAVOR,
+    )
+
+
 @asynccontextmanager
 async def client_with(
     support: Any, gitlab: InMemoryGitLab, clock: Any, **app: Any
 ) -> AsyncIterator[Any]:
-    """A client of an app built on ``gitlab`` with the given hub."""
+    """A client of an app built on ``gitlab`` with the given hub, and no KV flavor."""
     built = support.build_app(
-        gitlab=gitlab, identity=None, day2=FakeDay2Addons(), clock=clock, **app
+        gitlab=gitlab,
+        identity=None,
+        day2=FakeDay2Addons(),
+        clock=clock,
+        **{"day1_kv_flavor": NO_FLAVOR, **app},
     )
     transport = httpx.ASGITransport(app=built)
     async with httpx.AsyncClient(transport=transport, base_url="http://day1.test") as client:
@@ -89,8 +122,13 @@ async def test_the_draft_fills_the_next_kv_cluster_from_the_seed_and_its_newest(
         "standby_workers": [1, 5],
         "owner": {"merkaz": "1000", "anaf": "10", "mador": "1"},
         "path": f"sites/site1/mces/{SEED}/hostedClusters/{NEXT}.yaml",
-        "yaml": EXPECTED,
+        "yaml": EXPECTED,  # no header: it follows no flavor
         "problems": [],
+        # No flavor of that name: the model alone, and the draft says so
+        "kv_flavor": NO_FLAVOR,
+        "flavor_status": "missing",
+        "flavor": None,
+        "sources": {"owner": "model", "configs": "model", "tuning": "none", "infra_env": "seed"},
     }
     assert draft["model"] == {
         "name": "ocp4-prod-kv-site1-az1-b",  # the newest on the seed, by its id letter
@@ -98,6 +136,8 @@ async def test_the_draft_fills_the_next_kv_cluster_from_the_seed_and_its_newest(
         "seed": SEED,
         "configs": ["workers-chrony-configuration", "kubevirt-worker-tuning"],
         "tuning_config": None,
+        "flavor": None,
+        "flavor_version": None,
     }
 
 
