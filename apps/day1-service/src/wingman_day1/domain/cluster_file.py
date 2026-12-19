@@ -68,6 +68,10 @@ def _construct_mapping(loader: StrictLoader, node: yaml.MappingNode) -> dict[Has
     seen: set[object] = set()
     for key_node, _ in node.value:
         key = loader.construct_object(key_node)
+        if not isinstance(key, Hashable):  # `{[]: 0}`, `? {a: 1}`: a YAML error, never a crash
+            raise ConstructorError(
+                None, None, f"a mapping key must be a scalar, not {key!r}", key_node.start_mark
+            )
         if key in seen:
             raise ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
         seen.add(key)

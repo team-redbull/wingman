@@ -56,6 +56,13 @@ def test_duplicate_keys_are_refused_with_their_line() -> None:
     assert any("duplicate key 'mastertag'" in p for p in caught.value.problems)
 
 
+@pytest.mark.parametrize("text", ["{{}: 0}\n", "{[]: 0}\n", "? {a: 1}\n: 2\n"])
+def test_a_mapping_or_list_as_a_key_is_invalid_yaml_not_a_crash(text: str) -> None:
+    with pytest.raises(InvalidClusterFileError) as caught:
+        load_values(text)
+    assert "a mapping key must be a scalar" in " ".join(caught.value.problems)
+
+
 def test_duplicate_keys_in_nested_mappings_are_refused_too() -> None:
     with pytest.raises(InvalidClusterFileError):
         load_values("owner:\n  merkaz: '1'\n  merkaz: '2'\n")
