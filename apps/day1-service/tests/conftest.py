@@ -9,6 +9,7 @@ HTTP to it through ``httpx.ASGITransport``.
 from __future__ import annotations
 
 import itertools
+from collections import Counter
 from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime, timedelta
 
@@ -37,6 +38,7 @@ from wingman_day1.infrastructure.fakes.hub import FakeHubApi
 from wingman_day1.infrastructure.fakes.identity import FakeIdentityProvider
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
 from wingman_day1.infrastructure.null import NullIdentityProvider
+from wingman_day1.infrastructure.repositories import CachedRepository
 from wingman_day1.integrations.segments_manager.ports import SegmentLedger
 from wingman_day1.integrations.server_scan.ports import ServerInventory
 from wingman_day1.ports.hub import HubApi
@@ -379,6 +381,28 @@ async def open_provision_mr(
     )
 
 
+def count_reads(monkeypatch: pytest.MonkeyPatch, gitlab: InMemoryGitLab) -> Counter[str]:
+    """From now on, count the day1 tree's listings (``tree``) and file histories (``history``).
+
+    A listing walks every file of the repo; a history is one GitLab call.
+    """
+    reads: Counter[str] = Counter()
+    listing = CachedRepository.tree
+    list_commits = gitlab.list_commits
+
+    async def tree(repo: CachedRepository, path: RepoPath, *, recursive: bool = False) -> object:
+        reads["tree"] += repo.key == "day1"
+        return await listing(repo, path, recursive=recursive)
+
+    async def history(*args: object, **kwargs: object) -> object:
+        reads["history"] += 1
+        return await list_commits(*args, **kwargs)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(CachedRepository, "tree", tree)
+    monkeypatch.setattr(gitlab, "list_commits", history)
+    return reads
+
+
 class Support:
     """Helpers for tests, as one fixture (``--import-mode=importlib`` cannot import conftest)."""
 
@@ -402,6 +426,7 @@ class Support:
     without_server_limit = staticmethod(without_server_limit)
     provisioned = staticmethod(provisioned)
     open_provision_mr = staticmethod(open_provision_mr)
+    count_reads = staticmethod(count_reads)
 
 
 @pytest.fixture
