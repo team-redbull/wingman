@@ -61,15 +61,16 @@ export default function QuickLinksPage() {
   const input = useRef<HTMLInputElement>(null);
   const { data, isLoading, error } = useQuickLinks();
 
-  // `/` focuses the search from anywhere on the page, as on the team's dashboard
+  // `/` focuses the search from anywhere on the page, as on the team's dashboard. Taken in the
+  // capture phase, before the top bar's Search (ADR-0080) sees it and leaves it to this box.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       e.preventDefault();
       input.current?.focus();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
   const sections = useMemo(() => filterSections(data?.sections ?? [], search), [data, search]);

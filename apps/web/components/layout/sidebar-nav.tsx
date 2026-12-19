@@ -6,6 +6,7 @@ import {
   Scale, ScanSearch, Server, ServerCog, Settings, ShieldAlert, Sprout, type LucideIcon,
 } from "lucide-react";
 import { useConfigs } from "@/components/configs/use-configs";
+import type { PageLink } from "@/lib/command-search/items";
 import { unusedCount } from "@/lib/configs";
 import { linksOut, type LinkOut } from "@/lib/platforms";
 import type { WorkspaceId } from "@/lib/workspaces";
@@ -77,6 +78,15 @@ const NAV: Record<WorkspaceId, NavGroup[]> = {
     { label: "Tools", items: [{ label: "Quick Links", href: "/quick-links", icon: Link2 }], linksOut: true },
     HELP,
   ],
+};
+
+const pagesOf = (groups: NavGroup[]): PageLink[] =>
+  groups.flatMap((group) => group.items.map(({ label, href, icon }) => ({ label, href, icon, section: group.label })));
+
+/** Each workspace's pages, for Search (ADR-0080): what the sidebar lists, with its group's name. */
+export const NAV_PAGES: Record<WorkspaceId, PageLink[]> = {
+  customers: pagesOf(NAV.customers),
+  infrastructure: pagesOf(NAV.infrastructure),
 };
 
 const LINK_OUT_ICONS: Record<LinkOut["id"], LucideIcon> = { segments: Network, "server-scan": ScanSearch };

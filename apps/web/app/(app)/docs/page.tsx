@@ -20,6 +20,7 @@ import { PoliciesSection } from "./policies";
 import { QuickLinksSection } from "./quick-links";
 import { RefusalsSection } from "./refusals";
 import { RolesSection } from "./roles";
+import { SearchSection } from "./search";
 import { SpecialFeaturesSection } from "./special-features";
 import { TroubleshootingSection } from "./troubleshooting";
 import { WorkspacesSection } from "./workspaces";
@@ -56,6 +57,7 @@ const NAV_SECTIONS: { id: string; label: string; Section: () => React.ReactNode;
   { id: "workspaces", label: "Workspaces", Section: WorkspacesSection, admin: true },
   { id: "gitops", label: "GitOps Workflow", Section: GitOpsSection },
   { id: "home", label: "The Overview Page", Section: HomeSection },
+  { id: "search", label: "Search", Section: SearchSection },
   { id: "specs", label: "Flavors", Section: FlavorsSection },
   { id: "clusters", label: "Clusters", Section: ClustersSection },
   { id: "cluster-workflows", label: "Cluster Workflows", Section: ClusterWorkflowsSection, admin: true },

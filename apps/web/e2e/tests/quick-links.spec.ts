@@ -87,10 +87,11 @@ test.describe("Quick Links", () => {
     await go(page, "/quick-links");
     await expect(page.getByTestId("quick-link-card")).toHaveCount(9);
 
-    // `/` focuses the search from the page
+    // `/` focuses the search from the page: the page's own box, not the top bar's Search (ADR-0080)
     await page.locator("body").click();
     await page.keyboard.press("/");
     await expect(search(page)).toBeFocused();
+    await expect(page.getByTestId("search-palette")).toHaveCount(0);
 
     await page.keyboard.type("site2");
     await expect(page.getByTestId("quick-link-section")).toHaveCount(1);

@@ -30,6 +30,9 @@ export function WorkspacesSection() {
         An Admin&apos;s top bar switches between two workspaces, each with its own sidebar; Documentation and Settings are
         in both and keep the workspace you came from. A Viewer is always in Customers and sees no switch: the MCEs, the
         seeds, the KV clusters and the inventory are never shown to them, and Wingman&apos;s services refuse them too.
+        An Admin&apos;s Search (Ctrl K, ⌘K on a Mac) finds both workspaces&apos; pages, the KV clusters (tagged KV), the
+        Customer MCEs (each opens its hosted clusters) and the seeds; a Viewer&apos;s finds none of them. It finds no
+        server: Inventory Management lists them by pool.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
         {WORKSPACES.map(({ title, desc }) => <TermCard key={title} title={title} desc={desc} />)}

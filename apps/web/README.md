@@ -35,6 +35,7 @@ Next.js frontend for the Wingman Internal Developer Platform.
 - **Quick Links** (`/quick-links`, admins; ADR-0052): the hub's and every MCE's Argo CD and console, by site, then the team's own links from the chart's ConfigMap; Wingman lists the links and never calls them
 - **In-App Documentation**: Full platform guide at `/docs`
 - **Sidebar icon rail**: on a desktop, the button beside the brand or **Ctrl+B / ⌘B** (not while typing in a field) collapses the sidebar to a 56 px rail of icons, each with its label in a tooltip, and expands it again. The choice is kept in this browser (`localStorage` key `wingman-sidebar`) and applied by an inline script in `<head>` before the first paint (`lib/sidebar-rail.ts`), so the page never opens at the wrong width. Phones keep the slide-out menu
+- **Search** (ADR-0080): Ctrl+K (⌘K on a Mac; `lib/keyboard.ts` `isApplePlatform`), `/` outside a field, or the top bar's button opens a palette over the pages' own queries (`components/command-search/`); the items, the matching and the ranking are pure (`lib/command-search/`). A page that wants `/` for its own box takes it in the capture phase with `preventDefault` (Quick Links)
 
 ## Getting Started
 

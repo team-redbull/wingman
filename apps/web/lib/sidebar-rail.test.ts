@@ -121,10 +121,8 @@ describe("the shortcut", () => {
   });
 
   it("is written as the platform writes it", () => {
-    expect(sidebarShortcutLabel("MacIntel")).toBe("⌘B");
-    expect(sidebarShortcutLabel("iPad")).toBe("⌘B");
-    expect(sidebarShortcutLabel("Win32")).toBe("Ctrl+B");
-    expect(sidebarShortcutLabel("Linux x86_64")).toBe("Ctrl+B");
+    expect(sidebarShortcutLabel(true)).toBe("⌘B");
+    expect(sidebarShortcutLabel(false)).toBe("Ctrl+B");
   });
 });
 

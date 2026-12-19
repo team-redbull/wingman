@@ -10,6 +10,7 @@ import { SidebarToggle } from "./sidebar-toggle";
 import { SidebarRailContext, useSidebarRailState } from "./use-sidebar-rail";
 import { WorkspaceContext, useWorkspaceOfPage } from "./use-workspace";
 import { WorkspaceSwitch } from "./workspace-switch";
+import { CommandSearch } from "@/components/command-search/command-search";
 import { FreezeBar } from "@/components/freezes/freeze-bar";
 import { FreezeButton } from "@/components/freezes/freeze-button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -37,8 +38,8 @@ function SidebarContent({ desktop = false }: { desktop?: boolean }) {
 
 /**
  * The shell: the sidebar of the workspace you are in, the top bar with the
- * switch between the workspaces (admins only, ADR-0067) and the change
- * freeze's bar and button (ADR-0079), and the page.
+ * switch between the workspaces (admins only, ADR-0067), the change
+ * freeze's bar and button (ADR-0079) and Search (ADR-0080), and the page.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -80,6 +81,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <WorkspaceSwitch />
             {/* The change freeze (ADR-0079): the red bar fills the empty middle, so nothing moves */}
             <FreezeBar />
+            {/* Search from anywhere (ADR-0080): Ctrl K, ⌘K on a Mac, or / */}
+            <CommandSearch />
             <FreezeButton />
             <UserMenu />
           </header>
