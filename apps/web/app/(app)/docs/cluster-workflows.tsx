@@ -47,11 +47,16 @@ function ProvisionDocs() {
       </p>
       <p className="text-sm text-muted-foreground leading-relaxed mb-3">
         A KV cluster is created from its seed&apos;s card on <strong>Seeds &amp; KV Clusters</strong>, with no form: Wingman
-        fills the whole file, the same as the KV clusters before it (the newest one on the seed gives the owner, the
-        machine configs and the tuning profiles), names it with the lowest free id letter, and starts
-        provision-cluster with the seed as its MCE. You choose only the zone (when the seed&apos;s name gives none), the
+        fills the whole file, names it with the lowest free id letter, and starts provision-cluster with the seed as
+        its MCE. It follows the KV clusters&apos; flavor, found by its name (<InlineCode>DAY1_KV_FLAVOR</InlineCode>,{" "}
+        <InlineCode>kv</InlineCode>), as the imported ones do: the flavor&apos;s newest version gives what it declares
+        (configs, labels, tuning, its add-ons, its node type as the zone&apos;s pool), the file gets its flavor header,
+        and the newest KV cluster on the seed gives only the rest (the owner). With no flavor of that name, the newest
+        KV cluster gives the owner, the machine configs and the tuning profiles, and the dialog says so. The dialog
+        shows where each part comes from. You choose only the zone (when the seed&apos;s name gives none), the
         version, the InfraEnv when the zone has several bare-metal pools, and the workers (3 by default, at most 40).
-        After the merge, install the <InlineCode>vm-lifecycle-worker</InlineCode> add-on on it from its add-ons page.
+        After the merge, install the flavor&apos;s add-ons from the cluster&apos;s Drift tab, and the{" "}
+        <InlineCode>vm-lifecycle-worker</InlineCode> add-on from its add-ons page.
       </p>
     </>
   );
