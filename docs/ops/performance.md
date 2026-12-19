@@ -110,6 +110,20 @@ It prints each case a person meets: cold, warm, after the TTL, the first
 and next load after a merge, 20 people at once, and live status for 20 open
 pages. Each line has its time, its size and its GitLab calls.
 
+`scripts/dev/bench_day1_status.py` times what grows with the clusters
+rather than with GitLab's latency: live status for every cluster (a new
+pod's, again, and a viewer's), then each main day1 read, on a repo of
+`--clusters` generated files (each a distinct text, every other one
+following a flavor). Each line has its wall and CPU time, how many times
+the day1 tree was listed and how many file histories GitLab was asked. Run
+it at two sizes: a time that grows faster than the clusters is a read
+repeated per cluster:
+
+```bash
+uv run python scripts/dev/bench_day1_status.py --clusters 200
+uv run python scripts/dev/bench_day1_status.py --clusters 1000
+```
+
 `scripts/dev/bench_day2_reads.py` does the same for day2's add-on pages:
 the add-ons page, an add-on's page, and Edit add-on's Save (its preview and
 the MR it opens), each cold, within the minute, after a quiet minute with
