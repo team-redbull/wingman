@@ -16,6 +16,7 @@ from wingman_day1.domain.tuning_profiles import (
     file_names,
     file_value,
     input_problems,
+    is_hidden,
     tuning_names,
 )
 
@@ -130,6 +131,27 @@ def test_hidden_files_are_skipped_and_a_readme_is_a_problem_as_the_ci_reads_them
     assert [(p.path, p.detail) for p in found.problems] == [
         ("tuning/README.md", "not a .yaml file")
     ]
+
+
+def test_legacy_is_skipped_never_a_clusters_variants() -> None:
+    """tuning/legacy/ holds restored originals (as mc-files/legacy/): not cluster "legacy"'s."""
+    tuned = (
+        "apiVersion: tuned.openshift.io/v1\nkind: Tuned\nmetadata:\n  name: old-tuned\n"
+        "spec:\n  profile: []\n"
+    )
+    machine_config = "apiVersion: machineconfiguration.openshift.io/v1\nkind: MachineConfig\n"
+    catalog = TuningCatalog.from_files(
+        {
+            "tuning/legacy/old-tuned.yaml": tuned,
+            "tuning/legacy/99-worker-old.yaml": machine_config,
+            "tuning/prod-lark-site1/old-tuned.yaml": tuned,
+        }
+    )
+    assert "legacy" not in catalog.variants
+    assert catalog.clusters_with_variant("old-tuned") == ["prod-lark-site1"]
+    assert not [p for p in catalog.problems if "/legacy/" in p.path]
+    assert is_hidden("tuning/legacy/old-tuned.yaml")
+    assert not is_hidden("tuning/legacy.yaml")  # a shared profile named legacy is a profile
 
 
 def test_duplicate_keys_are_refused() -> None:

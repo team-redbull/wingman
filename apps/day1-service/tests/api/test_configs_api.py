@@ -221,6 +221,27 @@ async def test_a_variant_whose_cluster_is_on_its_way_is_not_left_behind(
     assert (await listed(client, auth, support))[SWIFT]["state"] == "unused"
 
 
+async def test_tuning_legacy_is_not_listed_and_never_deleted(
+    client: httpx.AsyncClient, auth: Auth, support: Any, gitlab: InMemoryGitLab
+) -> None:
+    """tuning/legacy/ is restored originals, as mc-files/legacy/: not a cluster "legacy"'s variants.
+
+    Read as a cluster's folder, a file there was listed as left by a deleted cluster
+    (found in production, 2026-12-20), and Delete was offered for a file in use.
+    """
+    legacy = "tuning/legacy/tuned-restored.yaml"
+    content = (
+        "apiVersion: tuned.openshift.io/v1\nkind: Tuned\nmetadata:\n  name: tuned-restored\n"
+        "spec:\n  profile: []\n"
+    )
+    day1 = "gitops-day1/platform-config"
+    await pushed(client, gitlab, support, day1, file=legacy, content=content)
+    rows = await listed(client, auth, support)
+    assert not [path for path in rows if path.startswith("tuning/legacy/")]
+    refused = await client.delete(URL, params={"path": legacy}, headers=auth(support.ALICE))
+    assert refused.status_code == 404, refused.text
+
+
 async def test_a_delete_opens_an_mr_another_admin_approves(
     client: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:

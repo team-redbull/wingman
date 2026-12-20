@@ -180,7 +180,7 @@ What the build decided where the decision above left it open.
   the cached snapshot of the repo (ADR-0035), which follows the branch
   head within the cache TTL, and the delete itself is guarded by GitLab
   per file.
-- **What is not listed**: `legacy/`, a file a catalogue lists as a problem
+- **What is not listed**: `legacy/` (`mc-files/legacy/`, and `tuning/legacy/` since ADR-0061's 2026-12-20 amendment), a file a catalogue lists as a problem
   (a duplicate, a name a template captures, a tuning file that does not
   parse). A flavor version a cluster names that history no longer holds
   is not read; the cluster's own file still counts.
