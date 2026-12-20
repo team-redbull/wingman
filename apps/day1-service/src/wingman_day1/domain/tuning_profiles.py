@@ -14,7 +14,11 @@ same folder and never writes it:
 - ``tuning/<cluster>/<name>.yaml`` is that cluster's variant, by the same
   rules;
 - nothing deeper. Any other file is a problem and is never offered (a
-  ``README.md`` too, as the CI reads the folder); dot files are skipped.
+  ``README.md`` too, as the CI reads the folder); dot files are skipped;
+- ``tuning/legacy/`` is not a cluster's folder: like ``mc-files/legacy/``,
+  it holds restored originals of clusters not yet onboarded, which Wingman
+  neither offers, checks nor deletes. It is skipped, as dot files are
+  (ADR-0061's 2026-12-20 amendment).
 
 A nodepool takes at most one PerformanceProfile (a HyperShift NodePool
 references at most one) and any number of Tuned. A Tuned whose data
@@ -47,6 +51,8 @@ from wingman_day1.domain.nodepool_infra_envs import nodepool_entries
 TUNING_DIR: Final = RepoPath("tuning")
 TUNING_INPUT: Final = "tuning_config"
 """A nodepool's template input."""
+LEGACY_DIR: Final = "legacy"
+"""``tuning/legacy/``: restored originals, never a cluster's variants (as ``mc-files/legacy/``)."""
 TUNING_FILE_KEY: Final = "tuningConfig"
 """A nodepool's key in the cluster file."""
 TUNING_CONFIGMAP: Final = "tuningConfigmap"
@@ -162,8 +168,14 @@ class TuningCatalog:
 
 
 def is_hidden(path: str) -> bool:
-    """A dot file (``.gitkeep``) or a file in a dot folder: the CI ignores it, so does Wingman."""
-    return any(p.startswith(".") for p in path.split("/")[1:])
+    """A file Wingman skips: a dot file or folder (the CI ignores them), or one in ``legacy/``.
+
+    ``tuning/legacy/`` holds restored originals, as ``mc-files/legacy/`` does: read as a
+    cluster's folder, its files were the variants of a cluster named ``legacy`` that no
+    file has, so the Configs page listed files in use as left by a deleted cluster.
+    """
+    parts = path.split("/")[1:]
+    return any(p.startswith(".") for p in parts) or (len(parts) > 1 and parts[0] == LEGACY_DIR)
 
 
 def _profile(path: str, parts: Sequence[str], content: str) -> TuningProfile | str:

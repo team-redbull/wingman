@@ -1,7 +1,7 @@
 # ADR-0061: Tuning profiles come from `tuning/` in the day1 repo; a flavor picks them per nodepool and can lock them as a rule
 
 Date: 2026-11-15
-Status: Accepted
+Status: Accepted; amended 2026-12-20 (`tuning/legacy/` is restored originals, never a cluster's variants)
 
 ## Context
 
@@ -215,3 +215,29 @@ mode, a 3.37.0 lock kept) and `apps/web/e2e/tests/flavor-tuning.spec.ts`
 (the panel's switch from Nodepool 1, differing nodepools kept, the empty
 rule refused, the cards' pickers back when off, the saved body, and saved
 flavors loading as they were saved).
+
+## Amendment (2026-12-20): `tuning/legacy/` is not a cluster's folder
+
+Found in production (2026-12-20): the day1 repo keeps restored originals in
+`tuning/legacy/*.yaml`, as it does in `mc-files/legacy/`. Wingman read
+`tuning/<folder>/<name>.yaml` as cluster `<folder>`'s variant, so these were
+the variants of a cluster named `legacy` that no file has: the Configs page
+(ADR-0077) listed files in use as left by a deleted cluster, counted them as
+unused on the Attention card, and offered Delete.
+
+- **`tuning/legacy/` is skipped**, as dot files are
+  (`tuning_profiles.is_hidden`): never a variant, never a problem, never
+  offered, never listed on the Configs page, never deleted from Wingman
+  (`DELETE /configs` answers it 404, as for `mc-files/legacy/`). Wingman
+  does not read it, so it does not check what it holds either (production
+  keeps MachineConfigs there too).
+- **A cluster named `legacy` cannot exist**: a variant folder is a chart
+  cluster name (`<env>-<name>-<site>`, ADR-0014), never one word, so no
+  cluster loses a variant.
+- A shared profile named `legacy` (`tuning/legacy.yaml`) is still a profile.
+
+Verification: `apps/day1-service/tests/unit/domain/test_tuning_profiles.py`
+(`tuning/legacy/` is no cluster's variants and no problem; a real cluster's
+variant of the same name is kept) and `tests/api/test_configs_api.py` (a
+file pushed to `tuning/legacy/` is not listed, and Delete answers 404). Both
+fail on the code before this amendment.
