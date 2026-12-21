@@ -106,3 +106,26 @@ someone must look.
    the flavor page shows the cluster as failed, and the next rollout run
    checks that branch first and opens only what is missing. To run it now,
    press Reconcile on the flavor's page.
+
+## WingmanNetworkImportStale
+
+A day1 replica has not imported another network (ADR-0081) for 30 minutes,
+or has held no copy of it since it started. Its pages show that network as
+stale or "not imported yet"; nothing of this network is affected.
+
+1. `GET /api/day1/networks` as an admin says why: each import's `error`
+   (the reader's words) and `last_success_at`. The day1 log has
+   `network import of <network> refused: ...` on every run.
+2. A read error (`query ... failed`, `answered HTTP 401/403`, `cannot read
+   token_file`): the reader's token or CA, the Thanos querier's address, or
+   its `cluster-monitoring-view` binding (`docs/ops/networks.md`).
+3. `no wingman_export_info series for <network>`: nothing arrived from the
+   bridge. On the other network, `networkHandoff.export.enabled` must be on
+   and `https://<its route>/export/metrics` must answer (with its token); then
+   the bridge object and its label (`networkLabel`).
+4. `incomplete`, `older than the copy held` or `has not changed since`: the
+   bridge delivers part of a scrape, an old one, or none new for `max_age`;
+   look at the bridge before anything in Wingman. `lists no clusters`: the
+   other Wingman exports an empty day1 repo; it is refused on purpose.
+5. After a day1 restart the first run fills the copy within
+   `NETWORK_IMPORT_INTERVAL_SECONDS`; this alert waits 10 minutes past 30.

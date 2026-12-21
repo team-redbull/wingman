@@ -11,6 +11,7 @@ day2 load (ADR-0009).
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from typing import Any
 import pytest
 
 from wingman_core.settings import GitLabSettings
+from wingman_day1.network_settings import NetworkSettings
 from wingman_day1.settings import Day1Settings
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -38,6 +40,18 @@ SHARED = {"wingman-config", "wingman-secrets"}
 SERVICES = {"wingman-day1", "wingman-day2"}
 # A development install without the orchestrator: the one place the chart allows none.
 NO_ORCHESTRATOR = ["--set", "environment=development", "--set", "workflows.url="]
+# Other networks (ADR-0081): an export behind a token, and one Thanos import with its reader.
+NETWORKS = (
+    "networkHandoff.networkName=network1",
+    "networkHandoff.export.enabled=true",
+    "networkHandoff.export.tokenSecret.name=network-export-token",
+    "networkHandoff.import.enabled=true",
+    "networkHandoff.import.networks[0].network=network2",
+    "networkHandoff.import.networks[0].url=https://thanos-querier.example:9091",
+    "networkHandoff.import.networks[0].tokenSecret.name=wingman-thanos-reader",
+    "networkHandoff.import.networks[0].caConfigMap.name=openshift-service-ca.crt",
+    "networkHandoff.import.networks[0].timeoutSeconds=30",
+)
 # Every optional setting the chart sets with an `if`, and the values that turn it on.
 ALL_ON = [
     arg
@@ -50,6 +64,7 @@ ALL_ON = [
         "workflows.url=http://workflows-orchestrator-api.wingman.svc:8080",
         "segmentsManager.url=http://segments-manager.wingman.svc:8000",
         "segmentsManager.uiUrl=https://segments-manager.example",
+        *NETWORKS,
     )
     for arg in ("--set", value)
 ]
@@ -406,3 +421,28 @@ def test_every_tls_setting_takes_a_boolean_a_string_or_nothing(
     assert variable in read_by_services()
     config = render(*ALL_ON, flag, f"{key}={value}")["wingman-config"]["data"]
     assert config[variable] == expected
+
+
+def test_other_networks_reach_day1_only_and_day1_accepts_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``networkHandoff`` (ADR-0081): day1's env, the token from its Secret, the imports as
+    ``NetworkSettings`` reads them; nothing of it in the shared ConfigMap or day2's env."""
+    env = service_env(*ALL_ON)
+    day1 = env["wingman-day1"]
+    assert {n for n in day1 if n.startswith("NETWORK_")} == set(env_names(NetworkSettings))
+    assert not {n for n in env["wingman-day2"] if n.startswith("NETWORK_")}
+    assert day1["NETWORK_EXPORT_TOKEN"]["valueFrom"]["secretKeyRef"] == {
+        "name": "network-export-token",
+        "key": "token",
+    }
+    for name, entry in day1.items():
+        if name.startswith("NETWORK_") and "value" in entry:
+            monkeypatch.setenv(name, entry["value"])
+    [source] = NetworkSettings().sources()
+    assert (source.network, source.timeout_seconds) == ("network2", 30.0)
+    assert source.token_file == "/var/run/secrets/wingman/network-imports/network2/token"
+    assert source.ca_file == "/var/run/secrets/wingman/network-imports/network2/ca.crt"
+    imports = json.loads(day1["NETWORK_IMPORTS"]["value"])
+    assert [entry["network"] for entry in imports] == ["network2"]
+    assert not {n for n in chart_variables() if n.startswith("NETWORK_")}, "off by default"
