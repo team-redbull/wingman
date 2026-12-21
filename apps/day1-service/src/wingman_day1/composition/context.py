@@ -39,6 +39,7 @@ from wingman_day1.application.imports.service import ImportService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.network import NetworkService
+from wingman_day1.application.network_export import NetworkExport
 from wingman_day1.application.placement import PlacementService
 from wingman_day1.application.policies import PolicyService
 from wingman_day1.application.policy_catalog import PolicyCatalog
@@ -51,6 +52,7 @@ from wingman_day1.composition.configs import config_service
 from wingman_day1.composition.hubs import node_service, node_type_service, status_service
 from wingman_day1.composition.inventory import inventory_service
 from wingman_day1.composition.kv import kv_vm_service
+from wingman_day1.composition.networks import network_imports
 from wingman_day1.composition.platform_links import platforms
 from wingman_day1.composition.quick_links import quick_links_service
 from wingman_day1.composition.scale import scale_service
@@ -69,6 +71,7 @@ from wingman_day1.infrastructure.repositories import CachedRepository
 from wingman_day1.infrastructure.rollout_events import MetricRolloutEvents
 from wingman_day1.integrations.segments_manager import compose as segments_manager
 from wingman_day1.integrations.server_scan import compose as server_scan
+from wingman_day1.network_settings import NetworkSettings
 from wingman_day1.ports.freezes import WriteGate
 from wingman_day1.ports.hub import HubApi
 from wingman_day1.settings import Day1Settings
@@ -96,8 +99,10 @@ def build_context(
     cache: TtlCache,
     metrics: WingmanMetrics,
     clock: Clock = system_clock,
+    network: NetworkSettings | None = None,
 ) -> Day1Context:
-    """Wire the use cases onto the adapters."""
+    """Wire the use cases onto the adapters; ``network`` is other networks' (ADR-0081, off)."""
+    network = network or NetworkSettings()
     ttl = settings.day1_cache_ttl_seconds
     gitlab = adapters.gitlab
     day1, specs_repo = _repositories(settings, gitlab, cache)
@@ -292,6 +297,25 @@ def build_context(
         ),
         node_types=node_type_service(settings, sites, clusters, status, inventory),
         kv_vms=kv_vm_service(settings, clusters, day1, inventory, naming=naming),
+        networks=network_imports(
+            network,
+            specs_root=settings.specs_root_path,
+            reader_for=adapters.network_reader,
+            metrics=metrics,
+            clock=clock,
+        ),
+        network_export=NetworkExport(
+            clusters,
+            drift,
+            sites,
+            day1,
+            specs_repo,
+            adapters.charts,
+            specs_root=settings.specs_root_path,
+            strip_prefix=settings.day1_cluster_name_strip_prefix,
+            clock=clock,
+        ),
+        network_export_token=network.network_export_token.get_secret_value(),
     )
 
 

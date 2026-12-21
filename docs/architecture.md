@@ -95,6 +95,7 @@ default.
 | workflows orchestrator | `infrastructure/workflows/`, one adapter per workflow: `uninstall.py`, `provision.py`, `upgrade.py`, `add_server.py`, `scale.py` | `WORKFLOWS_API_URL` (required), plus each workflow's own switch (next table) | Starts a run and shows it in the workflow's words; never re-implements its procedure, checks or phases. The orchestrator has no auth (accepted); day1 lets only admins start a run and logs who did. |
 | cluster-navigator | none | none | Not wired. Its data on the cluster page is planned (`docs/ideas/single-pane.md`, workstream 5). |
 | herzi | none | none | No adapter: its add-server runs are in the orchestrator's run list, which Inventory Management shows (ADR-0057). |
+| Another network's Wingman | `infrastructure/networks/` (`ThanosReader`, `DirectReader`) behind `SeriesReader` | `NETWORK_IMPORTS` (and `NETWORK_EXPORT_ENABLED` for its own export) | Read only, over the operator's metrics bridge: its export imported into memory every 5 minutes and shown read-only behind the top bar's network switch (ADR-0081, "Other networks" below). |
 
 The workflows Wingman starts. `WORKFLOWS_API_URL` is required: day1 refuses
 to start in production without it (ADR-0009, ADR-0042), and in development an
@@ -347,6 +348,41 @@ Every workflow follows this shape: provision-cluster's run is
 `provision-cluster-<file stem>` (ADR-0042), the uninstall and add-server runs
 show on the Nodes tab and in Inventory Management, and Scale's on the Nodes tab
 when it is on.
+
+## Other networks
+
+The operator runs one Wingman per air-gapped network; the only link between
+them is a one-way monitoring bridge that scrapes a URL in one network into the
+main network's Thanos querier, adding `network="<name>"` (ADR-0081, proposed,
+off by default; the format is server-scan's and segments-manager's).
+
+```mermaid
+flowchart LR
+  subgraph n2 [network2]
+    w2[day1] -->|GET /export/metrics| bridge
+  end
+  bridge([metrics bridge]) --> thanos[(Thanos querier)]
+  subgraph n1 [network1]
+    thanos -->|"last_over_time, every 5 min"| w1[day1]
+    w1 -->|"/api/day1/networks/{network}/clusters"| web1[web: the switch]
+  end
+```
+
+- **Export**: day1 serves its cluster files, each cluster's drift and day2's
+  add-ons answer, its flavors and policies as `wingman_export_*` gauges, packed
+  deterministically (`domain/handoff/`), built from the reads the pages share.
+- **Import**: day1 reads each network in `NETWORK_IMPORTS` through the
+  `SeriesReader` port (`infrastructure/networks/readers.py`, Thanos or the page
+  itself; a fake in `fakes/network_series.py`) and keeps the newest good copy
+  in memory (`application/network_imports.py`): a refused or failed import
+  keeps the last one. Each copy becomes a read-only replica of the sender's
+  repos (`SnapshotRepository`) read by this network's own use cases
+  (`composition/networks.py`), whose writers refuse.
+- **Reads**: `/api/day1/networks/{network}/…` answers what the local routes
+  answer (`api/v1/network_mirror*.py`), a viewer's redacted the same way; no
+  write route exists. The web shows one network at a time behind a top-bar
+  switch (`?network=`), sends every read of another network there, refuses
+  every write before it is sent, and says "not available" for anything else.
 
 ## Where to go next
 

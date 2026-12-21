@@ -9,6 +9,9 @@ viewer can never try MCE names against a cluster's.
 A viewer's answer goes through :func:`shown`: its MCE, path and link fields
 ``null`` (``ADMIN_ONLY``) and its texts without the tree's MCE and KV names.
 
+An imported network's copy (ADR-0081) is read the same way: its own tree
+hides its own MCEs and KV clusters (``Reads``).
+
 The approvals and the audit's merge requests are, for a viewer, the specs
 project's and the day1 merge requests about a tenant's cluster (by the
 cluster its title, footer or branch names, where the tree has that file),
@@ -18,6 +21,7 @@ and one merge request's diff is that cluster's file alone.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from typing import Protocol
 
 from pydantic import BaseModel
 
@@ -28,6 +32,8 @@ from wingman_core.domain.users import User
 from wingman_core.web.viewer import all_for_viewer, for_viewer
 from wingman_day1.api.deps import Day1Context
 from wingman_day1.application.approvals import Change, RepoKey
+from wingman_day1.application.clusters import ClusterService
+from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.application.tree import Day1Tree
 from wingman_day1.domain.errors import AmbiguousNameError, ResourceNotFoundError
 from wingman_day1.domain.paths import CLUSTER_SUFFIX, ClusterRef, parse_hosted_clusters_path
@@ -35,8 +41,22 @@ from wingman_day1.domain.visibility import require_seen, sees_cluster, viewer_di
 from wingman_day1.domain.workflows import provision_branch_stem
 
 
+class Reads(Protocol):
+    """A network's clusters and tree: this one's, or an imported copy's (ADR-0081)."""
+
+    @property
+    def clusters(self) -> ClusterService:
+        """Where each cluster is."""
+        ...
+
+    @property
+    def sites(self) -> SiteCatalog:
+        """The tree whose MCE and KV names a viewer never reads."""
+        ...
+
+
 async def cluster_ref(
-    context: Day1Context, user: User, name: str, site: str | None, mce: str | None
+    context: Reads, user: User, name: str, site: str | None, mce: str | None
 ) -> ClusterRef:
     """Where the cluster is; ``ResourceNotFoundError`` for a viewer when it is a KV cluster.
 
@@ -55,17 +75,17 @@ async def cluster_ref(
     return ref
 
 
-async def redactor(context: Day1Context, user: User) -> Redactor:
+async def redactor(context: Reads, user: User) -> Redactor:
     """An admin's changes nothing; a viewer's hides each MCE's and KV cluster's name."""
     return NO_REDACTION if user.is_admin else (await context.sites.tree()).infrastructure
 
 
-async def shown[M: BaseModel](context: Day1Context, user: User, model: M) -> M:
+async def shown[M: BaseModel](context: Reads, user: User, model: M) -> M:
     """``model`` as ``user`` reads it: a viewer's without admin-only fields or the names."""
     return model if user.is_admin else for_viewer(model, await redactor(context, user))
 
 
-async def all_shown[M: BaseModel](context: Day1Context, user: User, models: list[M]) -> list[M]:
+async def all_shown[M: BaseModel](context: Reads, user: User, models: list[M]) -> list[M]:
     """:func:`shown` of each, with one read of the tree."""
     return models if user.is_admin else all_for_viewer(models, await redactor(context, user))
 

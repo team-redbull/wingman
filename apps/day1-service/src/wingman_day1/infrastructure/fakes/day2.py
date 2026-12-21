@@ -1,6 +1,6 @@
 """FakeDay2Addons: day2's addon list and install MRs over in-memory tables, for tests.
 
-It is both a ``Day2Addons`` and a ``Day2Installs``. ``install`` behaves as
+It is a ``Day2Addons``, a ``Day2Charts`` and a ``Day2Installs``. ``install`` behaves as
 the adapter does, which asks day2 once per team: one MR per team, each with
 day2's title, and each team's refusal or failure its own ``failed`` line.
 The MRs are what ``open_installs`` lists until a test drops them. Opening an
@@ -72,6 +72,25 @@ class FakeDay2Addons:
         """See Day2Addons.installed."""
         self._check_available(f"listing addons of {cluster.name}")
         return list(self._installed.get(cluster.name, []))
+
+    async def charts(self, cluster: ClusterRef) -> dict[str, object]:
+        """See Day2Charts.charts: day2's answer's shape, from the seeded add-ons (ADR-0081)."""
+        self._check_available(f"listing addons of {cluster.name}")
+        return {
+            "cluster": cluster.name,
+            "mce": cluster.mce,
+            "id": f"hosted:{cluster.site}:{cluster.mce}:{cluster.name}",
+            "kind": "hosted",
+            "site": cluster.site,
+            "env": "",
+            "ocp_version": None,
+            "installed": [
+                {"team": a.team, "name": a.name, "version": a.version, "gitlab_url": None}
+                for a in self._installed.get(cluster.name, [])
+            ],
+            "excluded": [],
+            "warnings": [],
+        }
 
     async def open_installs(
         self, cluster: ClusterRef, *, as_user: User

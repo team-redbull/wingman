@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from pathlib import Path
 
@@ -45,6 +46,10 @@ EXPECTED = {
     "wingman_rollout_runs": ("counter", {"trigger"}),
     "wingman_rollout_merge_requests": ("counter", {"outcome"}),
     "wingman_keep_warm_rounds": ("counter", {"outcome"}),
+    "wingman_network_import_ok": ("gauge", {"source_network"}),
+    "wingman_network_import_clusters": ("gauge", {"source_network"}),
+    "wingman_network_import_last_success_timestamp_seconds": ("gauge", {"source_network"}),
+    "wingman_network_import_generated_timestamp_seconds": ("gauge", {"source_network"}),
 }
 
 
@@ -74,9 +79,28 @@ def test_docs_table_lists_exactly_the_registered_metrics() -> None:
         re.findall(r"^\| `(wingman_[a-z_]+)` \|", DOCS.read_text(encoding="utf-8"), re.MULTILINE)
     )
     registered = {
-        name if name.endswith(("_info", "_seconds")) else f"{name}_total" for name in EXPECTED
+        f"{name}_total" if kind == "counter" else name for name, (kind, _) in EXPECTED.items()
     }
     assert documented == registered
+
+
+def test_another_networks_import_is_one_series_each_with_zero_before_a_success() -> None:
+    """ADR-0081: ``source_network`` is a configured network; none imported reads 0, so it alerts."""
+    metrics = make_metrics()
+    metrics.observe_network_import(
+        "network2", ok=False, clusters=0, last_success=None, generated=None
+    )
+    last = "wingman_network_import_last_success_timestamp_seconds"
+    assert sample(metrics, last, source_network="network2") == 0.0
+    assert sample(metrics, "wingman_network_import_ok", source_network="network2") == 0.0
+    at = dt.datetime(2026, 12, 21, 12, 0, tzinfo=dt.UTC)
+    metrics.observe_network_import(
+        "network2", ok=True, clusters=12, last_success=at, generated=at - dt.timedelta(minutes=4)
+    )
+    assert sample(metrics, last, source_network="network2") == at.timestamp()
+    assert sample(metrics, "wingman_network_import_clusters", source_network="network2") == 12
+    generated = "wingman_network_import_generated_timestamp_seconds"
+    assert sample(metrics, generated, source_network="network2") == at.timestamp() - 240
 
 
 def test_alerted_outcomes_exist_at_zero_before_any_call() -> None:

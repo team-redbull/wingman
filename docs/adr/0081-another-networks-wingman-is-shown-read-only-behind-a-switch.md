@@ -49,7 +49,7 @@ policies. An install exports only its own repos, never what it imported.
 | Series | Labels | Value |
 |---|---|---|
 | `wingman_export_info` | `format`; `clusters`, `sites`, `cluster_documents`, `flavor_documents`, `policy_documents`, `file_documents` (series counts); `strip_prefix` (the sender's `DAY1_CLUSTER_NAME_STRIP_PREFIX`) | generation |
-| `wingman_export_cluster` | `name`, `site`, `mce`, `kind` (tenant, kv, seed, …), `env`, `mastertag`, `owner_merkaz`, `owner_anaf`, `owner_mador`, `flavor`, `flavor_version`, `drift` (in-sync, drifted, unknown), `nodepools`, `nodes` (summed replicas) | generation |
+| `wingman_export_cluster` | `name`, `site`, `mce`, `kind` (tenant, kv, seed, …), `env`, `mastertag`, `owner_merkaz`, `owner_anaf`, `owner_mador`, `flavor`, `flavor_version`, `drift` (`in_sync`, `drifted`, `unknown`, `not_linked`), `nodepools`, `nodes` (summed replicas); an empty one is left out | generation |
 | `wingman_export_cluster_document` | `name`, `site`, `mce`, `part`, `parts`, `data` | generation |
 | `wingman_export_flavor_document` | `flavor`, `part`, `parts`, `data` | generation |
 | `wingman_export_policy_document` | `policy`, `part`, `parts`, `data` | generation |
@@ -143,7 +143,8 @@ exactly what the local route answers** for the same data, so the web reuses
 its components: `clusters`, `clusters/drift-summary`, `clusters/{name}`,
 `clusters/{name}/drift`, `clusters/{name}/current-yaml`,
 `clusters/{name}/network` (the file's VLAN and segment; segments-manager is
-this network's, never asked), `specs`, `specs/{name}`, `specs/{name}/clusters`,
+this network's, never asked), `clusters/{name}/scale` (the file's NodePools and
+sizes, for the read-only Nodepools tab; `scale-run` is always 404), `specs`, `specs/{name}`, `specs/{name}/clusters`,
 `specs/{name}/drift`, `policies`, `freezes`, and day2's shape for a cluster's
 add-ons, `day2/clusters/{name}/addons`. What is this network's, not the
 sender's, is left out of an answer: the GitLab link (`gitlab_url` empty),
@@ -240,14 +241,21 @@ import).
 
 ## Verification
 
-`apps/day1-service/tests/unit/domain/test_handoff_*.py` (the codec round trip
-and determinism, the decode rules), `tests/unit/application/test_network_import.py`
-(the refusals: older, stuck, incomplete, empty over a copy, a read error keeps
-the copy, carried documents), `tests/unit/infrastructure/test_network_readers.py`
-(the Thanos and direct readers against a local fake), and
-`tests/api/test_network_mirror_api.py`: an install exports its own fixtures,
-imports them through the real endpoint, and each mirrored route answers what
-the local route answers, a viewer's redacted the same way. The web:
-`apps/web/lib/network*.test.ts` and `e2e/network-switch.spec.ts` (the switch,
-the indicator, disabled writes, a page not available, the URL carrying the
-network). Not yet seen across the operator's real bridge.
+In `apps/day1-service/tests/`: `unit/domain/test_handoff_codec.py`,
+`test_handoff_decode.py` and `test_handoff_checks.py` (the packing's round
+trip and determinism, the newest generation, the counts, the refusals and what
+an unreadable item keeps); `unit/application/test_network_imports.py` (a read
+error, an older, incomplete, empty or stuck export keeps the copy; an
+unexpected error is recorded); `unit/infrastructure/test_network_readers.py`
+(the Thanos query and the direct page against a local fake, tokens, CAs,
+redirects); `api/test_network_export_api.py` (mounted only when asked, the
+token, byte-identical documents across scrapes); `api/test_network_mirror_api.py`:
+the app exports its own fixtures, imports them through the real endpoint, and
+each mirrored route answers what the local route answers, but for this
+network's links; and `api/test_viewer_reads_api.py`, which reads every
+mirrored route as a viewer and finds no MCE, seed or KV name. The chart:
+`tests/repo/test_chart_env_contract.py` (day1's env, accepted by its
+settings), `deploy/helm/wingman/ci/network-handoff-values.yaml`, and the
+alert's promtool case. The web: the switch's vitest and Playwright specs
+(the switch, the indicator, disabled writes, a page not available, the URL
+carrying the network). Not yet seen across the operator's real bridge.

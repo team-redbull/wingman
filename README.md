@@ -163,6 +163,7 @@ wingman/
 | **Unused configs** | Since 3.86.0 (ADR-0077, a draft), the Infrastructure workspace's **Configs** page (`/configs`, admins, after Policies) lists every machine config (`mc-files/`, never `legacy/`), network template and tuning profile (`tuning/`, shared and each cluster's own) with who uses it (`3 clusters · 1 flavor · defaults`, opened for each, linked) and when its file last changed. Used means named by a cluster file on main (its NodePools' `configs` and `tuningConfig`, its `mcFiles`; a network name counts for its template), a flavor (its latest version and every older one a cluster is on), a line an open day1 or specs merge request adds, a replacement's `to`, or the nodepool defaults; a text that does not parse counts by its words. One nothing uses is **Unused**, or **Left by a deleted cluster** for a cluster's own profile whose cluster has no file; **Unused** filters them (`?show=unused`). **Delete** opens a day1 merge request removing the file (`[Wingman/Day1] Delete config <path>`) that another admin approves, refused `409 CONFIG_IN_USE` when something names it by then; while it is open the row links it. **New machine config** writes `mc-files/<name>.bu` the same way (`Create config <path>`): a name and its Butane, which starts as a worker MachineConfig and must keep `version: {OPENSHIFT_VERSION}` (the platform CI fills in each cluster's OpenShift version), `variant: openshift` and a `metadata.name`, each rule marked as it is typed and checked again at save; a name `mc-files/` or an open MR already has is refused. A replacement whose `from` nothing uses is **done** on the Policies page, and **Retire** deletes the old config and the policy by one merge request. The Infrastructure overview's **Attention** card counts the unused configs and the policies' findings, and the sidebar's Configs entry the unused ones. Nothing is deleted by itself. |
 | **Change freeze** | Since 3.88.0 (ADR-0079), an admin's red **Freeze changes** button in the top bar opens a freeze for a reason, until a date and time (shown in local time, kept in UTC), from now or a picked start (a holiday freeze), on the whole platform or chosen sites and MCEs. It is a policy, `policies/freeze-….yaml`, so saving opens its merge request (`[Wingman/Day1] Create policy freeze-…`) and a second admin approves it; meanwhile admins see a quiet "freeze waiting for approval" line. While it is active **everyone sees a red bar** in the top bar ("Changes frozen until … · reason · scope", who opened it and when it was approved on hover), the write buttons in its scope are disabled with the freeze in their hint (and a write the page still sends is refused and says why), and day1 and day2 refuse every write in its scope (`423 CHANGES_FROZEN`): a cluster's create, edit, delete, sync, import and rollout, Scale, upgrades, Install servers, an uninstall, a KV cluster's create, policies, configs and flavors (only a whole-platform freeze holds these), day2's add-ons, and merging in Approvals. A freeze's own merge request is never refused: an admin's **Lift** on the bar opens the one that ends it now (or removes one not started), approved by a second admin too. The **Policies** page lists the freezes (active, upcoming, ended) and the Infrastructure overview's **Attention** card counts the active and upcoming ones. Runs already started, merges made in GitLab itself and the platform's CI are out of its reach. |
 | **Search (Ctrl K)** | Since 3.89.0 (ADR-0080), **Ctrl+K** on Windows and Linux, **⌘K** on a Mac (from anywhere, even a field; on Chrome for Windows Wingman takes it from the browser's address bar), `/` outside a field, or the top bar's **Search** button (it shows the platform's key) opens one search: clusters (by name, site or flavor), flavors, add-ons, pending MRs, pages, and for an admin the actions New cluster, New flavor and Freeze changes, the KV clusters, the Customer MCEs and the seeds. Grouped by kind, the best match first, the items opened last first; ↑/↓, Enter, Esc. It reads nothing new: the pages' own reads, only once it opens. A viewer finds nothing of the infrastructure; during a whole-platform freeze New cluster and New flavor are listed disabled with the freeze's reason. No server search yet: no read lists servers by name, serial or BMC cheaply. |
+| **Other networks** | Since 3.91.0 (ADR-0081, proposed; off by default), one Wingman per air-gapped network, and the main one shows another network's Wingman **read-only**, one network at a time: a **network switch** in the top bar (`network1 \| network2`, shown once something is imported) sets which network the whole app shows, carried in the URL (`?network=network2`), with a calm `network2 · read-only · synced 4 min ago` beside it (a warning when stale or failed). The other network's day1 exports its cluster files, each cluster's drift and add-ons, its flavors (with the older versions its clusters are on) and its policies as `wingman_export_*` gauges on `GET /export/metrics`; the operator's metrics bridge carries them into this network's Thanos, and day1 imports each network every 5 minutes into memory, with server-scan's checks (a copy is replaced only by a newer, complete, non-empty export). Its Overview, Clusters, a cluster's page (Nodepools and YAML read-only, Drift, add-ons), Flavors and Policies (its freezes) read the copy through the local pages, viewers redacted as here; every write is disabled with "network2 is read-only here", and every other page says it is not available for network2: no local data is ever shown as another network's. Acting there (DataPower) is the next stage, not built. |
 | **Quick Links** | A launcher page for Wingman's admins (`/quick-links`, in the Infrastructure workspace): a card for the hub Wingman runs on and for every MCE of the day1 repo, by site, each opening the cluster's ArgoCD with its console beside it, then the team's own links from a ConfigMap the chart renders (`quickLinks.sections`), in the style of the team's homepage dashboard. Wingman only lists the links and never calls them, and icons ship with Wingman (ADR-0052). |
 
 ## Deployment
@@ -175,8 +176,9 @@ the cluster's settings are that repository's `gitops/overrides/wingman.yaml`
 ## API Reference
 
 Every route needs a session token (`Authorization: Bearer <token>`, from login) except
-`GET /api/auth/config`, `POST /api/auth/callback`, `POST /api/auth/dev-login`, the GitLab webhook
-and the health and metrics routes. A change needs the admin role and opens a merge request: it
+`GET /api/auth/config`, `POST /api/auth/callback`, `POST /api/auth/dev-login`, the GitLab webhook,
+day1's export for other networks (`GET /export/metrics`, its own bearer token) and the health and
+metrics routes. A change needs the admin role and opens a merge request: it
 answers with the MR, and nothing changes until the MR is merged. A create starts the
 `provision-cluster` workflow instead, which opens the merge request (ADR-0042). Updates and deletes carry the
 `last_commit_id` they were based on, and are refused with `409 REVISION_CONFLICT` if the file has
@@ -308,6 +310,22 @@ A change freeze is a policy named `freeze-…`, `spec.freeze: {reason, from, unt
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| `GET` | `/api/day1/networks` | Other networks (ADR-0081): this install's `NETWORK_NAME` and each import's status (`imported`, `ok`, `stale`, `error`, `last_run_at`, `last_success_at`, `generated_at`, and the clusters, flavors and policies of its copy the caller may see). Any signed-in user; a viewer's counts are tenants' and a failure's reason is an admin's |
+| `GET` | `/api/day1/networks/{network}/clusters` | Another network's copy (ADR-0081), read-only: each route below answers exactly what the local route of the same path answers. This network's links are left out; a viewer's answers are redacted as the local ones. Unknown network `404`; not imported yet (since day1 started) `503 NETWORK_NOT_IMPORTED`. No write route exists. The copy's clusters, as `GET /api/day1/clusters` (no upgrade hint) |
+| `GET` | `/api/day1/networks/{network}/clusters/drift-summary` | Its clusters' drift, from the sender's answers |
+| `GET` | `/api/day1/networks/{network}/clusters/{name}` | One cluster, as `GET /api/day1/clusters/{name}`; `gitlab_url` empty, no segments-manager links |
+| `GET` | `/api/day1/networks/{network}/clusters/{name}/drift` | The sender's own drift answer for the cluster |
+| `GET` | `/api/day1/networks/{network}/clusters/{name}/current-yaml` | The cluster file's text |
+| `GET` | `/api/day1/networks/{network}/clusters/{name}/network` | The file's VLAN and segment; segments-manager is never asked |
+| `GET` | `/api/day1/networks/{network}/clusters/{name}/scale` | The file's NodePools and their sizes, as Scale's options: what the Nodepools tab shows, read only |
+| `GET` | `/api/day1/networks/{network}/clusters/{name}/scale-run` | Always `404`: another network's Scale runs stay in that network |
+| `GET` | `/api/day1/networks/{network}/specs` | Its flavors, as `GET /api/day1/specs` |
+| `GET` | `/api/day1/networks/{network}/specs/{name}` | One flavor |
+| `GET` | `/api/day1/networks/{network}/specs/{name}/clusters` | The flavor's clusters, from the sender's drift answers |
+| `GET` | `/api/day1/networks/{network}/specs/{name}/drift` | The flavor's clusters' drift |
+| `GET` | `/api/day1/networks/{network}/policies` | Its policies as an admin of the sender reads them; each freeze's state now (admins) |
+| `GET` | `/api/day1/networks/{network}/freezes` | Its freezes now; none pending here |
+| `GET` | `/api/day1/networks/{network}/day2/clusters/{name}/addons` | day2's answer about the cluster's add-ons, as the sender's day2 gave it; unknown is `502` |
 | `GET` | `/api/day1/freezes` | Every change freeze (ADR-0079), newest end first, each `active`, `upcoming` or `ended`, with its reason, `starts`, `started_at` (else when its MR merged), `until`, scope (`whole_platform`, `sites`, and for an admin `mces`) and who opened it; an admin's also lists the freezes' MRs still open (`pending`). Any signed-in user: the red bar is for everyone; day2 asks it before each write |
 
 #### Configs (admins only, ADR-0077)
@@ -468,6 +486,7 @@ reachable through the Route.
 | `GET` | `/healthz` | The same, at the legacy probe path |
 | `GET` | `/health/ready` | Every readiness check passes; 503 otherwise (the readiness probe). The GitLab check runs only until it first passes: after that, a GitLab outage leaves the pod ready and requests report it (ADR-0054) |
 | `GET` | `/metrics` | Prometheus metrics (`docs/ops/metrics.md`) |
+| `GET` | `/export/metrics` | day1 only, with `NETWORK_EXPORT_ENABLED` (ADR-0081): this network's clusters, flavors and policies as `wingman_export_*` gauges for the operator's metrics bridge, behind `NETWORK_EXPORT_TOKEN` when set. The chart's nginx routes this one path to day1, so the bridge scrapes `https://<route host>/export/metrics` |
 
 ## Environment Variables
 
@@ -539,6 +558,14 @@ MCE_INFRAENV_CACHE_SECONDS=600            # how long a hub's InfraEnv list is ke
 DAY1_KV_FLAVOR=kv                         # the flavor Create KV cluster builds a new KV cluster from (ADR-0069, 2026-12-19); none of that name: the newest KV cluster alone
 DAY1_DEFAULT_ZONES=az1,az2,az3            # every site's zones where an MCE is not read (ADR-0072, 2026-12-02): a node type's NodePools spread over these plus any zone the day1 repo shows on the site; empty: the repo's alone
 DAY1_STATUS_POLL_SECONDS=30               # the live status stream (the chart does not set it yet)
+
+# Other networks (ADR-0081; the chart's networkHandoff), off by default
+NETWORK_NAME=                             # this install's network, a DNS label (network1); empty: a single-network install
+NETWORK_EXPORT_ENABLED=false              # serves GET /export/metrics for the metrics bridge
+NETWORK_EXPORT_TOKEN=                     # the export's bearer token, from a Secret; empty: the export asks for none
+NETWORK_IMPORTS=[]                        # JSON list: network, url, mode (thanos|direct), token_file, ca_file, insecure_skip_tls_verify, network_label, max_age_seconds, timeout_seconds; an unknown key refuses the start
+NETWORK_IMPORT_INTERVAL_SECONDS=300       # how often each network is imported (30 to 3600)
+NETWORK_IMPORT_STALE_AFTER_SECONDS=1800   # an import with no success for longer is stale (the indicator warns)
 
 # The workflows orchestrator, required: every create starts provision-cluster there (ADR-0042), and node
 # uninstall (ADR-0038), upgrades, Scale and adding servers start its other workflows. server-scan, optional,

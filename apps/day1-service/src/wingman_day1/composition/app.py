@@ -26,9 +26,12 @@ from wingman_core.settings import AuthSettings, RuntimeSettings, project_ref
 from wingman_core.web.app_factory import create_base_app, ready_once
 from wingman_day1.api.deps import Day1Context
 from wingman_day1.api.errors import register_day1_error_handlers
+from wingman_day1.api.v1.network_export import router as export_router
 from wingman_day1.api.v1.routers import ROUTERS
 from wingman_day1.composition.adapters import Adapters, build_adapters
 from wingman_day1.composition.context import build_context
+from wingman_day1.composition.networks import start_imports
+from wingman_day1.network_settings import NetworkSettings
 from wingman_day1.settings import Day1Settings, check_runtime
 
 SERVICE = "day1"
@@ -50,9 +53,11 @@ def create_app(
     runtime: RuntimeSettings | None = None,
     adapters: Adapters | None = None,
     clock: Clock = system_clock,
+    network: NetworkSettings | None = None,
 ) -> FastAPI:
     """The day1 FastAPI app. Settings default to the environment; adapters to the real ones."""
     settings = settings or Day1Settings()
+    network = network or NetworkSettings()
     auth = auth or AuthSettings()
     runtime = runtime or RuntimeSettings()
     check_runtime(settings, runtime)
@@ -78,13 +83,17 @@ def create_app(
         cache=TtlCache(),
         clock=clock,
         metrics=metrics,
+        network=network,
     )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         warm = start_warm_up("day1", lambda: warm_up(context))
+        imports = start_imports(context.networks, every=network.network_import_interval_seconds)
         yield
         warm.cancel()
+        if imports is not None:
+            imports.cancel()
         await context.rollouts.close()
         for close in adapters.closers:
             await close()
@@ -115,6 +124,9 @@ def create_app(
     register_day1_error_handlers(app)
     for router in ROUTERS:
         app.include_router(router)
+    if network.network_export_enabled:
+        # Outside the login gate, like /metrics: the bridge is a scraper (ADR-0081)
+        app.include_router(export_router)
     return app
 
 

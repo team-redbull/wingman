@@ -12,6 +12,7 @@ from pydantic import AliasChoices
 from pydantic_settings import BaseSettings
 
 from wingman_core.settings import AuthSettings, GitLabSettings, RuntimeSettings
+from wingman_day1.network_settings import NetworkSettings
 from wingman_day1.settings import Day1Settings
 from wingman_day2.settings import Day2Settings
 
@@ -20,6 +21,7 @@ SETTINGS: tuple[type[BaseSettings], ...] = (
     AuthSettings,
     RuntimeSettings,
     Day1Settings,
+    NetworkSettings,
     Day2Settings,
 )
 """Every settings class day1 and day2 load (ADR-0009)."""

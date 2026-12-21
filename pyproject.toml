@@ -234,7 +234,7 @@ source_modules = ["wingman_day1.domain"]
 forbidden_modules = [
     "wingman_day1.ports", "wingman_day1.application", "wingman_day1.infrastructure",
     "wingman_day1.api", "wingman_day1.main", "wingman_day1.composition",
-    "wingman_day1.settings",
+    "wingman_day1.settings", "wingman_day1.network_settings",
     "wingman_day1.integrations.*.ports", "wingman_day1.integrations.*.application",
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose",
@@ -269,7 +269,7 @@ type = "forbidden"
 source_modules = ["wingman_day1.application"]
 forbidden_modules = [
     "wingman_day1.infrastructure", "wingman_day1.api", "wingman_day1.main",
-    "wingman_day1.composition", "wingman_day1.settings",
+    "wingman_day1.composition", "wingman_day1.settings", "wingman_day1.network_settings",
     "wingman_day1.integrations.*.application",
     "wingman_day1.integrations.*.infrastructure", "wingman_day1.integrations.*.api",
     "wingman_day1.integrations.*.compose", "wingman_core.infrastructure",
@@ -303,7 +303,7 @@ forbidden_modules = [
 name = "day1's infrastructure is one sub-package per system, with the fakes above them"
 type = "layers"
 containers = ["wingman_day1.infrastructure"]
-layers = ["fakes", "workflows | hub | day2"]
+layers = ["fakes", "workflows | hub | day2 | networks"]
 
 # The composition root (ADR-0056 Python rule 4): the app over the context over the adapters,
 # then each system's or feature's own wiring, which import none of the others, and what
@@ -316,7 +316,7 @@ layers = [
     "app",
     "context",
     "adapters",
-    "hubs | inventory | kv | platform_adapters | platform_links | quick_links | scale | upgrades",
+    "hubs | inventory | kv | networks | platform_adapters | platform_links | quick_links | scale | upgrades",
     "closers",
 ]
 
