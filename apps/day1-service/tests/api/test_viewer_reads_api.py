@@ -5,7 +5,10 @@ KV clusters. A world with every feature on (live status, segments-manager,
 upgrades, Scale, the excluded labels) and an open merge request of each kind
 is read through every route a viewer may call; none of them may answer an
 MCE's, the seed's or a KV cluster's name, or a path through ``mces/``. A new
-viewer route joins :data:`VIEWER_READS`, or the coverage test fails.
+viewer route joins :data:`VIEWER_READS`, or the coverage test fails. The app
+also imports its own export as ``network2`` (ADR-0081), so every mirrored
+route is read the same way: another network's copy hides its infrastructure
+exactly as this network's repos do.
 """
 
 from __future__ import annotations
@@ -79,7 +82,7 @@ async def world(
     day2: FakeDay2Addons,
     clock: Any,
 ) -> AsyncIterator[World]:
-    app = support.build_app(
+    app = support.importing_itself(
         gitlab=gitlab,
         hub=hub,
         identity=identity,
@@ -98,6 +101,8 @@ async def world(
     async with httpx.AsyncClient(transport=transport, base_url="http://day1.test") as client:
         world = World(app, client)
         await _open_everything(world, support, gitlab)
+        imported = await app.state.day1.networks.import_one(support.OTHER_NETWORK)
+        assert imported.status.ok, imported.status.error
         yield world
 
 
@@ -192,7 +197,29 @@ def VIEWER_READS(world: World) -> list[tuple[str, str, dict[str, Any] | None]]:
         ("GET", "/api/day1/audit/merge-requests", None),
         ("GET", f"/api/day1/audit/commits/day1/{world.lark_commit}/diff", None),
         ("GET", f"/api/day1/audit/commits/specs/{world.spec_commit}/diff", None),
+        ("GET", "/api/day1/networks", None),
+        *(("GET", f"{NETWORK2}{path}", None) for path in MIRRORED),
     ]
+
+
+NETWORK2 = "/api/day1/networks/network2"
+MIRRORED = (
+    "/clusters",
+    "/clusters/drift-summary",
+    f"/clusters/{AMIT}?site=site1&mce=ocp4-prod-mce-site1-z",
+    f"/clusters/{LARK}/drift",
+    f"/clusters/{LARK}/current-yaml",
+    f"/clusters/{AMIT}/network",
+    f"/clusters/{LARK}/scale",
+    f"/clusters/{LARK}/scale-run",
+    "/specs",
+    f"/specs/{FLAVOR}",
+    f"/specs/{FLAVOR}/clusters",
+    f"/specs/{FLAVOR}/drift",
+    "/freezes",
+    f"/day2/clusters/{HERZI}/addons",
+)
+"""Another network's read-only routes (ADR-0081), read from the copy of this one's export."""
 
 
 NOT_READ = {"/provision-run": 404, "/delete-workflow": 501}
@@ -258,6 +285,8 @@ async def test_no_answer_a_viewer_reads_names_the_infrastructure(
     for method, url, body in VIEWER_READS(world):
         response = await world.client.request(method, url, json=body, headers=viewer)
         expected = NOT_READ.get(url.removeprefix(f"/api/day1/clusters/{LARK}"), 200)
+        if url == f"{NETWORK2}/clusters/{LARK}/scale-run":
+            expected = 404  # another network's runs stay in that network
         assert response.status_code == expected, (url, response.text)
         text = response.text.lower()
         leaked = {n for n in names if n in text}

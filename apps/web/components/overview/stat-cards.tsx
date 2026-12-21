@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, GitPullRequest, Server } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { notAvailableText } from "@/lib/network-paths";
 import { cn, plural } from "@/lib/utils";
 import { useOverviewApprovals, useOverviewDrift, useOverviewHealth, useOverviewSpecs } from "./use-overview";
 
@@ -66,9 +67,10 @@ function ApprovalStat() {
   const approvals = useOverviewApprovals();
   return (
     <StatCard
-      title="Pending Approvals" value={approvals.allFailed ? undefined : approvals.total}
+      title="Pending Approvals" value={approvals.allFailed || approvals.notHere ? undefined : approvals.total}
       hint={
-        approvals.allFailed ? "Could not be loaded"
+        approvals.notHere ? notAvailableText(approvals.notHere)
+          : approvals.allFailed ? "Could not be loaded"
           : approvals.unavailable.length > 0 ? `${approvals.unavailable.join(" and ")} unavailable`
           : undefined
       }

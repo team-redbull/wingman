@@ -62,7 +62,7 @@ def _addons_path(cluster: ClusterRef, suffix: str = "") -> str:
 
 
 class HttpDay2Addons:
-    """A ``Day2Addons`` over day2's ``GET /api/day2/clusters/{name}/addons``."""
+    """A ``Day2Addons`` and ``Day2Charts`` over day2's ``GET /api/day2/clusters/{name}/addons``."""
 
     def __init__(
         self,
@@ -91,7 +91,20 @@ class HttpDay2Addons:
             Day2Operation.LIST_INSTALLED_ADDONS, self._installed(cluster)
         )
 
+    async def charts(self, cluster: ClusterRef) -> dict[str, object]:
+        """See Day2Charts.charts: the same read, day2's answer as it is (ADR-0081)."""
+        return await self._observer.call(Day2Operation.LIST_INSTALLED_ADDONS, self._charts(cluster))
+
     async def _installed(self, cluster: ClusterRef) -> list[InstalledAddon]:
+        raw = await self._charts(cluster)
+        try:
+            return installed(raw)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise Day2UnavailableError(
+                f"day2 returned a malformed addon list for {cluster.name}"
+            ) from exc
+
+    async def _charts(self, cluster: ClusterRef) -> dict[str, object]:
         try:
             response = await self._client.get(
                 _addons_path(cluster),
@@ -107,11 +120,14 @@ class HttpDay2Addons:
                 f"day2 answered {response.status_code} listing addons of {cluster.name}"
             )
         try:
-            return installed(response.json())
-        except (ValueError, KeyError, TypeError) as exc:
+            raw = response.json()
+        except ValueError as exc:
             raise Day2UnavailableError(
                 f"day2 returned a malformed addon list for {cluster.name}"
             ) from exc
+        if not isinstance(raw, dict):
+            raise Day2UnavailableError(f"day2 returned a malformed addon list for {cluster.name}")
+        return raw
 
 
 class HttpDay2Installs:

@@ -72,6 +72,16 @@ describe("searchItems for an admin", () => {
     ]);
     expect(held[2].action).toBe("freeze-changes");
   });
+
+  it("holds every action, Freeze changes too, while another network is shown read-only (ADR-0081)", () => {
+    const readOnly = "network2 is read-only here";
+    const held = searchItems(sources(true, { frozen: readOnly, readOnly })).filter((i) => i.group === "actions");
+    expect(held.map((i) => [i.label, i.disabled ?? null])).toEqual([
+      ["New cluster", readOnly],
+      ["New flavor", readOnly],
+      ["Freeze changes", readOnly],
+    ]);
+  });
 });
 
 describe("searchItems for a viewer", () => {

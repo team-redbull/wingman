@@ -22,6 +22,7 @@ from wingman_core.web.errors import (
     DependencyUnavailable,
     FeatureDisabled,
     Forbidden,
+    NetworkNotImported,
     NodeNotInCluster,
     NotFound,
     RevisionConflict,
@@ -51,8 +52,10 @@ from wingman_day1.domain.errors import (
     IdentityUnavailableError,
     InvalidInputError,
     LoginRefusedError,
+    NetworkNotImportedError,
     NodeNotInClusterError,
     PlacementChangedError,
+    ReadOnlyNetworkError,
     ResourceNotFoundError,
     ScaleAlreadyRunningError,
     SegmentsManagerUnavailableError,
@@ -98,6 +101,8 @@ _MAPPING: Final[tuple[tuple[type[Day1Error], type[AppError]], ...]] = (
     (AmbiguousStartError, AmbiguousWrite),
     (AmbiguousDecisionError, AmbiguousWrite),
     (SegmentsManagerUnavailableError, DependencyUnavailable),
+    (NetworkNotImportedError, NetworkNotImported),
+    (ReadOnlyNetworkError, Forbidden),
 )
 
 

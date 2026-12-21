@@ -6,6 +6,10 @@
  *   /api/day1/*  → day1-service
  *   /api/day2/*  → day2-service
  *
+ * While another network's imported copy is shown (ADR-0081), a read day1
+ * mirrors for it goes to `/api/day1/networks/<network>/…` and anything else
+ * is refused before it is sent (lib/network-paths.ts).
+ *
  * All requests include the JWT from the session cookie in the Authorization
  * header. On 401 the session is cleared and the browser goes to /login
  * (except for the login calls themselves, which opt out).
@@ -16,7 +20,9 @@
  */
 
 import Cookies from "js-cookie";
+import { routeRequest } from "@/lib/network-paths";
 import { forgetStoredQueries } from "@/lib/query-cache";
+import { requestNetwork } from "@/lib/remote-network";
 import type { ErrorCode, Problem, ProblemDetails, ProblemItem, RequestFieldError } from "@/types/problem";
 
 const TOKEN_COOKIE = "wingman-token";
@@ -136,13 +142,24 @@ interface RequestOptions extends RequestInit {
   redirectOnUnauthorized?: boolean;
 }
 
+/** A request refused before it was sent, as the problem a service would have answered. */
+function refusal(status: number, code: ErrorCode, detail: string, instance: string): Problem {
+  const title = code === "FORBIDDEN" ? "Read-only" : "Not available";
+  return { type: "about:blank", title, status, detail, instance, code, request_id: null, details: {} };
+}
+
 async function send(path: string, options: RequestOptions): Promise<Response> {
   const { redirectOnUnauthorized = true, ...init } = options;
+  // Another network shown (ADR-0081): its mirrored reads only; anything else is refused here, unsent
+  const route = routeRequest(path, init.method ?? "GET", requestNetwork());
+  if (route.kind === "refuse") {
+    throw new ApiError(route.status, refusal(route.status, route.code, route.detail, path), route.detail);
+  }
   const token = getToken();
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(path, { ...init, headers });
+  const res = await fetch(route.path, { ...init, headers });
   if (res.ok) return res;
 
   const body = await res.text();

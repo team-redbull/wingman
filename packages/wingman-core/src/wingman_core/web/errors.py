@@ -71,6 +71,7 @@ class ErrorCode(StrEnum):
     SCALE_ALREADY_RUNNING = "SCALE_ALREADY_RUNNING"
     CONFIG_IN_USE = "CONFIG_IN_USE"
     CHANGES_FROZEN = "CHANGES_FROZEN"
+    NETWORK_NOT_IMPORTED = "NETWORK_NOT_IMPORTED"
 
     @property
     def slug(self) -> str:
@@ -262,6 +263,13 @@ class ChangesFrozen(AppError):
 
     status = 423
     code = ErrorCode.CHANGES_FROZEN
+
+
+class NetworkNotImported(AppError):
+    """Another network this install imports has no copy held yet (ADR-0081): retry shortly."""
+
+    status = 503
+    code = ErrorCode.NETWORK_NOT_IMPORTED
 
 
 _GIT_ERRORS: tuple[tuple[type[GitError], type[AppError]], ...] = (

@@ -43,7 +43,7 @@ export function UserMenu() {
 
   return (
     <Popover>
-      <PopoverTrigger className="inline-flex items-center gap-2 rounded-lg px-2 h-8 hover:bg-muted transition-colors">
+      <PopoverTrigger className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 h-8 hover:bg-muted transition-colors">
         <div className={`flex h-7 w-7 items-center justify-center rounded-full text-white text-xs font-bold ${bgColor}`}>
           {initial}
         </div>

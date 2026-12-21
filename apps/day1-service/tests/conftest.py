@@ -31,17 +31,21 @@ from wingman_day1.composition.adapters import Adapters
 from wingman_day1.composition.app import create_app
 from wingman_day1.domain.addons import InstalledAddon
 from wingman_day1.domain.auth import Identity
+from wingman_day1.domain.handoff.sources import ImportSource
 from wingman_day1.domain.mce_capacity import NodeObservation
 from wingman_day1.domain.status import Condition, HostedClusterObservation, NodePoolObservation
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.hub import FakeHubApi
 from wingman_day1.infrastructure.fakes.identity import FakeIdentityProvider
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
+from wingman_day1.infrastructure.networks.readers import DirectReader
 from wingman_day1.infrastructure.null import NullIdentityProvider
 from wingman_day1.infrastructure.repositories import CachedRepository
 from wingman_day1.integrations.segments_manager.ports import SegmentLedger
 from wingman_day1.integrations.server_scan.ports import ServerInventory
+from wingman_day1.network_settings import NetworkSettings
 from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.networks import SeriesReader
 from wingman_day1.ports.workflows import (
     AddServerWorkflow,
     ProvisionWorkflow,
@@ -232,8 +236,11 @@ def build_app(
     upgrade: UpgradeWorkflow | None = None,
     add_server: AddServerWorkflow | None = None,
     scale: ScaleWorkflow | None = None,
+    network: NetworkSettings | None = None,
+    network_reader: Callable[[ImportSource], SeriesReader] | None = None,
     **settings: object,
 ) -> FastAPI:
+    extra = {"network_reader": network_reader} if network_reader else {}
     return create_app(
         settings=make_settings(**settings),
         auth=make_auth(),
@@ -251,9 +258,37 @@ def build_app(
             day2_installs=day2,
             add_server=add_server,
             scale=scale,
+            charts=day2,
+            **extra,
         ),
         clock=clock,
+        network=network,
     )
+
+
+OTHER_NETWORK = "network2"
+"""The network an app importing its own export calls the copy (ADR-0081)."""
+
+
+def importing_itself(*, url: str = "http://day1.test/export/metrics", **build: object) -> FastAPI:
+    """``build_app`` exporting, and importing its own export as ``network2`` in direct mode.
+
+    The copy is its own repos, so each mirrored route can be held to the local
+    one; nothing is imported until a test runs ``networks.run()``.
+    """
+    holder: dict[str, FastAPI] = {}
+
+    def reader(source: ImportSource) -> SeriesReader:
+        return DirectReader(source, transport=httpx.ASGITransport(app=holder["app"]))
+
+    network = NetworkSettings(
+        network_name="network1",
+        network_export_enabled=True,
+        network_imports=[{"network": OTHER_NETWORK, "url": url, "mode": "direct"}],
+    )
+    app = build_app(network=network, network_reader=reader, **build)  # ty: ignore[invalid-argument-type]
+    holder["app"] = app
+    return app
 
 
 @pytest.fixture
@@ -427,6 +462,8 @@ class Support:
     provisioned = staticmethod(provisioned)
     open_provision_mr = staticmethod(open_provision_mr)
     count_reads = staticmethod(count_reads)
+    importing_itself = staticmethod(importing_itself)
+    OTHER_NETWORK = OTHER_NETWORK
 
 
 @pytest.fixture

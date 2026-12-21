@@ -23,6 +23,17 @@ class Day2Addons(Protocol):
         ...
 
 
+class Day2Charts(Protocol):
+    """Day2's whole answer about a cluster's add-ons, as the export carries it (ADR-0081)."""
+
+    async def charts(self, cluster: ClusterRef) -> dict[str, object]:
+        """``GET /api/day2/clusters/{name}/addons`` as day2 answers an admin.
+
+        Raises ``Day2UnavailableError``.
+        """
+        ...
+
+
 class Day2Installs(Protocol):
     """Day2 opening a cluster's add-on install MRs: a rollout's, a sync's, an import's.
 

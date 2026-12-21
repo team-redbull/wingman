@@ -6,7 +6,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProblemList } from "@/components/common/problem-list";
 import { ValueDriftList } from "@/components/clusters/value-drift";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
 import { approvalHref } from "@/lib/approvals";
+import type { WriteBlock } from "@/lib/freezes";
 import type { AddonDrift, ClusterDrift, FlavorUpdate, MissingZoneLabel, ValueDrift, VersionDifference } from "@/types";
 
 function Notice({ icon: Icon, tone, children }: { icon: typeof CheckCircle2; tone: string; children: React.ReactNode }) {
@@ -198,10 +201,12 @@ function MissingAddons({
   entries,
   isAdmin,
   onFix,
+  frozen,
 }: {
   entries: AddonDrift[];
   isAdmin: boolean;
   onFix: (entry: AddonDrift) => void;
+  frozen: WriteBlock | null;
 }) {
   return (
     <div className="rounded-lg border border-status-warning/30 bg-status-warning/5 p-4 space-y-2">
@@ -217,10 +222,12 @@ function MissingAddons({
             <div className="flex items-center gap-3 text-xs">
               <span className="text-status-error-fg">Not installed</span>
               {isAdmin && (
-                <button onClick={() => onFix(entry)} className={buttonVariants({ size: "sm", variant: "outline" })}>
-                  <Wrench className="h-3 w-3 mr-1" />
-                  Install
-                </button>
+                <FrozenHint freeze={frozen}>
+                  <button onClick={() => onFix(entry)} disabled={frozen !== null} className={buttonVariants({ size: "sm", variant: "outline" })}>
+                    <Wrench className="h-3 w-3 mr-1" />
+                    Install
+                  </button>
+                </FrozenHint>
               )}
             </div>
           </div>
@@ -260,6 +267,8 @@ export function ClusterDriftPanel({
   /** Opens "Sync to flavor"; offered to admins when `syncOffered(drift)`, and not at all without it. */
   onSync?: () => void;
 }) {
+  // A freeze over the cluster, or another network shown read-only, holds its fixes (ADR-0079, ADR-0081)
+  const frozen = useFrozen({ site: drift?.site, mce: drift?.mce });
   if (isLoading) return <DriftSkeleton />;
   if (error) return <ProblemList error={error} title="Drift could not be loaded" />;
   if (!drift) return null;
@@ -282,10 +291,12 @@ export function ClusterDriftPanel({
   );
 
   const syncButton = isAdmin && onSync && syncOffered(drift) && (
-    <button onClick={onSync} className={buttonVariants({ size: "sm" })}>
-      <RefreshCcw className="h-3.5 w-3.5 mr-1.5" />
-      Sync to flavor
-    </button>
+    <FrozenHint freeze={frozen} testId="drift-sync-frozen">
+      <button onClick={onSync} disabled={frozen !== null} className={buttonVariants({ size: "sm" })}>
+        <RefreshCcw className="h-3.5 w-3.5 mr-1.5" />
+        Sync to flavor
+      </button>
+    </FrozenHint>
   );
   // With an update, the sync is offered beside it: it moves the cluster to that version
   const updateNotice = update && drift.spec_name && (
@@ -293,14 +304,16 @@ export function ClusterDriftPanel({
   );
   const stateSync = update ? null : syncButton;
   const fixAllButton = isAdmin && addons.length > 1 && (
-    <button
-      onClick={onFixAll}
-      disabled={fixAllPending}
-      className={buttonVariants({ size: "sm", variant: values.length > 0 ? "outline" : "default" })}
-    >
-      <Wrench className="h-3.5 w-3.5 mr-1.5" />
-      Fix all ({addons.length})
-    </button>
+    <FrozenHint freeze={frozen}>
+      <button
+        onClick={onFixAll}
+        disabled={fixAllPending || frozen !== null}
+        className={buttonVariants({ size: "sm", variant: values.length > 0 ? "outline" : "default" })}
+      >
+        <Wrench className="h-3.5 w-3.5 mr-1.5" />
+        Fix all ({addons.length})
+      </button>
+    </FrozenHint>
   );
 
   const lockedValues = values.length > 0 && (
@@ -380,7 +393,7 @@ export function ClusterDriftPanel({
 
           {updateNotice}
           {lockedValues}
-          {addons.length > 0 && <MissingAddons entries={addons} isAdmin={isAdmin} onFix={onFix} />}
+          {addons.length > 0 && <MissingAddons entries={addons} isAdmin={isAdmin} onFix={onFix} frozen={frozen} />}
           <VersionDifferences differences={drift.version_differences ?? []} />
           <MissingZoneLabels entries={drift.missing_zone_labels ?? []} />
         </div>

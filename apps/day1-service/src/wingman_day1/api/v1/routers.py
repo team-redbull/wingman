@@ -23,6 +23,9 @@ from wingman_day1.api.v1 import freezes as freezes_api
 from wingman_day1.api.v1 import inventory as inventory_api
 from wingman_day1.api.v1 import kv_clusters as kv_clusters_api
 from wingman_day1.api.v1 import kv_vms as kv_vms_api
+from wingman_day1.api.v1 import network_mirror as network_mirror_api
+from wingman_day1.api.v1 import network_mirror_more as network_mirror_more_api
+from wingman_day1.api.v1 import networks as networks_api
 from wingman_day1.api.v1 import placement as placement_api
 from wingman_day1.api.v1 import platforms as platforms_api
 from wingman_day1.api.v1 import policies as policies_api
@@ -60,4 +63,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     approvals_api.router,
     audit_api.router,
     webhooks_api.router,
+    networks_api.router,
+    network_mirror_api.router,
+    network_mirror_more_api.router,
 )

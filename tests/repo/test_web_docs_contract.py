@@ -51,6 +51,7 @@ import wingman_core.web.errors as problem_types
 from wingman_core.settings import AuthSettings, Environment, GitBackend, RuntimeSettings
 from wingman_core.web.errors import AppError, ErrorCode
 from wingman_day1.composition.app import create_app as create_day1
+from wingman_day1.network_settings import NetworkSettings
 from wingman_day1.settings import Day1Settings
 from wingman_day2.main import create_app as create_day2
 from wingman_day2.settings import Config, Day2Settings
@@ -210,6 +211,8 @@ HIDDEN_ROUTES = frozenset(
     {("GET", "/health/live"), ("GET", "/healthz"), ("GET", "/health/ready"), ("GET", "/metrics")}
 )
 """What ``create_base_app`` adds with ``include_in_schema=False`` (health and metrics)."""
+HIDDEN_DAY1_ROUTES = frozenset({("GET", "/export/metrics")})
+"""day1's export for other networks (ADR-0081): served with ``NETWORK_EXPORT_ENABLED``, as here."""
 METHOD = r"(GET|POST|PUT|PATCH|DELETE)"
 INLINE_ROUTE = re.compile(METHOD + r"\s+`?(/[\w{}/.\-]*)")
 TABLE_ROUTE = re.compile(r"^\|\s*`" + METHOD + r"`\s*\|\s*`(/[^`]*)`\s*\|", re.MULTILINE)
@@ -237,6 +240,7 @@ def served_routes() -> frozenset[tuple[str, str]]:
         ),
         auth=auth,
         runtime=runtime,
+        network=NetworkSettings.model_construct(network_export_enabled=True),
     )
     day2 = create_day2(
         Config(
@@ -248,7 +252,7 @@ def served_routes() -> frozenset[tuple[str, str]]:
             gitlab=None,
         )
     )
-    routes = set(HIDDEN_ROUTES)
+    routes = set(HIDDEN_ROUTES | HIDDEN_DAY1_ROUTES)
     for app in (day1, day2):
         paths = {getattr(route, "path", None) for route in app.routes}
         assert {path for _, path in HIDDEN_ROUTES} <= paths, "HIDDEN_ROUTES is out of date"
@@ -271,7 +275,7 @@ def routes_named(text: str) -> set[tuple[str, str]]:
     named = {(m, p) for m, p in TABLE_ROUTE.findall(text)}
     for method, path in INLINE_ROUTE.findall(text):
         path = path.rstrip(".")
-        if path.startswith("/api/") or (method, path) in HIDDEN_ROUTES:
+        if path.startswith("/api/") or (method, path) in HIDDEN_ROUTES | HIDDEN_DAY1_ROUTES:
             named.add((method, path))
     return named
 

@@ -102,6 +102,7 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["seeds.kvDraft", day1Keys.seeds.kvDraft("ocp4-prod-seed-site1-az1-a", { workers: 3 }), ["seeds", "ocp4-prod-seed-site1-az1-a", "kv-cluster-draft", { workers: 3 }]],
   ["build day1", day1Keys.build("day1"), ["build", "/api/day1/build"]],
   ["build day2", day1Keys.build("day2"), ["build", "/api/day2/build"]],
+  ["networks", day1Keys.networks, ["networks"]],
 ];
 
 describe("day1Keys", () => {

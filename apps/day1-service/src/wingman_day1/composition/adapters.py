@@ -26,17 +26,20 @@ from wingman_day1.composition.closers import Close
 from wingman_day1.composition.inventory import add_server_workflow
 from wingman_day1.composition.scale import scale_workflow
 from wingman_day1.composition.upgrades import upgrade_workflow
+from wingman_day1.domain.handoff.sources import ImportSource
 from wingman_day1.infrastructure.day2.adapter import HttpDay2Addons, HttpDay2Installs
 from wingman_day1.infrastructure.hub.access import load_mce_access
 from wingman_day1.infrastructure.hub.adapter import HttpHubApi
+from wingman_day1.infrastructure.networks.readers import reader_for
 from wingman_day1.infrastructure.null import NullIdentityProvider
 from wingman_day1.infrastructure.openshift_oauth import OpenShiftOAuth
 from wingman_day1.integrations.segments_manager import compose as segments_manager
 from wingman_day1.integrations.segments_manager.ports import SegmentLedger
 from wingman_day1.integrations.server_scan.ports import ServerInventory
 from wingman_day1.ports.auth import IdentityProvider
-from wingman_day1.ports.day2 import Day2Addons, Day2Installs
+from wingman_day1.ports.day2 import Day2Addons, Day2Charts, Day2Installs
 from wingman_day1.ports.hub import HubApi
+from wingman_day1.ports.networks import SeriesReader
 from wingman_day1.ports.workflows import (
     AddServerWorkflow,
     ProvisionWorkflow,
@@ -73,6 +76,10 @@ class Adapters:
     """The upgrade-cluster workflow; ``None`` unless ``DAY1_UPGRADES`` (ADR-0055)."""
     scale: ScaleWorkflow | None = None
     """The update-nodepool workflow; ``None`` while Scale is off (ADR-0062)."""
+    charts: Day2Charts | None = None
+    """day2's answer about a cluster's add-ons, for the export (ADR-0081); ``None``: not asked."""
+    network_reader: Callable[[ImportSource], SeriesReader] = reader_for
+    """Builds a run's reader of another network's series (ADR-0081); tests read an app instead."""
     closers: tuple[Close, ...] = field(default=())
     """What the app closes at shutdown: each adapter that holds a connection."""
 
@@ -125,6 +132,7 @@ def build_adapters(
         add_server=add_server,
         upgrade=upgrade,
         scale=scale,
+        charts=day2,
         closers=tuple(closers),
     )
 
@@ -153,7 +161,7 @@ def _day2(
     installs_token: Callable[[User], str] | None,
     metrics: WingmanMetrics,
     closers: list[Close],
-) -> tuple[Day2Addons, Day2Installs | None]:
+) -> tuple[HttpDay2Addons, Day2Installs | None]:
     """day2's reads as day1 itself, and its install MRs as the user who asks (none without)."""
     url = str(settings.day2_service_url)
     addons = HttpDay2Addons(

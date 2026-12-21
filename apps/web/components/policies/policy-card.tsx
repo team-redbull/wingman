@@ -5,9 +5,11 @@ import { AlertTriangle, ChevronRight, Pencil, Repeat2, Ruler, Trash2 } from "luc
 import { Hint } from "@/components/common/hint";
 import { IconAction } from "@/components/common/icon-action";
 import { PRESS } from "@/components/clusters/edit-nodepools/styles";
+import { FrozenHint } from "@/components/freezes/frozen-hint";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { clusterHref } from "@/lib/clusters";
+import type { WriteBlock } from "@/lib/freezes";
 import { inventoryHref } from "@/lib/inventory/view";
 import { isNetworkSwap, measureOf, sourceOf, statusOf, targetOf, type Tone } from "@/lib/policies";
 import { cn } from "@/lib/utils";
@@ -96,6 +98,33 @@ function Found({ status }: { status: PolicyStatus }) {
   );
 }
 
+/** A policy's Retire, Edit and Remove; `held`: shown but inert, another network's (ADR-0081). */
+function PolicyActions({ status, onEdit, onRemove, onRetire, held }: {
+  status: PolicyStatus;
+  onEdit: () => void;
+  onRemove: () => void;
+  onRetire: () => void;
+  held: boolean;
+}) {
+  return (
+    <div className={cn("flex shrink-0 items-center", held && "opacity-50")} inert={held}>
+      {status.retirement?.done && (
+        <Button variant="outline" size="sm" className={cn("mr-1 h-7", PRESS)} onClick={onRetire} data-testid={`policy-${status.name}-retire`}>
+          Retire
+        </Button>
+      )}
+      {status.policy && (
+        <IconAction label={`Edit ${status.name}`} onClick={onEdit} testId={`policy-${status.name}-edit`}>
+          <Pencil className="size-3.5" aria-hidden />
+        </IconAction>
+      )}
+      <IconAction label={`Remove ${status.name}`} onClick={onRemove} testId={`policy-${status.name}-remove`} danger>
+        <Trash2 className="size-3.5" aria-hidden />
+      </IconAction>
+    </div>
+  );
+}
+
 /**
  * One policy (ADR-0076): its name and rule, what it finds today as one short
  * status, and, opened, who that is, linked. Edit and Remove open merge
@@ -103,12 +132,14 @@ function Found({ status }: { status: PolicyStatus }) {
  * the `from` of any more is done, and Retire deletes it with its old config
  * (ADR-0077).
  */
-export function PolicyCard({ status, onEdit, onRemove, onRetire }: {
+export function PolicyCard({ status, onEdit, onRemove, onRetire, held = null }: {
   status: PolicyStatus;
   onEdit: () => void;
   onRemove: () => void;
   /** A done replacement's Retire (ADR-0077). */
   onRetire: () => void;
+  /** Another network's policy, shown read-only (ADR-0081): its actions are held, with why. */
+  held?: WriteBlock | null;
 }) {
   const shown = statusOf(status);
   const doc = status.policy;
@@ -142,21 +173,9 @@ export function PolicyCard({ status, onEdit, onRemove, onRetire }: {
             </span>
             <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-data-[panel-open]:rotate-90 motion-reduce:transition-none" />
           </CollapsibleTrigger>
-          <div className="flex shrink-0 items-center">
-            {status.retirement?.done && (
-              <Button variant="outline" size="sm" className={cn("mr-1 h-7", PRESS)} onClick={onRetire} data-testid={`policy-${status.name}-retire`}>
-                Retire
-              </Button>
-            )}
-            {status.policy && (
-              <IconAction label={`Edit ${status.name}`} onClick={onEdit} testId={`policy-${status.name}-edit`}>
-                <Pencil className="size-3.5" aria-hidden />
-              </IconAction>
-            )}
-            <IconAction label={`Remove ${status.name}`} onClick={onRemove} testId={`policy-${status.name}-remove`} danger>
-              <Trash2 className="size-3.5" aria-hidden />
-            </IconAction>
-          </div>
+          <FrozenHint freeze={held} testId={`policy-${status.name}-held`}>
+            <PolicyActions status={status} onEdit={onEdit} onRemove={onRemove} onRetire={onRetire} held={held !== null} />
+          </FrozenHint>
         </div>
         <CollapsiblePanel>
           <div className="border-t px-4 py-3 pl-11">

@@ -31,6 +31,8 @@ from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.kv_vms import KvVmService
 from wingman_day1.application.machine_configs import MachineConfigService
 from wingman_day1.application.network import NetworkService
+from wingman_day1.application.network_export import NetworkExport
+from wingman_day1.application.network_imports import NetworkImports
 from wingman_day1.application.node_types import NodeTypeService
 from wingman_day1.application.nodes import NodeService
 from wingman_day1.application.placement import PlacementService
@@ -119,6 +121,12 @@ class Day1Context:
     """``GITLAB_WEBHOOK_SECRET``; empty, the webhook route answers 404."""
     segments_manager_ui_url: str
     """Where a cluster links to segments-manager's UI; empty, it carries no link."""
+    networks: NetworkImports
+    """The other networks this install imports and the copies held (ADR-0081); none by default."""
+    network_export: NetworkExport
+    """What ``GET /export/metrics`` carries once ``NETWORK_EXPORT_ENABLED`` mounts it (ADR-0081)."""
+    network_export_token: str
+    """``NETWORK_EXPORT_TOKEN``: the bearer the export asks for; empty, it asks for none."""
     status_poll_seconds: float
     """How often the live status stream reads again."""
 

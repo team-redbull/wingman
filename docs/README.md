@@ -55,6 +55,7 @@ reading more of one.
 | [ops/images.md](ops/images.md) | The three images and the nginx image: how they are built, pinned and published (`ghcr.io/team-redbull`); how each release's chart reaches redbull-platform, whose Argo CD deploys it (ADR-0070); read-only roots |
 | [ops/metrics.md](ops/metrics.md) | The metric catalogue (names and labels are a contract, ADR-0010), the ServiceMonitor, alerts and the Grafana dashboard |
 | [ops/runbook.md](ops/runbook.md) | One section per alert: what it means and what to do |
+| [ops/networks.md](ops/networks.md) | Other networks (ADR-0081): the export on one network, the Thanos reader and the import on the main one, and what to check |
 | [ops/performance.md](ops/performance.md) | Where a page's time goes, and the commands to measure it in a deployment |
 
 ## upgrade/: upgrading a deployed Wingman

@@ -5,9 +5,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyStateLink } from "@/components/common/empty-state";
 
 /** Add existing clusters to the flavor: opens the import sheet. */
-export function ImportButton({ onClick }: { onClick: () => void }) {
+export function ImportButton({ onClick, disabled = false }: { onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className={buttonVariants({ variant: "outline", size: "sm" })}>
+    <button type="button" onClick={onClick} disabled={disabled} className={buttonVariants({ variant: "outline", size: "sm" })}>
       <Import className="h-3.5 w-3.5 mr-1.5" />Add existing clusters
     </button>
   );

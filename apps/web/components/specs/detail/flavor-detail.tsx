@@ -1,6 +1,8 @@
 "use client";
 
 import { useIsAdmin } from "@/stores/auth-store";
+import { useShownNetwork } from "@/stores/network-store";
+import { readOnlyBlock } from "@/lib/freezes";
 import { cn, plural } from "@/lib/utils";
 import { ProblemList } from "@/components/common/problem-list";
 import { StaleAlert } from "@/components/common/stale-alert";
@@ -48,9 +50,12 @@ export function FlavorDetail({ specName }: { specName: string }) {
   const isAdmin = useIsAdmin();
   const page = useFlavorDetail(specName);
   const { tab, setTab, spec, clusters, remove } = page;
+  // Another network's copy (ADR-0081): every write held, no history, nothing to start from here
+  const remote = useShownNetwork();
+  const held = remote ? readOnlyBlock(remote) : null;
 
   const onImport = isAdmin && spec.data ? () => page.setImportOpen(true) : null;
-  const emptyAction = isAdmin && <FollowActions onImport={onImport} />;
+  const emptyAction = isAdmin && !remote && <FollowActions onImport={onImport} />;
   // An admin may delete a flavor whose file does not load, but not edit it
   const actions = !spec.isLoading && isAdmin && (spec.data || doesNotLoad(spec.error))
     ? {
@@ -59,6 +64,7 @@ export function FlavorDetail({ specName }: { specName: string }) {
         deleteBlocked: deleteBlockedReason(clusters.isLoading, clusters.data?.length ?? 0),
         deletePending: remove.isPending,
         onDelete: () => { remove.reset(); page.setDeleteOpen(true); },
+        held,
       }
     : null;
 
@@ -77,14 +83,14 @@ export function FlavorDetail({ specName }: { specName: string }) {
         />
       )}
 
-      <TabBar tabs={flavorTabs(clusters.data?.length)} active={tab} onChange={setTab} />
+      <TabBar tabs={flavorTabs(clusters.data?.length, !remote)} active={tab} onChange={setTab} />
 
       {tab === "overview" && (spec.isLoading || spec.data) && (
         <OverviewTab spec={spec} clusters={clusters} rollout={page.rollout} onShowClusters={() => setTab("clusters")} />
       )}
       {tab === "clusters" && <ClustersTab specName={specName} clusters={clusters} emptyAction={emptyAction} />}
       {tab === "drift" && <DriftTab drift={page.drift} emptyAction={emptyAction} />}
-      {tab === "history" && (
+      {tab === "history" && !remote && (
         <HistoryTab history={page.history} selectedSha={page.selectedSha} onSelect={page.setSelectedSha} atSha={page.atSha} />
       )}
 

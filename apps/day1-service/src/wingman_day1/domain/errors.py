@@ -222,3 +222,14 @@ class ScaleRefusedError(InvalidInputError):
 
 class SegmentsManagerUnavailableError(Day1Error):
     """segments-manager could not be reached or answered with an error: the EPG is unknown."""
+
+
+# ── Another network, imported over the metrics bridge (ADR-0081) ─────────────
+
+
+class NetworkNotImportedError(Day1Error):
+    """A network this install imports, with no copy held yet: none since the process started."""
+
+
+class ReadOnlyNetworkError(Day1Error):
+    """A write reached a use case over another network's copy: it is read-only here."""

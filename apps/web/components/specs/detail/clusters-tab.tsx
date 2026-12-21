@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FlavorStateBadge } from "@/components/clusters/drift-badge";
 import { RolloutPanel } from "@/components/specs/rollout-panel";
 import { clusterHref, placeOf } from "@/lib/clusters";
+import { useShownNetwork } from "@/stores/network-store";
 import type { SpecCluster } from "@/types";
 import type { Read } from "./model";
 
@@ -53,9 +54,11 @@ export interface ClustersTabProps {
 
 /** The newest version's rollout, then each cluster that follows the flavor with its drift. */
 export function ClustersTab({ specName, clusters, emptyAction }: ClustersTabProps) {
+  // Another network's rollouts are its own (ADR-0081): its copy shows the clusters alone
+  const remote = useShownNetwork() !== null;
   return (
     <>
-      <RolloutPanel flavor={specName} />
+      {!remote && <RolloutPanel flavor={specName} />}
       {clusters.error ? (
         <ProblemList error={clusters.error} title="The clusters following this flavor could not be loaded" />
       ) : (

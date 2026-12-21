@@ -15,6 +15,7 @@ Rules, from herzi and server-scan:
 
 from __future__ import annotations
 
+import datetime as dt
 from enum import StrEnum
 from typing import Final
 
@@ -246,6 +247,31 @@ class WingmanMetrics:
             ["outcome"],
             registry=registry,
         )
+        # Another network's import (day1, ADR-0081): one series per configured network
+        self.network_import_ok = Gauge(
+            "wingman_network_import_ok",
+            "1 while another network's last import succeeded, else 0.",
+            ["source_network"],
+            registry=registry,
+        )
+        self.network_import_clusters = Gauge(
+            "wingman_network_import_clusters",
+            "Clusters in the copy held of another network.",
+            ["source_network"],
+            registry=registry,
+        )
+        self.network_import_last_success = Gauge(
+            "wingman_network_import_last_success_timestamp_seconds",
+            "When another network's import last succeeded, Unix seconds; 0 before the first.",
+            ["source_network"],
+            registry=registry,
+        )
+        self.network_import_generated = Gauge(
+            "wingman_network_import_generated_timestamp_seconds",
+            "When the other network built the copy held, by its clock, Unix seconds; 0 for none.",
+            ["source_network"],
+            registry=registry,
+        )
         for trigger in RolloutTrigger:
             self.rollout_runs.labels(trigger)
         for rollout_outcome in RolloutOutcome:
@@ -278,6 +304,23 @@ class WingmanMetrics:
     def observe_rollout_merge_request(self, outcome: RolloutOutcome) -> None:
         """Record what a rollout did with one cluster's merge request."""
         self.rollout_merge_requests.labels(outcome).inc()
+
+    def observe_network_import(
+        self,
+        network: str,
+        *,
+        ok: bool,
+        clusters: int,
+        last_success: dt.datetime | None,
+        generated: dt.datetime | None,
+    ) -> None:
+        """Record another network's import (ADR-0081); ``network`` is one configured, so bounded."""
+        self.network_import_ok.labels(network).set(1 if ok else 0)
+        self.network_import_clusters.labels(network).set(clusters)
+        self.network_import_last_success.labels(network).set(
+            last_success.timestamp() if last_success else 0
+        )
+        self.network_import_generated.labels(network).set(generated.timestamp() if generated else 0)
 
     def observe_keep_warm(self, ok: bool) -> None:
         """Record one keep-warm round, and whether it succeeded."""

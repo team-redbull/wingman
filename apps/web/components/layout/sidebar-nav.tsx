@@ -9,7 +9,9 @@ import { useConfigs } from "@/components/configs/use-configs";
 import type { PageLink } from "@/lib/command-search/items";
 import { unusedCount } from "@/lib/configs";
 import { linksOut, type LinkOut } from "@/lib/platforms";
+import { shownInRemote, withNetwork } from "@/lib/remote-network";
 import type { WorkspaceId } from "@/lib/workspaces";
+import { useShownNetwork } from "@/stores/network-store";
 import { SidebarExternalLink, SidebarHeading, SidebarLink, SidebarNavList } from "./sidebar-parts";
 import { usePlatforms } from "./use-platforms";
 import { useWorkspace } from "./use-workspace";
@@ -96,22 +98,35 @@ function isActive(pathname: string, item: NavItem): boolean {
   return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
 }
 
-/** The sidebar of the workspace the shell shows (`useWorkspace`). */
+/**
+ * The workspace's groups as the shown network has them: all of them for this
+ * network; for another network's copy, its pages only, a group left empty
+ * gone, and no link out to this network's systems (ADR-0081).
+ */
+function groupsShown(groups: NavGroup[], shown: string | null): NavGroup[] {
+  if (shown === null) return groups;
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => shownInRemote(item.href)), linksOut: false }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** The sidebar of the workspace the shell shows (`useWorkspace`), for the network shown. */
 export function SidebarNav() {
   const pathname = usePathname();
   const workspace = useWorkspace();
+  const shown = useShownNetwork();
   const out = linksOut(usePlatforms());
   // Read only where it is shown: the Infrastructure workspace is an admin's
-  const unused = unusedCount(useConfigs(workspace === "infrastructure").data?.configs);
+  const unused = unusedCount(useConfigs(workspace === "infrastructure" && shown === null).data?.configs);
   return (
     <SidebarNavList label="Main">
-      {NAV[workspace].map((group, index) => (
+      {groupsShown(NAV[workspace], shown).map((group, index) => (
         <div key={group.label} className="flex flex-col gap-0.5">
           <SidebarHeading label={group.label} first={index === 0} />
           {group.items.map((item) => (
             <SidebarLink
               key={item.href}
-              href={item.href}
+              href={withNetwork(item.href, shown)}
               label={item.label}
               icon={item.icon}
               active={isActive(pathname, item)}

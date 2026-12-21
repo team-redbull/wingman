@@ -25,6 +25,8 @@ describe("the flavor page model", () => {
     expect(flavorTabs(undefined).map((t) => t.label)).toEqual(["Overview", "Clusters", "Drift", "History"]);
     expect(flavorTabs(0)[1].label).toBe("Clusters (0)");
     expect(flavorTabs(3)[1]).toEqual({ id: "clusters", label: "Clusters (3)" });
+    // Another network's copy has no history (ADR-0081)
+    expect(flavorTabs(3, false).map((t) => t.id)).toEqual(["overview", "clusters", "drift"]);
   });
 
   it("refuses a delete while clusters follow the flavor, and while that is being checked", () => {

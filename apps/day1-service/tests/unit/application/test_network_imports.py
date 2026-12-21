@@ -1,0 +1,164 @@
+"""Importing another network into memory (ADR-0081): a gap or a glitch never replaces good data."""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import replace
+
+import pytest
+
+from wingman_day1.application.network_imports import Imported, NetworkImports
+from wingman_day1.composition.networks import network_view
+from wingman_day1.domain.errors import NetworkNotImportedError, ResourceNotFoundError
+from wingman_day1.domain.handoff.families import Sample
+from wingman_day1.domain.handoff.sources import ImportSource
+from wingman_day1.infrastructure.fakes.network_series import (
+    FakeSeriesReader,
+    example_copy,
+    samples_of,
+)
+
+SOURCE = ImportSource(network="network2", url="https://thanos.test", max_age_seconds=900)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = dt.datetime(2026, 12, 21, 12, 0, tzinfo=dt.UTC)
+
+    def __call__(self) -> dt.datetime:
+        return self.now
+
+    def tick(self, seconds: float) -> None:
+        self.now += dt.timedelta(seconds=seconds)
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def reader() -> FakeSeriesReader:
+    return FakeSeriesReader(samples_of(example_copy(generation=1_000)))
+
+
+@pytest.fixture
+def heard() -> list[Imported]:
+    return []
+
+
+@pytest.fixture
+def imports(reader: FakeSeriesReader, clock: Clock, heard: list[Imported]) -> NetworkImports:
+    return NetworkImports(
+        [SOURCE],
+        name="network1",
+        reader_for=lambda _: reader,
+        view_of=lambda network, copy: network_view(network, copy, specs_root="specs"),
+        stale_after=dt.timedelta(minutes=30),
+        clock=clock,
+        observe=heard.append,
+    )
+
+
+async def test_a_first_import_holds_the_copy_and_its_clusters_read(
+    imports: NetworkImports, reader: FakeSeriesReader
+) -> None:
+    with pytest.raises(NetworkNotImportedError, match="network2 is not imported yet"):
+        imports.view("network2")
+    done = await imports.import_one("network2")
+    assert done.status.ok and done.status.generation == 1_000
+    view = imports.view("network2")
+    names = [c.ref.name for c in await view.clusters.clusters()]
+    assert names == ["ocp4-prod-kv-site1-az1-a", "ocp4-prod-lark-site1"]
+    assert reader.closes == 1
+
+
+async def test_an_unknown_network_is_not_found(imports: NetworkImports) -> None:
+    with pytest.raises(ResourceNotFoundError, match="'network9' is not one this install imports"):
+        imports.view("network9")
+
+
+async def test_a_read_error_keeps_the_copy_and_says_why(
+    imports: NetworkImports, reader: FakeSeriesReader, clock: Clock
+) -> None:
+    await imports.import_one("network2")
+    held = imports.view("network2")
+    reader.fail("query info failed: ConnectError")
+    clock.tick(300)
+    after = await imports.import_one("network2")
+    assert (after.status.ok, after.status.error) == (False, "query info failed: ConnectError")
+    assert imports.view("network2") is held
+    assert after.status.last_success_at == clock.now - dt.timedelta(seconds=300)
+    assert reader.closes == 2
+
+
+async def test_an_older_or_incomplete_export_keeps_the_copy(
+    imports: NetworkImports, reader: FakeSeriesReader
+) -> None:
+    reader.serve(samples_of(example_copy(generation=2_000)))
+    await imports.import_one("network2")
+    reader.serve(samples_of(example_copy(generation=1_000)))
+    older = await imports.import_one("network2")
+    assert older.status.error and "older than the copy held" in older.status.error
+    series = samples_of(example_copy(generation=3_000))
+    series["cluster"] = series["cluster"][:1]
+    reader.serve(series)
+    partial = await imports.import_one("network2")
+    assert partial.status.error and partial.status.error.startswith("incomplete")
+    assert imports.view("network2").copy.generation == 2_000
+
+
+async def test_an_empty_export_does_not_erase_the_copy(
+    imports: NetworkImports, reader: FakeSeriesReader
+) -> None:
+    await imports.import_one("network2")
+    reader.serve(samples_of(example_copy(generation=2_000, clusters=())))
+    refused = await imports.import_one("network2")
+    assert refused.status.error and "lists no clusters" in refused.status.error
+    assert len(imports.view("network2").copy.clusters) == 2
+
+
+async def test_an_export_that_stops_moving_goes_stale_by_this_networks_clock(
+    imports: NetworkImports, clock: Clock
+) -> None:
+    await imports.import_one("network2")
+    clock.tick(600)
+    same = await imports.import_one("network2")
+    assert same.status.ok, "the same generation within max_age is no news, not a failure"
+    clock.tick(400)
+    stuck = await imports.import_one("network2")
+    assert stuck.status.error and "has not changed since" in stuck.status.error
+    assert not stuck.status.stale(clock.now, imports.stale_after)
+    clock.tick(1800)
+    assert stuck.status.stale(clock.now, imports.stale_after)
+
+
+async def test_an_unexpected_error_is_recorded_not_raised(
+    imports: NetworkImports, reader: FakeSeriesReader
+) -> None:
+    reader.serve({"info": [Sample({"format": "1"}, float("nan"))]})
+    broken = await imports.import_one("network2")
+    assert not broken.status.ok and broken.status.error
+
+
+async def test_every_run_is_heard_for_the_metrics(
+    imports: NetworkImports, heard: list[Imported]
+) -> None:
+    assert [h.status.network for h in heard] == ["network2"], "a series from the start"
+    await imports.run()
+    assert heard[-1].status.ok and heard[-1].view is not None
+
+
+async def test_a_carried_cluster_keeps_its_last_good_document(
+    imports: NetworkImports, reader: FakeSeriesReader
+) -> None:
+    await imports.import_one("network2")
+    series = samples_of(example_copy(generation=2_000))
+    series["cluster_document"] = [
+        replace(s, labels={**s.labels, "data": "!!"}) if "kv" in s.labels["name"] else s
+        for s in series["cluster_document"]
+    ]
+    reader.serve(series)
+    done = await imports.import_one("network2")
+    assert done.status.carried == ("cluster site1/ocp4-prod-mce-site1-a/ocp4-prod-kv-site1-az1-a",)
+    assert len(imports.view("network2").copy.clusters) == 2

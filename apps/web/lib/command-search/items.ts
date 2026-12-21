@@ -61,6 +61,8 @@ export interface SearchSources {
   pages: { customers: readonly PageLink[]; infrastructure: readonly PageLink[] };
   /** The hint of the change freeze that holds the platform's writes, or `null` (ADR-0079). */
   frozen: string | null;
+  /** While another network is shown, the hint that holds every action, the red button's too (ADR-0081). */
+  readOnly?: string | null;
 }
 
 function clusterItem(cluster: ClusterStatus, admin: boolean): SearchItem {
@@ -131,12 +133,14 @@ const pageItem = (page: PageLink): SearchItem => ({
 });
 
 /** An admin's: the create forms a whole-platform freeze holds, as the Overview's buttons, and the red button. */
-function actionItems(frozen: string | null): SearchItem[] {
+function actionItems(frozen: string | null, readOnly: string | null): SearchItem[] {
+  const held = readOnly ?? frozen;
   return [
-    { id: "action:new-cluster", group: "actions", label: "New cluster", keywords: ["create"], href: "/clusters/new", disabled: frozen },
-    { id: "action:new-flavor", group: "actions", label: "New flavor", keywords: ["create spec"], href: "/specs/new", disabled: frozen },
-    // A freeze is its own scope's exception: another may be opened while one holds (ADR-0079)
-    { id: "action:freeze-changes", group: "actions", label: "Freeze changes", keywords: ["change freeze"], action: "freeze-changes" },
+    { id: "action:new-cluster", group: "actions", label: "New cluster", keywords: ["create"], href: "/clusters/new", disabled: held },
+    { id: "action:new-flavor", group: "actions", label: "New flavor", keywords: ["create spec"], href: "/specs/new", disabled: held },
+    // A freeze is its own scope's exception: another may be opened while one holds (ADR-0079);
+    // another network shown read-only holds it too (ADR-0081)
+    { id: "action:freeze-changes", group: "actions", label: "Freeze changes", keywords: ["change freeze"], action: "freeze-changes", disabled: readOnly },
   ];
 }
 
@@ -156,7 +160,7 @@ export function searchItems(sources: SearchSources): SearchItem[] {
   const { admin } = sources;
   const clusters = admin ? (sources.clusters ?? []) : tenantClusters(sources.clusters ?? []);
   return [
-    ...(admin ? actionItems(sources.frozen) : []),
+    ...(admin ? actionItems(sources.frozen, sources.readOnly ?? null) : []),
     ...pagesOf(sources.pages, admin).map(pageItem),
     ...clusters.map((cluster) => clusterItem(cluster, admin)),
     ...(sources.specs ?? []).map(flavorItem),
