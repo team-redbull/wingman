@@ -89,7 +89,8 @@ export function WorkspacesSection() {
         </Callout>
         <Callout type="info" title="Another network, read-only">
           Where your operator imports another network&apos;s Wingman (network2, over the monitoring bridge), the top bar has a
-          network switch, <strong>network1 | network2</strong>, for everyone. It shows the whole app for one network at a
+          <strong>Network</strong> dropdown for everyone: this network and each imported one, with a dot that turns amber when its
+          copy is stale. It shows the whole app for one network at a
           time, never both, and the link keeps it (<InlineCode>?network=network2</InlineCode>). While network2 is shown, a
           line beside the switch says <strong>network2 · read-only</strong>, with when it was last synced on hover (amber
           when the copy is stale or its last import failed), and every button that would change something is disabled with

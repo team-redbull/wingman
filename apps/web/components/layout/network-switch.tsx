@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Globe, Lock } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { localTime } from "@/lib/freezes";
 import { importOf, modeHint, modeLine, modeWarns, switchEntries } from "@/lib/network-mode";
@@ -12,8 +13,8 @@ import { cn } from "@/lib/utils";
 import { useNetworkStore, useShownNetwork } from "@/stores/network-store";
 import { useNetworkBoard, useNow } from "./use-networks";
 
-const ENTRY =
-  "inline-flex items-center rounded-md px-2.5 py-1 text-[13px] font-medium outline-none transition-[color,background-color,box-shadow,transform] duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 motion-safe:active:scale-[0.97]";
+/** The Select value of this network: never a network name (a DNS label has no underscore). */
+const LOCAL = "__local__";
 
 /**
  * Which network the whole app shows (ADR-0081): this one, or one other
@@ -21,6 +22,10 @@ const ENTRY =
  * while another network is shown, so it can be left); everyone may switch.
  * A detail page switches to its list: the cluster or flavor may not exist
  * in the other network.
+ *
+ * A dropdown, not a row of buttons, so six networks take the top bar's room
+ * of one (the user, 2026-12-21). Each other network carries a dot: calm when
+ * its copy is current, amber when it is stale, failed or missing.
  */
 export function NetworkSwitch() {
   const board = useNetworkBoard().data;
@@ -37,30 +42,45 @@ export function NetworkSwitch() {
   }, [board?.network, shown, pathname, router]);
 
   if (entries.length === 0) return null;
-  const choose = (network: string | null) => {
+  const choose = (value: string | null) => {
+    const network = value === LOCAL || value === null ? null : value;
     if (network === shown) return;
     if (network === null) useNetworkStore.getState().leave();
     router.push(switchTarget(pathname, network));
   };
+  const items = entries.map((entry) => ({ value: entry.network ?? LOCAL, label: entry.label }));
   return (
-    <div role="group" aria-label="Network" data-testid="network-switch" className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
-      <Globe aria-hidden className="mx-1 size-3.5 text-muted-foreground" />
-      {entries.map((entry) => {
-        const active = entry.network === shown;
-        return (
-          <button
-            key={entry.label}
-            type="button"
-            aria-pressed={active}
-            data-network={entry.network ?? "local"}
-            onClick={() => choose(entry.network)}
-            className={cn(ENTRY, active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
-          >
-            {entry.label}
-          </button>
-        );
-      })}
-    </div>
+    <Select value={shown ?? LOCAL} onValueChange={choose} items={items}>
+      <SelectTrigger
+        size="sm"
+        aria-label="Network"
+        data-testid="network-switch"
+        data-network={shown ?? "local"}
+        className="max-w-44 gap-1.5 border-transparent bg-muted text-[13px] font-medium dark:bg-muted"
+      >
+        <Globe aria-hidden className="size-3.5 text-muted-foreground" />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} align="start" className="min-w-48">
+        {entries.map((entry) => {
+          const found = entry.network === null ? undefined : importOf(board, entry.network);
+          return (
+            <SelectItem key={entry.label} value={entry.network ?? LOCAL} data-network={entry.network ?? "local"}>
+              {/* This network has no dot; the same space keeps every name aligned */}
+              <span
+                aria-hidden
+                data-tone={found === undefined ? undefined : modeWarns(found) ? "warning" : "calm"}
+                className={cn(
+                  "size-1.5 shrink-0 self-center rounded-full",
+                  found === undefined ? "invisible" : modeWarns(found) ? "bg-amber-500" : "bg-emerald-500"
+                )}
+              />
+              {entry.label}
+            </SelectItem>
+          );
+        })}
+      </SelectContent>
+    </Select>
   );
 }
 

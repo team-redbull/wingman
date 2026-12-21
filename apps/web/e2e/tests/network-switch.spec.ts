@@ -14,6 +14,12 @@ import type { ClusterStatus, NetworkBoard } from "../../types";
 const LOCAL: ClusterStatus = { ...N2_CLUSTERS[1], name: "ocp4-prod-lark-site1", site: "site1", mce: "ocp4-prod-mce-site1-a" };
 const tooltip = (page: Page) => page.locator("[data-slot=tooltip-content][data-open]");
 
+/** Open the Network dropdown and choose `network` (ADR-0081: a dropdown, so six networks fit). */
+async function choose(page: Page, network: string) {
+  await page.getByTestId("network-switch").click();
+  await page.getByRole("option", { name: network }).click();
+}
+
 async function open(page: Page, path: string, { answer = () => board(), viewer = false }: { answer?: () => NetworkBoard; viewer?: boolean } = {}) {
   await page.clock.setFixedTime(new Date("2026-12-21T10:00:00Z"));
   await injectAdminAuth(page);
@@ -36,17 +42,22 @@ test.describe("Network switch", () => {
   test("shows network2's clusters, read-only, and the URL carries it through a reload", async ({ page }) => {
     await open(page, "/clusters");
     const toggle = page.getByTestId("network-switch");
-    await expect(toggle.getByRole("button")).toHaveText(["network1", "network2"]);
+    await expect(toggle.locator("[data-slot=select-value]")).toHaveText("network1");
+    await toggle.click();
+    await expect(page.getByRole("option")).toHaveText(["network1", "network2"]);
+    await expect(page.getByRole("option", { name: "network2" }).locator("[data-tone]")).toHaveAttribute("data-tone", "calm");
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId(`cluster-row-${LOCAL.name}`)).toBeVisible();
 
-    await toggle.getByRole("button", { name: "network2" }).click();
+    await choose(page, "network2");
     await expect(page).toHaveURL(/\/clusters\?network=network2$/);
     await expect(page.getByTestId(`cluster-row-${HERON}`)).toBeVisible();
     await expect(page.getByTestId(`cluster-row-${LOCAL.name}`)).toHaveCount(0);
     const mode = page.getByTestId("network-mode");
     await expect(mode).toHaveAttribute("aria-label", "network2 · read-only · synced 4 min ago");
     await expect(mode).toHaveAttribute("data-tone", "calm");
-    await expect(toggle.getByRole("button", { name: "network2" })).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle.locator("[data-slot=select-value]")).toHaveText("network2");
+    await expect(toggle).toHaveAttribute("data-network", "network2");
 
     // A write is held, with the reason on hover
     await expect(page.getByTestId("clusters-new-cluster")).toHaveCount(0);
@@ -62,7 +73,7 @@ test.describe("Network switch", () => {
     await page.getByTestId(`cluster-row-${HERON}`).getByRole("link", { name: HERON }).click();
     await expect(page).toHaveURL(new RegExp(`/clusters/${HERON}\\?.*network=network2`));
 
-    await page.getByTestId("network-switch").getByRole("button", { name: "network1" }).click();
+    await choose(page, "network1");
     await expect(page).toHaveURL(/\/clusters$/);
     await expect(page.getByTestId(`cluster-row-${LOCAL.name}`)).toBeVisible();
     await expect(page.getByTestId("network-mode")).toHaveCount(0);
