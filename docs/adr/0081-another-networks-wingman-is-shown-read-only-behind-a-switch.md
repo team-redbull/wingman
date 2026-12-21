@@ -1,7 +1,7 @@
 # ADR-0081: Another network's Wingman is imported over the metrics bridge and shown read-only, one network at a time, behind a switch
 
 Date: 2026-12-21
-Status: Accepted (the user, 2026-12-21: "Ok go ahead and merge")
+Status: Accepted (the user, 2026-12-21: "Ok go ahead and merge"); amended 2026-12-21 (the switch is a dropdown, for six networks)
 
 ## Context
 
@@ -164,8 +164,12 @@ by this network's clock, from network2's file.
 
 ### 5. The switch (web)
 
-A **Network** switch in the top bar, shown once something is imported,
-reading `network1 | network2`. It sets which network the whole app shows and
+A **Network** switch in the top bar, shown once something is imported: a
+dropdown showing the network on screen, listing this network and each
+imported one, each imported one with a dot (calm when its copy is current,
+amber when stale, failed or missing). *A dropdown since 2026-12-21, not one
+button per network: the user expects six networks, which a row of buttons
+would not fit.* It sets which network the whole app shows and
 is carried in the URL (`?network=network2`), so links and reloads keep it; the
 default, with no parameter, is this network. Everyone may switch; a viewer sees
 what their role allows.
