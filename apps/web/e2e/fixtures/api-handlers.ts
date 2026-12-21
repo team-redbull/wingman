@@ -596,6 +596,8 @@ export async function mockDashboardApis(page: Page) {
   await page.route(/\/api\/day1\/policies(\?.*)?$/, (route: Route) => json(route, []));
   // No change freeze by default (ADR-0079): every page's top bar reads them, for everyone
   await page.route("**/api/day1/freezes", (route: Route) => json(route, { now: "2026-12-19T10:00:00Z", freezes: [], pending: [] }));
+  // No other network is imported unless a test says so (network-switch.spec.ts, ADR-0081): no switch
+  await page.route("**/api/day1/networks", (route: Route) => json(route, { network: null, imports: [] }));
   // No config by default (ADR-0077): the Infrastructure sidebar's count and its overview read them
   await page.route(/\/api\/day1\/configs(\?.*)?$/, (route: Route) => json(route, { configs: [], last_commit_id: null }));
   await page.route(/\/api\/day1\/clusters\/[^/]+\/policies(\?.*)?$/, (route: Route) =>

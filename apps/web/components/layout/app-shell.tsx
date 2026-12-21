@@ -2,6 +2,7 @@
 
 import { Menu } from "lucide-react";
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { UserMenu } from "./user-menu";
 import { Brand } from "./brand";
 import { EasterEgg } from "./easter-egg";
@@ -10,10 +11,14 @@ import { SidebarToggle } from "./sidebar-toggle";
 import { SidebarRailContext, useSidebarRailState } from "./use-sidebar-rail";
 import { WorkspaceContext, useWorkspaceOfPage } from "./use-workspace";
 import { WorkspaceSwitch } from "./workspace-switch";
+import { NetworkMode, NetworkSwitch } from "./network-switch";
 import { CommandSearch } from "@/components/command-search/command-search";
+import { NotAvailable } from "@/components/common/not-available";
 import { FreezeBar } from "@/components/freezes/freeze-bar";
 import { FreezeButton } from "@/components/freezes/freeze-button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { shownInRemote } from "@/lib/remote-network";
+import { useShownNetwork } from "@/stores/network-store";
 
 /** The desktop sidebar's element: the toggle names it as what it controls. */
 const DESKTOP_SIDEBAR_ID = "app-sidebar";
@@ -37,9 +42,27 @@ function SidebarContent({ desktop = false }: { desktop?: boolean }) {
 }
 
 /**
+ * The page, or, while another network is shown, what its copy does not
+ * carry said so (ADR-0081): never this network's page under its name.
+ */
+function ShownPage({ children }: { children: React.ReactNode }) {
+  const shown = useShownNetwork();
+  const pathname = usePathname();
+  if (shown !== null && !shownInRemote(pathname)) {
+    return (
+      <div className="mx-auto max-w-3xl p-6">
+        <NotAvailable network={shown} />
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
+/**
  * The shell: the sidebar of the workspace you are in, the top bar with the
- * switch between the workspaces (admins only, ADR-0067), the change
- * freeze's bar and button (ADR-0079) and Search (ADR-0080), and the page.
+ * switch between the workspaces (admins only, ADR-0067) and between the
+ * networks, with the one shown (ADR-0081), the change freeze's bar and
+ * button (ADR-0079) and Search (ADR-0080), and the page.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -79,6 +102,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <WorkspaceSwitch />
+            {/* Which network the app shows, and while it is another's, that it is read-only (ADR-0081) */}
+            <NetworkSwitch />
+            <NetworkMode />
             {/* The change freeze (ADR-0079): the red bar fills the empty middle, so nothing moves */}
             <FreezeBar />
             {/* Search from anywhere (ADR-0080): Ctrl K, ⌘K on a Mac, or / */}
@@ -89,7 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Page content */}
           <main className="flex-1 overflow-y-auto">
-            {children}
+            <ShownPage>{children}</ShownPage>
           </main>
         </div>
         <EasterEgg />

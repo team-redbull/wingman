@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getToken, isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
+import { requestNetwork } from "@/lib/remote-network";
 import type { ClusterLiveStatus, ClusterPhase } from "@/types";
 
 /** `null` when live status is off in this deployment. */
@@ -66,7 +67,8 @@ const MAX_STREAM_RETRIES = 5;
 function useStatusStream(name: string, mce: string | null, statusOn: boolean) {
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (!statusOn) return;
+    // Another network shown (ADR-0081): its status is never read, so never streamed
+    if (!statusOn || requestNetwork() !== null) return;
     const controller = new AbortController();
     const key = day1Keys.clusters.liveStatus(name, mce ?? "");
     const show = (frame: Partial<ClusterLiveStatus>) => {

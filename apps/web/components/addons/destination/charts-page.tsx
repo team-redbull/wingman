@@ -85,7 +85,8 @@ function ChartsBody({ state }: { state: DestinationChartsState }) {
   return (
     <div className="space-y-10">
       <InstalledSection state={state} data={data} destination={ref} />
-      <AvailableSection state={state} destination={ref} />
+      {/* The catalog is this network's: another network's copy shows what is installed only (ADR-0081) */}
+      {!state.remote && <AvailableSection state={state} destination={ref} />}
     </div>
   );
 }

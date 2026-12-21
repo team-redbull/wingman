@@ -41,7 +41,9 @@ export type ErrorCode =
   /** 409: a config file to delete is named by something now; `details.problems` says what (ADR-0077). */
   | "CONFIG_IN_USE"
   /** 423: a change freeze covers the write; `details` name its `policy`, `reason` and `until` (ADR-0079). */
-  | "CHANGES_FROZEN";
+  | "CHANGES_FROZEN"
+  /** 503: another network is configured, but its first import has not arrived since day1 started (ADR-0081). */
+  | "NETWORK_NOT_IMPORTED";
 
 /** One entry of FastAPI's own request validation (`details.errors`). */
 export interface RequestFieldError {

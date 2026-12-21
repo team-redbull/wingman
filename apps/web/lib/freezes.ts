@@ -6,7 +6,34 @@
  * refused.
  */
 
+import { readOnlyHint } from "@/lib/network-paths";
 import type { Freeze, FreezeBoard, PolicyDocument } from "@/types";
+
+/**
+ * What holds a write's button: an active freeze, or another network shown
+ * read-only (ADR-0081), which holds every write the same way, with
+ * `read_only_network` set.
+ */
+export type WriteBlock = Freeze & { read_only_network?: string };
+
+/** The block every write carries while `network`'s imported copy is shown. */
+export function readOnlyBlock(network: string): WriteBlock {
+  return {
+    name: `network:${network}`,
+    reason: readOnlyHint(network),
+    state: "active",
+    starts: null,
+    started_at: null,
+    until: "",
+    whole_platform: true,
+    sites: [],
+    mces: [],
+    opened_by: null,
+    approved_at: null,
+    last_commit_id: null,
+    read_only_network: network,
+  };
+}
 
 /** What a write reaches: an MCE (and its site), a site, or the platform (`{}`). */
 export interface FreezeTarget {
@@ -83,8 +110,9 @@ export function scopeText(freeze: Freeze): string {
   return names.length > 0 ? names.join(" · ") : "some MCEs";
 }
 
-/** A write button's hint while a freeze covers it. */
-export function frozenHint(freeze: Freeze, format?: Intl.DateTimeFormat): string {
+/** A write button's hint while a freeze covers it, or another network is shown read-only. */
+export function frozenHint(freeze: WriteBlock, format?: Intl.DateTimeFormat): string {
+  if (freeze.read_only_network) return readOnlyHint(freeze.read_only_network);
   return `Changes frozen until ${localTime(freeze.until, format)} · ${freeze.reason}`;
 }
 

@@ -9,6 +9,7 @@ import { day1Api, day1Keys } from "@/lib/api/day1";
 import { useRollout } from "@/lib/rollout";
 import { toastMrOpened } from "@/lib/mr-toast";
 import { writeErrorTitle } from "@/lib/write-errors";
+import { useShownNetwork } from "@/stores/network-store";
 import type { SpecCluster, SpecCommit, SpecDetail, SpecDrift } from "@/types";
 import { doesNotLoad, type FlavorTab } from "./model";
 
@@ -50,8 +51,10 @@ export function useFlavorDetail(specName: string) {
     staleTime: 60_000,
   });
 
-  // The rollout of the newest version (ADR-0044): its panel on the Clusters tab, a line on the overview
-  const { data: rollout } = useRollout(specName, tab === "overview" || tab === "clusters");
+  // The rollout of the newest version (ADR-0044): its panel on the Clusters tab, a line on the overview;
+  // another network's rollouts are its own (ADR-0081)
+  const remote = useShownNetwork() !== null;
+  const { data: rollout } = useRollout(specName, !remote && (tab === "overview" || tab === "clusters"));
 
   const history = useQuery<SpecCommit[]>({
     queryKey: day1Keys.specs.history(specName),

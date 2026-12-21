@@ -147,4 +147,6 @@ export const day1Keys = {
   /** The flavor editor's cluster-file preview, by the request's JSON. */
   flavorClusterPreview: (body: string) => ["flavor-cluster-preview", body] as const,
   build: (service: Service) => ["build", `/api/${service}/build`] as const,
+  /** The other networks and their imports (ADR-0081): always this network's read. */
+  networks: ["networks"] as const,
 };

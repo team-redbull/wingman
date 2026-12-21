@@ -9,10 +9,12 @@ import { ProblemList } from "@/components/common/problem-list";
 import { ReviewDialog } from "@/components/common/review-dialog";
 import { Button } from "@/components/ui/button";
 import { approvalHref } from "@/lib/approvals";
-import { localTime, scopeText } from "@/lib/freezes";
+import { localTime, readOnlyBlock, scopeText, type WriteBlock } from "@/lib/freezes";
 import { toastMrOpened } from "@/lib/mr-toast";
 import { cn } from "@/lib/utils";
+import { useShownNetwork } from "@/stores/network-store";
 import type { Freeze, FreezeState, PendingFreeze } from "@/types";
+import { FrozenHint } from "./frozen-hint";
 import { useFreezeBoard, useFreezeWrite } from "./use-freezes";
 
 const STATES: Record<FreezeState, { label: string; tone: string }> = {
@@ -47,7 +49,13 @@ function LiftConfirm({ freeze, onClose }: { freeze: Freeze; onClose: () => void 
 }
 
 /** One freeze: its state, why, until when, where, and its Lift while it can be lifted. */
-function FreezeRow({ freeze, pending, onLift }: { freeze: Freeze; pending: PendingFreeze | undefined; onLift: () => void }) {
+function FreezeRow({ freeze, pending, onLift, held }: {
+  freeze: Freeze;
+  pending: PendingFreeze | undefined;
+  onLift: () => void;
+  /** Another network's freeze, shown read-only (ADR-0081): its Lift is held. */
+  held: WriteBlock | null;
+}) {
   const state = STATES[freeze.state];
   const when = freeze.state === "upcoming" && freeze.started_at ? `${localTime(freeze.started_at)} → ${localTime(freeze.until)}` : `until ${localTime(freeze.until)}`;
   return (
@@ -71,9 +79,11 @@ function FreezeRow({ freeze, pending, onLift }: { freeze: Freeze; pending: Pendi
         </Link>
       ) : (
         freeze.state !== "ended" && (
-          <Button size="sm" variant="outline" onClick={onLift} data-testid={`freeze-${freeze.name}-lift`}>
-            {freeze.state === "upcoming" ? "Cancel" : "Lift"}
-          </Button>
+          <FrozenHint freeze={held}>
+            <Button size="sm" variant="outline" onClick={onLift} disabled={held !== null} data-testid={`freeze-${freeze.name}-lift`}>
+              {freeze.state === "upcoming" ? "Cancel" : "Lift"}
+            </Button>
+          </FrozenHint>
         )
       )}
     </li>
@@ -87,6 +97,8 @@ function FreezeRow({ freeze, pending, onLift }: { freeze: Freeze; pending: Pendi
  */
 export function FreezesSection() {
   const board = useFreezeBoard().data;
+  const shown = useShownNetwork();
+  const held = shown ? readOnlyBlock(shown) : null;
   const [lifting, setLifting] = useState<Freeze | null>(null);
   const freezes = board?.freezes ?? [];
   const pending = board?.pending ?? [];
@@ -104,7 +116,7 @@ export function FreezesSection() {
           </li>
         ))}
         {freezes.map((f) => (
-          <FreezeRow key={f.name} freeze={f} pending={pending.find((p) => p.name === f.name && p.action !== "create")} onLift={() => setLifting(f)} />
+          <FreezeRow key={f.name} freeze={f} pending={pending.find((p) => p.name === f.name && p.action !== "create")} onLift={() => setLifting(f)} held={held} />
         ))}
       </ul>
       {lifting && <LiftConfirm freeze={lifting} onClose={() => setLifting(null)} />}

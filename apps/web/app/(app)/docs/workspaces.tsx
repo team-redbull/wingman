@@ -87,6 +87,16 @@ export function WorkspacesSection() {
           no zone), and marks them off-convention; every file in a seed&apos;s folder is a KV cluster, as the workflows list
           them.
         </Callout>
+        <Callout type="info" title="Another network, read-only">
+          Where your operator imports another network&apos;s Wingman (network2, over the monitoring bridge), the top bar has a
+          network switch, <strong>network1 | network2</strong>, for everyone. It shows the whole app for one network at a
+          time, never both, and the link keeps it (<InlineCode>?network=network2</InlineCode>). While network2 is shown, a
+          line beside the switch says <strong>network2 · read-only</strong>, with when it was last synced on hover (amber
+          when the copy is stale or its last import failed), and every button that would change something is disabled with
+          &quot;network2 is read-only here&quot;. Its Dashboard, Clusters (each cluster&apos;s Overview, Nodepools, YAML, Drift
+          and add-ons), Flavors and Policies are there; every other page says it is not available for network2. A Viewer
+          sees network2&apos;s tenants&apos; clusters only, as here.
+        </Callout>
         <Callout type="info" title="Segments Manager and Server Scan">
           The team keeps both apart from Wingman: Infrastructure&apos;s sidebar links to each one&apos;s own UI, in a new
           tab, once your operator has set it up. A node&apos;s server on the Nodepools tab still opens its page in Server Scan.

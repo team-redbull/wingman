@@ -10,6 +10,7 @@ import {
   freezeName,
   frozenHint,
   PLATFORM,
+  readOnlyBlock,
   scopeText,
   targetOf,
   toUtc,
@@ -77,6 +78,12 @@ describe("in words", () => {
     expect(scopeText(freeze({ sites: ["site2"], mces: ["m-a"] }))).toBe("site2 · m-a");
     expect(scopeText(freeze({ sites: [], mces: null }))).toBe("some MCEs");
     expect(frozenHint(freeze(), UTC)).toBe("Changes frozen until Dec 31, 18:00 · Incident");
+  });
+
+  it("holds every write the same way while another network is shown read-only (ADR-0081)", () => {
+    const block = readOnlyBlock("network2");
+    expect(frozenHint(block, UTC)).toBe("network2 is read-only here");
+    expect(blockingFreeze({ now: "", freezes: [block], pending: null }, PLATFORM)).toBe(block);
   });
 });
 

@@ -11,6 +11,7 @@ import { DeleteClusterDialog } from "@/components/clusters/delete-cluster-dialog
 import { ClusterPoliciesLine } from "@/components/policies/cluster-policies-line";
 import { isApiError } from "@/lib/api-client";
 import { requestedTab } from "@/lib/cluster-tabs";
+import { useShownNetwork } from "@/stores/network-store";
 import { EditingNotice, WriteProblem } from "./file-tab";
 import { HistoryTab } from "./history-tab";
 import { ModifyReview } from "./modify-review";
@@ -30,6 +31,8 @@ export function ClusterPage({ name }: { name: string }) {
   const { cluster, isLoading, isAdmin, mounted, mce, where, drift, driftRead, activeTab, setActiveTab } = page;
   const { isEditing, editBase, editYaml, fixingAddon, setFixingAddon, fixAllMutation, deleteMutation } = writes;
   const [syncOpen, setSyncOpen] = useState(false);
+  // Another network's copy shown (ADR-0081): no history or policies of it here, the rest read-only
+  const remote = useShownNetwork() !== null;
 
   if (page.detail.error) {
     return (
@@ -63,7 +66,7 @@ export function ClusterPage({ name }: { name: string }) {
         }}
       />
 
-      {isAdmin && mounted && <ClusterPoliciesLine name={name} where={where} enabled={Boolean(cluster)} lastCommitId={cluster?.last_commit_id ?? null} />}
+      {isAdmin && mounted && !remote && <ClusterPoliciesLine name={name} where={where} enabled={Boolean(cluster)} lastCommitId={cluster?.last_commit_id ?? null} />}
 
       <WriteProblem writes={writes} />
 
@@ -83,7 +86,7 @@ export function ClusterPage({ name }: { name: string }) {
             Drift
             {drift?.state === "drifted" && <span className="ml-1.5 inline-flex h-2 w-2 rounded-full bg-status-warning" />}
           </TabsTrigger>
-          <TabsTrigger value="history" disabled={isEditing}>History</TabsTrigger>
+          {!remote && <TabsTrigger value="history" disabled={isEditing}>History</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview" className="mt-4 space-y-4">
@@ -108,9 +111,11 @@ export function ClusterPage({ name }: { name: string }) {
           />
         </TabsContent>
 
-        <TabsContent value="history" className="mt-4 space-y-6">
-          <HistoryTab page={page} />
-        </TabsContent>
+        {!remote && (
+          <TabsContent value="history" className="mt-4 space-y-6">
+            <HistoryTab page={page} />
+          </TabsContent>
+        )}
       </Tabs>
 
       {/* Modify review: the edit against the file it started from, with the replacements it may take */}

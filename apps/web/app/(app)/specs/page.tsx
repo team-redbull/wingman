@@ -12,6 +12,9 @@ import { useIsAdmin } from "@/stores/auth-store";
 import { ProblemList } from "@/components/common/problem-list";
 import { RefreshButton } from "@/components/common/refresh-button";
 import { EmptyState, EmptyStateLink, NoMatches } from "@/components/common/empty-state";
+import { FrozenLink } from "@/components/freezes/frozen-hint";
+import { useFrozen } from "@/components/freezes/use-freezes";
+import { PLATFORM } from "@/lib/freezes";
 import { structureSummary } from "@/lib/specs";
 import type { SpecEntry } from "@/types";
 
@@ -89,6 +92,8 @@ function SpecCard({ spec }: { spec: SpecEntry }) {
 
 export default function SpecsPage() {
   const isAdmin = useIsAdmin();
+  // A whole-platform freeze, or another network shown read-only, holds a new flavor (ADR-0079, ADR-0081)
+  const frozen = useFrozen(PLATFORM);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortOption>("name-asc");
 
@@ -155,9 +160,9 @@ export default function SpecsPage() {
         <div className="flex items-center gap-2 shrink-0">
           <RefreshButton queryKey={day1Keys.specs.all} fetching={isFetching} title="Refresh flavors" />
           {isAdmin && (
-            <Link href="/specs/new" className={buttonVariants({ size: "sm" })}>
+            <FrozenLink freeze={frozen} href="/specs/new" className={buttonVariants({ size: "sm" })} testId="specs-new-flavor">
               <Plus className="h-4 w-4 mr-1.5" />New Flavor
-            </Link>
+            </FrozenLink>
           )}
         </div>
       </div>
@@ -222,7 +227,7 @@ export default function SpecsPage() {
               icon={Layers}
               title="No flavors yet"
               description="A flavor presets or locks a cluster's values, nodepool shape and add-ons; clusters are created from one, and existing ones can join it."
-              action={isAdmin && <EmptyStateLink href="/specs/new">New spec</EmptyStateLink>}
+              action={isAdmin && !frozen && <EmptyStateLink href="/specs/new">New spec</EmptyStateLink>}
               bordered
               className="col-span-full"
               data-testid="specs-empty"

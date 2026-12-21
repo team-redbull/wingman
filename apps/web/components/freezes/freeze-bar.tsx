@@ -11,6 +11,7 @@ import { approvalHref } from "@/lib/approvals";
 import { activeFreezes, localTime, scopeText } from "@/lib/freezes";
 import { toastMrOpened } from "@/lib/mr-toast";
 import { useIsAdmin } from "@/stores/auth-store";
+import { useShownNetwork } from "@/stores/network-store";
 import type { Freeze, PendingFreeze } from "@/types";
 import { useFreezeBoard, useFreezeWrite } from "./use-freezes";
 
@@ -105,7 +106,10 @@ function RedBar({ freeze, more, lift }: { freeze: Freeze; more: number; lift: Pe
  */
 export function FreezeBar() {
   const board = useFreezeBoard().data;
-  const isAdmin = useIsAdmin();
+  const admin = useIsAdmin();
+  const shown = useShownNetwork();
+  // Another network's freezes are shown as they are, never lifted from here (ADR-0081)
+  const isAdmin = admin && shown === null;
   const active = activeFreezes(board);
   const pending = board?.pending ?? [];
   const [first] = active;

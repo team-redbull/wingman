@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ArrowLeft, Trash2, Edit2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { FrozenHint, FrozenLink } from "@/components/freezes/frozen-hint";
+import { frozenHint, type WriteBlock } from "@/lib/freezes";
 import { ImportButton } from "./actions";
 
 /** The header's Delete: refused while clusters follow the flavor, with the reason on hover and for screen readers. */
@@ -41,6 +43,8 @@ export interface FlavorActions {
   deleteBlocked: string | null;
   deletePending: boolean;
   onDelete: () => void;
+  /** Every write held: another network's copy is shown read-only (ADR-0081); `null` otherwise. */
+  held: WriteBlock | null;
 }
 
 export interface FlavorHeaderProps {
@@ -68,16 +72,26 @@ export function FlavorHeader({ specName, description, actions }: FlavorHeaderPro
       </div>
       {actions && (
         <div className="flex items-center gap-2 shrink-0">
-          {actions.onImport && <ImportButton onClick={actions.onImport} />}
+          {actions.onImport && (
+            <FrozenHint freeze={actions.held}>
+              <ImportButton onClick={actions.onImport} disabled={actions.held !== null} />
+            </FrozenHint>
+          )}
           {actions.canEdit && (
-            <Link
+            <FrozenLink
+              freeze={actions.held}
               href={`/specs/${encodeURIComponent(specName)}/edit`}
               className={buttonVariants({ variant: "outline", size: "sm" })}
+              testId="flavor-edit"
             >
               <Edit2 className="h-3.5 w-3.5 mr-1.5" />Edit
-            </Link>
+            </FrozenLink>
           )}
-          <DeleteButton blocked={actions.deleteBlocked} pending={actions.deletePending} onClick={actions.onDelete} />
+          <DeleteButton
+            blocked={actions.held ? frozenHint(actions.held) : actions.deleteBlocked}
+            pending={actions.deletePending}
+            onClick={actions.onDelete}
+          />
         </div>
       )}
     </div>

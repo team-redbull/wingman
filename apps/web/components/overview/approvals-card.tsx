@@ -5,6 +5,7 @@ import { RepoBadge } from "@/components/common/repo-badge";
 import { ApprovalLink, WorkflowBadge } from "@/components/common/workflow-mr";
 import { ProblemList } from "@/components/common/problem-list";
 import { EmptyState } from "@/components/common/empty-state";
+import { NotAvailable } from "@/components/common/not-available";
 import { mrKey } from "@/lib/approvals";
 import { formatDate } from "@/lib/utils";
 import type { MRDetail } from "@/types";
@@ -36,6 +37,13 @@ function ApprovalRows({ mrs }: { mrs: MRDetail[] }) {
 /** The newest open MRs of both services; each failed source says so. */
 export function ApprovalsCard() {
   const approvals = useOverviewApprovals();
+  if (approvals.notHere) {
+    return (
+      <OverviewCard title="Pending Approvals" href="/approvals">
+        <NotAvailable network={approvals.notHere} compact />
+      </OverviewCard>
+    );
+  }
   return (
     <OverviewCard title="Pending Approvals" href="/approvals">
       {(approvals.day1Error || approvals.day2Error) && (

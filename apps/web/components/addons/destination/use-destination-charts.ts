@@ -9,6 +9,7 @@ import { isDestinationId, teamAccess } from "@/lib/day2";
 import { clusterHref } from "@/lib/clusters";
 import { useMounted } from "@/hooks/use-mounted";
 import { useIsAdmin } from "@/stores/auth-store";
+import { useShownNetwork } from "@/stores/network-store";
 import { chartKey } from "@/components/addons/bulk-install";
 import { useTeams } from "@/components/addons/team-access";
 import type { InstallChoice } from "@/components/addons/available-chart-card";
@@ -25,7 +26,9 @@ import { useFlavorRemoveBlock } from "./use-flavor-addons";
  */
 export function useDestinationCharts(key: string) {
   const searchParams = useSearchParams();
-  const isAdmin = useIsAdmin();
+  // Another network's copy (ADR-0081): its installed charts only, read as a viewer reads them, nothing to write
+  const remote = useShownNetwork() !== null;
+  const isAdmin = useIsAdmin() && !remote;
   // An admin's link may narrow a bare name by its MCE; a viewer's page never sends one (ADR-0068)
   const mce = (isAdmin && searchParams.get("mce")) || undefined;
   // The cache providers.tsx restores can land before this Suspense boundary hydrates: until mounted,
@@ -113,7 +116,7 @@ export function useDestinationCharts(key: string) {
   }
 
   return {
-    key, mce, isAdmin, charts, catalog, all, data, dest, groupUrl, installed, available, excludedKeys, writable, canWrite,
+    key, mce, isAdmin, remote, charts, catalog, all, data, dest, groupUrl, installed, available, excludedKeys, writable, canWrite,
     ref, selectable, selectedEntries, isFetching, home, backHref, accessOf, reasonOf, removeBlockOf,
     opened, setOpened, showOpened, selected, setSelected, toggle, clearSelection, choices, setChoices, bulkOpen, setBulkOpen,
   };

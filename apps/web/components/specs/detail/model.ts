@@ -32,14 +32,17 @@ export function specProblemTitle(error: unknown): string | undefined {
   return undefined;
 }
 
-/** The tabs, the Clusters one with its count once the clusters are read. */
-export function flavorTabs(clusterCount: number | undefined): { id: FlavorTab; label: string }[] {
-  return [
+/**
+ * The tabs, the Clusters one with its count once the clusters are read.
+ * Another network's copy has no history (ADR-0081): `history` false leaves it out.
+ */
+export function flavorTabs(clusterCount: number | undefined, history = true): { id: FlavorTab; label: string }[] {
+  const tabs: { id: FlavorTab; label: string }[] = [
     { id: "overview", label: "Overview" },
     { id: "clusters", label: clusterCount === undefined ? "Clusters" : `Clusters (${clusterCount})` },
     { id: "drift", label: "Drift" },
-    { id: "history", label: "History" },
   ];
+  return history ? [...tabs, { id: "history", label: "History" }] : tabs;
 }
 
 /** "1 cluster follows", "3 clusters follow". */

@@ -10,6 +10,7 @@ import { useFrozen } from "@/components/freezes/use-freezes";
 import { updateOf } from "@/components/clusters/cluster-drift";
 import { chartsHref } from "@/lib/day2";
 import { isKvCluster } from "@/lib/workspaces";
+import { useShownNetwork } from "@/stores/network-store";
 import type { ClusterDetail, ClusterDrift } from "@/types";
 
 /** What an admin does from the header: edit the file (then cancel or review it), or delete the cluster. */
@@ -82,13 +83,16 @@ export function ClusterHeader({ name, mce, loading = false, cluster, drift, isAd
   isAdmin?: boolean;
   actions?: ClusterHeaderActions;
 }) {
-  // A KV cluster's page is the Infrastructure workspace's (ADR-0067): back to the seeds
+  // A KV cluster's page is the Infrastructure workspace's (ADR-0067): back to the seeds, which
+  // another network's copy does not have (ADR-0081)
+  const remote = useShownNetwork() !== null;
   const kv = cluster ? isKvCluster(cluster) : false;
+  const toSeeds = kv && !remote;
   return (
     <div className="flex items-start gap-3 flex-wrap">
       <Link
-        href={kv ? "/seeds" : "/clusters"}
-        aria-label={kv ? "Back to Seeds & KV Clusters" : "Back to Clusters"}
+        href={toSeeds ? "/seeds" : "/clusters"}
+        aria-label={toSeeds ? "Back to Seeds & KV Clusters" : "Back to Clusters"}
         className={buttonVariants({ variant: "ghost", size: "icon" })}
       >
         <ArrowLeft className="h-4 w-4" />

@@ -9,22 +9,24 @@ import { useFrozen } from "@/components/freezes/use-freezes";
 import { ProblemList } from "@/components/common/problem-list";
 import { ReviewDialog } from "@/components/common/review-dialog";
 import { PageHeader } from "@/components/infrastructure/page-parts";
-import { PLATFORM } from "@/lib/freezes";
+import { PLATFORM, readOnlyBlock, type WriteBlock } from "@/lib/freezes";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useShownNetwork } from "@/stores/network-store";
 import type { PolicyStatus } from "@/types";
 import { PolicyCard } from "./policy-card";
 import { PolicyDialog } from "./policy-dialog";
 import { usePolicies, usePolicyWrite } from "./use-policies";
 
 /** One kind's policies under its heading; nothing when there are none. */
-function Group({ title, policies, onEdit, onRemove, onRetire }: {
+function Group({ title, policies, onEdit, onRemove, onRetire, held }: {
   title: string;
   policies: PolicyStatus[];
   onEdit: (p: PolicyStatus) => void;
   onRemove: (p: PolicyStatus) => void;
   onRetire: (p: PolicyStatus) => void;
+  held: WriteBlock | null;
 }) {
   if (policies.length === 0) return null;
   return (
@@ -32,7 +34,7 @@ function Group({ title, policies, onEdit, onRemove, onRetire }: {
       <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h2>
       <ul className="grid gap-2">
         {policies.map((p) => (
-          <PolicyCard key={p.name} status={p} onEdit={() => onEdit(p)} onRemove={() => onRemove(p)} onRetire={() => onRetire(p)} />
+          <PolicyCard key={p.name} status={p} onEdit={() => onEdit(p)} onRemove={() => onRemove(p)} onRetire={() => onRetire(p)} held={held} />
         ))}
       </ul>
     </section>
@@ -87,6 +89,8 @@ function Body({ onEdit, onRemove, onRetire }: {
   onRetire: (p: PolicyStatus) => void;
 }) {
   const policies = usePolicies();
+  // Another network's policies are shown read-only (ADR-0081)
+  const shown = useShownNetwork();
   if (policies.isLoading) {
     return (
       <div className="grid gap-2" aria-busy="true" data-testid="policies-loading">
@@ -97,7 +101,7 @@ function Body({ onEdit, onRemove, onRetire }: {
   }
   if (policies.error) return <ProblemList error={policies.error} title="The policies could not be read from the day1 repo" />;
   const all = policies.data ?? [];
-  const actions = { onEdit, onRemove, onRetire };
+  const actions = { onEdit, onRemove, onRetire, held: shown ? readOnlyBlock(shown) : null };
   if (all.length === 0) {
     return (
       <EmptyState
