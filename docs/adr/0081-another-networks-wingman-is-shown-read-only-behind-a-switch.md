@@ -1,7 +1,7 @@
 # ADR-0081: Another network's Wingman is imported over the metrics bridge and shown read-only, one network at a time, behind a switch
 
 Date: 2026-12-21
-Status: Proposed
+Status: Accepted (the user, 2026-12-21: "Ok go ahead and merge")
 
 ## Context
 
