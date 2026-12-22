@@ -27,7 +27,7 @@ WEB = "ocp4-prod-web-fsite1-a"
 
 
 @pytest.fixture
-async def foreground(
+async def prefixed(
     support: Any,
     gitlab: InMemoryGitLab,
     identity: FakeIdentityProvider,
@@ -52,9 +52,9 @@ async def foreground(
 
 @pytest.mark.parametrize("base", ["/api/day1", "/api/day1/networks/network2"])
 async def test_its_names_follow_the_convention_there_and_where_it_is_imported(
-    foreground: tuple[httpx.AsyncClient, dict[str, str]], base: str
+    prefixed: tuple[httpx.AsyncClient, dict[str, str]], base: str
 ) -> None:
-    client, admin = foreground
+    client, admin = prefixed
     clusters = {
         c["name"]: c["naming"] for c in (await client.get(f"{base}/clusters", headers=admin)).json()
     }
@@ -68,9 +68,9 @@ async def test_its_names_follow_the_convention_there_and_where_it_is_imported(
 
 
 async def test_a_new_cluster_is_named_with_the_prefix(
-    foreground: tuple[httpx.AsyncClient, dict[str, str]],
+    prefixed: tuple[httpx.AsyncClient, dict[str, str]],
 ) -> None:
-    client, admin = foreground
+    client, admin = prefixed
     assert (await client.get("/api/day1/networks", headers=admin)).json()["site_prefix"] == "f"
     asked = {"site": "site1", "mce": MCE, "flavor": "agent-baseline"}
     suggested = await client.get("/api/day1/clusters/name-suggestion", params=asked, headers=admin)
