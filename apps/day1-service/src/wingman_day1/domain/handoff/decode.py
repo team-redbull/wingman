@@ -36,6 +36,7 @@ class Decoded:
 
     generation: int
     strip_prefix: str
+    site_prefix: str
     declared: Mapping[str, int]
     """Series per family that ``info`` declares (-1 when unreadable)."""
     arrived: Mapping[str, int]
@@ -190,6 +191,7 @@ def decode(series: Mapping[str, Sequence[Sample]], *, network: str) -> Decoded:
     return Decoded(
         generation=generation,
         strip_prefix=info.get("strip_prefix", ""),
+        site_prefix=info.get("site_prefix", ""),
         declared={family: count(info.get(label)) for label, family in COUNTED.items()},
         arrived={family: len(samples) for family, samples in current.items()},
         clusters=tuple(clusters),

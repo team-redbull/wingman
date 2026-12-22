@@ -11,6 +11,7 @@ from wingman_day1.domain.handoff.sources import ImportMode
 from wingman_day1.network_settings import NetworkSettings
 
 ENTRY = {"network": "network2", "url": "https://thanos.test:9091"}
+CARRIED = {"network": "network2", "mode": "file", "file": "/imports/network2"}
 
 
 def _settings(monkeypatch: pytest.MonkeyPatch, **env: str) -> NetworkSettings:
@@ -43,6 +44,14 @@ def test_the_imports_are_read_from_json(monkeypatch: pytest.MonkeyPatch) -> None
     assert (source.network_label, source.max_age_seconds) == ("network", 900)
 
 
+def test_a_carried_file_needs_no_url_and_may_be_a_day_old(monkeypatch: pytest.MonkeyPatch) -> None:
+    hourly = {**CARRIED, "network": "network3", "max_age_seconds": 3600}
+    settings = _settings(monkeypatch, NETWORK_IMPORTS=json.dumps([CARRIED, hourly]))
+    first, second = settings.sources()
+    assert (first.mode, first.file, first.url) == (ImportMode.FILE, "/imports/network2", "")
+    assert (first.max_age_seconds, second.max_age_seconds) == (86_400, 3600)
+
+
 @pytest.mark.parametrize(
     ("env", "problem"),
     [
@@ -52,7 +61,12 @@ def test_the_imports_are_read_from_json(monkeypatch: pytest.MonkeyPatch) -> None
         ({"NETWORK_IMPORTS": json.dumps([{**ENTRY, "network": "Net_2"}])}, "pattern"),
         ({"NETWORK_IMPORTS": json.dumps([{**ENTRY, "max_age_seconds": 30}])}, "greater than"),
         ({"NETWORK_IMPORTS": json.dumps([{**ENTRY, "mode": "push"}])}, "thanos"),
+        ({"NETWORK_IMPORTS": json.dumps([{"network": "network2"}])}, "mode thanos needs url"),
+        ({"NETWORK_IMPORTS": json.dumps([{**CARRIED, "file": ""}])}, "needs file"),
+        ({"NETWORK_IMPORTS": json.dumps([{**CARRIED, "url": "https://x"}])}, "reads no URL"),
+        ({"NETWORK_IMPORTS": json.dumps([{**ENTRY, "file": "/x"}])}, "file is mode file's"),
         ({"NETWORK_NAME": "-bad-"}, "pattern"),
+        ({"NETWORK_SITE_PREFIX": "f-"}, "pattern"),
         ({"NETWORK_IMPORT_STALE_AFTER_SECONDS": "10"}, "greater than"),
     ],
 )

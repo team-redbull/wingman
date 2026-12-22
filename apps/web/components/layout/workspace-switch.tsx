@@ -5,7 +5,7 @@ import { Building2, Users, type LucideIcon } from "lucide-react";
 import { useMounted } from "@/hooks/use-mounted";
 import { withNetwork } from "@/lib/remote-network";
 import { cn } from "@/lib/utils";
-import { WORKSPACES, type Workspace, type WorkspaceId } from "@/lib/workspaces";
+import { WORKSPACES, type WorkspaceId } from "@/lib/workspaces";
 import { useIsAdmin } from "@/stores/auth-store";
 import { useShownNetwork } from "@/stores/network-store";
 import { useWorkspace } from "./use-workspace";
@@ -28,8 +28,6 @@ export function WorkspaceSwitch() {
   const current = useWorkspace();
   const shown = useShownNetwork();
   if (!admin || !mounted) return null;
-  // Another network's copy shown: each workspace's home that the copy has, on that network (ADR-0081)
-  const home = (workspace: Workspace) => withNetwork(shown ? (workspace.remoteHref ?? workspace.href) : workspace.href, shown);
   return (
     <nav aria-label="Workspace" className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
       {WORKSPACES.map((workspace) => {
@@ -38,7 +36,7 @@ export function WorkspaceSwitch() {
         return (
           <Link
             key={workspace.id}
-            href={home(workspace)}
+            href={withNetwork(workspace.href, shown)}
             title={workspace.description}
             aria-current={active ? "true" : undefined}
             data-workspace={workspace.id}

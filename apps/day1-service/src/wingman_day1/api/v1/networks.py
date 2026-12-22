@@ -9,7 +9,7 @@ The copy itself is served by ``network_mirror.py``.
 from __future__ import annotations
 
 import datetime as dt
-from typing import Final
+from typing import Final, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -29,6 +29,8 @@ class NetworkImportOut(BaseModel):
     """One other network's import."""
 
     network: str
+    mode: Literal["thanos", "direct", "file"]
+    """How it arrives: ``file`` is carried over by hand, so its age is ``generated_at``'s."""
     imported: bool
     """A copy is held: the network can be shown."""
     ok: bool
@@ -58,6 +60,7 @@ class NetworkImportOut(BaseModel):
         error = status.error if user.is_admin or status.error is None else VIEWER_ERROR
         return cls(
             network=status.network,
+            mode=status.mode.value,
             imported=copy is not None,
             ok=status.ok,
             stale=status.stale(imports.now, imports.stale_after),
@@ -76,6 +79,8 @@ class NetworkBoardOut(BaseModel):
 
     network: str | None
     """``NETWORK_NAME``: this install's network; ``null`` when it is not named."""
+    site_prefix: str
+    """``NETWORK_SITE_PREFIX``: what this network's new names put before the site; usually none."""
     imports: list[NetworkImportOut]
     """Each network ``NETWORK_IMPORTS`` lists, in its order; empty, the switch is not shown."""
 
@@ -86,5 +91,6 @@ async def networks(context: Context, user: CurrentUser) -> NetworkBoardOut:
     imports = context.networks
     return NetworkBoardOut(
         network=imports.name or None,
+        site_prefix=context.sites.site_prefix,
         imports=[NetworkImportOut.of(i, imports, user) for i in imports.all()],
     )

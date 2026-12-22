@@ -2,8 +2,9 @@
 
 Every read is one the pages already make, through the same caches (ADR-0011,
 ADR-0035): the cluster files and their last changes, every cluster's drift,
-day2's answer about each cluster's add-ons, the flavors' files, the policies'
-files and the supporting files. A flavor's older versions are found in its
+day2's answer about each cluster's add-ons, each cluster's live status (with
+``CLUSTER_STATUS_ENABLED``), the flavors' files, the policies' files and the
+supporting files. A flavor's older versions are found in its
 file's history once and kept for good: a saved version never changes
 (ADR-0044). The routes turn this into the export's documents, the drift and
 the policies in their API shapes.
@@ -22,12 +23,17 @@ from wingman_core.domain.git import EntryKind, RepoPath
 from wingman_core.ports.clock import Clock, system_clock
 from wingman_day1.application.clusters import ClusterFile, ClusterService
 from wingman_day1.application.drift import ClusterDrift, DriftService
+from wingman_day1.application.export_status import export_statuses
 from wingman_day1.application.sites import SiteCatalog
+from wingman_day1.application.status import StatusService
+from wingman_day1.application.tree import Day1Tree
 from wingman_day1.domain import paths
 from wingman_day1.domain.errors import Day2UnavailableError, InvalidSpecError
 from wingman_day1.domain.handoff.content import CLUSTER_FACTS, FileDoc, FileItem, FlavorItem
+from wingman_day1.domain.names import HostedClusterNaming
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import parse_spec
+from wingman_day1.domain.status import LiveStatus, live_phase
 from wingman_day1.ports.day2 import Day2Charts
 from wingman_day1.ports.repos import RepoReads
 
@@ -40,12 +46,14 @@ SPECS_REPO: Final = "specs"
 
 @dataclass(frozen=True, slots=True)
 class ExportedCluster:
-    """A cluster file, its drift and day2's answer about its add-ons."""
+    """A cluster file, its drift, day2's answer about its add-ons and its live status."""
 
     cluster: ClusterFile
     drift: ClusterDrift | None
     addons: dict[str, object] | None
     addons_error: str | None
+    status: LiveStatus | None
+    """``None`` when this install does not read the MCEs."""
     facts: Mapping[str, str]
 
 
@@ -57,6 +65,8 @@ class ExportReads:
     """Unix milliseconds by this network's clock when it was read: the export's id."""
     strip_prefix: str
     """``DAY1_CLUSTER_NAME_STRIP_PREFIX``: how this network's file stems name HostedClusters."""
+    site_prefix: str
+    """``NETWORK_SITE_PREFIX``: what this network's names put before the site."""
     clusters: tuple[ExportedCluster, ...]
     flavors: tuple[FlavorItem, ...]
     policies: Mapping[str, FileDoc]
@@ -64,7 +74,9 @@ class ExportReads:
     sites: tuple[tuple[str, str], ...]
 
 
-def facts(cluster: ClusterFile, drift: ClusterDrift | None) -> dict[str, str]:
+def facts(
+    cluster: ClusterFile, drift: ClusterDrift | None, status: LiveStatus | None = None
+) -> dict[str, str]:
     """``CLUSTER_FACTS`` of a cluster, the empty ones left out (an empty label is an absent one)."""
     values = cluster.values
     owner = values.owner if values and values.owner else {}
@@ -82,7 +94,14 @@ def facts(cluster: ClusterFile, drift: ClusterDrift | None) -> dict[str, str]:
         "nodepools": str(len(pools)),
         "nodes": str(sum(p.replicas or 0 for p in pools)),
     }
-    return {name: found[name] for name in CLUSTER_FACTS if found[name]}
+    if status is not None:
+        ready = sum(p.ready_replicas for p in status.node_pools)
+        found |= {
+            "status": live_phase(status).value,
+            "ocp_version": status.ocp_version or "",
+            "nodes_ready": str(ready) if status.node_pools else "",
+        }
+    return {name: found[name] for name in CLUSTER_FACTS if found.get(name)}
 
 
 class NetworkExport:
@@ -98,10 +117,11 @@ class NetworkExport:
         charts: Day2Charts | None,
         *,
         specs_root: str,
-        strip_prefix: str,
+        naming: HostedClusterNaming,
+        status: StatusService | None = None,
         clock: Clock = system_clock,
     ) -> None:
-        """Read as the pages read; ``charts`` is day2 (``None``: not asked)."""
+        """Read as the pages do; ``charts`` is day2, ``status`` the MCEs (``None``: not asked)."""
         self._clusters = clusters
         self._drift = drift
         self._sites = sites
@@ -109,7 +129,8 @@ class NetworkExport:
         self._specs = specs
         self._charts = charts
         self._root = specs_root
-        self._strip_prefix = strip_prefix
+        self._naming = naming
+        self._status = status
         self._clock = clock
         self._versions: dict[tuple[str, str], str] = {}
         """Older versions' texts found in history: kept for good, a version never changes."""
@@ -124,16 +145,17 @@ class NetworkExport:
         )
         by_ref = {d.ref: d for d in drifts}
         exported, flavors, policies, files = await asyncio.gather(
-            self._exported(clusters, by_ref),
+            self._exported(clusters, by_ref, tree),
             self._flavors(clusters),
             self._policies(),
-            self._files(tree.mces),
+            self._files(tree),
         )
         sites = [(site, mce) for site, mce in tree.mces]
         sites += [(site, "") for site in tree.sites if all(s != site for s, _ in tree.mces)]
         return ExportReads(
             generation,
-            self._strip_prefix,
+            self._naming.strip_prefix,
+            self._naming.site_prefix,
             exported,
             flavors,
             policies,
@@ -142,22 +164,34 @@ class NetworkExport:
         )
 
     async def _exported(
-        self, clusters: Sequence[ClusterFile], drifts: Mapping[ClusterRef, ClusterDrift]
+        self,
+        clusters: Sequence[ClusterFile],
+        drifts: Mapping[ClusterRef, ClusterDrift],
+        tree: Day1Tree,
     ) -> tuple[ExportedCluster, ...]:
         limit = asyncio.Semaphore(MAX_CONCURRENCY)
 
-        async def one(cluster: ClusterFile) -> ExportedCluster:
-            drift = drifts.get(cluster.ref)
-            addons, error = None, "day2 is not asked by this install"
-            if self._charts is not None:
-                async with limit:
-                    try:
-                        addons, error = await self._charts.charts(cluster.ref), None
-                    except Day2UnavailableError as exc:
-                        error = str(exc)
-            return ExportedCluster(cluster, drift, addons, error, facts(cluster, drift))
+        async def addons(ref: ClusterRef) -> tuple[dict[str, object] | None, str | None]:
+            if self._charts is None:
+                return None, "day2 is not asked by this install"
+            async with limit:
+                try:
+                    return await self._charts.charts(ref), None
+                except Day2UnavailableError as exc:
+                    return None, str(exc)
 
-        return tuple(await asyncio.gather(*(one(c) for c in clusters)))
+        async def statuses() -> dict[ClusterRef, LiveStatus]:
+            return await export_statuses(self._status, clusters, tree) if self._status else {}
+
+        by_ref, answers = await asyncio.gather(
+            statuses(), asyncio.gather(*(addons(c.ref) for c in clusters))
+        )
+        exported: list[ExportedCluster] = []
+        for cluster, (found, error) in zip(clusters, answers, strict=True):
+            drift, status = drifts.get(cluster.ref), by_ref.get(cluster.ref)
+            about = facts(cluster, drift, status)
+            exported.append(ExportedCluster(cluster, drift, found, error, status, about))
+        return tuple(exported)
 
     async def _file(self, repo: RepoReads, path: RepoPath) -> FileDoc | None:
         """A file with its own last change; ``None`` when it does not exist."""
@@ -184,14 +218,24 @@ class NetworkExport:
         docs = await asyncio.gather(*(self._file(self._day1, paths.policy_file(n)) for n in names))
         return {name: doc for name, doc in zip(names, docs, strict=True) if doc is not None}
 
-    async def _files(self, mces: Sequence[tuple[str, str]]) -> tuple[FileItem, ...]:
-        """The specs' shared template, and each MCE's ``values.yaml``."""
+    async def _files(self, tree: Day1Tree) -> tuple[FileItem, ...]:
+        """The specs' shared template, and what the MCEs' page reads of each MCE.
+
+        That is its ``values.yaml``, its ``version.yaml``, and the name (no
+        text) of each file in its ``hostedClusters/`` that is not a cluster.
+        """
         wanted = [(SPECS_REPO, self._specs, paths.TEMPLATE_FILE)]
-        wanted += [(DAY1_REPO, self._day1, paths.mce_values(s, m)) for s, m in mces]
+        for site, mce in tree.mces:
+            wanted.append((DAY1_REPO, self._day1, paths.mce_values(site, mce)))
+            wanted.append((DAY1_REPO, self._day1, paths.mce_version(site, mce)))
         docs = await asyncio.gather(*(self._file(repo, path) for _, repo, path in wanted))
-        return tuple(
-            FileItem(key, doc) for (key, _, _), doc in zip(wanted, docs, strict=True) if doc
-        )
+        found = [FileItem(key, doc) for (key, _, _), doc in zip(wanted, docs, strict=True) if doc]
+        strays = [
+            FileItem(DAY1_REPO, FileDoc(str(paths.hosted_clusters_dir(site, mce).child(name)), ""))
+            for site, mce in tree.mces
+            for name in tree.stray_files(site, mce)
+        ]
+        return (*found, *strays)
 
     async def _flavors(self, clusters: Sequence[ClusterFile]) -> tuple[FlavorItem, ...]:
         """Each flavor's file, with the text of every older version a cluster is on."""

@@ -90,3 +90,19 @@ def test_only_a_kv_clusters_delete_asks_for_its_name_and_names_its_vms() -> None
     assert delete_confirm_problems(tenant, "") == []
     assert "VM workers" in delete_summary(kv)
     assert "VM" not in delete_summary(tenant)
+
+
+def test_a_seed_and_a_kv_cluster_may_carry_the_networks_site_prefix() -> None:
+    """``f`` before the site (ADR-0014's 2026-12-22 amendment), as every other name."""
+    for token in ("ffive", "five"):
+        seed = describe_hub(f"ocp4-prod-seed-{token}-az1-a", site="five", prefix="f")
+        assert (seed.follows_convention, seed.zone, seed.letter) == (True, "az1", "a")
+        ref = ClusterRef("five", seed.name, f"ocp4-prod-kv-{token}-az1-b")
+        kv = describe_cluster_file(ref, prefix="f")
+        assert (kv.follows_convention, kv.zone, kv.sequence) == (True, "az1", "b")
+        mces = [f"ocp4-prod-mce-{token}-a", seed.name]
+        assert customer_mces(mces, site="five", env=Env.PROD, prefix="f") == mces[:1]
+    assert (
+        "ocp4-<lc>-kv-ffive-<zone>-<id>"
+        in describe_kv_cluster("ocp4-prod-kv-gfive-az1-a", site="five", prefix="f").problems[0]
+    )

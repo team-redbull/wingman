@@ -12,6 +12,13 @@ against the site folder it lives in. Existing names that break the
 convention (``ocp4-upgrade-demo`` under ``ocp4-mce-workflow-test``) are
 listed and flagged, never hidden; only new names are refused.
 
+Where one operator runs several networks with the same sites, a network may
+put its **site prefix** before the site in its names, never in its folders, so
+that no two networks have a cluster of one name: with prefix ``f``, a cluster
+under ``sites/site1/`` is ``ocp4-prod-web-fsite1-a`` (``NETWORK_SITE_PREFIX``;
+ADR-0014's 2026-12-22 amendment). Such a network's existing names are read with
+or without it; its new names carry it.
+
 What ArgoCD and the chart make of a cluster file stem is
 :class:`HostedClusterNaming`: production's ApplicationSet strips ``ocp4-``
 (``ocp4-prod-x-site1`` in ``hcp-prod-x-site1``), the GitHub sandbox keeps
@@ -87,9 +94,19 @@ class MceNaming:
         return not self.problems
 
 
-def describe_mce(name: str, *, site: str) -> MceNaming:
-    """Read an MCE folder name against the site folder it sits in."""
-    pattern = re.compile(rf"^ocp4-(?P<env>{_ENVS})-mce-{re.escape(site)}-(?P<letter>{_SEGMENT})$")
+def site_pattern(site: str, prefix: str = "") -> str:
+    """The regex of ``site`` in a name: with the network's site ``prefix`` or without it."""
+    return f"(?:{re.escape(prefix)})?{re.escape(site)}" if prefix else re.escape(site)
+
+
+def describe_mce(name: str, *, site: str, prefix: str = "") -> MceNaming:
+    """Read an MCE folder name against the site folder it sits in.
+
+    ``prefix`` is the network's site prefix: the name may carry it (every
+    ``describe_…`` here and in ``kind_names.py`` reads it so).
+    """
+    token = site_pattern(site, prefix)
+    pattern = re.compile(rf"^ocp4-(?P<env>{_ENVS})-mce-{token}-(?P<letter>{_SEGMENT})$")
     match = pattern.match(name)
     if match:
         return MceNaming(name, site, Env(match["env"]), match["letter"], ())
@@ -98,7 +115,7 @@ def describe_mce(name: str, *, site: str) -> MceNaming:
         site,
         None,
         None,
-        (f"MCE {name!r} does not follow ocp4-<env>-mce-{site}-<letter>",),
+        (f"MCE {name!r} does not follow ocp4-<env>-mce-{prefix}{site}-<letter>",),
     )
 
 
@@ -121,7 +138,7 @@ class ClusterNaming:
         return not self.problems
 
 
-def describe_cluster(stem: str, *, site: str) -> ClusterNaming:
+def describe_cluster(stem: str, *, site: str, prefix: str = "") -> ClusterNaming:
     """Read a cluster file stem against the site folder it sits in.
 
     A greedy ``<name>`` makes the reading unique: ``ocp4-prep-amit-site2-a``
@@ -130,11 +147,14 @@ def describe_cluster(stem: str, *, site: str) -> ClusterNaming:
     """
     problems = dns_label_problems(stem, what="cluster name")
     pattern = re.compile(
-        rf"^ocp4-(?P<env>{_ENVS})-(?P<name>{_NAME})-{re.escape(site)}(?:-(?P<seq>{_SEGMENT}))?$"
+        rf"^ocp4-(?P<env>{_ENVS})-(?P<name>{_NAME})-{site_pattern(site, prefix)}"
+        rf"(?:-(?P<seq>{_SEGMENT}))?$"
     )
     match = pattern.match(stem)
     if match is None:
-        problems.append(f"cluster {stem!r} does not follow ocp4-<env>-<name>-{site}[-<seq>]")
+        problems.append(
+            f"cluster {stem!r} does not follow ocp4-<env>-<name>-{prefix}{site}[-<seq>]"
+        )
         return ClusterNaming(stem, site, None, None, None, tuple(problems))
     return ClusterNaming(
         stem, site, Env(match["env"]), match["name"], match["seq"], tuple(problems)
@@ -176,10 +196,16 @@ class HostedClusterNaming:
     ``strip_prefix`` is ``ocp4-`` in production (its ApplicationSet passes
     ``trimPrefix "ocp4-"`` of the file name) and empty in the GitHub sandbox,
     whose ApplicationSet passes the whole stem. A ``clusterName`` key in the
-    file itself wins over both, as in production.
+    file itself wins over both, as in production. ``site_prefix`` is what the
+    network puts before the site in its names (empty: nothing).
     """
 
     strip_prefix: str = CLUSTER_FILE_PREFIX
+    site_prefix: str = ""
+
+    def site_token(self, site: str) -> str:
+        """``site`` as a new name spells it: ``fsite1`` with the site prefix ``f``."""
+        return f"{self.site_prefix}{site}"
 
     def for_file(self, stem: str, *, explicit: str | None = None) -> HostedClusterRef:
         """The HostedCluster a file with this stem (and optional ``clusterName``) renders."""
@@ -196,14 +222,16 @@ def new_cluster_problems(
     The name must follow the convention for its site, its env must be the
     MCE's env (so the MCE must follow the convention too), provision-cluster
     must accept its length, and every object name the chart derives from it
-    must fit in a DNS-1123 label.
+    must fit in a DNS-1123 label. The network's site prefix is required in it
+    (the MCE's name may lack it, as every existing one).
     """
-    cluster = describe_cluster(stem, site=site)
+    token = naming.site_token(site)
+    cluster = describe_cluster(stem, site=token)
     problems = list(cluster.problems)
-    mce_naming = describe_mce(mce, site=site)
+    mce_naming = describe_mce(mce, site=site, prefix=naming.site_prefix)
     if not mce_naming.follows_convention:
         problems.append(
-            f"MCE {mce!r} does not follow ocp4-<env>-mce-{site}-<letter>, so the cluster's env "
+            f"MCE {mce!r} does not follow ocp4-<env>-mce-{token}-<letter>, so the cluster's env "
             "cannot be checked against it; Wingman creates clusters only under MCEs that do"
         )
     elif cluster.env is not None and cluster.env is not mce_naming.env:
@@ -275,23 +303,25 @@ def suggest_cluster_name(
 ) -> NameSuggestion:
     """``ocp4-<env>-<flavor>-<site>-<letter>`` with the first letter no name in ``taken`` has.
 
-    The env is the MCE's. The flavor's name is cut short (never below one
-    character) until provision-cluster takes the name and the chart's object
-    names fit in a DNS-1123 label.
+    The site carries the network's site prefix. The env is the MCE's. The
+    flavor's name is cut short (never below one character) until
+    provision-cluster takes the name and the chart's object names fit in a
+    DNS-1123 label.
     """
     short = short_name_of(flavor)
-    env = describe_mce(mce, site=site).env
+    token = naming.site_token(site)
+    env = describe_mce(mce, site=site, prefix=naming.site_prefix).env
     if env is None:
         return NameSuggestion(
             None,
             None,
             short,
             None,
-            (f"MCE {mce!r} does not follow ocp4-<env>-mce-{site}-<letter>, so it gives no env",),
+            (f"MCE {mce!r} does not follow ocp4-<env>-mce-{token}-<letter>, so it gives no env",),
         )
-    while len(short) > 1 and create_length_problems(f"ocp4-{env}-{short}-{site}-a", naming):
+    while len(short) > 1 and create_length_problems(f"ocp4-{env}-{short}-{token}-a", naming):
         short = short[:-1].rstrip("-")
-    base = f"ocp4-{env}-{short}-{site}"
+    base = f"ocp4-{env}-{short}-{token}"
     free = next((letter for letter in SEQUENCE_LETTERS if f"{base}-{letter}" not in taken), None)
     if free is None:
         return NameSuggestion(

@@ -107,9 +107,11 @@ def build_context(
     gitlab = adapters.gitlab
     day1, specs_repo = _repositories(settings, gitlab, cache)
     repos = {RepoKey.DAY1: day1, RepoKey.SPECS: specs_repo}
-    naming = HostedClusterNaming(settings.day1_cluster_name_strip_prefix)
+    naming = HostedClusterNaming(
+        settings.day1_cluster_name_strip_prefix, site_prefix=network.network_site_prefix
+    )
     owned = settings.workflow_keys()
-    sites = SiteCatalog(day1)
+    sites = SiteCatalog(day1, site_prefix=naming.site_prefix)
     machine_configs = MachineConfigService(day1, specs_repo)
     policies = PolicyCatalog(day1)
     # A change freeze refuses every write in its scope: each MR's commit, each workflow start
@@ -312,7 +314,8 @@ def build_context(
             specs_repo,
             adapters.charts,
             specs_root=settings.specs_root_path,
-            strip_prefix=settings.day1_cluster_name_strip_prefix,
+            naming=naming,
+            status=None if isinstance(status, Off) else status,
             clock=clock,
         ),
         network_export_token=network.network_export_token.get_secret_value(),

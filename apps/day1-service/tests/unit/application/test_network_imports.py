@@ -7,11 +7,13 @@ from dataclasses import replace
 
 import pytest
 
+from wingman_day1.application.network_export import DAY1_REPO
 from wingman_day1.application.network_imports import Imported, NetworkImports
 from wingman_day1.composition.networks import network_view
 from wingman_day1.domain.errors import NetworkNotImportedError, ResourceNotFoundError
+from wingman_day1.domain.handoff.content import FileDoc, FileItem
 from wingman_day1.domain.handoff.families import Sample
-from wingman_day1.domain.handoff.sources import ImportSource
+from wingman_day1.domain.handoff.sources import ImportMode, ImportSource
 from wingman_day1.infrastructure.fakes.network_series import (
     FakeSeriesReader,
     example_copy,
@@ -133,6 +135,52 @@ async def test_an_export_that_stops_moving_goes_stale_by_this_networks_clock(
     assert stuck.status.stale(clock.now, imports.stale_after)
 
 
+def _built(at: dt.datetime) -> dict[str, list[Sample]]:
+    return samples_of(example_copy(generation=int(at.timestamp() * 1000)))
+
+
+async def test_a_carried_file_is_as_old_as_its_own_build(
+    reader: FakeSeriesReader, clock: Clock
+) -> None:
+    """Reading the same file again is fine until the file is old; an old one still shows."""
+    hour = ImportSource(
+        network="network2", mode=ImportMode.FILE, file="/imports/network2", max_age_seconds=3600
+    )
+    imports = NetworkImports(
+        [hour],
+        name="network1",
+        reader_for=lambda _: reader,
+        view_of=lambda network, copy: network_view(network, copy, specs_root="specs"),
+        stale_after=dt.timedelta(minutes=30),
+        clock=clock,
+    )
+    reader.serve(_built(clock.now - dt.timedelta(minutes=50)))
+    assert (await imports.import_one("network2")).status.ok
+    clock.tick(600)
+    assert (await imports.import_one("network2")).status.ok, "60 minutes is not over an hour"
+    clock.tick(300)
+    old = await imports.import_one("network2")
+    assert old.status.error and "carry a newer one" in old.status.error
+    assert len(imports.view("network2").copy.clusters) == 2
+
+    reader.serve(_built(clock.now - dt.timedelta(minutes=5)))
+    assert (await imports.import_one("network2")).status.ok
+
+    # A restart with an old file: shown, and still said to be old
+    clock.tick(7200)
+    restarted = NetworkImports(
+        [hour],
+        name="network1",
+        reader_for=lambda _: reader,
+        view_of=lambda network, copy: network_view(network, copy, specs_root="specs"),
+        stale_after=dt.timedelta(minutes=30),
+        clock=clock,
+    )
+    first = await restarted.import_one("network2")
+    assert not first.status.ok and first.status.stale(clock.now, restarted.stale_after)
+    assert len(restarted.view("network2").copy.clusters) == 2
+
+
 async def test_an_unexpected_error_is_recorded_not_raised(
     imports: NetworkImports, reader: FakeSeriesReader
 ) -> None:
@@ -162,3 +210,26 @@ async def test_a_carried_cluster_keeps_its_last_good_document(
     done = await imports.import_one("network2")
     assert done.status.carried == ("cluster site1/ocp4-prod-mce-site1-a/ocp4-prod-kv-site1-az1-a",)
     assert len(imports.view("network2").copy.clusters) == 2
+
+
+async def test_only_the_mces_files_this_network_expects_are_taken() -> None:
+    mce = "sites/site1/mces/ocp4-prod-mce-site1-a"
+    copy = example_copy(generation=1)
+    assert ("site1", "ocp4-prod-mce-site1-a") in copy.sites
+    sent = {
+        f"{mce}/values.yaml": "mastertag: 4.18.1-x86_64\n",
+        f"{mce}/version.yaml": "mastertag: 4.18.9-x86_64\n",
+        f"{mce}/hostedClusters/.gitkeep": "",
+        f"{mce}/hostedClusters/ocp4-prod-smuggled-site1.yaml": "owner: {}\n",
+        f"{mce}/hostedClusters/../../../../policies/x": "",
+        "sites/site1/mces/ocp4-prod-mce-other/hostedClusters/notes.txt": "",
+        "upgrade/ladder.yaml": "",
+    }
+    files = tuple(FileItem(DAY1_REPO, FileDoc(path, text)) for path, text in sent.items())
+    view = network_view("network2", replace(copy, files=files), specs_root="specs")
+    found = {m.naming.name: m for m in await view.sites.mces()}["ocp4-prod-mce-site1-a"]
+    assert (found.default_mastertag, found.hub_version) == ("4.18.1-x86_64", "4.18.9-x86_64")
+    assert found.stray_files == (".gitkeep",)
+    names = [c.ref.name for c in await view.clusters.clusters()]
+    assert "ocp4-prod-smuggled-site1" not in names
+    assert "ocp4-prod-mce-other" not in {m.naming.name for m in await view.sites.mces()}

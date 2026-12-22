@@ -37,7 +37,7 @@ function HealthRows({ health }: { health: HealthCounts }) {
 
 function HealthBody() {
   const isAdmin = useIsAdmin();
-  // Another network's copy carries no live status (ADR-0081): it says so, not this deployment's setting
+  // Another network may send no live status (ADR-0081): it says so, not this deployment's setting
   const shown = useShownNetwork();
   const { clusters, status, health, off, loading } = useOverviewHealth();
   if (loading) return <RowsSkeleton />;

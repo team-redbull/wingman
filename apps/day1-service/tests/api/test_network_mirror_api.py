@@ -34,6 +34,8 @@ NOT_CARRIED = ("last_commit_id", "gitlab_url", "segments_manager")
 
 LARK_FILE = f"sites/site1/mces/ocp4-prod-mce-site1-a/hostedClusters/{LARK}.yaml"
 FLAVOR_FILE = f"specs/{FLAVOR}.yaml"
+STRAY_FILE = "sites/site1/mces/ocp4-prod-mce-site1-a/hostedClusters/notes.txt"
+"""A file that is no cluster, which the MCEs' page reports."""
 
 
 async def link_lark(gitlab: InMemoryGitLab, support: Any) -> None:
@@ -66,6 +68,7 @@ async def mirror(
     clock: Any,
 ) -> AsyncIterator[tuple[FastAPI, httpx.AsyncClient]]:
     await link_lark(gitlab, support)
+    await support.push(gitlab, support.DAY1, branch="main", file=STRAY_FILE, content="secret")
     app = support.importing_itself(
         gitlab=gitlab,
         hub=None,
@@ -99,6 +102,8 @@ def _headers(app: FastAPI, user: Any) -> dict[str, str]:
         f"/clusters/{LARK}/current-yaml",
         f"/clusters/{LARK}/network",
         f"/clusters/{LARK}/scale",
+        "/mces",
+        "/mces?site=site1",
         "/specs",
         f"/specs/{FLAVOR}",
         f"/specs/{FLAVOR}/clusters",
@@ -118,6 +123,21 @@ async def test_a_mirrored_route_answers_what_the_local_one_does(
         assert copied.text == local.text
         return
     assert _without(copied.json()) == _without(local.json())
+
+
+async def test_the_mces_are_an_admins_with_their_versions_and_stray_files(
+    mirror: tuple[FastAPI, httpx.AsyncClient], support: Any
+) -> None:
+    app, client = mirror
+    answer = await client.get(f"{NETWORK2}/mces", headers=_headers(app, support.ALICE))
+    mces = {m["name"]: m for m in answer.json()}
+    assert mces["ocp4-prod-mce-site1-a"]["stray_files"] == ["notes.txt"]
+    assert mces["ocp4-prod-mce-site1-a"]["hub_version"]
+    assert {m["kind"] for m in mces.values()} == {"mce", "seed"}
+    carried = app.state.day1.networks.view(support.OTHER_NETWORK).copy.files
+    assert [f.file.text for f in carried if f.file.path == STRAY_FILE] == [""], "its name only"
+    viewer = await client.get(f"{NETWORK2}/mces", headers=_headers(app, support.VIEWER))
+    assert viewer.status_code == 403
 
 
 async def test_a_flavors_clusters_and_the_older_version_they_are_on_are_carried(

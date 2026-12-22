@@ -128,6 +128,7 @@ class _Repo:
 
     tree: Day1Tree
     named: dict[str, list[str]]
+    site_prefix: str
 
     def zones(self, site: str, defaults: Sequence[str]) -> tuple[SiteZone, ...]:
         hubs = [m for s, m in self.tree.mces if s == site]
@@ -137,7 +138,14 @@ class _Repo:
             if ref.site == site and ref.kind is HostedClusterKind.KV
         ]
         infra_envs = [name for mce in hubs for name in self.named.get(mce, [])]
-        return site_zones(site, hubs=hubs, kv_clusters=kv, infra_envs=infra_envs, defaults=defaults)
+        return site_zones(
+            site,
+            hubs=hubs,
+            kv_clusters=kv,
+            infra_envs=infra_envs,
+            defaults=defaults,
+            prefix=self.site_prefix,
+        )
 
 
 class NodeTypeService:
@@ -222,7 +230,8 @@ class NodeTypeService:
             return f"{type(exc).__name__.removesuffix('Error')}: {exc}"
 
     async def _repo(self, tree: Day1Tree) -> _Repo:
-        return _Repo(tree, named_by_files(await self._clusters.clusters()))
+        named = named_by_files(await self._clusters.clusters())
+        return _Repo(tree, named, self._sites.site_prefix)
 
     def _repo_types(self, repo: _Repo | None, mce: str, site: str) -> tuple[NodeType, ...]:
         """``mce``'s node types as the repo shows them, spread over its site's zones."""

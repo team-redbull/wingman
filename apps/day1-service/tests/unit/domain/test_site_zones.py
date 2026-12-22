@@ -56,6 +56,18 @@ def test_a_zone_off_the_convention_names_no_zone() -> None:
     assert zones(hubs=["ocp4-prod-seed-site1-zonea-a"]) == []
 
 
+def test_names_with_the_networks_site_prefix_name_zones_too() -> None:
+    found = site_zones(
+        SITE,
+        hubs=["ocp4-prod-seed-fsite1-az1-a"],
+        kv_clusters=["ocp4-prod-kv-fsite1-az2-a"],
+        infra_envs=(),
+        defaults=(),
+        prefix="f",
+    )
+    assert [z.zone for z in found] == ["az1", "az2"]
+
+
 def test_the_default_zones_are_the_floor_and_the_repo_adds_to_them() -> None:
     """The lab's site has one seed, in az1: the site still has the architecture's three AZs."""
     found = site_zones(

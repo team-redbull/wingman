@@ -95,7 +95,8 @@ export function WorkspacesSection() {
           line beside the switch says <strong>network2 · read-only</strong>, with when it was last synced on hover (amber
           when the copy is stale or its last import failed), and every button that would change something is disabled with
           &quot;network2 is read-only here&quot;. Its Dashboard, Clusters (each cluster&apos;s Overview, Nodepools, YAML, Drift
-          and add-ons), Flavors and Policies are there; every other page says it is not available for network2. A Viewer
+          and add-ons), Flavors, Policies, Customer MCEs and Seeds &amp; KV Clusters are there, with each cluster&apos;s live status and its reasons as network2 last read
+          them (<strong>as of 5 min ago</strong>); every other page says it is not available for network2. A Viewer
           sees network2&apos;s tenants&apos; clusters only, as here.
         </Callout>
         <Callout type="info" title="Segments Manager and Server Scan">

@@ -206,6 +206,8 @@ NETWORK2 = "/api/day1/networks/network2"
 MIRRORED = (
     "/clusters",
     "/clusters/drift-summary",
+    "/clusters/bulk-status",
+    f"/clusters/{LARK}/status",
     f"/clusters/{AMIT}?site=site1&mce=ocp4-prod-mce-site1-z",
     f"/clusters/{LARK}/drift",
     f"/clusters/{LARK}/current-yaml",

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Final
 
 from wingman_day1.domain.selectors import LabelSelector
@@ -201,3 +202,48 @@ def live_status(
         hc_problems=tuple(problems),
         node_pools=pools,
     )
+
+
+class LivePhase(StrEnum):
+    """A live status in one word: the web's status badge, and the export's ``status`` label."""
+
+    READY = "ready"
+    PROVISIONING = "provisioning"
+    """No problem on the HostedCluster; a NodePool is short of nodes or has a problem."""
+    ERROR = "error"
+    """The HostedCluster has a problem."""
+    UNKNOWN = "unknown"
+    """No NodePool to judge by."""
+    UNREAD = "unread"
+    """The MCE could not be read (the web shows it as an error)."""
+
+
+def live_phase(status: LiveStatus) -> LivePhase:
+    """``status`` in one word, by the rule of the web's ``liveStatusToPhase``."""
+    if status.error is not None:
+        return LivePhase.UNREAD
+    if status.hc_problems:
+        return LivePhase.ERROR
+    if not status.node_pools:
+        return LivePhase.UNKNOWN
+    ready = all(
+        p.ready_replicas == p.desired_replicas and not p.problems for p in status.node_pools
+    )
+    return LivePhase.READY if ready else LivePhase.PROVISIONING
+
+
+def reasons(status: LiveStatus) -> tuple[tuple[str, str], ...]:
+    """``(NodePool, reason)`` of all that keeps it from ready, each once; ``""`` is the cluster.
+
+    Every status but ``ready`` and ``unknown`` has at least one: a NodePool
+    short of nodes says how many are ready, and what it is updating.
+    """
+    found = [("", status.error)] if status.error is not None else []
+    found += [("", problem) for problem in status.hc_problems]
+    for pool in status.node_pools:
+        found += [(pool.name, problem) for problem in pool.problems]
+        if pool.ready_replicas != pool.desired_replicas:
+            short = f"{pool.ready_replicas} of {pool.desired_replicas} nodes ready"
+            update = f", updating its {pool.updating}" if pool.updating else ""
+            found.append((pool.name, short + update))
+    return tuple(dict.fromkeys(found))

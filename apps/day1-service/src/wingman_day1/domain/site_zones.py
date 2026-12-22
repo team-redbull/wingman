@@ -85,12 +85,13 @@ def site_zones(
     kv_clusters: Iterable[str],
     infra_envs: Iterable[str],
     defaults: Sequence[str],
+    prefix: str = "",
 ) -> tuple[SiteZone, ...]:
     """The site's zones: the defaults and every zone its repo shows, in zone order.
 
     ``hubs`` are the site's MCE folders (its seeds among them), ``kv_clusters``
     its KV cluster files' stems, ``infra_envs`` the InfraEnvs its cluster
-    files name.
+    files name; ``prefix`` is the network's site prefix, which the names may carry.
     """
     seen: dict[str, list[str]] = {}
 
@@ -100,9 +101,9 @@ def site_zones(
 
     for hub in hubs:
         if mce_kind(hub) is MceKind.SEED:
-            add(describe_seed(hub, site=site).zone, f"seed {hub}")
+            add(describe_seed(hub, site=site, prefix=prefix).zone, f"seed {hub}")
     for stem in kv_clusters:
-        add(describe_kv_cluster(stem, site=site).zone, f"KV cluster {stem}")
+        add(describe_kv_cluster(stem, site=site, prefix=prefix).zone, f"KV cluster {stem}")
     for name in sorted(set(infra_envs)):
         found = parse(name)
         add(found.zone if found else None, f"InfraEnv {name}")

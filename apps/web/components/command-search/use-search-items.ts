@@ -39,8 +39,8 @@ const REMOTE_PAGES = {
  * what it reads is there when the page opens. Called by the open palette
  * only, so nothing is read until it opens; the MCEs for an admin only (day1
  * refuses anyone else's). While another network is shown (ADR-0081), its
- * clusters and flavors, its pages, and every action held: its copy carries
- * no catalog, merge requests or MCEs, so they are not asked for.
+ * clusters, flavors and MCEs, its pages, and every action held: its copy
+ * carries no catalog or merge requests, so they are not asked for.
  */
 export function useSearchItems(admin: boolean): SearchReads {
   const clusters = useQuery<ClusterStatus[]>({ queryKey: day1Keys.clusters.all, queryFn: day1Api.clusters.list, staleTime: 30_000 });
@@ -50,7 +50,7 @@ export function useSearchItems(admin: boolean): SearchReads {
   const addons = useCatalog({ enabled: local });
   const day1Mrs = useQuery<MRDetail[]>(approvalsRead("day1", local));
   const day2Mrs = useQuery<MRDetail[]>(approvalsRead("day2", local));
-  const mces = useQuery<Mce[]>({ queryKey: day1Keys.fleet.allMces, queryFn: day1Api.fleet.allMces, staleTime: 60_000, enabled: admin && local });
+  const mces = useQuery<Mce[]>({ queryKey: day1Keys.fleet.allMces, queryFn: day1Api.fleet.allMces, staleTime: 60_000, enabled: admin });
   const freeze = useFrozen(PLATFORM);
   const frozen = freeze ? frozenHint(freeze) : null;
 

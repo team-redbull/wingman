@@ -11,6 +11,7 @@ import { ScalePanel } from "@/components/clusters/scale/scale-panel";
 import { CardScaleBelow, CardScaleControl } from "@/components/clusters/scale/scale-pool";
 import { liveCardsOf } from "@/lib/scale/model";
 import { cn } from "@/lib/utils";
+import { useShownNetwork } from "@/stores/network-store";
 import type { ClusterNodes as Nodes } from "@/types";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -115,6 +116,7 @@ export function ClusterNodes({ name, where, isAdmin, board, skip = NONE, showRun
   showRun?: boolean;
 }) {
   const { read, isPending, isFetched, isFetching } = board;
+  const network = useShownNetwork();
   const cards = liveCardsOf(read, isFetched);
   const live = isAdmin ? cards : "none";
   const scale = <ScalePanel name={name} where={where} live={live} skip={skip} showRun={showRun} />;
@@ -131,7 +133,7 @@ export function ClusterNodes({ name, where, isAdmin, board, skip = NONE, showRun
           className="flex items-center gap-1.5 rounded-xl border border-dashed bg-card/40 px-4 py-3 text-xs text-muted-foreground"
         >
           <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          Nodes need live status from the MCE (CLUSTER_STATUS_ENABLED).
+          {network ? `${network}'s copy has no nodes; its NodePools' live status is in Overview` : "Nodes need live status from the MCE (CLUSTER_STATUS_ENABLED)."}
         </p>
       </div>
     );

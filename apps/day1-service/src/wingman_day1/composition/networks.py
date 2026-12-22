@@ -5,8 +5,9 @@ repos as far as the export carried them, read by this network's own use
 cases: an imported cluster is described by exactly the code that describes a
 local one. Only the paths this network expects are taken from a copy: each
 cluster at its ``(site, mce, name)``, each policy and flavor by its name,
-the specs' template and each listed MCE's ``values.yaml``; any other path a
-sender sends is dropped.
+the specs' template, each listed MCE's ``values.yaml`` and ``version.yaml``,
+and the files in its ``hostedClusters/`` that are no cluster; any other path
+a sender sends is dropped.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ import asyncio
 import datetime as dt
 from collections.abc import Callable
 
+from wingman_core.domain.errors import InvalidRepoPathError
+from wingman_core.domain.git import RepoPath
 from wingman_core.observability.metrics import WingmanMetrics
 from wingman_core.ports.clock import Clock, system_clock
 from wingman_day1.application.clusters import ClusterService
@@ -45,17 +48,31 @@ def _file(doc: FileDoc) -> SnapshotFile:
     return SnapshotFile(doc.text, doc.last_change)
 
 
+def _is_stray(path: str, mces: set[tuple[str, str]]) -> bool:
+    """Whether ``path`` is a file in a listed MCE's ``hostedClusters/`` that is no cluster.
+
+    One that names a cluster is not taken: a cluster comes with its own item
+    or not at all.
+    """
+    try:
+        entry = paths.parse_hosted_clusters_path(RepoPath(path))
+    except InvalidRepoPathError:
+        return False
+    return entry is not None and entry.cluster is None and (entry.site, entry.mce) in mces
+
+
 def _day1_repo(network: str, copy: NetworkCopy) -> SnapshotRepository:
     files = {str(ClusterRef(c.site, c.mce, c.name).path): _file(c.file) for c in copy.clusters}
     files |= {str(paths.policy_file(p.name)): _file(p.file) for p in copy.policies}
-    mce_values = {str(paths.mce_values(s, m)) for s, m in copy.sites if m}
+    mces = {(s, m) for s, m in copy.sites if m}
+    layers = {str(layer(*m)) for m in mces for layer in (paths.mce_values, paths.mce_version)}
     files |= {
         f.file.path: _file(f.file)
         for f in copy.files
-        if f.repo == DAY1_REPO and f.file.path in mce_values
+        if f.repo == DAY1_REPO and (f.file.path in layers or _is_stray(f.file.path, mces))
     }
     folders = {f"sites/{s}" for s, _ in copy.sites}
-    folders |= {f"sites/{s}/mces/{m}" for s, m in copy.sites if m}
+    folders |= {f"sites/{s}/mces/{m}" for s, m in mces}
     return SnapshotRepository(name=f"{network}/day1", files=files, directories=folders)
 
 
@@ -80,7 +97,7 @@ def network_view(network: str, copy: NetworkCopy, *, specs_root: str) -> Network
     day1 = _day1_repo(network, copy)
     specs_repo = _specs_repo(network, copy, specs_root=specs_root)
     refuse = ReadOnlyNetwork(network)
-    sites = SiteCatalog(day1)
+    sites = SiteCatalog(day1, site_prefix=copy.site_prefix)
     machine_configs = MachineConfigService(day1, specs_repo)
     specs = SpecCatalog(specs_repo, refuse, machine_configs, specs_root=specs_root)
     clusters = ClusterService(
@@ -89,7 +106,7 @@ def network_view(network: str, copy: NetworkCopy, *, specs_root: str) -> Network
         specs,
         refuse,
         machine_configs,
-        naming=HostedClusterNaming(copy.strip_prefix),
+        naming=HostedClusterNaming(copy.strip_prefix, site_prefix=copy.site_prefix),
         provision=refuse,
     )
     return NetworkView(

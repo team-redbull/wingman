@@ -25,6 +25,7 @@ from wingman_day1.api.v1 import kv_clusters as kv_clusters_api
 from wingman_day1.api.v1 import kv_vms as kv_vms_api
 from wingman_day1.api.v1 import network_mirror as network_mirror_api
 from wingman_day1.api.v1 import network_mirror_more as network_mirror_more_api
+from wingman_day1.api.v1 import network_status as network_status_api
 from wingman_day1.api.v1 import networks as networks_api
 from wingman_day1.api.v1 import placement as placement_api
 from wingman_day1.api.v1 import platforms as platforms_api
@@ -64,6 +65,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     audit_api.router,
     webhooks_api.router,
     networks_api.router,
+    network_status_api.router,  # before network_mirror: its /clusters/{name} would take bulk-status
     network_mirror_api.router,
     network_mirror_more_api.router,
 )

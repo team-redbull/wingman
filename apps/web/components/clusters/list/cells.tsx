@@ -9,6 +9,7 @@ import { IntentLink } from "@/components/common/intent-link";
 import { liveStatusToPhase } from "@/lib/live-status";
 import { clusterHref, OWNER_KEYS } from "@/lib/clusters";
 import { OWNER_LABEL, ownerOf } from "@/components/clusters/list/model";
+import { useShownNetwork } from "@/stores/network-store";
 import type { ClusterLiveStatus, ClusterStatus } from "@/types";
 
 /*
@@ -89,10 +90,11 @@ export function ClusterStatusCell({
   isLoading: boolean;
   failed: boolean;
 }) {
+  const network = useShownNetwork();
   if (isLoading) return <Skeleton className="h-5 w-16" />;
   if (!status) {
     const reason = statusOff
-      ? "Live status is off in this deployment"
+      ? network ? `${network} sends no live status` : "Live status is off in this deployment"
       : failed
       ? "Live status could not be read"
       : "No live status for this cluster";

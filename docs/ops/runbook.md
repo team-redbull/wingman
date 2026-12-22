@@ -127,5 +127,9 @@ stale or "not imported yet"; nothing of this network is affected.
    bridge delivers part of a scrape, an old one, or none new for `max_age`;
    look at the bridge before anything in Wingman. `lists no clusters`: the
    other Wingman exports an empty day1 repo; it is refused on purpose.
-5. After a day1 restart the first run fills the copy within
+5. An import with `mode: file` has no bridge: `no file has been carried over
+   yet` means its ConfigMap is missing or empty, `carry a newer one` that the
+   file is older than `maxAgeSeconds` ("No routing between the networks" in
+   `docs/ops/networks.md`).
+6. After a day1 restart the first run fills the copy within
    `NETWORK_IMPORT_INTERVAL_SECONDS`; this alert waits 10 minutes past 30.

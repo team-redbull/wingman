@@ -270,11 +270,14 @@ OTHER_NETWORK = "network2"
 """The network an app importing its own export calls the copy (ADR-0081)."""
 
 
-def importing_itself(*, url: str = "http://day1.test/export/metrics", **build: object) -> FastAPI:
+def importing_itself(
+    *, url: str = "http://day1.test/export/metrics", site_prefix: str = "", **build: object
+) -> FastAPI:
     """``build_app`` exporting, and importing its own export as ``network2`` in direct mode.
 
     The copy is its own repos, so each mirrored route can be held to the local
-    one; nothing is imported until a test runs ``networks.run()``.
+    one; nothing is imported until a test runs ``networks.run()``. ``site_prefix`` is
+    what its names put before the site.
     """
     holder: dict[str, FastAPI] = {}
 
@@ -283,6 +286,7 @@ def importing_itself(*, url: str = "http://day1.test/export/metrics", **build: o
 
     network = NetworkSettings(
         network_name="network1",
+        network_site_prefix=site_prefix,
         network_export_enabled=True,
         network_imports=[{"network": OTHER_NETWORK, "url": url, "mode": "direct"}],
     )

@@ -43,6 +43,7 @@ NO_ORCHESTRATOR = ["--set", "environment=development", "--set", "workflows.url="
 # Other networks (ADR-0081): an export behind a token, and one Thanos import with its reader.
 NETWORKS = (
     "networkHandoff.networkName=network1",
+    "networkHandoff.sitePrefix=f",
     "networkHandoff.export.enabled=true",
     "networkHandoff.export.tokenSecret.name=network-export-token",
     "networkHandoff.import.enabled=true",
@@ -439,10 +440,57 @@ def test_other_networks_reach_day1_only_and_day1_accepts_them(
     for name, entry in day1.items():
         if name.startswith("NETWORK_") and "value" in entry:
             monkeypatch.setenv(name, entry["value"])
-    [source] = NetworkSettings().sources()
+    settings = NetworkSettings()
+    assert settings.network_site_prefix == "f"
+    [source] = settings.sources()
     assert (source.network, source.timeout_seconds) == ("network2", 30.0)
     assert source.token_file == "/var/run/secrets/wingman/network-imports/network2/token"
     assert source.ca_file == "/var/run/secrets/wingman/network-imports/network2/ca.crt"
     imports = json.loads(day1["NETWORK_IMPORTS"]["value"])
     assert [entry["network"] for entry in imports] == ["network2"]
     assert not {n for n in chart_variables() if n.startswith("NETWORK_")}, "off by default"
+
+
+CARRIED = (
+    "networkHandoff.networkName=network1",
+    "networkHandoff.import.enabled=true",
+    "networkHandoff.import.networks[0].network=network2",
+    "networkHandoff.import.networks[0].mode=file",
+    "networkHandoff.import.networks[0].configMap=network2-export",
+)
+
+
+def _sets(*values: str) -> list[str]:
+    return [arg for value in values for arg in ("--set", value)]
+
+
+def test_a_carried_export_is_mounted_where_day1_reads_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Mode ``file`` (ADR-0081): the ConfigMap as a directory, so a newer one reaches the
+    running pod, and optional, so day1 starts before the first file is carried over."""
+    docs = render(*_sets(*CARRIED))
+    pod = docs["wingman-day1"]["spec"]["template"]["spec"]
+    [container] = pod["containers"]
+    [entry] = [e for e in container["env"] if e["name"] == "NETWORK_IMPORTS"]
+    monkeypatch.setenv("NETWORK_IMPORTS", entry["value"])
+    [source] = NetworkSettings().sources()
+    assert (source.mode.value, source.url, source.max_age_seconds) == ("file", "", 86_400)
+    [mount] = [m for m in container["volumeMounts"] if m["mountPath"] == source.file]
+    assert mount["readOnly"] and "subPath" not in mount
+    [volume] = [v for v in pod["volumes"] if v["name"] == mount["name"]]
+    assert volume["configMap"] == {"name": "network2-export", "optional": True}
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        (("configMap=",), "needs configMap"),
+        (("url=https://thanos.example",), "reads no URL"),
+        (("mode=direct", "configMap="), "needs url"),
+        (("mode=direct", "url=https://wingman.example/export/metrics"), "mode file's"),
+    ],
+)
+def test_the_chart_refuses_an_import_day1_would(changes: tuple[str, ...], problem: str) -> None:
+    values = [*CARRIED, *(f"networkHandoff.import.networks[0].{c}" for c in changes)]
+    refused = template(*_sets(*values))
+    assert refused.returncode != 0
+    assert problem in refused.stderr

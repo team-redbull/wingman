@@ -290,3 +290,48 @@ def test_a_long_flavor_name_is_cut_until_provision_cluster_and_the_chart_take_it
 def test_the_short_name_is_dns_safe() -> None:
     assert short_name_of("RCS_Zones..v2") == "rcs-zones-v2"
     assert short_name_of("-edge-") == "edge"
+
+
+# ── A network's site prefix (ADR-0014's 2026-12-22 amendment) ────────────────
+
+PREFIXED = HostedClusterNaming(site_prefix="f")
+
+
+@pytest.mark.parametrize("site_token", ["fsite1", "site1"])
+def test_a_network_with_a_site_prefix_reads_its_names_with_or_without_it(site_token: str) -> None:
+    cluster = describe_cluster(f"ocp4-prod-web-{site_token}-a", site="site1", prefix="f")
+    assert cluster.follows_convention
+    assert (cluster.env, cluster.short_name, cluster.sequence) == (Env.PROD, "web", "a")
+    mce = describe_mce(f"ocp4-prod-mce-{site_token}-a", site="site1", prefix="f")
+    assert (mce.follows_convention, mce.env, mce.letter) == (True, Env.PROD, "a")
+
+
+def test_without_the_prefix_set_a_prefixed_name_is_off_the_convention() -> None:
+    assert not describe_cluster("ocp4-prod-web-fsite1-a", site="site1").follows_convention
+    other = describe_cluster("ocp4-prod-web-gsite1-a", site="site1", prefix="f")
+    assert other.problems == (
+        "cluster 'ocp4-prod-web-gsite1-a' does not follow ocp4-<env>-<name>-fsite1[-<seq>]",
+    )
+
+
+def test_a_new_cluster_carries_the_networks_prefix() -> None:
+    """Under an MCE named either way: only a new name must carry it."""
+    for mce in ("ocp4-prod-mce-fsite1-a", PROD_MCE):
+        named = new_cluster_problems(
+            "ocp4-prod-web-fsite1-a", site="site1", mce=mce, naming=PREFIXED
+        )
+        assert named == []
+        plain = new_cluster_problems(
+            "ocp4-prod-web-site1-a", site="site1", mce=mce, naming=PREFIXED
+        )
+        assert plain == [
+            "cluster 'ocp4-prod-web-site1-a' does not follow ocp4-<env>-<name>-fsite1[-<seq>]"
+        ]
+        suggested = suggest_cluster_name(
+            "web",
+            site="site1",
+            mce=mce,
+            taken={"ocp4-prod-web-fsite1-a"},
+            naming=PREFIXED,
+        )
+        assert suggested.name == "ocp4-prod-web-fsite1-b"

@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { day1Api, day1Keys } from "@/lib/api/day1";
+import { startedAgo } from "@/lib/inventory/runs";
+import { importOf } from "@/lib/network-mode";
 import { useAuthStore } from "@/stores/auth-store";
+import { useShownNetwork } from "@/stores/network-store";
 import type { NetworkBoard } from "@/types";
 
 /**
@@ -51,4 +54,13 @@ export function useNow(every = 30_000): number {
     return () => window.clearInterval(id);
   }, [every]);
   return now;
+}
+
+/** How old the other network's copy shown is, by when it was built there (`5 min ago`); `null` for this network. */
+export function useCopyAge(): string | null {
+  const shown = useShownNetwork();
+  const board = useNetworkBoard().data;
+  const now = useNow();
+  const built = shown === null ? null : importOf(board, shown)?.generated_at;
+  return built ? startedAgo(Date.parse(built), now) : null;
 }

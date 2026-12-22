@@ -1,8 +1,8 @@
 """What one network exports, and what another holds of it: the same shapes both ways (ADR-0081).
 
 A ``NetworkCopy`` is the sender's files the read pages need, and the answers
-measured where the data is: each cluster's file with its drift and day2's
-add-ons, each flavor's file with the older versions its clusters are on,
+measured where the data is: each cluster's file with its drift, day2's
+add-ons and its live status, each flavor's file with the older versions its clusters are on,
 each policy's file with its status, and the supporting files (the specs'
 template, each MCE's ``values.yaml``). The exporter builds one, the encoder
 turns it into series, the decoder turns series back into one, and the
@@ -34,8 +34,14 @@ CLUSTER_FACTS: Final = (
     "drift",
     "nodepools",
     "nodes",
+    "status",
+    "ocp_version",
+    "nodes_ready",
 )
-"""The labels a cluster's series carries beside its identity, for Grafana and the counts."""
+"""The labels a cluster's series carries beside its identity, for Grafana and the counts.
+
+The last three are its live status (``domain/status.py``'s ``LivePhase``, the version it runs,
+its ready nodes), sent by an install that reads its MCEs."""
 
 
 def commit_json(commit: Commit | None) -> dict[str, object] | None:
@@ -114,7 +120,7 @@ class FileDoc:
 
 @dataclass(frozen=True, slots=True)
 class ClusterItem:
-    """A cluster file, its facts, its drift and its add-ons as its own network measured them."""
+    """A cluster file, its facts, drift, add-ons and live status as its own network read them."""
 
     site: str
     mce: str
@@ -127,6 +133,11 @@ class ClusterItem:
     addons: Mapping[str, object] | None = None
     """day2's ``GET /api/day2/clusters/{name}/addons``; ``None`` with ``addons_error``."""
     addons_error: str | None = None
+    status: Mapping[str, object] | None = None
+    """``GET /clusters/{name}/status`` as an admin of the sender reads it; ``None``: not sent."""
+    reasons: tuple[tuple[str, str], ...] = ()
+    """``(NodePool, problem)`` of what is wrong, for the ``cluster_problem`` series: sent, never
+    read back (``status`` has them)."""
 
     @property
     def key(self) -> ClusterKey:
@@ -140,6 +151,7 @@ class ClusterItem:
             "drift": dict(self.drift) if self.drift is not None else None,
             "addons": dict(self.addons) if self.addons is not None else None,
             "addons_error": self.addons_error,
+            "status": dict(self.status) if self.status is not None else None,
         }
 
     @classmethod
@@ -157,6 +169,7 @@ class ClusterItem:
             drift=_object(document.get("drift"), "a drift"),
             addons=_object(document.get("addons"), "an add-ons answer"),
             addons_error=error if isinstance(error, str) else None,
+            status=_object(document.get("status"), "a live status"),
         )
 
 
@@ -239,6 +252,8 @@ class NetworkCopy:
     """The export's id: Unix milliseconds by the sender's clock when it was built."""
     strip_prefix: str = ""
     """The sender's ``DAY1_CLUSTER_NAME_STRIP_PREFIX``: how its file stems name HostedClusters."""
+    site_prefix: str = ""
+    """The sender's ``NETWORK_SITE_PREFIX``: what its names put before the site."""
     clusters: tuple[ClusterItem, ...] = ()
     flavors: tuple[FlavorItem, ...] = ()
     policies: tuple[PolicyItem, ...] = ()

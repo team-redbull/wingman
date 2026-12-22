@@ -67,6 +67,22 @@ describe("the network switch and its mode (ADR-0081)", () => {
     expect(modeHint("network9", null, at, NOW)).toEqual(["This Wingman does not import network9."]);
   });
 
+  it("dates a carried file by when it was built there, not by when it was read again", () => {
+    const at = (iso: string) => iso.slice(11, 16);
+    const carried = imported({ mode: "file", generated_at: "2026-12-21T07:00:00Z" });
+    expect(modeLine("network2", carried, NOW)).toBe("network2 · read-only · exported 3 h ago");
+    expect(modeHint("network2", carried, at, NOW)).toEqual([
+      "A read-only copy of network2's Wingman, from its export, carried over as a file.",
+      "Built there 07:00",
+    ]);
+    const old = imported({ mode: "file", ok: false, stale: true, error: "the file carried over was built …: carry a newer one" });
+    expect(modeWarns(old)).toBe(true);
+    expect(modeHint("network2", old, at, NOW)).toContain("the file carried over was built …: carry a newer one");
+    const none = imported({ mode: "file", imported: false, ok: false, last_success_at: null, generated_at: null });
+    expect(modeLine("network2", none, NOW)).toBe("network2 · read-only · not imported yet");
+    expect(modeHint("network2", none, at, NOW)).toContain("No file has been carried over yet.");
+  });
+
   it("finds a network's import", () => {
     expect(importOf(board([imported()]), "network2")?.clusters).toBe(12);
     expect(importOf(board([imported()]), "network3")).toBeNull();

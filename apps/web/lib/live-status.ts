@@ -42,6 +42,8 @@ async function fetchLiveStatus(name: string, mce: string | null): Promise<Cluste
  * kept current by day1's server-sent stream while status is on. Read once
  * the MCE is known (an admin's, from the link or the detail) or the cluster
  * is (`found`): a viewer's has no MCE and is read by its name (ADR-0068).
+ * Another network's is its copy's (ADR-0081): never streamed, read again
+ * every few minutes, as its imports come.
  */
 export function useClusterLiveStatus(name: string, mce: string | null, found = false) {
   const query = useQuery<ClusterLiveStatus | null>({
@@ -49,6 +51,7 @@ export function useClusterLiveStatus(name: string, mce: string | null, found = f
     queryFn: () => fetchLiveStatus(name, mce),
     enabled: Boolean(mce) || found,
     staleTime: 30_000,
+    refetchInterval: (read) => (requestNetwork() !== null && read.state.data ? 2 * 60_000 : false),
     retry: false,
   });
   useStatusStream(name, mce, query.data !== null && query.data !== undefined);
@@ -67,7 +70,7 @@ const MAX_STREAM_RETRIES = 5;
 function useStatusStream(name: string, mce: string | null, statusOn: boolean) {
   const queryClient = useQueryClient();
   useEffect(() => {
-    // Another network shown (ADR-0081): its status is never read, so never streamed
+    // Another network shown (ADR-0081): its status is the copy's, so never streamed
     if (!statusOn || requestNetwork() !== null) return;
     const controller = new AbortController();
     const key = day1Keys.clusters.liveStatus(name, mce ?? "");

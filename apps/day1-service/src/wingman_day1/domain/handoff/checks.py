@@ -26,15 +26,16 @@ def judge(
     held: NetworkCopy | None,
     *,
     held_since: dt.datetime | None,
-    max_age: dt.timedelta,
+    max_age: dt.timedelta | None,
     now: dt.datetime,
 ) -> bool:
     """Whether ``decoded`` is a new generation to hold (``False``: the one already held).
 
     ``held_since`` is when this network first saw the held generation, by its
     own clock: the generations are only ever compared with each other, so the
-    two networks' clocks never have to agree. ``ImportRefusedError`` says why
-    an export is refused.
+    two networks' clocks never have to agree. ``max_age`` ``None`` never finds a
+    generation stuck (a carried file's age is :func:`overdue`'s). ``ImportRefusedError``
+    says why an export is refused.
     """
     if decoded.declared.get("cluster") == 0 and held is not None and held.clusters:
         raise ImportRefusedError(
@@ -50,12 +51,28 @@ def judge(
     generated = dt.datetime.fromtimestamp(decoded.generation / 1000, dt.UTC).isoformat()
     if decoded.generation < held.generation:
         raise ImportRefusedError(f"export {generated} is older than the copy held")
-    if held_since is not None and now - held_since > max_age:
+    if max_age is not None and held_since is not None and now - held_since > max_age:
         stuck = int((now - held_since).total_seconds())
         raise ImportRefusedError(
             f"the export has not changed since {generated} ({stuck}s by this network's clock)"
         )
     return False
+
+
+def overdue(generation: int, *, max_age: dt.timedelta, now: dt.datetime) -> str | None:
+    """Why a carried file is too old, by when the sender built it; ``None`` while it is not.
+
+    Its age is the file's own, not how long it has been here: after a restart an
+    old file must not look new. The two clocks may differ by minutes, which
+    ``max_age`` (hours, for a file carried by hand) absorbs.
+    """
+    built = dt.datetime.fromtimestamp(generation / 1000, dt.UTC)
+    if now - built <= max_age:
+        return None
+    return (
+        f"the file carried over was built {built.isoformat(timespec='seconds')}, more than "
+        f"{int(max_age.total_seconds())}s ago: carry a newer one"
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +124,7 @@ def merged(decoded: Decoded, held: NetworkCopy | None) -> Merged:
     copy = NetworkCopy(
         generation=decoded.generation,
         strip_prefix=decoded.strip_prefix,
+        site_prefix=decoded.site_prefix,
         clusters=_keep(
             "cluster", decoded.clusters, decoded.listed, before.clusters,
             lambda c: c.key, carried, skipped,

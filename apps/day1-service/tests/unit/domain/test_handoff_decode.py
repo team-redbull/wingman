@@ -2,19 +2,28 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from wingman_day1.domain.handoff.decode import HandoffError, decode
-from wingman_day1.domain.handoff.families import FAMILIES, RESERVED, Sample, encode
+from wingman_day1.domain.handoff.families import (
+    FAMILIES,
+    PLAIN_FAMILIES,
+    PROBLEM_CHARS,
+    RESERVED,
+    Sample,
+    encode,
+)
 from wingman_day1.infrastructure.fakes.network_series import example_copy, samples_of
 
 
 def test_a_copy_round_trips_through_its_series() -> None:
-    copy = example_copy()
+    copy = example_copy(site_prefix="f")
     decoded = decode(samples_of(copy, chunk_chars=256), network="network2")
     assert decoded.complete, decoded.missing()
     assert decoded.generation == copy.generation
-    assert decoded.strip_prefix == "ocp4-"
+    assert (decoded.strip_prefix, decoded.site_prefix) == ("ocp4-", "f")
     assert sorted(decoded.clusters, key=lambda c: c.name) == sorted(
         copy.clusters, key=lambda c: c.name
     )
@@ -32,7 +41,22 @@ def test_two_encodes_of_one_copy_are_byte_identical() -> None:
 
 
 def test_no_family_uses_a_label_a_scrape_or_the_bridge_sets() -> None:
-    assert all(not set(labels) & RESERVED for labels in FAMILIES.values())
+    every = {**FAMILIES, **PLAIN_FAMILIES}
+    assert all(not set(labels) & RESERVED for labels in every.values())
+
+
+def test_a_problem_is_a_series_for_dashboards_that_no_count_holds() -> None:
+    """Each reason once: two that differ only past the longest text sent would be one series."""
+    lark = example_copy().clusters[0]
+    long = "x" * PROBLEM_CHARS
+    said = (("", long + "1"), ("", long + "2"), ("small", "Ready=False"))
+    series = samples_of(example_copy(clusters=(replace(lark, reasons=said),)))
+    assert [(s.labels["node_pool"], s.labels["problem"]) for s in series["cluster_problem"]] == [
+        ("", long),
+        ("small", "Ready=False"),
+    ]
+    del series["cluster_problem"]
+    assert decode(series, network="network2").complete, "an importer does not miss them"
 
 
 def test_the_counts_travel_in_the_info_sample() -> None:

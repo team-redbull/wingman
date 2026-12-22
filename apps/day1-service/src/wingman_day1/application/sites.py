@@ -63,9 +63,10 @@ class MceView:
 class SiteCatalog:
     """Sites and MCEs of the day1 repo."""
 
-    def __init__(self, day1: RepoReads) -> None:
-        """Read through ``day1`` (cached)."""
+    def __init__(self, day1: RepoReads, *, site_prefix: str = "") -> None:
+        """Read through ``day1`` (cached); names may carry the network's ``site_prefix``."""
         self._day1 = day1
+        self.site_prefix = site_prefix
 
     async def tree(self) -> Day1Tree:
         """The repo's shape."""
@@ -135,7 +136,7 @@ class SiteCatalog:
         )
         return MceView(
             site=site,
-            naming=describe_hub(mce, site=site),
+            naming=describe_hub(mce, site=site, prefix=self.site_prefix),
             default_mastertag=default,
             hub_version=hub,
             cluster_count=sum(1 for c in tree.clusters if (c.site, c.mce) == (site, mce)),

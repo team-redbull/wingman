@@ -72,18 +72,25 @@ def kv_stem(env: Env, *, site: str, zone: str, letter: str) -> str:
     return f"ocp4-{env.value}-kv-{site}-{zone}-{letter}"
 
 
-def next_kv_name(env: Env, *, site: str, zone: str, taken: Collection[str]) -> str | None:
-    """The lowest ``<id>`` letter's name no name in ``taken`` has; ``None`` when all 26 are."""
+def next_kv_name(
+    env: Env, *, site: str, zone: str, taken: Collection[str], prefix: str = ""
+) -> str | None:
+    """The lowest ``<id>`` letter's name no name in ``taken`` has; ``None`` when all 26 are.
+
+    ``prefix`` is the network's site prefix, which the new name carries; a letter a
+    name without it has is taken too, since the zone's fill order goes by letter.
+    """
     for letter in string.ascii_lowercase:
-        name = kv_stem(env, site=site, zone=zone, letter=letter)
-        if name not in taken:
+        name = kv_stem(env, site=f"{prefix}{site}", zone=zone, letter=letter)
+        if name not in taken and kv_stem(env, site=site, zone=zone, letter=letter) not in taken:
             return name
     return None
 
 
 def kv_name_problems(name: str, *, site: str, naming: HostedClusterNaming) -> list[str]:
     """Why ``name`` cannot be a new KV cluster's: its kind's rule, provision-cluster's length."""
-    return [*describe_kv_cluster(name, site=site).problems, *create_length_problems(name, naming)]
+    kind_problems = describe_kv_cluster(name, site=naming.site_token(site)).problems
+    return [*kind_problems, *create_length_problems(name, naming)]
 
 
 def workers_problems(workers: int) -> list[str]:
@@ -109,15 +116,22 @@ class KvModel:
     flavor: str | None = None
     """The flavor its header names: an imported KV cluster follows the KV flavor."""
     flavor_version: str | None = None
+    site_prefix: str = ""
+    """The network's, which its name may carry before the site."""
 
     @property
     def letter(self) -> str:
         """Its ``<id>`` letter; empty for a name off the convention."""
-        return describe_kv_cluster(self.ref.name, site=self.ref.site).sequence or ""
+        naming = describe_kv_cluster(self.ref.name, site=self.ref.site, prefix=self.site_prefix)
+        return naming.sequence or ""
 
 
 def model_of(
-    ref: ClusterRef, values: ClusterValues, provenance: Provenance | None = None
+    ref: ClusterRef,
+    values: ClusterValues,
+    provenance: Provenance | None = None,
+    *,
+    site_prefix: str = "",
 ) -> KvModel:
     """What a KV cluster's file gives a new one, and the flavor its header names."""
     owner = values.owner or {}
@@ -134,6 +148,7 @@ def model_of(
         infra_envs=tuple(p.infra_env_name for p in values.nodepools if p.infra_env_name),
         flavor=provenance.spec_name if provenance else None,
         flavor_version=provenance.spec_version if provenance else None,
+        site_prefix=site_prefix,
     )
 
 

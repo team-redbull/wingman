@@ -17,8 +17,6 @@ export interface Workspace {
   label: string;
   /** The workspace's home: where the top bar's switch goes. */
   href: string;
-  /** Its home while another network's copy is shown, when `href` is not in it (ADR-0081). */
-  remoteHref?: string;
   /** What it holds, for the switch's tooltip and the docs. */
   description: string;
 }
@@ -34,7 +32,6 @@ export const WORKSPACES: readonly Workspace[] = [
     id: "infrastructure",
     label: "Infrastructure",
     href: "/infrastructure",
-    remoteHref: "/policies",
     description: "The MCEs, seeds, KV clusters and servers behind them",
   },
 ];

@@ -44,7 +44,7 @@ function FixedSize({ replicas, mark, testId }: { replicas: number | null; mark: 
 }
 
 /** `2/2` beside a dot: the zone's ready and wanted nodes as live status reads them. */
-function HealthMark({ health }: { health: Health }) {
+export function HealthMark({ health }: { health: Health }) {
   return (
     <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground tabular-nums" data-testid="zone-health" data-tone={health.tone}>
       <span className={cn("size-1.5 rounded-full", DOT[health.tone])} aria-hidden />

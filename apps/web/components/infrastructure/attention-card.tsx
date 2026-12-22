@@ -9,6 +9,7 @@ import { CardNote, RowsSkeleton } from "@/components/overview/overview-card";
 import { usePolicies } from "@/components/policies/use-policies";
 import { attentionItems, type AttentionItem } from "@/lib/configs";
 import { cn } from "@/lib/utils";
+import { useShownNetwork } from "@/stores/network-store";
 
 /** One thing that wants an admin: its count and words, linking where it is fixed; why in the hint. */
 function Item({ item }: { item: AttentionItem }) {
@@ -37,10 +38,11 @@ function Item({ item }: { item: AttentionItem }) {
  * configs nothing uses, and the policies' findings: what is over a limit,
  * the replacements done and those overdue. A list, so later items join it;
  * a source that fails says so in one muted line and the others still show.
+ * Another network's copy has no configs: they are not asked for (ADR-0081).
  */
 export function AttentionCard() {
   const titleId = useId();
-  const configs = useConfigs();
+  const configs = useConfigs(useShownNetwork() === null);
   const policies = usePolicies();
   const items = attentionItems(configs.data?.configs, policies.data);
   const loading = configs.isLoading || policies.isLoading;

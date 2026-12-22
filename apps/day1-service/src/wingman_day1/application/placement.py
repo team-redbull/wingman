@@ -169,7 +169,9 @@ class PlacementService:
             raise InvalidInputError("the placement's inputs are not acceptable", problems)
         if needs is None:
             needs = await self._flavor_needs(flavor)
-        candidates = customer_mces(await self._sites.mce_names(site), site=site, env=env)
+        candidates = customer_mces(
+            await self._sites.mce_names(site), site=site, env=env, prefix=self._sites.site_prefix
+        )
         inputs = PlacementInputs(
             site=site,
             env=env,
@@ -207,11 +209,12 @@ class PlacementService:
         """
         values = load_values(content)
         require_customer_mce(ref.mce)
-        env = describe_mce(ref.mce, site=ref.site).env
+        prefix = self._sites.site_prefix
+        env = describe_mce(ref.mce, site=ref.site, prefix=prefix).env
         if env is None:
             raise InvalidInputError(
-                f"MCE {ref.mce!r} does not follow ocp4-<env>-mce-{ref.site}-<letter>, so it is "
-                "never a placement candidate"
+                f"MCE {ref.mce!r} does not follow ocp4-<env>-mce-{prefix}{ref.site}-<letter>, so "
+                "it is never a placement candidate"
             )
         version = str(values.get("mastertag") or "").strip() or None
         placement = await self.place(
