@@ -43,7 +43,15 @@ FAMILIES: Final[Mapping[str, tuple[str, ...]]] = {
     "file_document": ("repo", "path", *PARTS),
     "site": ("site", "mce"),
 }
-"""Each family (without ``PREFIX``) and its labels, in order."""
+"""Each family an importer reads (without ``PREFIX``) and its labels, in order."""
+
+PLAIN_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = {
+    "cluster_problem": ("name", "site", "mce", "node_pool", "problem"),
+}
+"""Families for dashboards and alerts alone: no importer reads them, no count holds them."""
+
+PROBLEM_CHARS: Final = 500
+"""The longest problem text a series carries; the cluster's document has it whole."""
 
 HELP: Final[Mapping[str, str]] = {
     "info": "Wingman's export (ADR-0081): format and series counts; value: generation (Unix ms).",
@@ -53,6 +61,7 @@ HELP: Final[Mapping[str, str]] = {
     "policy_document": "One part of a policy's packed file and status; value: generation.",
     "file_document": "One part of a supporting file, packed; value: generation.",
     "site": "One site and MCE folder of the day1 repo; value: generation.",
+    "cluster_problem": "One reason a cluster is not healthy, live; value: generation.",
 }
 
 
@@ -66,7 +75,7 @@ class Sample:
 
 @dataclass(frozen=True, slots=True)
 class Family:
-    """One family's series, ready to render: label values in ``FAMILIES`` order."""
+    """One family's series, ready to render: label values in the order of ``labels``."""
 
     name: str
     help: str
@@ -91,6 +100,17 @@ def _cluster_rows(copy: NetworkCopy) -> list[tuple[str, ...]]:
     ]
 
 
+def _problem_rows(copy: NetworkCopy) -> list[tuple[str, ...]]:
+    """One row per reason, each once: two alike to the last character sent would be one series."""
+    return list(
+        dict.fromkeys(
+            (c.name, c.site, c.mce, node_pool, problem[:PROBLEM_CHARS])
+            for c in copy.clusters
+            for node_pool, problem in c.reasons
+        )
+    )
+
+
 def encode(copy: NetworkCopy, *, chunk_chars: int = DEFAULT_CHUNK_CHARS) -> list[Family]:
     """Every family of ``copy``, each series' value its generation."""
     rows: dict[str, Sequence[tuple[str, ...]]] = {
@@ -108,6 +128,7 @@ def encode(copy: NetworkCopy, *, chunk_chars: int = DEFAULT_CHUNK_CHARS) -> list
             (((f.repo, f.file.path), f.document()) for f in copy.files), chunk_chars
         ),
         "site": list(copy.sites),
+        "cluster_problem": _problem_rows(copy),
     }
     counts = (str(len(rows[family])) for family in COUNTED.values())
     rows["info"] = [(FORMAT, *counts, copy.strip_prefix, copy.site_prefix)]
@@ -119,5 +140,5 @@ def encode(copy: NetworkCopy, *, chunk_chars: int = DEFAULT_CHUNK_CHARS) -> list
             labels=labels,
             series=tuple((row, value) for row in rows[name]),
         )
-        for name, labels in FAMILIES.items()
+        for name, labels in {**FAMILIES, **PLAIN_FAMILIES}.items()
     ]

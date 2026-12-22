@@ -46,13 +46,16 @@ async def _mce_of(context: Day1Context, user: User, name: str, mce: str | None) 
     return (await cluster_ref(context, user, name, None, None)).mce
 
 
-def _out(live: LiveStatus, user: User, names: Redactor) -> ClusterLiveStatusOut:
+def status_shown(out: ClusterLiveStatusOut, user: User, names: Redactor) -> ClusterLiveStatusOut:
     """The answer; a viewer's error says the read failed, never what the hub said."""
-    out = ClusterLiveStatusOut.of(live)
     if user.is_admin:
         return out
     hidden = out.model_copy(update={"error": UNREAD_STATUS if out.error else None})
     return for_viewer(hidden, names)
+
+
+def _out(live: LiveStatus, user: User, names: Redactor) -> ClusterLiveStatusOut:
+    return status_shown(ClusterLiveStatusOut.of(live), user, names)
 
 
 @router.post("/bulk-status")

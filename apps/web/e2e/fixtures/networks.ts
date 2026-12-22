@@ -7,7 +7,7 @@
 
 import type { Page, Route } from "@playwright/test";
 import { anyQuery, json } from "./api-handlers";
-import type { ClusterDetail, ClusterDrift, ClusterStatus, FreezeBoard, NetworkBoard, NetworkImport } from "../../types";
+import type { ClusterDetail, ClusterDrift, ClusterLiveStatus, ClusterStatus, FreezeBoard, NetworkBoard, NetworkImport } from "../../types";
 import type { DestinationCharts } from "../../types/day2";
 
 const NETWORK2 = "network2";
@@ -83,13 +83,30 @@ const HERON_CHARTS: DestinationCharts = {
   ocp_version: "4.18.22", installed: [], excluded: [], warnings: [], argocd_note: "",
 };
 
+/** heron as its own network read it for the copy: etcd degraded, one NodePool a node short. */
+const HERON_STATUS: ClusterLiveStatus = {
+  cluster_name: HERON, hosted_cluster: HERON, namespace: "hcp-prod-heron-site3", hc_phase: null, ocp_version: "4.18.22",
+  hc_problems: ["Degraded=True reason=EtcdDegraded msg=2 of 3 etcd members are healthy"],
+  node_pools: [{ name: "dell-r660-site3", ready_replicas: 2, desired_replicas: 3, problems: [], updating: null }],
+  error: null,
+};
+
+const IBIS_STATUS: ClusterLiveStatus = {
+  ...HERON_STATUS, cluster_name: "ocp4-prod-ibis-site3", hosted_cluster: "ocp4-prod-ibis-site3", hc_problems: [],
+  node_pools: [{ name: "dell-r660-site3", ready_replicas: 3, desired_replicas: 3, problems: [], updating: null }],
+};
+
 const NO_FREEZE: FreezeBoard = { now: "2026-12-21T10:00:00Z", freezes: [], pending: null };
 
-/** network2's mirrored reads: its clusters, heron's page, no flavor, policy or freeze. */
+/** network2's mirrored reads: its clusters and their live status, heron's page, no flavor, policy or freeze. */
 export async function mockNetwork2(page: Page) {
   const at = (path: string) => new RegExp(`${BASE}${path}(\\?.*)?$`);
   await page.route(at("/clusters"), (route: Route) => json(route, N2_CLUSTERS));
   await page.route(at("/clusters/drift-summary"), (route: Route) => json(route, []));
+  await page.route(at("/clusters/bulk-status"), (route: Route) =>
+    json(route, { [HERON]: HERON_STATUS, [IBIS_STATUS.cluster_name]: IBIS_STATUS })
+  );
+  await page.route(at(`/clusters/${HERON}/status`), (route: Route) => json(route, HERON_STATUS));
   await page.route(anyQuery(`${BASE}/clusters/${HERON}`), (route: Route) => json(route, HERON_DETAIL));
   await page.route(at(`/clusters/${HERON}/drift`), (route: Route) => json(route, HERON_DRIFT));
   await page.route(at(`/clusters/${HERON}/network`), (route: Route) =>

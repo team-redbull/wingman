@@ -315,6 +315,7 @@ def build_context(
             adapters.charts,
             specs_root=settings.specs_root_path,
             naming=naming,
+            status=None if isinstance(status, Off) else status,
             clock=clock,
         ),
         network_export_token=network.network_export_token.get_secret_value(),

@@ -90,6 +90,16 @@ test.describe("Network switch", () => {
     await expect(page.getByTestId("freeze-button")).toBeDisabled();
   });
 
+  test("network2's clusters show the live status it sent, with its reasons and how old it is", async ({ page }) => {
+    await open(page, "/clusters?network=network2");
+    const row = page.getByTestId(`cluster-row-${HERON}`);
+    await expect(row.getByText("Error")).toBeVisible();
+    await expect(page.getByTestId(`cluster-row-${N2_CLUSTERS[1].name}`).getByText("Ready")).toBeVisible();
+    await row.getByRole("link", { name: HERON }).click();
+    await expect(page.getByText("Degraded=True reason=EtcdDegraded msg=2 of 3 etcd members are healthy")).toBeVisible();
+    await expect(page.getByTestId("live-status-age")).toHaveText("as of 4 min ago");
+  });
+
   test("a page network2's copy does not carry says so, and the sidebar leaves it out", async ({ page }) => {
     await open(page, "/approvals?network=network2");
     const notHere = page.getByTestId("network-not-available");

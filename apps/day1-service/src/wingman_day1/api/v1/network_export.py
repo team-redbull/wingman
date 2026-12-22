@@ -3,9 +3,9 @@
 Mounted only with ``NETWORK_EXPORT_ENABLED``, at the root and outside the
 login gate like ``/metrics``: the bridge is a scraper. ``NETWORK_EXPORT_TOKEN``
 adds a bearer check. Each scrape is built from the reads the pages share
-(ADR-0011): the drift as ``GET /clusters/{name}/drift`` answers an admin, the
-policies as ``GET /policies`` does, day2's add-ons as day2 answers. The text is
-rendered off the event loop.
+(ADR-0011): the drift and the live status as ``GET /clusters/{name}/drift``
+and ``/status`` answer an admin, the policies as ``GET /policies`` does,
+day2's add-ons as day2 answers. The text is rendered off the event loop.
 """
 
 from __future__ import annotations
@@ -23,10 +23,12 @@ from prometheus_client.registry import Collector, CollectorRegistry
 from wingman_core.domain.users import Role, User
 from wingman_core.web.errors import Unauthorized
 from wingman_day1.api.deps import Context, Day1Context
+from wingman_day1.api.v1.cluster_status_schemas import ClusterLiveStatusOut
 from wingman_day1.api.v1.policies import list_policies
 from wingman_day1.api.v1.schemas import ClusterDriftOut
 from wingman_day1.domain.handoff.content import ClusterItem, FileDoc, NetworkCopy, PolicyItem
 from wingman_day1.domain.handoff.families import PREFIX, Family, encode
+from wingman_day1.domain.status import reasons
 
 router = APIRouter(tags=["networks"])
 
@@ -59,7 +61,7 @@ def render(copy: NetworkCopy) -> bytes:
 
 
 async def export_copy(context: Day1Context) -> NetworkCopy:
-    """This network's export: the reads, with drift and policies in their API shapes."""
+    """This network's export: the reads; drift, live status and policies in their API shapes."""
     reads, policies = await asyncio.gather(
         context.network_export.reads(), list_policies(context, EXPORTER)
     )
@@ -74,6 +76,8 @@ async def export_copy(context: Day1Context) -> NetworkCopy:
             drift=ClusterDriftOut.of(c.drift).model_dump(mode="json") if c.drift else None,
             addons=c.addons,
             addons_error=c.addons_error,
+            status=ClusterLiveStatusOut.of(c.status).model_dump(mode="json") if c.status else None,
+            reasons=reasons(c.status) if c.status else (),
         )
         for c in reads.clusters
     )

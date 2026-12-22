@@ -2,6 +2,7 @@ import { Activity, CheckCircle2, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCopyAge } from "@/components/layout/use-networks";
 import type { ClusterLiveStatus } from "@/types";
 
 /** The card's rows while the first read is out: phase and version, the HostedCluster, two node pools. */
@@ -34,9 +35,11 @@ function LiveStatusSkeleton() {
 /**
  * The HostedCluster and NodePools on the MCE hub, as the status stream reports them.
  * `status` is undefined only while the first read is out: the page shows a failed
- * read as a problem instead of this card.
+ * read as a problem instead of this card. Another network's is what its own
+ * Wingman read for the copy, so it says how old it is instead of "live".
  */
 export function LiveStatusCard({ status, isLoading }: { status: ClusterLiveStatus | undefined; isLoading: boolean }) {
+  const age = useCopyAge();
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -48,7 +51,7 @@ export function LiveStatusCard({ status, isLoading }: { status: ClusterLiveStatu
               {status.namespace}/{status.hosted_cluster}
             </span>
           )}
-          <span className="ml-auto text-[10px] font-normal text-muted-foreground/60 shrink-0">live</span>
+          <span className="ml-auto text-[10px] font-normal text-muted-foreground/60 shrink-0" data-testid="live-status-age">{age ? `as of ${age}` : "live"}</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">

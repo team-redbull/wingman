@@ -20,7 +20,7 @@ const DAY1_MIRRORED: readonly RegExp[] = [
   /^\/clusters$/,
   /^\/clusters\/drift-summary$/,
   new RegExp(`^/clusters/${CLUSTER}$`),
-  new RegExp(`^/clusters/${CLUSTER}/(drift|current-yaml|network|scale|scale-run)$`),
+  new RegExp(`^/clusters/${CLUSTER}/(drift|current-yaml|network|scale|scale-run|status)$`),
   /^\/specs$/,
   new RegExp(`^/specs/${FLAVOR}$`),
   new RegExp(`^/specs/${FLAVOR}/(clusters|drift)$`),
@@ -31,12 +31,16 @@ const DAY1_MIRRORED: readonly RegExp[] = [
 /** day2's reads mirrored by day1 for another network, under `/api/day1/networks/<network>/day2`. */
 const DAY2_MIRRORED: readonly RegExp[] = [/^\/clusters\/[^/]+\/addons$/];
 
-/** Reads sent as a POST: refused as an unavailable read, not as a write (the clusters' live phases). */
-const POST_READS: readonly RegExp[] = [/^\/api\/day1\/clusters\/bulk-status$/];
+/**
+ * The clusters' live phases, a read sent as a POST: its mirror is a GET of
+ * every cluster of the copy, since another network has no route but GETs.
+ */
+const BULK_STATUS = "/api/day1/clusters/bulk-status";
 
 /** What to do with one request. */
 export type NetworkRoute =
-  | { kind: "send"; path: string }
+  /** `asGet`: send it as a GET without its body, whatever the caller asked. */
+  | { kind: "send"; path: string; asGet?: true }
   | { kind: "refuse"; status: 403 | 501; code: "FORBIDDEN" | "FEATURE_DISABLED"; detail: string };
 
 /** The hint a write's button carries while another network is shown. */
@@ -59,13 +63,12 @@ export function routeRequest(path: string, method: string, network: string | nul
   const pathname = queryAt >= 0 ? path.slice(0, queryAt) : path;
   const query = queryAt >= 0 ? path.slice(queryAt) : "";
   if (network === null || LOCAL.some((p) => p.test(pathname))) return { kind: "send", path };
+  const base = `/api/day1/networks/${encodeURIComponent(network)}`;
+  if (pathname === BULK_STATUS) return { kind: "send", path: `${base}/clusters/bulk-status`, asGet: true };
   const verb = method.toUpperCase();
   if (verb !== "GET" && verb !== "HEAD") {
-    return POST_READS.some((p) => p.test(pathname))
-      ? unavailable(network)
-      : { kind: "refuse", status: 403, code: "FORBIDDEN", detail: readOnlyHint(network) };
+    return { kind: "refuse", status: 403, code: "FORBIDDEN", detail: readOnlyHint(network) };
   }
-  const base = `/api/day1/networks/${encodeURIComponent(network)}`;
   const day1 = pathname.startsWith("/api/day1/") ? pathname.slice("/api/day1".length) : null;
   if (day1 !== null && DAY1_MIRRORED.some((p) => p.test(day1))) return { kind: "send", path: `${base}${day1}${query}` };
   const day2 = pathname.startsWith("/api/day2/") ? pathname.slice("/api/day2".length) : null;

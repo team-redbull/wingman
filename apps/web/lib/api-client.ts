@@ -156,10 +156,11 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
     throw new ApiError(route.status, refusal(route.status, route.code, route.detail, path), route.detail);
   }
   const token = getToken();
-  const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
+  const request: RequestInit = route.asGet ? { signal: init.signal } : init;
+  const headers: Record<string, string> = { ...(request.headers as Record<string, string>) };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(route.path, { ...init, headers });
+  const res = await fetch(route.path, { ...request, headers });
   if (res.ok) return res;
 
   const body = await res.text();

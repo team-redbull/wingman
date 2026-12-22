@@ -49,9 +49,15 @@ def example_copy(generation: int = 1_766_300_000_000, **changes: object) -> Netw
         facts={"kind": "tenant", "env": "prod", "drift": "in_sync", "nodepools": "2", "nodes": "6"},
         drift={"cluster": "ocp4-prod-lark-site1", "state": "in_sync"},
         addons={"installed": [{"team": "redbull", "name": "roles"}]},
+        status={"cluster_name": "ocp4-prod-lark-site1", "hc_problems": []},
     )
     kv = replace(
-        lark, name="ocp4-prod-kv-site1-az1-a", drift=None, addons=None, addons_error="down"
+        lark,
+        name="ocp4-prod-kv-site1-az1-a",
+        drift=None,
+        addons=None,
+        addons_error="down",
+        status=None,
     )
     copy = NetworkCopy(
         generation=generation,

@@ -48,6 +48,12 @@ The names follow server-scan's and segments-manager's (redbull-platform's
 3. Check it: `curl -H "Authorization: Bearer <token>" https://<host>/export/metrics | head`
    shows `wingman_export_info{format="1",clusters="…",…}`.
 
+4. Each cluster's live status travels too when this install reads its MCEs
+   (`clusterStatus.enabled`): every scrape reads each cluster's HostedCluster
+   and NodePools, and an MCE that does not answer in 5 seconds leaves its own
+   clusters `unread`, never the export. Give the scrape 10 seconds or more.
+   Without it, network1 says network2 sends no live status.
+
 ## On network1: the import
 
 1. A reader for the in-cluster Thanos querier:
@@ -159,6 +165,34 @@ What to expect:
 - **An older file is refused** while a newer copy is held, and every other
   check is the bridge's (complete, not empty).
 - **Size.** A ConfigMap holds 1 MiB. Gzip the page, as above.
+
+## Live status in Grafana
+
+The importing Wingman shows each cluster's status with its reasons; the same
+is in plain labels for a dashboard or an alert, with no Wingman in between.
+Every series' value is the export's generation, and a series of an older
+export can still be there for a few minutes, so keep the newest:
+
+```promql
+# Every cluster of network2: status, version, nodes ready of nodes wanted
+wingman_export_cluster{network="network2"}
+  == on() group_left() max(wingman_export_info{network="network2"})
+
+# What is wrong, one row per reason (node_pool empty: the HostedCluster)
+wingman_export_cluster_problem{network="network2"}
+  == on() group_left() max(wingman_export_info{network="network2"})
+
+# How many clusters are in each status
+count by (status) (
+  wingman_export_cluster{network="network2"}
+    == on() group_left() max(wingman_export_info{network="network2"})
+)
+```
+
+In a Grafana table, set the query to *Instant* and *Table* and hide the value.
+`status` is `ready`, `provisioning` (a NodePool is short of nodes or has a
+problem), `error` (the HostedCluster has a problem), `unread` (its MCE could
+not be read; the reason says why) or `unknown` (no NodePool yet).
 
 ## What to know
 

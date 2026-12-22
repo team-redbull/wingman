@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Final
 
 from wingman_day1.domain.selectors import LabelSelector
@@ -201,3 +202,39 @@ def live_status(
         hc_problems=tuple(problems),
         node_pools=pools,
     )
+
+
+class LivePhase(StrEnum):
+    """A live status in one word: the web's status badge, and the export's ``status`` label."""
+
+    READY = "ready"
+    PROVISIONING = "provisioning"
+    """No problem on the HostedCluster; a NodePool is short of nodes or has a problem."""
+    ERROR = "error"
+    """The HostedCluster has a problem."""
+    UNKNOWN = "unknown"
+    """No NodePool to judge by."""
+    UNREAD = "unread"
+    """The MCE could not be read (the web shows it as an error)."""
+
+
+def live_phase(status: LiveStatus) -> LivePhase:
+    """``status`` in one word, by the rule of the web's ``liveStatusToPhase``."""
+    if status.error is not None:
+        return LivePhase.UNREAD
+    if status.hc_problems:
+        return LivePhase.ERROR
+    if not status.node_pools:
+        return LivePhase.UNKNOWN
+    ready = all(
+        p.ready_replicas == p.desired_replicas and not p.problems for p in status.node_pools
+    )
+    return LivePhase.READY if ready else LivePhase.PROVISIONING
+
+
+def reasons(status: LiveStatus) -> tuple[tuple[str, str], ...]:
+    """``(NodePool, problem)`` of everything wrong, each once; the HostedCluster's name no pool."""
+    found = [("", status.error)] if status.error is not None else []
+    found += [("", problem) for problem in status.hc_problems]
+    found += [(pool.name, problem) for pool in status.node_pools for problem in pool.problems]
+    return tuple(dict.fromkeys(found))
