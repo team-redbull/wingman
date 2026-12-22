@@ -10,6 +10,7 @@ workflows: { url: "http://workflows-orchestrator-api.ns.svc:8080" }
 serverScan: { url: "http://server-scan-api.ns.svc:8000" }
 networkHandoff:
   networkName: network1
+  sitePrefix: n1
   export:
     enabled: true
     tokenSecret: { name: network-export-token }

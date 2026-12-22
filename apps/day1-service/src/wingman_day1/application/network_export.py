@@ -26,6 +26,7 @@ from wingman_day1.application.sites import SiteCatalog
 from wingman_day1.domain import paths
 from wingman_day1.domain.errors import Day2UnavailableError, InvalidSpecError
 from wingman_day1.domain.handoff.content import CLUSTER_FACTS, FileDoc, FileItem, FlavorItem
+from wingman_day1.domain.names import HostedClusterNaming
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.specs import parse_spec
 from wingman_day1.ports.day2 import Day2Charts
@@ -57,6 +58,8 @@ class ExportReads:
     """Unix milliseconds by this network's clock when it was read: the export's id."""
     strip_prefix: str
     """``DAY1_CLUSTER_NAME_STRIP_PREFIX``: how this network's file stems name HostedClusters."""
+    site_prefix: str
+    """``NETWORK_SITE_PREFIX``: what this network's names put before the site."""
     clusters: tuple[ExportedCluster, ...]
     flavors: tuple[FlavorItem, ...]
     policies: Mapping[str, FileDoc]
@@ -98,7 +101,7 @@ class NetworkExport:
         charts: Day2Charts | None,
         *,
         specs_root: str,
-        strip_prefix: str,
+        naming: HostedClusterNaming,
         clock: Clock = system_clock,
     ) -> None:
         """Read as the pages read; ``charts`` is day2 (``None``: not asked)."""
@@ -109,7 +112,7 @@ class NetworkExport:
         self._specs = specs
         self._charts = charts
         self._root = specs_root
-        self._strip_prefix = strip_prefix
+        self._naming = naming
         self._clock = clock
         self._versions: dict[tuple[str, str], str] = {}
         """Older versions' texts found in history: kept for good, a version never changes."""
@@ -133,7 +136,8 @@ class NetworkExport:
         sites += [(site, "") for site in tree.sites if all(s != site for s, _ in tree.mces)]
         return ExportReads(
             generation,
-            self._strip_prefix,
+            self._naming.strip_prefix,
+            self._naming.site_prefix,
             exported,
             flavors,
             policies,

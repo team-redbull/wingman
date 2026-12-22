@@ -561,6 +561,7 @@ DAY1_STATUS_POLL_SECONDS=30               # the live status stream (the chart do
 
 # Other networks (ADR-0081; the chart's networkHandoff), off by default
 NETWORK_NAME=                             # this install's network, a DNS label (network1); empty: a single-network install
+NETWORK_SITE_PREFIX=                      # what this network's cluster and MCE names put before the site when its folders do not (f: ocp4-prod-web-fsite1-a under sites/site1/), so no two networks have a cluster of one name; new names carry it, existing ones read either way (ADR-0014)
 NETWORK_EXPORT_ENABLED=false              # serves GET /export/metrics for the metrics bridge
 NETWORK_EXPORT_TOKEN=                     # the export's bearer token, from a Secret; empty: the export asks for none
 NETWORK_IMPORTS=[]                        # JSON list: network, url, mode (thanos|direct|file), token_file, ca_file, insecure_skip_tls_verify, network_label, max_age_seconds, timeout_seconds; mode file reads file, a page carried over by hand, and no url; an unknown key refuses the start

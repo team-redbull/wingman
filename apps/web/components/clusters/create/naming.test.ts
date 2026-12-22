@@ -35,6 +35,16 @@ describe("the naming convention while typing (ADR-0014)", () => {
     expect(envFromName("ocp4-test-web-site1-a", "site1")).toBeNull();
   });
 
+  it("puts this network's site prefix before the site (ADR-0014's 2026-12-22 amendment)", () => {
+    expect(nameProblems("ocp4-prod-web-fsite1-a", "site1", mce({}), undefined, "f")).toEqual([]);
+    expect(nameProblems("ocp4-prod-web-site1-a", "site1", mce({}), undefined, "f")).toEqual([
+      "Does not follow ocp4-<env>-<name>-fsite1[-<letter>]",
+    ]);
+    expect(siteFromName("ocp4-prod-web-fsite1-a", ["site1", "site2"], "f")).toBe("site1");
+    expect(siteFromName("ocp4-prod-web-fsite1-a", ["site1", "site2"])).toBeNull();
+    expect(envFromName("ocp4-prep-web-fsite1-a", "site1", "f")).toBe("prep");
+  });
+
   it("takes dev as a fourth env, on a dev MCE, though no cluster is placed in it (ADR-0014's 2026-12-08 amendment)", () => {
     const devMce = mce({ name: "ocp4-dev-mce-site1-a", env: "dev" });
     expect(nameProblems("ocp4-dev-demo-site1-a", "site1", devMce, undefined)).toEqual([]);

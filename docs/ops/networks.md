@@ -39,6 +39,12 @@ The names follow server-scan's and segments-manager's (redbull-platform's
    token Secret is not optional: a missing one stops day1 instead of opening
    the export.
 
+   When this network's names put a prefix before the site that its folders do
+   not have (`ocp4-prod-web-fsite1-a` under `sites/site1/`), also set
+   `networkHandoff.sitePrefix: f`. Its own Wingman then reads such names as
+   following the convention and names new clusters so, and the export tells
+   network1, which needs no setting (ADR-0014's 2026-12-22 amendment).
+
 3. Check it: `curl -H "Authorization: Bearer <token>" https://<host>/export/metrics | head`
    shows `wingman_export_info{format="1",clusters="…",…}`.
 

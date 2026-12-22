@@ -43,6 +43,7 @@ NO_ORCHESTRATOR = ["--set", "environment=development", "--set", "workflows.url="
 # Other networks (ADR-0081): an export behind a token, and one Thanos import with its reader.
 NETWORKS = (
     "networkHandoff.networkName=network1",
+    "networkHandoff.sitePrefix=f",
     "networkHandoff.export.enabled=true",
     "networkHandoff.export.tokenSecret.name=network-export-token",
     "networkHandoff.import.enabled=true",
@@ -439,7 +440,9 @@ def test_other_networks_reach_day1_only_and_day1_accepts_them(
     for name, entry in day1.items():
         if name.startswith("NETWORK_") and "value" in entry:
             monkeypatch.setenv(name, entry["value"])
-    [source] = NetworkSettings().sources()
+    settings = NetworkSettings()
+    assert settings.network_site_prefix == "f"
+    [source] = settings.sources()
     assert (source.network, source.timeout_seconds) == ("network2", 30.0)
     assert source.token_file == "/var/run/secrets/wingman/network-imports/network2/token"
     assert source.ca_file == "/var/run/secrets/wingman/network-imports/network2/ca.crt"

@@ -16,7 +16,7 @@ import type { McePlacement } from "./use-mce-placement";
 export type ClusterName = ReturnType<typeof useClusterName>;
 
 export function useClusterName(on: boolean, selectedSpec: SpecEntry | null, where: ClusterWhere, placed: McePlacement) {
-  const { siteChoice, site, mces, mcesLoading, mcesError, nameEdited, clusterName } = where;
+  const { sitePrefix, siteChoice, site, mces, mcesLoading, mcesError, nameEdited, clusterName } = where;
   const { placedMce, selectedMce } = placed;
 
   // A free name from the flavor, the chosen site and the chosen MCE's env, with the next letter (ADR-0040)
@@ -38,9 +38,9 @@ export function useClusterName(on: boolean, selectedSpec: SpecEntry | null, wher
 
   // A failed MCE read is not "no MCE of this env": check the name only against MCEs that loaded.
   const namingIssues = trimmedName
-    ? nameProblems(trimmedName, site, selectedMce, site && !mcesLoading && !mcesError ? mces : undefined)
+    ? nameProblems(trimmedName, site, selectedMce, site && !mcesLoading && !mcesError ? mces : undefined, sitePrefix)
     : [];
-  const namePlaceholder = `ocp4-${selectedMce?.env ?? "<env>"}-<name>-${site || "<site>"}-<letter>`;
+  const namePlaceholder = `ocp4-${selectedMce?.env ?? "<env>"}-<name>-${site ? `${sitePrefix}${site}` : "<site>"}-<letter>`;
 
   return { suggestFor, suggestion, suggestedName, shownName, trimmedName, chartName, namingIssues, namePlaceholder };
 }

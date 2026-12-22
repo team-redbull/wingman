@@ -124,6 +124,7 @@ def merged(decoded: Decoded, held: NetworkCopy | None) -> Merged:
     copy = NetworkCopy(
         generation=decoded.generation,
         strip_prefix=decoded.strip_prefix,
+        site_prefix=decoded.site_prefix,
         clusters=_keep(
             "cluster", decoded.clusters, decoded.listed, before.clusters,
             lambda c: c.key, carried, skipped,

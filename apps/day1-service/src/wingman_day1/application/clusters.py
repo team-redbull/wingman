@@ -344,7 +344,7 @@ class ClusterService:
             ref=ref,
             content=file.content,
             last_commit_id=file.last_commit_id,
-            naming=describe_cluster_file(ref),
+            naming=describe_cluster_file(ref, prefix=self._naming.site_prefix),
             hosted_cluster=self._naming.for_file(ref.name, explicit=explicit),
             provenance=parsed.provenance,
             values=values,

@@ -66,6 +66,7 @@ def test_a_carried_file_needs_no_url_and_may_be_a_day_old(monkeypatch: pytest.Mo
         ({"NETWORK_IMPORTS": json.dumps([{**CARRIED, "url": "https://x"}])}, "reads no URL"),
         ({"NETWORK_IMPORTS": json.dumps([{**ENTRY, "file": "/x"}])}, "file is mode file's"),
         ({"NETWORK_NAME": "-bad-"}, "pattern"),
+        ({"NETWORK_SITE_PREFIX": "f-"}, "pattern"),
         ({"NETWORK_IMPORT_STALE_AFTER_SECONDS": "10"}, "greater than"),
     ],
 )

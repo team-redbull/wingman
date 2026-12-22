@@ -55,7 +55,7 @@ export function ClustersSection() {
             Sites and MCEs are the day1 repo&apos;s folders and are read-only: Wingman never creates them, and an
             MCE whose name is off its convention is never a candidate. New names must follow{" "}
             <InlineCode>{"ocp4-<env>-<name>-<site>[-<seq>]"}</InlineCode>, with the environment and the site you
-            chose, and a sequence of one letter, <InlineCode>a</InlineCode> to <InlineCode>z</InlineCode>, never a
+            chose (with your network&apos;s prefix before the site, where the operator sets one), and a sequence of one letter, <InlineCode>a</InlineCode> to <InlineCode>z</InlineCode>, never a
             number. Once Wingman picks the MCE, the form suggests{" "}
             <InlineCode>{"ocp4-<env>-<flavor>-<site>-<letter>"}</InlineCode> with the first letter no cluster has
             (marked <strong>Suggested</strong>); type over it to use your own. The form lists every problem with a

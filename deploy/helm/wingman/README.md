@@ -562,7 +562,9 @@ top bar's switch. With no route between the networks, an entry with
 `mode: file` and `configMap` reads the export page carried over by hand
 instead: the ConfigMap is mounted there, optional, so day1 starts before the
 first file; `import.staleAfterSeconds` is when the page calls it stale.
-`networkName` is this install's network. All of it is day1's own env, never
+`networkName` is this install's network, and `sitePrefix` what its cluster
+and MCE names put before the site when its folders do not (`f`:
+`ocp4-prod-web-fsite1-a` under `sites/site1/`). All of it is day1's own env, never
 the shared ConfigMap. The operator's steps: `docs/ops/networks.md`.
 
 ### Monitoring

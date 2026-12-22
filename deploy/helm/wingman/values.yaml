@@ -490,6 +490,11 @@ networkHandoff:
   # NETWORK_NAME: this install's network (a DNS label), e.g. network1; empty:
   # a single-network install.
   networkName: ""
+  # NETWORK_SITE_PREFIX: what THIS network's cluster and MCE names put before
+  # the site, where its folders do not: "f" when a cluster under sites/site1/ is
+  # ocp4-prod-web-fsite1-a, so no two networks have a cluster of one name.
+  # Existing names read with or without it; new ones carry it (ADR-0014).
+  sitePrefix: ""
   export:
     # NETWORK_EXPORT_ENABLED: day1 serves GET /export/metrics and nginx routes
     # it, for the bridge to scrape at https://<route host>/export/metrics.

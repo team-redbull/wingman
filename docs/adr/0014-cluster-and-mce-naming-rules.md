@@ -1,7 +1,7 @@
 # ADR-0014: New cluster names follow ocp4-<env>-<name>-<site>[-<seq>]; existing ones are flagged, not hidden
 
 Date: 2026-11-07
-Status: Accepted; amended by ADR-0040 (a new cluster's `<seq>` is one letter, `a` to `z`) on 2026-11-24 (a new name is at most 24 characters after `ocp4-`) and on 2026-12-08 (`dev` is a fourth env)
+Status: Accepted; amended by ADR-0040 (a new cluster's `<seq>` is one letter, `a` to `z`) on 2026-11-24 (a new name is at most 24 characters after `ocp4-`), on 2026-12-08 (`dev` is a fourth env) and on 2026-12-22 (a network may put a prefix before the site)
 
 ## Context
 
@@ -91,3 +91,30 @@ Not changed: MCE placement still offers prod and prep only
 (`apps/web/lib/placement.ts`, ADR-0050), as it never offered test; a `dev`
 cluster is created by the platform's provision-cluster, as a `test` one is.
 Whether Create offers test and dev is the owner's decision.
+
+## Amendment 2026-12-22: a network may put a prefix before the site
+
+The operator runs a Wingman per network (ADR-0081), and the networks have
+sites of the same name. So that no two networks have a cluster of one name,
+a network's names put its prefix before the site and its folders do not (the
+user, 2026-12-22): in the network whose prefix is `f`, a cluster under
+`sites/site1/` is `ocp4-prod-web-fsite1-a`. Wingman matches a name against its
+site folder, so it called every such name off the convention, lost its env, and
+that network's own Wingman would have refused to create one.
+
+`NETWORK_SITE_PREFIX` (the chart's `networkHandoff.sitePrefix`; letters and
+digits, empty by default) is that prefix:
+
+- **Reading** takes a name with the prefix or without it, for clusters, MCEs,
+  seeds and KV clusters: a network that starts using one has older names, and
+  none of them breaks the convention.
+- **A new name** carries it: a create without it is refused, and the name
+  suggestion and Create KV cluster write it (a KV cluster's letter follows the
+  ones older names have, since the zone fills by letter). The 24 characters
+  count it.
+- **The export says it** (`site_prefix` in `wingman_export_info`), so the
+  network that imports the copy reads its names by the same rule with nothing
+  to set there.
+
+A setting, not a guess: `fsite1` alone could as well be a site of its own, or
+a typo, and the site is never parsed out of a name.

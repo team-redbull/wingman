@@ -65,6 +65,10 @@ spec:
             - name: NETWORK_NAME
               value: {{ $nh.networkName | quote }}
             {{- end }}
+            {{- if $nh.sitePrefix }}
+            - name: NETWORK_SITE_PREFIX
+              value: {{ $nh.sitePrefix | quote }}
+            {{- end }}
             {{- if $export.enabled }}
             - name: NETWORK_EXPORT_ENABLED
               value: "true"

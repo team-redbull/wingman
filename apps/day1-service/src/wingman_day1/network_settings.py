@@ -3,6 +3,8 @@
 The names are segments-manager's and the chart's ``networkHandoff`` sets them:
 
 - ``NETWORK_NAME``: this install's network (a DNS label); empty, a single-network install;
+- ``NETWORK_SITE_PREFIX``: what this network's cluster and MCE names put before the site
+  (``f``: ``ocp4-prod-web-fsite1-a`` under ``sites/site1/``), when it is not in the folder;
 - ``NETWORK_EXPORT_ENABLED``: mounts ``GET /export/metrics`` for the bridge to scrape;
 - ``NETWORK_EXPORT_TOKEN``: when set, the export needs ``Authorization: Bearer <token>``;
 - ``NETWORK_IMPORTS``: a JSON list of the networks to import (``network``, ``url``,
@@ -16,7 +18,7 @@ The names are segments-manager's and the chart's ``networkHandoff`` sets them:
 
 from __future__ import annotations
 
-from typing import Literal, Self
+from typing import Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,6 +34,9 @@ from wingman_day1.domain.handoff.sources import (
     ImportMode,
     ImportSource,
 )
+
+SITE_PREFIX_PATTERN: Final = r"^[a-z0-9]*$"
+"""Letters and digits: a dash would make the site part of the cluster's own name."""
 
 
 class NetworkImportSetting(BaseModel):
@@ -92,6 +97,8 @@ class NetworkSettings(BaseSettings):
     network_name: str = Field(
         default="", pattern=rf"^$|{NETWORK_NAME_PATTERN}", max_length=NETWORK_NAME_MAX_LENGTH
     )
+    network_site_prefix: str = Field(default="", pattern=SITE_PREFIX_PATTERN, max_length=10)
+    """What this network's names put before the site, so no two networks share a cluster name."""
     network_export_enabled: bool = False
     network_export_token: SecretStr = SecretStr("")
     network_imports: list[NetworkImportSetting] = Field(default_factory=list)

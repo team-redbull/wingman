@@ -80,6 +80,7 @@ async def export_copy(context: Day1Context) -> NetworkCopy:
     return NetworkCopy(
         generation=reads.generation,
         strip_prefix=reads.strip_prefix,
+        site_prefix=reads.site_prefix,
         clusters=clusters,
         flavors=reads.flavors,
         policies=tuple(

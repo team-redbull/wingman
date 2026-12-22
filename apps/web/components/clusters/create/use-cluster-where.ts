@@ -10,6 +10,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNetworkBoard } from "@/components/layout/use-networks";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { REASON_MAX, cleanReason, usePlacement, type PlacementEnv } from "@/lib/placement";
 import type { Mce, SpecEntry } from "@/types";
@@ -40,9 +41,11 @@ export function useClusterWhere(on: boolean, selectedSpec: SpecEntry | null) {
     enabled: on,
   });
 
+  // What this network's names put before the site; none on almost every Wingman
+  const sitePrefix = useNetworkBoard().data?.site_prefix ?? "";
   // The site and MCE a typed name follows; a suggested name follows the ones chosen
   const typedName = nameEdited ? clusterName.trim() : "";
-  const detectedSite = typedName ? siteFromName(typedName, sites) : null;
+  const detectedSite = typedName ? siteFromName(typedName, sites, sitePrefix) : null;
   const site = siteChoice ?? detectedSite ?? "";
 
   const { data: mces = [], isLoading: mcesLoading, error: mcesError } = useQuery<Mce[]>({
@@ -55,7 +58,7 @@ export function useClusterWhere(on: boolean, selectedSpec: SpecEntry | null) {
   // MCE placement (ADR-0050): the person chooses the site, prod or prep and the version; Wingman picks
   // the MCE. The first read, without a version, gives the versions the env's candidates host, so the
   // list offers only what some MCE there can run. The owner and the nodepools only refine the pick.
-  const detectedEnv = site && typedName ? envFromName(typedName, site) : null;
+  const detectedEnv = site && typedName ? envFromName(typedName, site, sitePrefix) : null;
   const env = envChoice ?? detectedEnv ?? "";
   const flavorName = selectedSpec?.metadata.name;
   const versionsRead = usePlacement(on && site && env ? { site, env, flavor: flavorName } : null);
@@ -82,7 +85,7 @@ export function useClusterWhere(on: boolean, selectedSpec: SpecEntry | null) {
 
   return {
     clusterName, setClusterName, nameEdited, setNameEdited,
-    siteChoice, detectedSite, site, sites, sitesLoading, sitesError, siteOptions,
+    sitePrefix, siteChoice, detectedSite, site, sites, sitesLoading, sitesError, siteOptions,
     chooseSite: (value: string | null) => { setSiteChoice(value); setMceOverride(null); },
     mces, mcesLoading, mcesError, offConventionMces,
     envChoice, detectedEnv, env,

@@ -35,7 +35,7 @@ COUNTED: Final = {
 """``info``'s count labels, and the family each counts the series of."""
 
 FAMILIES: Final[Mapping[str, tuple[str, ...]]] = {
-    "info": ("format", *COUNTED, "strip_prefix"),
+    "info": ("format", *COUNTED, "strip_prefix", "site_prefix"),
     "cluster": ("name", "site", "mce", *CLUSTER_FACTS),
     "cluster_document": ("name", "site", "mce", *PARTS),
     "flavor_document": ("flavor", *PARTS),
@@ -110,7 +110,7 @@ def encode(copy: NetworkCopy, *, chunk_chars: int = DEFAULT_CHUNK_CHARS) -> list
         "site": list(copy.sites),
     }
     counts = (str(len(rows[family])) for family in COUNTED.values())
-    rows["info"] = [(FORMAT, *counts, copy.strip_prefix)]
+    rows["info"] = [(FORMAT, *counts, copy.strip_prefix, copy.site_prefix)]
     value = float(copy.generation)
     return [
         Family(

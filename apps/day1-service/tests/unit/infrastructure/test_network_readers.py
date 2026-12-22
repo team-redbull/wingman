@@ -54,7 +54,7 @@ async def test_thanos_asks_the_newest_sample_of_each_series_without_the_bridges_
     assert first.url.path == "/api/v1/query"
     assert first.url.params["query"] == (
         "max by (format, clusters, sites, cluster_documents, flavor_documents, policy_documents, "
-        "file_documents, strip_prefix) "
+        "file_documents, strip_prefix, site_prefix) "
         '(last_over_time(wingman_export_info{network="network2"}[900s]))'
     )
     assert first.url.params["time"] == f"{NOW.timestamp():.3f}"

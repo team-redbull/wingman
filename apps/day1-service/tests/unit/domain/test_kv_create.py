@@ -57,6 +57,19 @@ def test_the_name_follows_the_kv_rule_and_provision_clusters_length() -> None:
     assert any("provision-cluster takes at most 24" in p for p in problems)
 
 
+def test_a_networks_site_prefix_is_in_a_new_name_and_read_in_a_models() -> None:
+    """ADR-0014's 2026-12-22 amendment: ``f`` before the site."""
+    naming = HostedClusterNaming(site_prefix="f")
+    assert kv_name_problems("ocp4-prod-kv-ffive-az1-a", site="five", naming=naming) == []
+    assert kv_name_problems("ocp4-prod-kv-five-az1-a", site="five", naming=naming) != []
+    older = {"ocp4-prod-kv-five-az1-a"}
+    named = next_kv_name(Env.PROD, site="five", zone="az1", taken=older, prefix="f")
+    assert named == "ocp4-prod-kv-ffive-az1-b", "its letter follows the older names'"
+    values = read_values({"mastertag": "4.18.56"})
+    for name in ("ocp4-prod-kv-ffive-az1-c", "ocp4-prod-kv-five-az1-c"):
+        assert model_of(ClusterRef("five", SEED, name), values, site_prefix="f").letter == "c"
+
+
 def test_workers_are_one_to_the_policys_max() -> None:
     assert workers_problems(1) == workers_problems(40) == []
     assert workers_problems(0) and workers_problems(41)

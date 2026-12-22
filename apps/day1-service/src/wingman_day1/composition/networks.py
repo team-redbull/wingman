@@ -80,7 +80,7 @@ def network_view(network: str, copy: NetworkCopy, *, specs_root: str) -> Network
     day1 = _day1_repo(network, copy)
     specs_repo = _specs_repo(network, copy, specs_root=specs_root)
     refuse = ReadOnlyNetwork(network)
-    sites = SiteCatalog(day1)
+    sites = SiteCatalog(day1, site_prefix=copy.site_prefix)
     machine_configs = MachineConfigService(day1, specs_repo)
     specs = SpecCatalog(specs_repo, refuse, machine_configs, specs_root=specs_root)
     clusters = ClusterService(
@@ -89,7 +89,7 @@ def network_view(network: str, copy: NetworkCopy, *, specs_root: str) -> Network
         specs,
         refuse,
         machine_configs,
-        naming=HostedClusterNaming(copy.strip_prefix),
+        naming=HostedClusterNaming(copy.strip_prefix, site_prefix=copy.site_prefix),
         provision=refuse,
     )
     return NetworkView(

@@ -27,6 +27,8 @@ export interface NetworkImport {
 export interface NetworkBoard {
   /** This install's `NETWORK_NAME`; `null` when it has none. */
   network: string | null;
+  /** What this network's new names put before the site (`f`: `ocp4-prod-web-fsite1-a`); usually none. */
+  site_prefix?: string;
   /** Each configured import, in the configured order; `[]` when none is. */
   imports: NetworkImport[];
 }

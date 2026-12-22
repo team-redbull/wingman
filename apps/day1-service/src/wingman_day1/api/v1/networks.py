@@ -79,6 +79,8 @@ class NetworkBoardOut(BaseModel):
 
     network: str | None
     """``NETWORK_NAME``: this install's network; ``null`` when it is not named."""
+    site_prefix: str
+    """``NETWORK_SITE_PREFIX``: what this network's new names put before the site; usually none."""
     imports: list[NetworkImportOut]
     """Each network ``NETWORK_IMPORTS`` lists, in its order; empty, the switch is not shown."""
 
@@ -89,5 +91,6 @@ async def networks(context: Context, user: CurrentUser) -> NetworkBoardOut:
     imports = context.networks
     return NetworkBoardOut(
         network=imports.name or None,
+        site_prefix=context.sites.site_prefix,
         imports=[NetworkImportOut.of(i, imports, user) for i in imports.all()],
     )

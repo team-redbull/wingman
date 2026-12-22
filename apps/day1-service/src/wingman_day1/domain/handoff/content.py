@@ -239,6 +239,8 @@ class NetworkCopy:
     """The export's id: Unix milliseconds by the sender's clock when it was built."""
     strip_prefix: str = ""
     """The sender's ``DAY1_CLUSTER_NAME_STRIP_PREFIX``: how its file stems name HostedClusters."""
+    site_prefix: str = ""
+    """The sender's ``NETWORK_SITE_PREFIX``: what its names put before the site."""
     clusters: tuple[ClusterItem, ...] = ()
     flavors: tuple[FlavorItem, ...] = ()
     policies: tuple[PolicyItem, ...] = ()

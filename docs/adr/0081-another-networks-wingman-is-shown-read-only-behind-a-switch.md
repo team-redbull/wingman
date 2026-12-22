@@ -48,7 +48,7 @@ policies. An install exports only its own repos, never what it imported.
 
 | Series | Labels | Value |
 |---|---|---|
-| `wingman_export_info` | `format`; `clusters`, `sites`, `cluster_documents`, `flavor_documents`, `policy_documents`, `file_documents` (series counts); `strip_prefix` (the sender's `DAY1_CLUSTER_NAME_STRIP_PREFIX`) | generation |
+| `wingman_export_info` | `format`; `clusters`, `sites`, `cluster_documents`, `flavor_documents`, `policy_documents`, `file_documents` (series counts); `strip_prefix` (the sender's `DAY1_CLUSTER_NAME_STRIP_PREFIX`); `site_prefix` (its `NETWORK_SITE_PREFIX`, since 2026-12-22) | generation |
 | `wingman_export_cluster` | `name`, `site`, `mce`, `kind` (tenant, kv, seed, …), `env`, `mastertag`, `owner_merkaz`, `owner_anaf`, `owner_mador`, `flavor`, `flavor_version`, `drift` (`in_sync`, `drifted`, `unknown`, `not_linked`), `nodepools`, `nodes` (summed replicas); an empty one is left out | generation |
 | `wingman_export_cluster_document` | `name`, `site`, `mce`, `part`, `parts`, `data` | generation |
 | `wingman_export_flavor_document` | `flavor`, `part`, `parts`, `data` | generation |

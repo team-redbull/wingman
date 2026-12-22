@@ -198,7 +198,7 @@ class KvClusterService:
         choices = choices or KvChoices()
         tree = await read_tree(self._day1)
         site = _site_of(tree, seed)
-        naming = describe_seed(seed, site=site)
+        naming = describe_seed(seed, site=site, prefix=self._naming.site_prefix)
         models = await self._models(tree)
         model = choose_model(models, seed=seed, site=site)
         flavor = await read_kv_flavor(self._specs, self._kv_flavor)
@@ -302,7 +302,7 @@ class KvClusterService:
         refs = [ref for ref in tree.clusters if ref.kind is HostedClusterKind.KV]
         read = await asyncio.gather(*(self._clusters.read(ref) for ref in refs))
         return [
-            model_of(ref, file.values, file.provenance)
+            model_of(ref, file.values, file.provenance, site_prefix=self._naming.site_prefix)
             for ref, file in zip(refs, read, strict=True)
             if file.values
         ]
@@ -337,7 +337,8 @@ class KvClusterService:
             return None
         taken = {ref.name for ref in tree.clusters}
         taken.update(p.stem for p in await provision_merge_requests(self._day1))
-        name = next_kv_name(naming.env, site=naming.site, zone=zone, taken=taken)
+        prefix = self._naming.site_prefix
+        name = next_kv_name(naming.env, site=naming.site, zone=zone, taken=taken, prefix=prefix)
         if name is None:
             found.problems.append(f"every KV cluster id from a to z is taken in {zone}")
             return None
