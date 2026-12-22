@@ -607,10 +607,16 @@
                     "$ref": "#/definitions/httpUrl"
                   },
                   "mode": {
+                    "description": "thanos and direct read url; file reads configMap, the other network's export page carried over by hand.",
                     "enum": [
                       "thanos",
-                      "direct"
+                      "direct",
+                      "file"
                     ]
+                  },
+                  "configMap": {
+                    "description": "Mode file: the ConfigMap whose one key is the carried export, plain or gzipped.",
+                    "$ref": "#/definitions/k8sName"
                   },
                   "networkLabel": {
                     "type": "string",
@@ -653,8 +659,7 @@
                   }
                 },
                 "required": [
-                  "network",
-                  "url"
+                  "network"
                 ],
                 "additionalProperties": false
               }

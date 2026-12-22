@@ -9,7 +9,7 @@ The copy itself is served by ``network_mirror.py``.
 from __future__ import annotations
 
 import datetime as dt
-from typing import Final
+from typing import Final, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -29,6 +29,8 @@ class NetworkImportOut(BaseModel):
     """One other network's import."""
 
     network: str
+    mode: Literal["thanos", "direct", "file"]
+    """How it arrives: ``file`` is carried over by hand, so its age is ``generated_at``'s."""
     imported: bool
     """A copy is held: the network can be shown."""
     ok: bool
@@ -58,6 +60,7 @@ class NetworkImportOut(BaseModel):
         error = status.error if user.is_admin or status.error is None else VIEWER_ERROR
         return cls(
             network=status.network,
+            mode=status.mode.value,
             imported=copy is not None,
             ok=status.ok,
             stale=status.stale(imports.now, imports.stale_after),

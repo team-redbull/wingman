@@ -1,8 +1,10 @@
 // ── Other networks (ADR-0081) ───────────────────────────────────────────────
 
-/** One other network this Wingman imports over the metrics bridge, and how its last import went. */
+/** One other network this Wingman imports, and how its last import went. */
 export interface NetworkImport {
   network: string;
+  /** How it arrives: over the bridge (`thanos`), from its page (`direct`), or a file carried over by hand (since 3.92.0). */
+  mode?: "thanos" | "direct" | "file";
   /** A copy is held: the network can be shown. */
   imported: boolean;
   /** The last run succeeded. */

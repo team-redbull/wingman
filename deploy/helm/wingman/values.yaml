@@ -505,13 +505,20 @@ networkHandoff:
     # One entry per other network, rendered into NETWORK_IMPORTS (JSON):
     #   - network: network2       # required, unique, not networkName
     #     url: https://thanos-querier.openshift-monitoring.svc:9091   # required
-    #     mode: thanos            # or direct: url is the other install's /export/metrics
+    #     mode: thanos            # or direct: url is the other install's /export/metrics;
+    #                             # or file: no url, see below
     #     networkLabel: network   # the label the bridge adds
     #     maxAgeSeconds: 900      # at least 60
     #     timeoutSeconds: 60
     #     insecureSkipTlsVerify: false
     #     tokenSecret: {name: wingman-thanos-reader, key: token}            # token_file
     #     caConfigMap: {name: openshift-service-ca.crt, key: service-ca.crt} # ca_file
+    # No route between the networks: carry network2's /export/metrics page over and keep
+    # it in a ConfigMap here, under any one key, plain or gzipped (docs/ops/networks.md):
+    #   - network: network2
+    #     mode: file
+    #     configMap: network2-export
+    #     maxAgeSeconds: 86400    # how old the carried file may get (by its own build time)
     # Mounted read-only at /var/run/secrets/wingman/network-imports/<network>/.
     # The reader ServiceAccount, its cluster-monitoring-view binding and its
     # token Secret are the operator's to create (docs/ops/networks.md).

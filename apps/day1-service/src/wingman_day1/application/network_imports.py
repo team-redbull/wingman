@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from wingman_core.ports.clock import Clock, system_clock
 from wingman_day1.application.network_view import NetworkView
 from wingman_day1.domain.errors import NetworkNotImportedError, ResourceNotFoundError
-from wingman_day1.domain.handoff.checks import ImportRefusedError, judge, merged
+from wingman_day1.domain.handoff.checks import ImportRefusedError, judge, merged, overdue
 from wingman_day1.domain.handoff.content import NetworkCopy
 from wingman_day1.domain.handoff.decode import HandoffError, decode
 from wingman_day1.domain.handoff.families import FAMILIES, PREFIX
@@ -151,14 +151,21 @@ class NetworkImports:
             await reader.aclose()
         decoded = decode(series, network=source.network)
         held = before.view.copy if before.view is not None else None
+        max_age = dt.timedelta(seconds=source.max_age_seconds)
         is_new = judge(
             decoded,
             held,
             held_since=before.status.generation_seen_at,
-            max_age=dt.timedelta(seconds=source.max_age_seconds),
+            max_age=None if source.mode is ImportMode.FILE else max_age,
             now=now,
         )
         status = replace(before.status, ok=True, error=None, last_run_at=now, last_success_at=now)
+        if source.mode is ImportMode.FILE and (
+            late := overdue(decoded.generation, max_age=max_age, now=now)
+        ):
+            # Shown all the same, as old: the newest file there is beats no copy at all
+            logger.warning("network import of %s is overdue: %s", source.network, late)
+            status = replace(before.status, ok=False, error=late, last_run_at=now)
         if not is_new:
             return replace(before, status=status)
         result = merged(decoded, held)

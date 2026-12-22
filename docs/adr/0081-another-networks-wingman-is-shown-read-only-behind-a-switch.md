@@ -1,7 +1,7 @@
 # ADR-0081: Another network's Wingman is imported over the metrics bridge and shown read-only, one network at a time, behind a switch
 
 Date: 2026-12-21
-Status: Accepted (the user, 2026-12-21: "Ok go ahead and merge"); amended 2026-12-21 (the switch is a dropdown, for six networks)
+Status: Accepted (the user, 2026-12-21: "Ok go ahead and merge"); amended 2026-12-21 (the switch is a dropdown, for six networks) and 2026-12-22 (a carried file; see the end)
 
 ## Context
 
@@ -263,3 +263,32 @@ settings), `deploy/helm/wingman/ci/network-handoff-values.yaml`, and the
 alert's promtool case. The web: the switch's vitest and Playwright specs
 (the switch, the indicator, disabled writes, a page not available, the URL
 carrying the network). Not yet seen across the operator's real bridge.
+
+## Amendment, 2026-12-22
+
+Running it between real networks showed what was missing (the user).
+
+### A carried file (`mode: file`)
+
+Both modes needed a URL, so a network nothing can reach was imported through
+a proxy Deployment and Service that served a file: glue to build again for
+each of six networks, and in an air-gapped platform arguably the main case.
+Now an import entry with `mode: file` reads the export page from disk
+(`FileReader`, sharing `DirectReader`'s parser). The chart's `configMap` names
+the ConfigMap it was carried into and mounts it where the other modes' token
+and CA are, whole (a `subPath` would never update) and optional (day1 starts
+before the first file). Any one key, plain or gzipped (a ConfigMap holds
+1 MiB; unpacking is bounded); two files are refused.
+
+Its **age is its own build time**, not when this network first saw it. The
+bridge's rule ("the same generation for `max_age` is stuck") would call a file
+carried daily stuck within the hour, and after a restart would call last
+month's file new. A file older than `max_age` (a day unless set) is still
+shown, and its import reports a failure that says to carry a newer one. This
+is the one check that compares two networks' clocks; `max_age` is hours there,
+their difference minutes. `GET /api/day1/networks` says each import's `mode`,
+and the indicator dates a carried copy by its build (`exported 3 h ago`).
+
+Rejected: a route that takes the file (a write route for another network's
+data, and a copy lost at every restart), and reading the ConfigMap through the
+Kubernetes API (a grant and a client, to do what a mount does).

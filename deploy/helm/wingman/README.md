@@ -558,7 +558,10 @@ sends a bearer; `import.enabled` with `import.networks` (each one's `network`,
 Thanos `url`, and its reader's `tokenSecret` and `caConfigMap`, mounted at
 `/var/run/secrets/wingman/network-imports/<network>/`) makes day1 import each
 network every `import.intervalSeconds` into memory, shown read-only behind the
-top bar's switch; `import.staleAfterSeconds` is when the page calls it stale.
+top bar's switch. With no route between the networks, an entry with
+`mode: file` and `configMap` reads the export page carried over by hand
+instead: the ConfigMap is mounted there, optional, so day1 starts before the
+first file; `import.staleAfterSeconds` is when the page calls it stale.
 `networkName` is this install's network. All of it is day1's own env, never
 the shared ConfigMap. The operator's steps: `docs/ops/networks.md`.
 
