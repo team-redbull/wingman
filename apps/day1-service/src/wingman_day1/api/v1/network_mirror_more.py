@@ -1,7 +1,7 @@
-"""Another network's flavors, policies, freezes and a cluster's add-ons, read-only (ADR-0081).
+"""Another network's MCEs, flavors, policies, freezes and add-ons, read-only (ADR-0081).
 
 As ``network_mirror.py``: each route answers what the local route of the
-same path answers, from the copy held. The flavors are read by this
+same path answers, from the copy held. The MCEs and flavors are read by this
 network's own use cases over the copy's files; a flavor's clusters and drift,
 the policies' status and day2's add-ons are the sender's own answers. A
 freeze's state is computed now, by this network's clock, from its start and
@@ -24,6 +24,7 @@ from wingman_day1.api.deps import Context
 from wingman_day1.api.v1.freezes_schemas import FreezeBoardOut, FreezeOut
 from wingman_day1.api.v1.network_mirror import View, drift_out
 from wingman_day1.api.v1.policies_schemas import PolicyOut
+from wingman_day1.api.v1.sites_schemas import MceOut
 from wingman_day1.api.v1.specs_schemas import SpecClusterOut, SpecDriftOut, SpecOut
 from wingman_day1.api.v1.visible import all_shown, cluster_ref, redactor, shown
 from wingman_day1.application.network_view import NetworkView
@@ -44,6 +45,14 @@ def _flavor_drifts(view: NetworkView, name: str) -> list[tuple[ClusterRef, Mappi
     """The sender's drift of each cluster whose header names the flavor, in the tree's order."""
     named = {c.key for c in view.copy.clusters if c.facts.get("flavor") == name}
     return [(ref, d) for ref, d in view.drifts if (ref.site, ref.mce, ref.name) in named]
+
+
+@router.get("/mces")
+async def mces(
+    view: View, user: AdminUser, site: Annotated[str | None, Query(max_length=63)] = None
+) -> list[MceOut]:
+    """``GET /api/day1/mces`` of the copy: its Customer MCEs and seeds, an admin's as here."""
+    return [MceOut.of(mce) for mce in await view.sites.mces(site)]
 
 
 @router.get("/specs")

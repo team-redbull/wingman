@@ -95,7 +95,7 @@ default.
 | workflows orchestrator | `infrastructure/workflows/`, one adapter per workflow: `uninstall.py`, `provision.py`, `upgrade.py`, `add_server.py`, `scale.py` | `WORKFLOWS_API_URL` (required), plus each workflow's own switch (next table) | Starts a run and shows it in the workflow's words; never re-implements its procedure, checks or phases. The orchestrator has no auth (accepted); day1 lets only admins start a run and logs who did. |
 | cluster-navigator | none | none | Not wired. Its data on the cluster page is planned (`docs/ideas/single-pane.md`, workstream 5). |
 | herzi | none | none | No adapter: its add-server runs are in the orchestrator's run list, which Inventory Management shows (ADR-0057). |
-| Another network's Wingman | `infrastructure/networks/` (`ThanosReader`, `DirectReader`, `FileReader`) behind `SeriesReader` | `NETWORK_IMPORTS` (and `NETWORK_EXPORT_ENABLED` for its own export) | Read only, over the operator's metrics bridge: or as a file carried over by hand: its export imported into memory every 5 minutes and shown read-only behind the top bar's network switch (ADR-0081, "Other networks" below). |
+| Another network's Wingman | `infrastructure/networks/` (`ThanosReader`, `DirectReader`, `FileReader`) behind `SeriesReader` | `NETWORK_IMPORTS` (and `NETWORK_EXPORT_ENABLED` for its own export) | Read only, over the operator's metrics bridge, or as a file carried over by hand: its export imported into memory every 5 minutes and shown read-only behind the top bar's network switch (ADR-0081, "Other networks" below). |
 
 The workflows Wingman starts. `WORKFLOWS_API_URL` is required: day1 refuses
 to start in production without it (ADR-0009, ADR-0042), and in development an

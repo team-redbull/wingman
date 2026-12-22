@@ -21,6 +21,7 @@ describe("routeRequest (ADR-0081)", () => {
     ["/api/day1/clusters/ocp4-prod-x-site1/scale", `${BASE}/clusters/ocp4-prod-x-site1/scale`],
     ["/api/day1/clusters/ocp4-prod-x-site1/scale-run", `${BASE}/clusters/ocp4-prod-x-site1/scale-run`],
     ["/api/day1/clusters/ocp4-prod-x-site1/status?mce=m", `${BASE}/clusters/ocp4-prod-x-site1/status?mce=m`],
+    ["/api/day1/mces", `${BASE}/mces`],
     ["/api/day1/specs", `${BASE}/specs`],
     ["/api/day1/specs/web", `${BASE}/specs/web`],
     ["/api/day1/specs/web/clusters", `${BASE}/specs/web/clusters`],
@@ -51,7 +52,7 @@ describe("routeRequest (ADR-0081)", () => {
   it("answers any other read as not available, unsent, never this network's", () => {
     for (const path of [
       "/api/day1/approvals", "/api/day1/clusters/x/history", "/api/day1/clusters/x/status/stream", "/api/day1/clusters/x/nodes",
-      "/api/day1/mces", "/api/day1/inventory", "/api/day1/specs/template", "/api/day1/specs/web/history",
+      "/api/day1/mces/m/zones", "/api/day1/inventory", "/api/day1/specs/template", "/api/day1/specs/web/history",
       "/api/day1/specs/web/rollout", "/api/day1/clusters/name-suggestion?site=s", "/api/day2/addons", "/api/day2/clusters/x",
     ]) {
       expect(routeRequest(path, "GET", N)).toEqual({

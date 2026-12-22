@@ -233,8 +233,17 @@ def live_phase(status: LiveStatus) -> LivePhase:
 
 
 def reasons(status: LiveStatus) -> tuple[tuple[str, str], ...]:
-    """``(NodePool, problem)`` of everything wrong, each once; the HostedCluster's name no pool."""
+    """``(NodePool, reason)`` of all that keeps it from ready, each once; ``""`` is the cluster.
+
+    Every status but ``ready`` and ``unknown`` has at least one: a NodePool
+    short of nodes says how many are ready, and what it is updating.
+    """
     found = [("", status.error)] if status.error is not None else []
     found += [("", problem) for problem in status.hc_problems]
-    found += [(pool.name, problem) for pool in status.node_pools for problem in pool.problems]
+    for pool in status.node_pools:
+        found += [(pool.name, problem) for problem in pool.problems]
+        if pool.ready_replicas != pool.desired_replicas:
+            short = f"{pool.ready_replicas} of {pool.desired_replicas} nodes ready"
+            update = f", updating its {pool.updating}" if pool.updating else ""
+            found.append((pool.name, short + update))
     return tuple(dict.fromkeys(found))

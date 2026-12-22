@@ -8,7 +8,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { go, injectAdminAuth, injectViewerAuth, json, mockDashboardApis } from "../fixtures/api-handlers";
-import { board, HERON, mockNetwork2, mockNetworks, N2_CLUSTERS, networkImport } from "../fixtures/networks";
+import { board, HERON, KV, MCE, mockNetwork2, mockNetworks, N2_CLUSTERS, networkImport, SEED } from "../fixtures/networks";
 import type { ClusterStatus, NetworkBoard } from "../../types";
 
 const LOCAL: ClusterStatus = { ...N2_CLUSTERS[1], name: "ocp4-prod-lark-site1", site: "site1", mce: "ocp4-prod-mce-site1-a" };
@@ -98,6 +98,42 @@ test.describe("Network switch", () => {
     await row.getByRole("link", { name: HERON }).click();
     await expect(page.getByText("Degraded=True reason=EtcdDegraded msg=2 of 3 etcd members are healthy")).toBeVisible();
     await expect(page.getByTestId("live-status-age")).toHaveText("as of 4 min ago");
+    // Its NodePools with their reasons, since the copy has no nodes to open
+    const pools = page.getByTestId("live-status-node-pools");
+    await expect(pools.getByTestId("zone-health")).toHaveText("2/3 ready");
+    await expect(pools).toContainText("AllMachinesReady=False msg=1 of 3 machines is not ready");
+    await page.getByRole("tab", { name: "Nodepools" }).click();
+    await expect(page.getByTestId("cluster-nodes-off")).toHaveText("network2's copy has no nodes; its NodePools' live status is in Overview");
+  });
+
+  test("network2's Infrastructure has its MCEs, seeds and KV clusters, and leaves the inventory out", async ({ page }) => {
+    await open(page, "/clusters?network=network2");
+    await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Infrastructure" }).click();
+    await expect(page).toHaveURL(/\/infrastructure\?network=network2$/);
+    await expect(page.getByTestId("stat-customer-mces")).toContainText("1");
+    await expect(page.getByTestId("stat-kv-clusters")).toContainText("1");
+    await expect(page.getByTestId("stat-free-servers")).toHaveCount(0);
+    await expect(page.getByTestId("infrastructure-actions")).toHaveCount(0);
+    await expect(page.getByTestId("attention-none")).toBeVisible();
+
+    await page.getByRole("link", { name: "Customer MCEs", exact: true }).first().click();
+    const mce = page.locator(`[data-mce="${MCE}"]`);
+    await expect(mce).toContainText("4.18.30-x86_64");
+    await expect(page.getByRole("button", { name: /Create MCE/ })).toHaveCount(0);
+    await mce.getByRole("link", { name: `${MCE}: its hosted clusters` }).click();
+    await expect(page).toHaveURL(new RegExp(`/clusters\\?.*mce=${MCE}.*network=network2`));
+    await expect(page.getByTestId(`cluster-row-${HERON}`)).toBeVisible();
+  });
+
+  test("network2's seeds show their KV clusters with their status, and create none", async ({ page }) => {
+    await open(page, "/seeds?network=network2");
+    const seed = page.locator(`[data-seed="${SEED}"]`);
+    const kv = seed.locator(`[data-cluster="${KV}"]`);
+    await expect(kv).toContainText("12/40");
+    await expect(kv).toContainText("Provisioning");
+    await expect(seed.getByTestId("seed-create-kv")).toBeDisabled();
+    await seed.getByTestId("seed-create-kv-frozen").hover();
+    await expect(tooltip(page)).toHaveText("network2 is read-only here");
   });
 
   test("a page network2's copy does not carry says so, and the sidebar leaves it out", async ({ page }) => {

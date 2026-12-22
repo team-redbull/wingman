@@ -2,8 +2,11 @@ import { Activity, CheckCircle2, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HealthMark } from "@/components/clusters/nodepools/live-zone";
+import { healthOf } from "@/components/clusters/nodepools/model";
 import { useCopyAge } from "@/components/layout/use-networks";
-import type { ClusterLiveStatus } from "@/types";
+import { cn } from "@/lib/utils";
+import type { ClusterLiveStatus, NodePoolStatus } from "@/types";
 
 /** The card's rows while the first read is out: phase and version, the HostedCluster, two node pools. */
 function LiveStatusSkeleton() {
@@ -32,11 +35,34 @@ function LiveStatusSkeleton() {
   );
 }
 
+/** Each NodePool's ready nodes and why it is not ready: another network's copy has these, and no node of its own. */
+function CopiedNodePools({ pools }: { pools: readonly NodePoolStatus[] }) {
+  return (
+    <ul className="divide-y overflow-hidden rounded-lg border" data-testid="live-status-node-pools">
+      {pools.map((pool) => {
+        const health = healthOf(pool);
+        return (
+          <li key={pool.name} className="space-y-0.5 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 break-all font-mono">{pool.name}</span>
+              {health && <HealthMark health={health} />}
+            </div>
+            {health?.detail.map((line) => (
+              <p key={line} className={cn("break-words", pool.problems.includes(line) ? "text-status-error-fg" : "text-muted-foreground")}>{line}</p>
+            ))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
  * The HostedCluster and NodePools on the MCE hub, as the status stream reports them.
  * `status` is undefined only while the first read is out: the page shows a failed
  * read as a problem instead of this card. Another network's is what its own
- * Wingman read for the copy, so it says how old it is instead of "live".
+ * Wingman read for the copy, so it says how old it is instead of "live", and
+ * lists the NodePools here: their nodes are not in the copy.
  */
 export function LiveStatusCard({ status, isLoading }: { status: ClusterLiveStatus | undefined; isLoading: boolean }) {
   const age = useCopyAge();
@@ -111,11 +137,15 @@ export function LiveStatusCard({ status, isLoading }: { status: ClusterLiveStatu
               )}
             </div>
 
-            <p className="text-xs text-muted-foreground" data-testid="live-status-node-pools-note">
-              {status.node_pools.length === 0
-                ? "No node pools reported"
-                : `${status.node_pools.length} node pool${status.node_pools.length === 1 ? "" : "s"}: their state and nodes are in Nodepools below`}
-            </p>
+            {age && status.node_pools.length > 0 ? (
+              <CopiedNodePools pools={status.node_pools} />
+            ) : (
+              <p className="text-xs text-muted-foreground" data-testid="live-status-node-pools-note">
+                {status.node_pools.length === 0
+                  ? "No node pools reported"
+                  : `${status.node_pools.length} node pool${status.node_pools.length === 1 ? "" : "s"}: their state and nodes are in Nodepools below`}
+              </p>
+            )}
           </>
         )}
       </CardContent>

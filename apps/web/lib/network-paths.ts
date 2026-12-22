@@ -21,6 +21,7 @@ const DAY1_MIRRORED: readonly RegExp[] = [
   /^\/clusters\/drift-summary$/,
   new RegExp(`^/clusters/${CLUSTER}$`),
   new RegExp(`^/clusters/${CLUSTER}/(drift|current-yaml|network|scale|scale-run|status)$`),
+  /^\/mces$/,
   /^\/specs$/,
   new RegExp(`^/specs/${FLAVOR}$`),
   new RegExp(`^/specs/${FLAVOR}/(clusters|drift)$`),

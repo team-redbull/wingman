@@ -37,3 +37,12 @@ def test_the_reasons_name_the_node_pool_and_come_once() -> None:
     status = LiveStatus("c", "h", "n", hc_problems=("a", "a", "b"), node_pools=pools)
     assert reasons(status) == (("", "a"), ("", "b"), ("small", "Ready=False"))
     assert reasons(LiveStatus("c", "h", "n", error="down")) == (("", "down"),)
+
+
+def test_a_short_node_pool_says_how_short_and_what_it_updates() -> None:
+    updating = NodePoolHealth("mid", 2, 3, (), updating="version")
+    status = LiveStatus("c", "h", "n", node_pools=(FULL, SHORT, updating))
+    assert reasons(status) == (
+        ("small", "1 of 2 nodes ready"),
+        ("mid", "2 of 3 nodes ready, updating its version"),
+    )

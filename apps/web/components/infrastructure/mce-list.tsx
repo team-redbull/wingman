@@ -12,6 +12,7 @@ import { clustersHref } from "@/lib/clusters";
 import { inventoryHref } from "@/lib/inventory/view";
 import { mcesOver, type McOver } from "@/lib/policies";
 import { plural } from "@/lib/utils";
+import { useShownNetwork } from "@/stores/network-store";
 import type { Mce } from "@/types";
 import { CreateMcePreview } from "./create-mce-preview";
 import { Chip, OffConvention, PageHeader, SiteHeading } from "./page-parts";
@@ -93,9 +94,11 @@ function OverLimit({ over }: { over: McOver | undefined }) {
  * One Customer MCE. The whole row opens its servers in Inventory Management:
  * the name is the link, stretched over the row, so a click anywhere, a
  * middle-click and the keyboard all reach the same place. Its cluster count
- * is a link of its own, to its hosted clusters.
+ * is a link of its own, to its hosted clusters; another network's copy has
+ * no inventory, so its rows open them too (ADR-0081).
  */
 function MceRow({ mce, over }: { mce: Mce; over?: McOver }) {
+  const remote = useShownNetwork() !== null;
   return (
     <tr
       className="group relative border-t transition-colors hover:bg-muted/40 active:bg-muted/60 has-[a:focus-visible]:bg-muted/40"
@@ -105,8 +108,8 @@ function MceRow({ mce, over }: { mce: Mce; over?: McOver }) {
       <td className={CELL}>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={inventoryHref(mce.name)}
-            aria-label={`${mce.name}: its servers in Inventory Management`}
+            href={remote ? clustersHref({ site: mce.site, mce: mce.name }) : inventoryHref(mce.name)}
+            aria-label={remote ? `${mce.name}: its hosted clusters` : `${mce.name}: its servers in Inventory Management`}
             className="font-mono text-[13px] font-medium break-all outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/60"
             data-testid="mce-link"
           >
@@ -136,6 +139,7 @@ function MceRow({ mce, over }: { mce: Mce; over?: McOver }) {
 }
 
 function SiteMces({ site, mces, over }: { site: string; mces: Mce[]; over: Map<string, McOver> }) {
+  const remote = useShownNetwork() !== null;
   return (
     <section className="space-y-2" aria-label={`Site ${site}`} data-testid="mce-site" data-site={site}>
       <SiteHeading site={site} count={plural(mces.length, "MCE")} />
@@ -148,7 +152,7 @@ function SiteMces({ site, mces, over }: { site: string; mces: Mce[]; over: Map<s
               <th scope="col" className={`${WIDE} w-[14%] px-4 py-2 font-medium`}>Env</th>
               <th scope="col" className={`${WIDE} w-[24%] px-4 py-2 font-medium`} title="version.yaml: the hub's own OpenShift version">Hub version</th>
               <th scope="col" className="w-20 px-4 py-2 text-right font-medium sm:w-32">Clusters</th>
-              <th scope="col" className="w-9"><span className="sr-only">Servers</span></th>
+              <th scope="col" className="w-9"><span className="sr-only">{remote ? "Open" : "Servers"}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -193,16 +197,22 @@ function Body() {
  * (ADR-0018's 2026-11-27 amendment). Read only: Wingman never creates or
  * changes an MCE, and Create MCE is a preview of how one will be made
  * (ADR-0018's 2026-11-24 amendment). The seeds are on their own page.
+ * Another network's are its copy's, with no preview (ADR-0081).
  */
 export function MceList() {
   const mces = useMces();
+  const remote = useShownNetwork() !== null;
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6 animate-in fade-in duration-300">
       <PageHeader
         title="Customer MCEs"
-        subtitle="The hubs of the customers' hosted clusters, by site, as the day1 repo has them; each opens its servers in Inventory Management, and its cluster count its hosted clusters. Placement picks among them for a new cluster."
+        subtitle={
+          remote
+            ? "The hubs of the customers' hosted clusters, by site; each opens its hosted clusters."
+            : "The hubs of the customers' hosted clusters, by site, as the day1 repo has them; each opens its servers in Inventory Management, and its cluster count its hosted clusters. Placement picks among them for a new cluster."
+        }
       >
-        <CreateMcePreview mces={mces.data ?? []} />
+        {!remote && <CreateMcePreview mces={mces.data ?? []} />}
       </PageHeader>
       <Body />
     </div>

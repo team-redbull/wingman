@@ -49,7 +49,7 @@ export function withNetwork(href: string, network: string | null): string {
   return `${path}${query ? `?${query}` : ""}${hash}`;
 }
 
-/** Each page another network's copy can show (ADR-0081, v1), by its path. */
+/** Each page another network's copy can show (ADR-0081), by its path. */
 const REMOTE_PAGES: readonly RegExp[] = [
   /^\/$/,
   /^\/clusters$/,
@@ -57,6 +57,9 @@ const REMOTE_PAGES: readonly RegExp[] = [
   /^\/clusters\/(?!new$)[^/]+\/addons$/,
   /^\/specs$/,
   /^\/specs\/(?!new$)[^/]+$/,
+  /^\/infrastructure$/,
+  /^\/mces$/,
+  /^\/seeds$/,
   /^\/policies$/,
   // This Wingman's own pages, the same whichever network is shown: its documentation and settings
   /^\/docs(\/.*)?$/,

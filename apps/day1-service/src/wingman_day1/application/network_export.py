@@ -148,7 +148,7 @@ class NetworkExport:
             self._exported(clusters, by_ref, tree),
             self._flavors(clusters),
             self._policies(),
-            self._files(tree.mces),
+            self._files(tree),
         )
         sites = [(site, mce) for site, mce in tree.mces]
         sites += [(site, "") for site in tree.sites if all(s != site for s, _ in tree.mces)]
@@ -218,14 +218,24 @@ class NetworkExport:
         docs = await asyncio.gather(*(self._file(self._day1, paths.policy_file(n)) for n in names))
         return {name: doc for name, doc in zip(names, docs, strict=True) if doc is not None}
 
-    async def _files(self, mces: Sequence[tuple[str, str]]) -> tuple[FileItem, ...]:
-        """The specs' shared template, and each MCE's ``values.yaml``."""
+    async def _files(self, tree: Day1Tree) -> tuple[FileItem, ...]:
+        """The specs' shared template, and what the MCEs' page reads of each MCE.
+
+        That is its ``values.yaml``, its ``version.yaml``, and the name (no
+        text) of each file in its ``hostedClusters/`` that is not a cluster.
+        """
         wanted = [(SPECS_REPO, self._specs, paths.TEMPLATE_FILE)]
-        wanted += [(DAY1_REPO, self._day1, paths.mce_values(s, m)) for s, m in mces]
+        for site, mce in tree.mces:
+            wanted.append((DAY1_REPO, self._day1, paths.mce_values(site, mce)))
+            wanted.append((DAY1_REPO, self._day1, paths.mce_version(site, mce)))
         docs = await asyncio.gather(*(self._file(repo, path) for _, repo, path in wanted))
-        return tuple(
-            FileItem(key, doc) for (key, _, _), doc in zip(wanted, docs, strict=True) if doc
-        )
+        found = [FileItem(key, doc) for (key, _, _), doc in zip(wanted, docs, strict=True) if doc]
+        strays = [
+            FileItem(DAY1_REPO, FileDoc(str(paths.hosted_clusters_dir(site, mce).child(name)), ""))
+            for site, mce in tree.mces
+            for name in tree.stray_files(site, mce)
+        ]
+        return (*found, *strays)
 
     async def _flavors(self, clusters: Sequence[ClusterFile]) -> tuple[FlavorItem, ...]:
         """Each flavor's file, with the text of every older version a cluster is on."""

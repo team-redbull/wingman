@@ -190,9 +190,10 @@ count by (status) (
 ```
 
 In a Grafana table, set the query to *Instant* and *Table* and hide the value.
-`status` is `ready`, `provisioning` (a NodePool is short of nodes or has a
-problem), `error` (the HostedCluster has a problem), `unread` (its MCE could
-not be read; the reason says why) or `unknown` (no NodePool yet).
+`status` is `ready`, `provisioning` (a NodePool is short of nodes, `2 of 3
+nodes ready`, or has a problem), `error` (the HostedCluster has a problem),
+`unread` (its MCE could not be read; the reason says why) or `unknown` (no
+NodePool yet).
 
 ## What to know
 

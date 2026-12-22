@@ -152,6 +152,7 @@ async def test_the_plain_series_say_the_status_and_each_reason(world: World) -> 
     assert {(p.get("node_pool", ""), p["problem"]) for p in found} == {
         ("", f"Degraded=True reason=EtcdDegraded msg={DEGRADED}"),
         ("small", f"Ready=False reason=WaitingForNodes msg={SHORT}"),
+        ("small", "4 of 5 nodes ready"),
     }
     [lark] = [p for p in series["cluster_problem"] if p["name"] == LARK]
     assert "has no HostedCluster" in lark["problem"]

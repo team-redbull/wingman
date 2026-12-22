@@ -10,6 +10,7 @@ import { SearchBox } from "@/components/common/search-box";
 import { KvVmRow, TenantClusterName } from "@/components/clusters/kv-vm-row";
 import { filterKvVms, groupKvVms, kvVmSummary, mceCountWords, useKvClusterVms, type KvVmMceGroup } from "@/lib/kv-vms";
 import { cn } from "@/lib/utils";
+import { useShownNetwork } from "@/stores/network-store";
 import type { KvClusterVms as Vms, KvVm } from "@/types";
 
 /** More VMs than this and a search box is offered. */
@@ -165,6 +166,7 @@ function Groups({ data }: { data: Vms }) {
  */
 export function KvClusterVms({ name, where, enabled = true }: { name: string; where: string; enabled?: boolean }) {
   const { data: read, error, isFetching, refetch } = useKvClusterVms(name, where, { enabled });
+  const network = useShownNetwork();
   const data = read && !read.off ? read.data : undefined;
   return (
     <section aria-labelledby="kv-vms-title" aria-busy={!read && !error} data-testid="kv-vms" className="mt-8 space-y-4 border-t pt-6">
@@ -210,7 +212,7 @@ export function KvClusterVms({ name, where, enabled = true }: { name: string; wh
           className="flex items-center gap-1.5 rounded-xl border border-dashed bg-card/40 px-4 py-3 text-xs text-muted-foreground"
         >
           <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          VMs are read from server-scan, which is not configured here (SERVER_SCAN_URL).
+          {network ? `${network}'s copy has no VMs; server-scan lists them` : "VMs are read from server-scan, which is not configured here (SERVER_SCAN_URL)."}
         </p>
       ) : data ? (
         <Groups data={data} />

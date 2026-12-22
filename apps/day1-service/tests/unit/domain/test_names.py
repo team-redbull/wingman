@@ -294,7 +294,7 @@ def test_the_short_name_is_dns_safe() -> None:
 
 # ── A network's site prefix (ADR-0014's 2026-12-22 amendment) ────────────────
 
-FOREGROUND = HostedClusterNaming(site_prefix="f")
+PREFIXED = HostedClusterNaming(site_prefix="f")
 
 
 @pytest.mark.parametrize("site_token", ["fsite1", "site1"])
@@ -318,11 +318,11 @@ def test_a_new_cluster_carries_the_networks_prefix() -> None:
     """Under an MCE named either way: only a new name must carry it."""
     for mce in ("ocp4-prod-mce-fsite1-a", PROD_MCE):
         named = new_cluster_problems(
-            "ocp4-prod-web-fsite1-a", site="site1", mce=mce, naming=FOREGROUND
+            "ocp4-prod-web-fsite1-a", site="site1", mce=mce, naming=PREFIXED
         )
         assert named == []
         plain = new_cluster_problems(
-            "ocp4-prod-web-site1-a", site="site1", mce=mce, naming=FOREGROUND
+            "ocp4-prod-web-site1-a", site="site1", mce=mce, naming=PREFIXED
         )
         assert plain == [
             "cluster 'ocp4-prod-web-site1-a' does not follow ocp4-<env>-<name>-fsite1[-<seq>]"
@@ -332,6 +332,6 @@ def test_a_new_cluster_carries_the_networks_prefix() -> None:
             site="site1",
             mce=mce,
             taken={"ocp4-prod-web-fsite1-a"},
-            naming=FOREGROUND,
+            naming=PREFIXED,
         )
         assert suggested.name == "ocp4-prod-web-fsite1-b"

@@ -23,10 +23,10 @@ describe("the shown network in the URL (ADR-0081)", () => {
   });
 
   it("knows the pages another network's copy can show", () => {
-    for (const path of ["/", "/clusters", "/clusters/ocp4-prod-x-site1", "/clusters/ocp4-prod-x-site1/addons", "/specs", "/specs/web", "/policies", "/docs", "/docs/x", "/settings"]) {
+    for (const path of ["/", "/clusters", "/clusters/ocp4-prod-x-site1", "/clusters/ocp4-prod-x-site1/addons", "/specs", "/specs/web", "/infrastructure", "/mces", "/seeds", "/policies", "/docs", "/docs/x", "/settings"]) {
       expect(shownInRemote(path), path).toBe(true);
     }
-    for (const path of ["/clusters/new", "/specs/new", "/specs/web/edit", "/approvals", "/audit", "/lints", "/inventory", "/configs", "/seeds", "/mces", "/quick-links", "/infrastructure", "/addons"]) {
+    for (const path of ["/clusters/new", "/specs/new", "/specs/web/edit", "/approvals", "/audit", "/lints", "/inventory", "/configs", "/quick-links", "/addons"]) {
       expect(shownInRemote(path), path).toBe(false);
     }
   });

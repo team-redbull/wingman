@@ -7,9 +7,11 @@ from dataclasses import replace
 
 import pytest
 
+from wingman_day1.application.network_export import DAY1_REPO
 from wingman_day1.application.network_imports import Imported, NetworkImports
 from wingman_day1.composition.networks import network_view
 from wingman_day1.domain.errors import NetworkNotImportedError, ResourceNotFoundError
+from wingman_day1.domain.handoff.content import FileDoc, FileItem
 from wingman_day1.domain.handoff.families import Sample
 from wingman_day1.domain.handoff.sources import ImportMode, ImportSource
 from wingman_day1.infrastructure.fakes.network_series import (
@@ -208,3 +210,26 @@ async def test_a_carried_cluster_keeps_its_last_good_document(
     done = await imports.import_one("network2")
     assert done.status.carried == ("cluster site1/ocp4-prod-mce-site1-a/ocp4-prod-kv-site1-az1-a",)
     assert len(imports.view("network2").copy.clusters) == 2
+
+
+async def test_only_the_mces_files_this_network_expects_are_taken() -> None:
+    mce = "sites/site1/mces/ocp4-prod-mce-site1-a"
+    copy = example_copy(generation=1)
+    assert ("site1", "ocp4-prod-mce-site1-a") in copy.sites
+    sent = {
+        f"{mce}/values.yaml": "mastertag: 4.18.1-x86_64\n",
+        f"{mce}/version.yaml": "mastertag: 4.18.9-x86_64\n",
+        f"{mce}/hostedClusters/.gitkeep": "",
+        f"{mce}/hostedClusters/ocp4-prod-smuggled-site1.yaml": "owner: {}\n",
+        f"{mce}/hostedClusters/../../../../policies/x": "",
+        "sites/site1/mces/ocp4-prod-mce-other/hostedClusters/notes.txt": "",
+        "upgrade/ladder.yaml": "",
+    }
+    files = tuple(FileItem(DAY1_REPO, FileDoc(path, text)) for path, text in sent.items())
+    view = network_view("network2", replace(copy, files=files), specs_root="specs")
+    found = {m.naming.name: m for m in await view.sites.mces()}["ocp4-prod-mce-site1-a"]
+    assert (found.default_mastertag, found.hub_version) == ("4.18.1-x86_64", "4.18.9-x86_64")
+    assert found.stray_files == (".gitkeep",)
+    names = [c.ref.name for c in await view.clusters.clusters()]
+    assert "ocp4-prod-smuggled-site1" not in names
+    assert "ocp4-prod-mce-other" not in {m.naming.name for m in await view.sites.mces()}

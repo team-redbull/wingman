@@ -1,7 +1,7 @@
 # ADR-0081: Another network's Wingman is imported over the metrics bridge and shown read-only, one network at a time, behind a switch
 
 Date: 2026-12-21
-Status: Accepted (the user, 2026-12-21: "Ok go ahead and merge"); amended 2026-12-21 (the switch is a dropdown, for six networks) and 2026-12-22 (a carried file, the site prefix, live status with its reasons; see the end)
+Status: Accepted (the user, 2026-12-21: "Ok go ahead and merge"); amended 2026-12-21 (the switch is a dropdown, for six networks) and 2026-12-22 (a carried file, the site prefix, live status with its reasons, the MCEs and seeds; see the end)
 
 ## Context
 
@@ -50,7 +50,7 @@ policies. An install exports only its own repos, never what it imported.
 |---|---|---|
 | `wingman_export_info` | `format`; `clusters`, `sites`, `cluster_documents`, `flavor_documents`, `policy_documents`, `file_documents` (series counts); `strip_prefix` (the sender's `DAY1_CLUSTER_NAME_STRIP_PREFIX`); `site_prefix` (its `NETWORK_SITE_PREFIX`, since 2026-12-22) | generation |
 | `wingman_export_cluster` | `name`, `site`, `mce`, `kind` (tenant, kv, seed, …), `env`, `mastertag`, `owner_merkaz`, `owner_anaf`, `owner_mador`, `flavor`, `flavor_version`, `drift` (`in_sync`, `drifted`, `unknown`, `not_linked`), `nodepools`, `nodes` (summed replicas); since 2026-12-22 `status` (`ready`, `provisioning`, `error`, `unread`, `unknown`), `ocp_version`, `nodes_ready`; an empty one is left out | generation |
-| `wingman_export_cluster_problem` | `name`, `site`, `mce`, `node_pool` (empty: the HostedCluster), `problem` (its type, reason and message, at most 500 characters); for dashboards, no import reads it and no count holds it (2026-12-22) | generation |
+| `wingman_export_cluster_problem` | `name`, `site`, `mce`, `node_pool` (empty: the HostedCluster), `problem` (its type, reason and message, or `2 of 3 nodes ready`; at most 500 characters); for dashboards, no import reads it and no count holds it (2026-12-22) | generation |
 | `wingman_export_cluster_document` | `name`, `site`, `mce`, `part`, `parts`, `data` | generation |
 | `wingman_export_flavor_document` | `flavor`, `part`, `parts`, `data` | generation |
 | `wingman_export_policy_document` | `policy`, `part`, `parts`, `data` | generation |
@@ -83,7 +83,9 @@ policies. An install exports only its own repos, never what it imported.
     limit or on a replacement's `from` is measured where the data is);
   - a **file document**: the supporting files the read pages need: the specs
     repo's shared `cluster-template.j2` and each MCE's `values.yaml` (its
-    default `mastertag`).
+    default `mastertag`); since 2026-12-22 its `version.yaml` too, and the
+    name, with no text, of each file in its `hostedClusters/` that is no
+    cluster.
 
 ### 3. Import: a loop in day1, the copy in memory
 
@@ -147,7 +149,7 @@ its components: `clusters`, `clusters/drift-summary`, `clusters/{name}`,
 (since 2026-12-22; a GET there), `clusters/{name}/current-yaml`,
 `clusters/{name}/network` (the file's VLAN and segment; segments-manager is
 this network's, never asked), `clusters/{name}/scale` (the file's NodePools and
-sizes, for the read-only Nodepools tab; `scale-run` is always 404), `specs`, `specs/{name}`, `specs/{name}/clusters`,
+sizes, for the read-only Nodepools tab; `scale-run` is always 404), `mces` (admins, since 2026-12-22), `specs`, `specs/{name}`, `specs/{name}/clusters`,
 `specs/{name}/drift`, `policies`, `freezes`, and day2's shape for a cluster's
 add-ons, `day2/clusters/{name}/addons`. What is this network's, not the
 sender's, is left out of an answer: the GitLab link (`gitlab_url` empty),
@@ -192,8 +194,9 @@ what their role allows.
 - **Pages in v1**: the Overview's counts, the Clusters list, a cluster's page
   (Overview, Nodepools read-only: no Scale, no edit; YAML read-only, Drift,
   add-ons read-only), the Flavors list and a flavor's page, Policies (with
-  network2's freezes). Everything else (Approvals, Audit, Lints, Inventory,
-  Configs, Seeds, MCEs, Quick Links, the create forms) leaves the sidebar, and
+  network2's freezes). *Since 2026-12-22 also Infrastructure, Customer MCEs,
+  and Seeds & KV Clusters.* Everything else (Approvals, Audit, Lints,
+  Inventory, Configs, Quick Links, the create forms) leaves the sidebar, and
   its page says it is not available for network2.
 
 ### 6. Next stage, planned, not built: acting through DataPower
@@ -318,8 +321,10 @@ export and sends it two ways:
   wanted nodes, its problems and its update, or why the MCE could not be
   read). Mirrored as `clusters/{name}/status` and `clusters/bulk-status`, a
   GET there since another network has no other route; the web sends its bulk
-  read there and says "as of 5 min ago" where a local one says "live". A
-  viewer reads it redacted, as here. A network that sends none answers `501`.
+  read there and says "as of 5 min ago" where a local one says "live". The
+  cluster's Live Status card lists its NodePools, each with its ready and
+  wanted nodes and why, since the copy has no nodes to open below. A viewer
+  reads it redacted, as here. A network that sends none answers `501`.
 - **For Grafana and alerts**, in plain labels: `status`, `ocp_version` and
   `nodes_ready` on `wingman_export_cluster`, and one
   `wingman_export_cluster_problem` series per reason.
@@ -336,3 +341,21 @@ trouble makes new series as its messages change; a healthy one does not.
 
 Not sent: the nodes themselves (the Nodes list), a KV cluster's VMs, and
 upgrade runs.
+
+### The MCEs, seeds and KV clusters
+
+The user: "also the MCEs, seeds, KV clusters: mirror this into network1". The
+folders were already in the export (`wingman_export_site`); what their pages
+read besides is now carried: each MCE's `version.yaml` (the hub's version) and
+the names of the files in `hostedClusters/` that are no cluster. `GET
+/api/day1/networks/{network}/mces` answers what `GET /api/day1/mces` does, for
+admins as here. The importer still takes only paths it expects, so a file that
+would name a cluster is dropped unless it came as a cluster.
+
+In the web the Infrastructure workspace opens on its own home again: the
+counts, what the policies want (Attention), where clusters run, Customer MCEs,
+and Seeds & KV Clusters in their fill order with their live status. Create KV
+cluster is held as every write is. A Customer MCE opens its hosted clusters,
+since network2's Inventory is not here: servers belong to server-scan, which
+already shows every network's (its ADR-0079). Configs, and a KV cluster's VMs,
+stay out for the same reason: neither is in Wingman's export.

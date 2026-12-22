@@ -7,12 +7,13 @@
 
 import type { Page, Route } from "@playwright/test";
 import { anyQuery, json } from "./api-handlers";
-import type { ClusterDetail, ClusterDrift, ClusterLiveStatus, ClusterStatus, FreezeBoard, NetworkBoard, NetworkImport } from "../../types";
+import type { ClusterDetail, ClusterDrift, ClusterLiveStatus, ClusterStatus, FreezeBoard, Mce, NetworkBoard, NetworkImport } from "../../types";
 import type { DestinationCharts } from "../../types/day2";
 
 const NETWORK2 = "network2";
 const BASE = `/api/day1/networks/${NETWORK2}`;
-const MCE = "ocp4-prod-mce-site3-a";
+export const MCE = "ocp4-prod-mce-site3-a";
+export const SEED = "ocp4-prod-seed-site3-az1-a";
 
 /** network2's import, synced four minutes before the page's clock (the tests pin it). */
 export function networkImport(overrides: Partial<NetworkImport> = {}): NetworkImport {
@@ -45,6 +46,24 @@ function cluster(name: string): ClusterStatus {
 export const HERON = "ocp4-prod-heron-site3";
 /** network2's clusters: none has a name network1's fixtures use. */
 export const N2_CLUSTERS = [cluster(HERON), cluster("ocp4-prod-ibis-site3")];
+export const KV = "ocp4-prod-kv-site3-az1-a";
+const N2_KV: ClusterStatus = {
+  ...cluster(KV), mce: SEED, kind: "kv", path: `sites/site3/mces/${SEED}/hostedClusters/${KV}.yaml`,
+  naming: { follows_convention: true, env: "prod", short_name: "kv", sequence: "a", zone: "az1", problems: [] },
+  kv: { workers: 12, max_workers: 40, zone_problems: [] },
+};
+
+/** network2's Customer MCE and its az1 seed. */
+const N2_MCES: Mce[] = [
+  {
+    name: MCE, site: "site3", kind: "mce", env: "prod", letter: "a", zone: null, follows_convention: true, naming_problems: [],
+    default_mastertag: "4.18.22-x86_64", hub_version: "4.18.30-x86_64", cluster_count: 2, stray_files: [], problems: [],
+  },
+  {
+    name: SEED, site: "site3", kind: "seed", env: "prod", letter: "a", zone: "az1", follows_convention: true, naming_problems: [],
+    default_mastertag: null, hub_version: "4.18.30-x86_64", cluster_count: 1, stray_files: [], problems: [],
+  },
+];
 
 const HERON_YAML = `owner:
   merkaz: "4321"
@@ -87,7 +106,7 @@ const HERON_CHARTS: DestinationCharts = {
 const HERON_STATUS: ClusterLiveStatus = {
   cluster_name: HERON, hosted_cluster: HERON, namespace: "hcp-prod-heron-site3", hc_phase: null, ocp_version: "4.18.22",
   hc_problems: ["Degraded=True reason=EtcdDegraded msg=2 of 3 etcd members are healthy"],
-  node_pools: [{ name: "dell-r660-site3", ready_replicas: 2, desired_replicas: 3, problems: [], updating: null }],
+  node_pools: [{ name: "dell-r660-site3", ready_replicas: 2, desired_replicas: 3, problems: ["AllMachinesReady=False msg=1 of 3 machines is not ready"], updating: null }],
   error: null,
 };
 
@@ -96,15 +115,21 @@ const IBIS_STATUS: ClusterLiveStatus = {
   node_pools: [{ name: "dell-r660-site3", ready_replicas: 3, desired_replicas: 3, problems: [], updating: null }],
 };
 
+const KV_STATUS: ClusterLiveStatus = {
+  ...IBIS_STATUS, cluster_name: KV, hosted_cluster: KV, namespace: "hcp-prod-kv-site3-az1-a",
+  node_pools: [{ name: "c200-mtl-az1", ready_replicas: 11, desired_replicas: 12, problems: [], updating: null }],
+};
+
 const NO_FREEZE: FreezeBoard = { now: "2026-12-21T10:00:00Z", freezes: [], pending: null };
 
-/** network2's mirrored reads: its clusters and their live status, heron's page, no flavor, policy or freeze. */
+/** network2's mirrored reads: its clusters and their live status, heron's page, its MCEs, no flavor, policy or freeze. */
 export async function mockNetwork2(page: Page) {
   const at = (path: string) => new RegExp(`${BASE}${path}(\\?.*)?$`);
-  await page.route(at("/clusters"), (route: Route) => json(route, N2_CLUSTERS));
+  await page.route(at("/clusters"), (route: Route) => json(route, [...N2_CLUSTERS, N2_KV]));
+  await page.route(at("/mces"), (route: Route) => json(route, N2_MCES));
   await page.route(at("/clusters/drift-summary"), (route: Route) => json(route, []));
   await page.route(at("/clusters/bulk-status"), (route: Route) =>
-    json(route, { [HERON]: HERON_STATUS, [IBIS_STATUS.cluster_name]: IBIS_STATUS })
+    json(route, { [HERON]: HERON_STATUS, [IBIS_STATUS.cluster_name]: IBIS_STATUS, [KV]: KV_STATUS })
   );
   await page.route(at(`/clusters/${HERON}/status`), (route: Route) => json(route, HERON_STATUS));
   await page.route(anyQuery(`${BASE}/clusters/${HERON}`), (route: Route) => json(route, HERON_DETAIL));
