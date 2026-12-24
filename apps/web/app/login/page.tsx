@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getToken, isApiError } from "@/lib/api-client";
 import { day1Api } from "@/lib/api/day1";
+import { safeRedirect } from "@/lib/safe-redirect";
 import { useAuthStore } from "@/stores/auth-store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -17,11 +18,6 @@ const ROLES: { value: DevRole; label: string }[] = [
 
 /** The day1 service's rule for dev-login usernames (application/auth.py). */
 const DEV_USERNAME = /^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/;
-
-/** Only same-site paths: `?redirect=` must never send the browser elsewhere. */
-function safeRedirect(target: string | null): string {
-  return target && target.startsWith("/") && !target.startsWith("//") ? target : "/";
-}
 
 function callbackError(err: unknown): string {
   if (isApiError(err, "FORBIDDEN")) return "You are not in a Wingman group. Ask an admin for access.";
