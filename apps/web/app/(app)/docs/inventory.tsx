@@ -126,6 +126,13 @@ export function InventorySection() {
         its server is a <strong>Person</strong>&apos;s; a pool draw is <strong>herzi or a person</strong>, since the
         orchestrator does not record who. A run that installed its server below HEALTHY on request says <strong>below HEALTHY</strong>, with the tier in a tooltip.
       </p>
+      <p className="text-sm text-muted-foreground leading-relaxed mb-5">
+        The runs come in two parts. <strong>Now</strong> shows every run still going and every run started in the last
+        hour, all of them; when there is none it says so in one line. <strong>History</strong> shows the older runs,
+        the newest 10 first, with how many there are (<strong>10 of 37</strong>); <strong>Show 10 more</strong> adds
+        ten at a time. A run that has ended moves from Now to History on its own an hour after it started. Wingman
+        reads the orchestrator&apos;s newest 50 runs, so older ones are not shown.
+      </p>
 
       <h3 className="text-base font-semibold mb-3">Install servers</h3>
       <div className="space-y-4 mb-5">

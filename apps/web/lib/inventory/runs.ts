@@ -29,14 +29,16 @@ export function runSubject(run: InventoryRun): string {
   return "—";
 }
 
-/** `just now`, `12 s ago`, `3 min ago`, `2 h ago`: how long since `then` (ms epoch), at `now`. */
+/** `just now`, `12 s ago`, `3 min ago`, `2 h ago`, `3 d ago`: how long since `then` (ms epoch), at `now`. */
 export function startedAgo(then: number, now: number): string {
   const seconds = Math.max(0, Math.floor((now - then) / 1000));
   if (seconds < 5) return "just now";
   if (seconds < 60) return `${seconds} s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} min ago`;
-  return `${Math.floor(minutes / 60)} h ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} d ago`;
 }
 
 /** `waiting-for-agent` → `waiting for agent`; the word stays the workflow's. `null` when it adds nothing. */
@@ -57,3 +59,42 @@ export function runTone(status: string): RunTone {
 /** How many runs are still going: the page says so beside its heading. */
 export const runningCount = (runs: InventoryRun[]): number =>
   runs.filter((run) => runTone(run.status) === "running").length;
+
+/** How long a run that has ended stays under Now after it started: an hour. */
+export const RECENT_MS = 60 * 60_000;
+
+/** How many older runs History shows at first, and adds at a time. */
+export const HISTORY_STEP = 10;
+
+/** When the run started (ms epoch), or `null` when that is unknown. */
+function startedAt(run: InventoryRun): number | null {
+  const at = run.started_at ? Date.parse(run.started_at) : Number.NaN;
+  return Number.isNaN(at) ? null : at;
+}
+
+/** Newest start first; a run with no start after every run with one. */
+function newestFirst(a: InventoryRun, b: InventoryRun): number {
+  const [x, y] = [startedAt(a) ?? -Infinity, startedAt(b) ?? -Infinity];
+  return x === y ? 0 : x > y ? -1 : 1;
+}
+
+/**
+ * The runs split at `now` (ms epoch), each part newest first: `now` holds the
+ * runs still going and those started in the last hour (a start a little
+ * ahead of this clock counts too), `history` every other run, a run with no
+ * start among them. Called with the page's ticking clock, a run moves from
+ * one to the other on its own.
+ */
+export function splitRuns(runs: InventoryRun[], now: number): { now: InventoryRun[]; history: InventoryRun[] } {
+  const recent = (run: InventoryRun) => {
+    if (runTone(run.status) === "running") return true;
+    const at = startedAt(run);
+    return at !== null && now - at < RECENT_MS;
+  };
+  const sorted = [...runs].sort(newestFirst);
+  return { now: sorted.filter(recent), history: sorted.filter((run) => !recent(run)) };
+}
+
+/** How many more older runs `Show more` adds, `shown` of `total` in view: up to HISTORY_STEP, 0 once all are. */
+export const moreRuns = (total: number, shown: number): number =>
+  Math.max(0, Math.min(HISTORY_STEP, total - shown));
