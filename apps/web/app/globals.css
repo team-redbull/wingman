@@ -221,6 +221,16 @@
   --app-sidebar-width: 3.5rem;
 }
 
+/*
+ * The top bar's height. The window scrolls the page under it (app-shell.tsx),
+ * so a jump to a part of the page stops below the bar, and the page's own
+ * sticky bars stick below it.
+ */
+:root {
+  --app-header: 3.5rem;
+  scroll-padding-top: var(--app-header);
+}
+
 /* Numeric columns align digit-for-digit. */
 .tabular {
   font-variant-numeric: tabular-nums;

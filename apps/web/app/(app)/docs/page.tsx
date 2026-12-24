@@ -102,8 +102,8 @@ export default function DocsPage() {
 
       {/* Left sticky nav */}
       <aside className="hidden xl:block w-56 shrink-0">
-        <div className="sticky top-6">
-          <div className="rounded-xl border bg-card p-3 shadow-sm max-h-[calc(100vh-3rem)] overflow-y-auto">
+        <div className="sticky top-[calc(var(--app-header)+1.5rem)]">
+          <div className="rounded-xl border bg-card p-3 shadow-sm max-h-[calc(100vh-var(--app-header)-3rem)] overflow-y-auto">
             <p className="px-2 mb-2 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Contents</p>
             <nav aria-label="Contents" className="space-y-0.5">
               {sections.map(({ id, label }) => (

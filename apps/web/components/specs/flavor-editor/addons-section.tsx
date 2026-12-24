@@ -122,7 +122,7 @@ function Direction() {
     <div aria-hidden className="flex justify-center lg:self-stretch">
       <span
         data-testid="addons-direction"
-        className="flex h-8 w-8 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm lg:sticky lg:top-[12rem] lg:mt-28"
+        className="flex h-8 w-8 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm lg:sticky lg:top-[calc(var(--app-header)+12rem)] lg:mt-28"
       >
         <ArrowRight className="hidden h-4 w-4 lg:block" />
         <ArrowDown className="h-4 w-4 lg:hidden" />
