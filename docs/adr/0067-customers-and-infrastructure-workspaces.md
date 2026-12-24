@@ -334,10 +334,13 @@ to Infrastructure." Before, every login and every visit to `/` showed the
 Customers Dashboard, and an admin who works in Infrastructure clicked the
 switch each time.
 
-1. **The choice** (Settings → Start page): a dropdown of the sidebar's pages
-   without Help's (`START_PAGES`), grouped by workspace for an admin
-   (Customers, then Infrastructure, whose home reads "Infrastructure
-   overview"); a viewer is offered the Customers pages, ungrouped. It is
+1. **The choice** (Settings → Start page), in two steps, as the user
+   asked ("one selection Infrastructure and Customers and then another sub
+   option, which overview is default"): an admin first picks the workspace,
+   Customers or Infrastructure, drawn like the top bar's switch, and a
+   workspace starts on its overview; then a page of that workspace from the
+   sidebar's, without Help's (`START_PAGES`), its overview marked Default.
+   A viewer has one workspace, so only the page, among Customers'. It is
    kept as soon as it is chosen, in localStorage (`wingman-start-page`),
    like the theme: Wingman has no database, so it is per browser, not per
    user.

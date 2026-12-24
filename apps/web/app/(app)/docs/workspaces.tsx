@@ -49,8 +49,8 @@ export function WorkspacesSection() {
       <div className="space-y-3">
         <Callout type="tip" title="Your start page">
           <strong>Settings → Start page</strong> picks the page Wingman opens after you log in, and when you open its address
-          in a new tab: the Dashboard unless you choose another of the sidebar&apos;s pages; an Admin may choose an
-          Infrastructure page, such as its overview. A link to a page still opens that page, and once you are in, the
+          in a new tab: the Dashboard unless you choose another of the sidebar&apos;s pages. An Admin first picks the
+          workspace, Customers or Infrastructure, which starts on its overview, then may pick another page in it. A link to a page still opens that page, and once you are in, the
           Dashboard stays the Dashboard. It is kept in this browser; a page you may no longer open starts you on the
           Dashboard.
         </Callout>

@@ -1,16 +1,17 @@
 /**
  * The start page (ADR-0067's 2026-12-24 amendment): where a login lands, and
  * where a browser tab opened at Wingman's address goes on to, chosen in
- * Settings and kept in this browser (localStorage, like the theme). The
- * Customers Dashboard unless chosen; an admin may choose an Infrastructure
- * page, a viewer only a Customers one. A link to a page still opens that
+ * Settings and kept in this browser (localStorage, like the theme). Settings
+ * asks twice: the workspace (an admin's; a viewer has only Customers), then a
+ * page in it, its overview unless another is chosen. The Customers Dashboard
+ * unless chosen. A link to a page still opens that
  * page, and the start page is applied once per tab, so the Dashboard opened
  * from the app stays the Dashboard.
  */
 
 import type { PageLink } from "@/lib/command-search/items";
 import { safeRedirect } from "@/lib/safe-redirect";
-import { WORKSPACES, type WorkspaceId } from "@/lib/workspaces";
+import { WORKSPACES, type Workspace, type WorkspaceId } from "@/lib/workspaces";
 
 /** The localStorage key of the choice. */
 export const START_PAGE_STORAGE_KEY = "wingman-start-page";
@@ -22,40 +23,43 @@ export const DEFAULT_START_PAGE = "/";
 /** Each workspace's pages a start page may be: the sidebar's, without Help's. */
 export type StartPages = Readonly<Record<WorkspaceId, readonly PageLink[]>>;
 
-/** One choice in Settings: a page, under its workspace's name for an admin. */
+/** One page Settings offers in a workspace. */
 export interface StartPageOption {
   /** The page's path: what is stored. */
   value: string;
   label: string;
-  /** Its workspace's name; a viewer's choices have none, having one workspace. */
-  group?: string;
+  /** "Default" on the workspace's overview, the page chosen with the workspace. */
+  description?: string;
 }
 
 /** The workspaces this user may start in: Customers for everyone, Infrastructure for an admin. */
-const workspacesFor = (admin: boolean) => WORKSPACES.filter((workspace) => admin || workspace.id === "customers");
+export const startWorkspaces = (admin: boolean): Workspace[] =>
+  WORKSPACES.filter((workspace) => admin || workspace.id === "customers");
 
-/**
- * What Settings offers, in the sidebar's order, Customers first. A
- * workspace's home other than Wingman's root is named with its workspace
- * ("Infrastructure overview"), since its sidebar calls it only Overview.
- */
-export function startPageOptions(pages: StartPages, admin: boolean): StartPageOption[] {
-  return workspacesFor(admin).flatMap((workspace) =>
-    pages[workspace.id].map((page) => ({
-      value: page.href,
-      label:
-        page.href === workspace.href && page.href !== DEFAULT_START_PAGE
-          ? `${workspace.label} ${page.label.toLowerCase()}`
-          : page.label,
-      ...(admin ? { group: workspace.label } : {}),
-    })),
-  );
+/** The workspace a start page is in: the one whose pages hold it, else Customers. */
+export function startWorkspaceOf(href: string, pages: StartPages): WorkspaceId {
+  return WORKSPACES.find((workspace) => pages[workspace.id].some((page) => page.href === href))?.id ?? "customers";
+}
+
+/** A workspace's overview: its home, what choosing the workspace picks. */
+export function workspaceHome(workspace: WorkspaceId): string {
+  return WORKSPACES.find((w) => w.id === workspace)?.href ?? DEFAULT_START_PAGE;
+}
+
+/** The pages Settings offers in one workspace, in its sidebar's order, its overview marked the default. */
+export function startPageChoices(pages: StartPages, workspace: WorkspaceId): StartPageOption[] {
+  const home = workspaceHome(workspace);
+  return pages[workspace].map((page) => ({
+    value: page.href,
+    label: page.label,
+    ...(page.href === home ? { description: "Default" } : {}),
+  }));
 }
 
 /** The page this user starts on: the stored one while it is a page they may open, else the Dashboard. */
 export function startPageOf(stored: string | null, pages: StartPages, admin: boolean): string {
   if (stored === null) return DEFAULT_START_PAGE;
-  const allowed = workspacesFor(admin).some((workspace) => pages[workspace.id].some((page) => page.href === stored));
+  const allowed = startWorkspaces(admin).some((workspace) => pages[workspace.id].some((page) => page.href === stored));
   return allowed ? stored : DEFAULT_START_PAGE;
 }
 

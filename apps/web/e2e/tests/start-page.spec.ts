@@ -1,6 +1,7 @@
 /**
  * The start page (mocked; ADR-0067's 2026-12-24 amendment): chosen in
- * Settings and kept in this browser, it is where a login lands and where a
+ * Settings, the workspace and then a page in it (its overview unless
+ * another), and kept in this browser; it is where a login lands and where a
  * tab opened at Wingman's address goes on to, once. A link to a page still
  * opens that page; a page the user may not open falls back to the
  * Dashboard; the Dashboard opened from the app stays the Dashboard.
@@ -18,6 +19,8 @@ const USERS: Record<Role, { username: string; groups: string[]; uid: string; ful
 
 const sidebar = (page: Page) => page.locator("[data-desktop-sidebar]").getByRole("navigation", { name: "Main" });
 const startPage = (page: Page) => page.getByRole("combobox", { name: "Start page" });
+const startIn = (page: Page) => page.getByRole("group", { name: "Start in" });
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem("wingman-start-page"));
 const path = (page: Page) => new URL(page.url()).pathname;
 
 /** Every read the pages here make, and a dev login that answers as `role` (a signed-out browser). */
@@ -67,7 +70,7 @@ async function staysOn(page: Page, pathname: string) {
 }
 
 test.describe("The start page", () => {
-  test("an admin chooses the Infrastructure overview in Settings, and the next login lands there", async ({ page }) => {
+  test("an admin picks Infrastructure, then one of its pages, in Settings, and the next login lands there", async ({ page }) => {
     await signedOut(page);
     await page.goto("/login");
     await page.waitForLoadState("domcontentloaded");
@@ -77,28 +80,49 @@ test.describe("The start page", () => {
     await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
 
     await sidebar(page).getByRole("link", { name: "Settings" }).click();
+    await expect(startIn(page).getByRole("button", { name: "Customers" })).toHaveAttribute("aria-pressed", "true");
     await expect(startPage(page)).toContainText("Dashboard");
     await startPage(page).click();
-    // Grouped by workspace; Help's pages are not offered
-    await expect(page.getByRole("group", { name: "Customers" }).getByRole("option")).toHaveText([
-      "Dashboard", "Clusters", "Flavors", "Addons", "Approvals", "Audit", "Lints",
-    ]);
-    await expect(page.getByRole("group", { name: "Infrastructure" }).getByRole("option")).toHaveText([
-      "Infrastructure overview", "Customer MCEs", "Seeds & KV Clusters", "Inventory Management", "Policies", "Configs", "Quick Links",
-    ]);
-    await page.getByRole("option", { name: "Infrastructure overview" }).click();
-    // Kept at once, no Save
-    await expect(startPage(page)).toContainText("Infrastructure overview");
-    expect(await page.evaluate(() => localStorage.getItem("wingman-start-page"))).toBe("/infrastructure");
+    // The workspace's pages only, the overview the default; Help's pages are not offered
+    await expect(page.getByRole("option")).toHaveText([/^Dashboard\s*Default$/, "Clusters", "Flavors", "Addons", "Approvals", "Audit", "Lints"]);
+    await page.keyboard.press("Escape");
+
+    // The workspace starts on its overview, kept at once, no Save
+    await startIn(page).getByRole("button", { name: "Infrastructure" }).click();
+    await expect(startIn(page).getByRole("button", { name: "Infrastructure" })).toHaveAttribute("aria-pressed", "true");
+    await expect(startPage(page)).toContainText("Overview");
+    expect(await stored(page)).toBe("/infrastructure");
     await expect(page.getByText("Kept in this browser.")).toBeVisible();
+
+    // Then a page in it
+    await startPage(page).click();
+    await expect(page.getByRole("option")).toHaveText([
+      /^Overview\s*Default$/, "Customer MCEs", "Seeds & KV Clusters", "Inventory Management", "Policies", "Configs", "Quick Links",
+    ]);
+    await page.getByRole("option", { name: "Inventory Management" }).click();
+    await expect(startPage(page)).toContainText("Inventory Management");
+    expect(await stored(page)).toBe("/inventory");
 
     await page.getByRole("button", { name: /alice/i }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.waitForURL("**/login");
     await devLogin(page);
-    await page.waitForURL((url) => url.pathname === "/infrastructure");
-    await expect(page.getByRole("heading", { name: "Infrastructure", level: 1 })).toBeVisible();
-    await staysOn(page, "/infrastructure");
+    await page.waitForURL((url) => url.pathname === "/inventory");
+    // Its reads are not mocked here: the sidebar says where it landed
+    await expect(sidebar(page).getByRole("link", { name: "Inventory Management" })).toHaveAttribute("aria-current", "page");
+    await staysOn(page, "/inventory");
+  });
+
+  test("switching back to Customers starts on the Dashboard again", async ({ page, baseURL }) => {
+    await signedIn(page, baseURL);
+    await chosen(page, "/inventory");
+    await page.goto("/settings");
+    await page.waitForLoadState("domcontentloaded");
+    await expect(startIn(page).getByRole("button", { name: "Infrastructure" })).toHaveAttribute("aria-pressed", "true");
+    await expect(startPage(page)).toContainText("Inventory Management");
+    await startIn(page).getByRole("button", { name: "Customers" }).click();
+    await expect(startPage(page)).toContainText("Dashboard");
+    expect(await stored(page)).toBe("/");
   });
 
   test("a deep link still wins over the start page", async ({ page }) => {
@@ -111,7 +135,7 @@ test.describe("The start page", () => {
     await staysOn(page, "/clusters");
   });
 
-  test("a viewer's stored Infrastructure page falls back to the Dashboard, and Settings offers only Customers' pages", async ({ page }) => {
+  test("a viewer's stored Infrastructure page falls back to the Dashboard, and Settings offers only Customers' pages, no workspace", async ({ page }) => {
     await signedOut(page, "viewer");
     await chosen(page, "/inventory");
     await page.goto("/login");
@@ -123,9 +147,10 @@ test.describe("The start page", () => {
 
     await sidebar(page).getByRole("link", { name: "Settings" }).click();
     await expect(startPage(page)).toContainText("Dashboard");
+    // One workspace: no workspace to pick, only the page
+    await expect(startIn(page)).toHaveCount(0);
     await startPage(page).click();
-    await expect(page.getByRole("option")).toHaveText(["Dashboard", "Clusters", "Flavors", "Addons", "Approvals", "Audit", "Lints"]);
-    await expect(page.getByRole("group")).toHaveCount(0);
+    await expect(page.getByRole("option")).toHaveText([/^Dashboard\s*Default$/, "Clusters", "Flavors", "Addons", "Approvals", "Audit", "Lints"]);
   });
 
   test("Wingman's address opens the start page once; the Dashboard, the Customers switch and a reload stay", async ({ page, baseURL }) => {

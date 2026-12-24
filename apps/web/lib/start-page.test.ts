@@ -7,8 +7,11 @@ import {
   firstLanding,
   landingAfterLogin,
   readStartPage,
+  startPageChoices,
   startPageOf,
-  startPageOptions,
+  startWorkspaceOf,
+  startWorkspaces,
+  workspaceHome,
   writeStartPage,
   type StartPages,
 } from "./start-page";
@@ -45,21 +48,32 @@ const blocked = {
   },
 };
 
-describe("startPageOptions", () => {
-  it("offers an admin both workspaces' pages, each under its workspace, Customers first", () => {
-    expect(startPageOptions(PAGES, true)).toEqual([
-      { value: "/", label: "Dashboard", group: "Customers" },
-      { value: "/clusters", label: "Clusters", group: "Customers" },
-      { value: "/approvals", label: "Approvals", group: "Customers" },
-      { value: "/infrastructure", label: "Infrastructure overview", group: "Infrastructure" },
-      { value: "/inventory", label: "Inventory Management", group: "Infrastructure" },
-      { value: "/quick-links", label: "Quick Links", group: "Infrastructure" },
-    ]);
+describe("the workspace, then a page in it", () => {
+  it("offers an admin both workspaces, Customers first, and a viewer Customers only", () => {
+    expect(startWorkspaces(true).map((w) => w.id)).toEqual(["customers", "infrastructure"]);
+    expect(startWorkspaces(false).map((w) => w.id)).toEqual(["customers"]);
   });
 
-  it("offers a viewer the Customers pages only, with no workspace named", () => {
-    expect(startPageOptions(PAGES, false)).toEqual([
-      { value: "/", label: "Dashboard" },
+  it("finds the workspace a page is in; a page in neither is Customers'", () => {
+    expect(startWorkspaceOf("/inventory", PAGES)).toBe("infrastructure");
+    expect(startWorkspaceOf("/infrastructure", PAGES)).toBe("infrastructure");
+    expect(startWorkspaceOf("/clusters", PAGES)).toBe("customers");
+    expect(startWorkspaceOf("/docs", PAGES)).toBe("customers");
+  });
+
+  it("starts a workspace on its overview", () => {
+    expect(workspaceHome("customers")).toBe(DEFAULT_START_PAGE);
+    expect(workspaceHome("infrastructure")).toBe("/infrastructure");
+  });
+
+  it("offers one workspace's pages in the sidebar's order, its overview the default", () => {
+    expect(startPageChoices(PAGES, "infrastructure")).toEqual([
+      { value: "/infrastructure", label: "Overview", description: "Default" },
+      { value: "/inventory", label: "Inventory Management" },
+      { value: "/quick-links", label: "Quick Links" },
+    ]);
+    expect(startPageChoices(PAGES, "customers")).toEqual([
+      { value: "/", label: "Dashboard", description: "Default" },
       { value: "/clusters", label: "Clusters" },
       { value: "/approvals", label: "Approvals" },
     ]);
