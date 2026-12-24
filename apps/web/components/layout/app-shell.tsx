@@ -63,6 +63,11 @@ function ShownPage({ children }: { children: React.ReactNode }) {
  * switch between the workspaces (admins only, ADR-0067) and between the
  * networks, with the one shown (ADR-0081), the change freeze's bar and
  * button (ADR-0079) and Search (ADR-0080), and the page.
+ *
+ * The window scrolls the page, wherever the pointer is: the sidebar and the
+ * top bar stick. A box of its own that scrolls (`main` once did) would leave
+ * the sidebar unable to scroll the page, and anything placed against the
+ * window (a screen reader's `sr-only` line) would stretch it past the shell.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -71,12 +76,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <WorkspaceContext value={workspace}>
-      <div className="flex h-screen overflow-hidden">
+      <div className="flex min-h-screen">
         {/* Desktop sidebar: --app-sidebar-width is the rail's or the full width (globals.css), set before the first paint */}
         <div
           id={DESKTOP_SIDEBAR_ID}
           data-desktop-sidebar
-          className="hidden overflow-hidden md:flex md:w-(--app-sidebar-width) md:shrink-0 motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out"
+          className="hidden overflow-hidden md:sticky md:top-0 md:flex md:h-screen md:w-(--app-sidebar-width) md:shrink-0 motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out"
         >
           <SidebarRailContext value={rail}>
             <SidebarContent desktop />
@@ -90,10 +95,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </SheetContent>
         </Sheet>
 
-        {/* Main area */}
-        <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Main area: clipped sideways (clip, not hidden, keeps the window the scroller and the top bar sticking) */}
+        <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
           {/* Top header — translucent, blurs content scrolling beneath it */}
-          <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/70 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
+          <header className="sticky top-0 z-30 flex h-(--app-header) shrink-0 items-center gap-3 border-b border-border bg-background/70 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
             <button
               aria-label="Open navigation"
               className="md:hidden inline-flex items-center justify-center rounded-lg hover:bg-muted size-8 text-muted-foreground transition-colors"
@@ -114,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </header>
 
           {/* Page content */}
-          <main className="flex-1 overflow-y-auto">
+          <main className="min-w-0 flex-1">
             <ShownPage>{children}</ShownPage>
           </main>
         </div>

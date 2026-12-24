@@ -41,7 +41,7 @@ export function useActiveSection(): SectionId {
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
-    // The page scrolls inside the app shell's <main>: listen in the capture phase to hear it.
+    // The window scrolls the page, a box in it its own part: listen in the capture phase to hear both.
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     onScroll();

@@ -1,10 +1,12 @@
 /**
  * The selected MCE's pool table, narrowed (ADR-0057's 2026-11-24 amendment):
- * to the InfraEnvs picked by name (kept across MCEs), a search on the name,
+ * to the InfraEnvs picked by name (kept across MCEs), a search on the name
+ * (each word, `lib/inventory/infra-env-search.ts`),
  * the zone and size the platform's names carry (`lib/node-types.ts`), and pools with servers; sorted
  * by name or by available. Nothing is recounted: the rows are day1's.
  */
 
+import { infraEnvMatches } from "@/lib/inventory/infra-env-search";
 import { parseInfraEnvName } from "@/lib/node-types";
 import type { PoolCount } from "@/types";
 
@@ -78,8 +80,7 @@ const hasServers = (pool: PoolCount) => pool.total > 0 || pool.used.length > 0;
 
 function nameMatches(name: string, picked: ReadonlySet<string>, filter: PoolFilter): boolean {
   if (picked.size > 0 && !picked.has(name)) return false;
-  const query = filter.search.trim().toLowerCase();
-  if (query && !name.toLowerCase().includes(query)) return false;
+  if (!infraEnvMatches(name, filter.search)) return false;
   if (filter.zone === null && filter.size === null) return true;
   const parsed = parseInfraEnvName(name);
   return parsed !== null && (filter.zone ?? parsed.zone) === parsed.zone && (filter.size ?? parsed.size) === parsed.size;

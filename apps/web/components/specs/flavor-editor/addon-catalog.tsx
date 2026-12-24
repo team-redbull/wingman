@@ -113,7 +113,7 @@ export function AvailableAddons({
   return (
     // Side by side, the catalog stays in view below the editor's tab bar while a long
     // selection scrolls, and its list uses the screen's height, not a fixed 500px
-    <div className="min-w-0 space-y-4 lg:sticky lg:top-[4.25rem]" data-testid="addons-available">
+    <div className="min-w-0 space-y-4 lg:sticky lg:top-[calc(var(--app-header)+4.25rem)]" data-testid="addons-available">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold">
           Available <span className="font-normal text-muted-foreground tabular" data-testid="addons-available-count">({available.count})</span>
@@ -134,7 +134,7 @@ export function AvailableAddons({
       {error ? (
         <ProblemList error={error} title="The chart catalog could not be read" />
       ) : (
-        <div className="max-h-[500px] space-y-6 overflow-y-auto overscroll-contain pr-2 lg:max-h-[calc(100dvh-13rem)]">
+        <div className="max-h-[500px] space-y-6 overflow-y-auto overscroll-contain pr-2 lg:max-h-[calc(100dvh-var(--app-header)-13rem)]">
           {available.teams.map((group) => (
             <TeamGroup key={group.team} group={group} onAdd={onAdd} />
           ))}
