@@ -9,6 +9,7 @@ import { EasterEgg } from "./easter-egg";
 import { SidebarNav } from "./sidebar-nav";
 import { SidebarToggle } from "./sidebar-toggle";
 import { SidebarRailContext, useSidebarRailState } from "./use-sidebar-rail";
+import { useStartPageLanding } from "./use-start-page";
 import { WorkspaceContext, useWorkspaceOfPage } from "./use-workspace";
 import { WorkspaceSwitch } from "./workspace-switch";
 import { NetworkMode, NetworkSwitch } from "./network-switch";
@@ -62,7 +63,8 @@ function ShownPage({ children }: { children: React.ReactNode }) {
  * The shell: the sidebar of the workspace you are in, the top bar with the
  * switch between the workspaces (admins only, ADR-0067) and between the
  * networks, with the one shown (ADR-0081), the change freeze's bar and
- * button (ADR-0079) and Search (ADR-0080), and the page.
+ * button (ADR-0079) and Search (ADR-0080), and the page. A tab opened at
+ * Wingman's root goes on to the start page chosen in Settings (ADR-0067).
  *
  * The window scrolls the page, wherever the pointer is: the sidebar and the
  * top bar stick. A box of its own that scrolls (`main` once did) would leave
@@ -73,6 +75,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const rail = useSidebarRailState();
   const workspace = useWorkspaceOfPage();
+  useStartPageLanding();
 
   return (
     <WorkspaceContext value={workspace}>

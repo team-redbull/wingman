@@ -47,6 +47,13 @@ export function WorkspacesSection() {
         {KINDS.map(({ title, desc }) => <TermCard key={title} title={title} desc={desc} />)}
       </div>
       <div className="space-y-3">
+        <Callout type="tip" title="Your start page">
+          <strong>Settings → Start page</strong> picks the page Wingman opens after you log in, and when you open its address
+          in a new tab: the Dashboard unless you choose another of the sidebar&apos;s pages; an Admin may choose an
+          Infrastructure page, such as its overview. A link to a page still opens that page, and once you are in, the
+          Dashboard stays the Dashboard. It is kept in this browser; a page you may no longer open starts you on the
+          Dashboard.
+        </Callout>
         <Callout type="info" title="A KV cluster is managed like any hosted cluster">
           It opens on the cluster page, from Seeds &amp; KV Clusters, with the same Edit, Scale, Uninstall and Upgrade.
           Only <strong>Delete</strong> differs: it says the tenants&apos; VMs it hosts go with it, and asks you to type the
