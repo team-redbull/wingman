@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { EmptyState } from "@/components/common/empty-state";
+import type { ReactNode } from "react";
+import { Info } from "lucide-react";
 import { Hint } from "@/components/common/hint";
 import { originHint, originLabel, readablePhase, runSubject, runTone, startedAgo, type RunTone } from "@/lib/inventory/runs";
 import { cn } from "@/lib/utils";
@@ -56,9 +56,9 @@ function Waived({ run }: { run: InventoryRun }) {
 function Status({ run }: { run: InventoryRun }) {
   const phase = readablePhase(run.phase, run.status);
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
+    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
       <span className={cn("rounded-full px-2 py-px text-xs font-medium", TONE[runTone(run.status)])}>{run.status}</span>
-      {phase && <span className="text-xs text-muted-foreground">{phase}</span>}
+      {phase && <span className="whitespace-nowrap text-xs text-muted-foreground">{phase}</span>}
       <Waived run={run} />
     </span>
   );
@@ -87,7 +87,7 @@ function RunRow({ run, now }: { run: InventoryRun; now: number }) {
       <td className="px-3 py-1.5 align-middle">
         <Status run={run} />
       </td>
-      <td className="max-w-xs px-3 py-1.5 align-middle">
+      <td className="w-full min-w-40 max-w-0 px-3 py-1.5 align-middle">
         {run.error && (
           <span className="block truncate text-xs text-status-error" title={run.error}>
             {run.error}
@@ -98,40 +98,72 @@ function RunRow({ run, now }: { run: InventoryRun; now: number }) {
   );
 }
 
-/** The add-server runs, newest first, as the orchestrator lists them: dense rows under a sticky header. */
-export function RunsTable({ runs }: { runs: InventoryRun[] }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 5_000);
-    return () => clearInterval(timer);
-  }, []);
+/** A part's runs, in the order given, timed by `now`: the section's clock, the one that split them. */
+export function RunRows({ runs, now }: { runs: InventoryRun[]; now: number }) {
+  return runs.map((run) => <RunRow key={`${run.workflow_id}@${run.started_at ?? ""}`} run={run} now={now} />);
+}
+
+/** One line across the table, under a part's rows: its quiet note, or its Show more. */
+export function RunsLine({ children }: { children: ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={HEADERS.length} className="px-3 py-1.5 text-xs text-muted-foreground">
+        {children}
+      </td>
+    </tr>
+  );
+}
+
+/** A part of the runs, `Now ⓘ` or `History ⓘ · 10 of 37`: its heading row, then its rows. */
+export function RunsPart({
+  title,
+  hint,
+  count,
+  testId,
+  children,
+}: {
+  title: string;
+  hint: string;
+  count?: ReactNode;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <tbody data-testid={testId} className={cn("divide-y border-t", DIVIDER.rows, DIVIDER.header)}>
+      <tr className="bg-muted/40">
+        <th scope="rowgroup" colSpan={HEADERS.length} className="px-3 py-1 text-left text-xs font-semibold text-foreground/75">
+          <span className="flex items-center gap-1">
+            {title}
+            <Hint hint={hint} label={`About ${title}`}>
+              <Info aria-hidden className="h-3 w-3 text-muted-foreground" />
+            </Hint>
+            {count}
+          </span>
+        </th>
+      </tr>
+      {children}
+    </tbody>
+  );
+}
+
+/**
+ * The add-server runs in parts (Now, History), one table so the parts' columns
+ * line up: dense rows under a sticky header.
+ */
+export function RunsTable({ children }: { children: ReactNode }) {
   return (
     <div className="overflow-auto rounded-xl border bg-card">
       <table aria-label="Add-server runs" className="w-full border-collapse text-sm">
         <thead className={STICKY_HEAD}>
           <tr className={cn("border-b", DIVIDER.header)}>
             {HEADERS.map((header) => (
-              <th
-                key={header}
-                scope="col"
-                className={cn(HEADER_CELL, header === "Error" && "max-w-xs")}
-              >
+              <th key={header} scope="col" className={HEADER_CELL}>
                 {header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className={cn("divide-y", DIVIDER.rows)}>
-          {runs.length === 0 ? (
-            <tr>
-              <td colSpan={HEADERS.length}>
-                <EmptyState title="No add-server runs" description="Neither herzi nor a person has added servers lately." />
-              </td>
-            </tr>
-          ) : (
-            runs.map((run) => <RunRow key={`${run.workflow_id}@${run.started_at ?? ""}`} run={run} now={now} />)
-          )}
-        </tbody>
+        {children}
       </table>
     </div>
   );

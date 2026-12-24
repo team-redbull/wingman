@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNow } from "@/hooks/use-now";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { startedAgo } from "@/lib/inventory/runs";
 import { importOf } from "@/lib/network-mode";
@@ -44,16 +44,6 @@ export function useNetworkBoard() {
     refetchInterval: 60_000,
     retry: false,
   });
-}
-
-/** Now, in ms, moving every `every` ms while the component is shown: for "synced 4 min ago". */
-export function useNow(every = 30_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), every);
-    return () => window.clearInterval(id);
-  }, [every]);
-  return now;
 }
 
 /** How old the other network's copy shown is, by when it was built there (`5 min ago`); `null` for this network. */

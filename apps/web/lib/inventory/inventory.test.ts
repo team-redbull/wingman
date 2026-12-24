@@ -81,12 +81,16 @@ describe("a run", () => {
     expect(runningCount([run(), run({ status: "failed" })])).toBe(1);
   });
 
-  it("says when it started in seconds, minutes or hours", () => {
-    const now = 1_000_000_000;
+  it("says when it started in seconds, minutes, hours or days", () => {
+    const now = 1_000_000_000_000;
+    const hour = 3_600_000;
     expect(startedAgo(now - 2_000, now)).toBe("just now");
     expect(startedAgo(now - 12_400, now)).toBe("12 s ago");
     expect(startedAgo(now - 3 * 60_000, now)).toBe("3 min ago");
-    expect(startedAgo(now - 2 * 3_600_000, now)).toBe("2 h ago");
+    expect(startedAgo(now - 2 * hour, now)).toBe("2 h ago");
+    expect(startedAgo(now - 24 * hour + 1_000, now)).toBe("23 h ago");
+    expect(startedAgo(now - 24 * hour, now)).toBe("1 d ago");
+    expect(startedAgo(now - 41 * 24 * hour, now)).toBe("41 d ago");
     expect(startedAgo(now + 5_000, now)).toBe("just now");
   });
 });

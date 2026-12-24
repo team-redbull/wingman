@@ -12,12 +12,10 @@ import { useMounted } from "@/hooks/use-mounted";
 import { useIsAdmin } from "@/stores/auth-store";
 import type { InstallTarget } from "@/lib/inventory/install";
 import { totalAvailable } from "@/lib/inventory/pools";
-import { runningCount } from "@/lib/inventory/runs";
-import type { Availability } from "@/types";
 import { InstallServersButton } from "./install-servers-button";
 import { InstallServersDialog } from "./install-servers-dialog";
 import { McePanel } from "./mce-panel";
-import { RunsTable } from "./runs-table";
+import { RunsSection } from "./runs-section";
 import { useInventoryView } from "./use-inventory-view";
 
 /** Why the page cannot show anything: no server-scan. */
@@ -33,52 +31,6 @@ function Blocked() {
   );
 }
 
-function SectionTitle({ title, hint, children }: { title: string; hint: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <Hint hint={hint} label={`About ${title}`}>
-        <Info aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
-      </Hint>
-      {children}
-    </div>
-  );
-}
-
-function RunsSection({ availability }: { availability: Availability }) {
-  const runs = useInventoryRuns({ enabled: availability.available });
-  const list = runs.data?.runs ?? [];
-  const running = runningCount(list);
-  return (
-    <section className="space-y-2" aria-label="Add-server runs">
-      <SectionTitle
-        title="Runs"
-        hint="The platform's add-server-to-mce runs on every MCE and into every InfraEnv, herzi's and people's, whichever MCE and InfraEnvs are picked above. A named install is a person's; a pool draw is herzi's or a person's, which the orchestrator does not record."
-      >
-        <span className="text-xs text-muted-foreground">
-          <span aria-hidden>· </span>
-          <span data-testid="runs-scope">every MCE and InfraEnv</span>
-          {running > 0 && (
-            <>
-              <span aria-hidden> · </span>
-              <span data-testid="runs-running">{running} running</span>
-            </>
-          )}
-        </span>
-      </SectionTitle>
-      {!availability.available ? (
-        <p className="text-xs text-muted-foreground" data-testid="runs-off">{availability.detail}</p>
-      ) : runs.isLoading ? (
-        <Skeleton className="h-24 w-full" />
-      ) : runs.error ? (
-        <ProblemList error={runs.error} title="The runs could not be read" />
-      ) : (
-        <RunsTable runs={list} />
-      )}
-    </section>
-  );
-}
-
 /**
  * Inventory Management (ADR-0057): one MCE at a time, picked by site, with its
  * available Agents by InfraEnv pool, as server-scan counts them, the free
@@ -86,7 +38,8 @@ function RunsSection({ availability }: { availability: Availability }) {
  * picked by name (kept across MCEs) and filtered (2026-11-24 amendment);
  * installing servers into a pool through the platform's add-server-to-mce
  * workflow, from the header (on the MCE shown) or a pool's row; and every
- * MCE's runs, herzi's included, whatever is picked. Not a fleet view: a
+ * MCE's runs, herzi's included, whatever is picked: Now, then a trimmed
+ * History (2026-12-24 amendment). Not a fleet view: a
  * server's record is server-scan's. An admin's, in the Infrastructure
  * workspace (ADR-0067; the route mounts it under `AdminsOnly`, and day1
  * refuses a viewer's reads); Install servers is disabled with the reason

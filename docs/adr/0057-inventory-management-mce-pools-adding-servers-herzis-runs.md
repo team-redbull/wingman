@@ -12,7 +12,8 @@ pools filtered; the runs stay every MCE's); amended 2026-12-05 (3.78.2: `max_hea
 `allow_unhealthy`, a named install accepts a server's tier, and no tier takes an unreachable BMC);
 amended 2026-12-05 (3.79.0: the install dialog's Max health selector, for a pool draw too);
 amended 2026-12-17 (herzi v2.0.1: a used Agent is never supply, what pause, ignore and dry run stop,
-and what holds a removal)
+and what holds a removal); amended 2026-12-24 (3.93.0: the runs in two parts, Now and a trimmed
+History)
 
 ## Context
 
@@ -973,3 +974,60 @@ the convention; in the web
 `lib/inventory/inventory.test.ts` (`noZoneNote`) and the mocked Playwright
 `inventory-ready.spec.ts` (the row's `+2 no zone`, the list's line, the
 dialog's words).
+
+## Amendment (2026-12-24, 3.93.0): the runs in two parts, Now and a trimmed History
+
+The user (2026-12-24): "I think the History of the runs should be splitted
+to: Running now or 1 last hour runs and then the full history that also
+need to be trimmed." The section listed every run day1 returns (the
+orchestrator's newest 50) in one table, so the runs going and the runs just
+ended sat among a day's older ones. Web only: day1's API, and the 50, do
+not change.
+
+- **Two parts of one table**, each under its own heading row, so their
+  columns line up and the header is shared: **Now** holds every run still
+  going (its status reads as running, `runTone`), however long ago it
+  started, and every run started in the last hour, whatever its status, all
+  of them shown; **History** holds every other run, a run with no start
+  among them. Each part is newest start first (a run with no start last);
+  the section keeps its `· N running`. The split is a pure function
+  (`splitRuns` in `lib/inventory/runs.ts`) called with the clock the table
+  already ticked every 5 s, now the section's (`hooks/use-now.ts`, shared
+  with the Network switch), so a run that has ended leaves Now on its own an
+  hour after it started, and its "58 min ago" and its part always agree.
+- **Nothing in Now is one quiet line** ("Nothing running and no run in the
+  last hour") in place of its rows, not an empty table; with no run at all
+  the section says so in one line. History is left out while it has no run.
+- **History is trimmed**: the newest 10 at first, its heading counting
+  `· 10 of 37`, and a **Show 10 more** that adds up to 10 at a time
+  (`Show 7 more` for the last ones) until all are shown, then the count is
+  the total alone. Not collapsed: the user asked for it trimmed. What is
+  shown resets on a reload; a run moving into History while it is open only
+  adds to the count. Its ⓘ says that Wingman reads the orchestrator's newest
+  50 runs, so older ones are never shown.
+- **"Started" says days past 24 h** (`startedAgo`: `2 d ago`; the exact time
+  stays in the cell's title), here and wherever the helper is used (the
+  Network switch's "synced 3 d ago").
+- **A long error no longer widens the table**: the Error column takes what
+  the other columns leave (at least 10rem) and truncates there, the whole
+  message in its title, and a phase wraps under its status as one phrase.
+  Before, a long server name and a long error together made the frame
+  scroll sideways on a laptop's width.
+
+Rejected: **History collapsed by default**: the user asked for it trimmed,
+and an older failure is often why a person opens the page. **Pages (1, 2, 3)
+or a page size picker**: at most 50 runs, so adding ten at a time reaches
+them all in four clicks without a control to learn. **Two tables**: their
+columns sized themselves apart, so the parts did not line up. **A day1
+`?since=` filter or a larger page**: the 50 come from the orchestrator's own
+list, and the split is a view of what is already read every 10 s.
+
+Verification: in the web `lib/inventory/runs.test.ts` (`splitRuns`: running
+runs and the last hour in Now whatever their order, a start a little ahead
+of the clock counts as recent, the hour's edge, a bad start read as none, a
+run moving to History at a later tick; `moreRuns`), `lib/inventory/inventory.test.ts`
+(`startedAgo` in days) and the mocked Playwright `inventory-runs.spec.ts`
+(Now's rows and History's newest ten, Show more up to 37, the count; a run
+leaving Now when the page's clock passes its hour; one line with no run);
+the runs tests in `inventory.spec.ts`, `inventory-picker.spec.ts` and
+`inventory-ready.spec.ts` are unchanged.
