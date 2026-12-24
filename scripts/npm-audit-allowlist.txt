@@ -14,3 +14,6 @@
 # GHSA-ghv9-86vm-4v8m, minimatch GHSA-c859-jr93-m5j4): none is accepted now.
 # 2026-12-17: semver GHSA-rfgr-cjwv-66j6 (published 2026-12-15) cleared by an
 # in-range lockfile update (6.3.1 to 6.3.2 and 7.7.4 to 7.8.6): none is accepted.
+# 2026-12-24: postcss-selector-parser GHSA-67xj-gfww-g738 (7.0.0-7.1.7, pulled in
+# by shadcn) cleared by an in-range lockfile update (7.1.7 to 7.2.1, which also
+# drops its cssesc dependency): none is accepted.
