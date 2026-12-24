@@ -55,6 +55,11 @@ describe("the InfraEnvs picked", () => {
     expect(names(shownPools(POOLS, ["c200-mtl-az1", "r760-mtl-az10", "g12-mtl-az1"], NO_FILTER))).toEqual(["c200-mtl-az1", "r760-mtl-az10"]);
     expect(names(shownPools(POOLS, [], filter({ search: "KV" })))).toEqual(["c200-kv8-az1", "c200-kv32-az2"]);
   });
+
+  it("search each word of the name, as typed with a space", () => {
+    expect(names(shownPools(POOLS, [], filter({ search: "c200 az2" })))).toEqual(["c200-kv32-az2"]);
+    expect(names(shownPools(POOLS, [], filter({ search: "az2 c200" })))).toEqual(["c200-kv32-az2"]);
+  });
 });
 
 describe("the table's filters", () => {

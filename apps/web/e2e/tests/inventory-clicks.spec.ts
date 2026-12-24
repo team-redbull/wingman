@@ -3,12 +3,13 @@
  * 2026-12-24): in Choose servers a click on a server's row picks it, not only
  * on its small box; a search for an InfraEnv the lists lack offers that name
  * instead of a dead end; and Enter in the page's InfraEnv search picks the
- * first one found.
+ * first one found. Then the search itself: each word of the name, and what
+ * this MCE lacks found on the other MCEs.
  */
 
 import { test, expect, type Page } from "@playwright/test";
 import { go } from "../fixtures/api-handlers";
-import { CANDIDATES, FREE, LOCKED, R650, SITE1_A, UNLABELLED, setUpInventory } from "../fixtures/inventory";
+import { CANDIDATES, FREE, LOCKED, R650, SITE1_A, SITE1_B, SITE1_B_POOL, UNLABELLED, setUpInventory } from "../fixtures/inventory";
 
 const dialog = (page: Page) => page.getByTestId("add-servers-dialog");
 const row = (page: Page, server: string) => dialog(page).locator(`[data-testid="candidate"][data-server="${server}"]`);
@@ -95,4 +96,52 @@ test("Enter in the InfraEnv search picks the first found and empties the box for
   await expect(page.getByTestId("infra-env-picker")).toHaveAccessibleName("InfraEnvs: 2 InfraEnvs picked");
   await expect(page).toHaveURL(new RegExp(`infraEnv=.*${R650}`));
   await expect(page).toHaveURL(new RegExp(`infraEnv=.*${UNLABELLED}`));
+});
+
+test.describe("Finding an InfraEnv", () => {
+  const search = (page: Page) => page.getByTestId("infra-env-choices").getByRole("searchbox", { name: "Find an InfraEnv" });
+  const found = (page: Page) => page.getByTestId("infra-env-choices").locator("[role=checkbox]");
+
+  test("finds each word of the name, in any order, in the picker and the pools' search", async ({ page }) => {
+    await setUpInventory(page);
+    await go(page, `/inventory?mce=${SITE1_A}`);
+    await page.getByTestId("infra-env-picker").click();
+    await search(page).fill("az1 R650");
+    await expect(found(page)).toHaveCount(1);
+    await expect(found(page)).toHaveAttribute("data-infra-env", R650);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("searchbox", { name: "Search the pools by name" }).fill("r650 az1");
+    await expect(page.locator(`section[data-mce="${SITE1_A}"] tr[data-pool]`)).toHaveCount(1);
+    await expect(page.locator(`section[data-mce="${SITE1_A}"] tr[data-pool="${R650}"]`)).toBeVisible();
+  });
+
+  test("one this MCE lacks is offered on its MCE; a click shows that MCE with it picked", async ({ page }) => {
+    await setUpInventory(page);
+    await go(page, `/inventory?mce=${SITE1_A}`);
+    await page.getByTestId("infra-env-picker").click();
+    await search(page).fill("r760 az1");
+    await expect(page.getByTestId("infra-env-choices")).toContainText("No InfraEnv on this MCE matches.");
+    const elsewhere = page.getByTestId("infra-env-elsewhere").getByRole("button", { name: `${SITE1_B_POOL} on ${SITE1_B}: show it` });
+    await elsewhere.click();
+    await expect(page.getByTestId("mce-panel")).toHaveAttribute("data-mce", SITE1_B);
+    await expect(page).toHaveURL(new RegExp(`mce=${SITE1_B}.*infraEnv=${SITE1_B_POOL}`));
+    await expect(search(page)).toHaveValue("");
+  });
+
+  test("Enter takes the first found on another MCE; the pools' search offers it under the empty table", async ({ page }) => {
+    await setUpInventory(page);
+    await go(page, `/inventory?mce=${SITE1_A}`);
+    await page.getByTestId("infra-env-picker").click();
+    await search(page).fill("r760");
+    await search(page).press("Enter");
+    await expect(page.getByTestId("mce-panel")).toHaveAttribute("data-mce", SITE1_B);
+    await page.keyboard.press("Escape");
+
+    await go(page, `/inventory?mce=${SITE1_A}`);
+    await page.getByRole("searchbox", { name: "Search the pools by name" }).fill("r760");
+    await page.getByTestId("pools-none-shown").getByTestId("pools-elsewhere").click();
+    await expect(page.getByTestId("mce-panel")).toHaveAttribute("data-mce", SITE1_B);
+    await expect(page.locator(`section[data-mce="${SITE1_B}"] tr[data-pool="${SITE1_B_POOL}"]`)).toBeVisible();
+  });
 });

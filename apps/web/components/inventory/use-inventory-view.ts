@@ -43,6 +43,8 @@ export interface InventoryViewState extends ResolvedView {
   /** Shows `mce`; the InfraEnvs picked stay. */
   setMce: (mce: string) => void;
   setInfraEnvs: (infraEnvs: readonly string[]) => void;
+  /** Shows `mce` with `infraEnv` picked too: an InfraEnv a search found on another MCE. */
+  showInfraEnv: (mce: string, infraEnv: string) => void;
 }
 
 /**
@@ -68,5 +70,9 @@ export function useInventoryView(mces: readonly MceInventory[] | undefined): Inv
     (infraEnvs: readonly string[]) => show({ mce: current, infraEnvs: cleanNames(infraEnvs) }),
     [show, current]
   );
-  return { ...view, setMce, setInfraEnvs };
+  const showInfraEnv = useCallback(
+    (mce: string, infraEnv: string) => show({ mce, infraEnvs: cleanNames([...view.infraEnvs, infraEnv]) }),
+    [show, view.infraEnvs]
+  );
+  return { ...view, setMce, setInfraEnvs, showInfraEnv };
 }

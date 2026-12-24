@@ -46,9 +46,11 @@ export function InventorySection() {
         shown.
       </p>
       <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-        <strong>InfraEnvs</strong>, beside the table, picks the pools shown, several at once: find them by a part of
-        their name, check each (Enter in the search checks the first one found), or <strong>Pick the n found</strong>;
-        none picked shows every pool. The picked names
+        <strong>InfraEnvs</strong>, beside the table, picks the pools shown, several at once: find them by the words
+        of their name, in any order (<InlineCode>r650 az1</InlineCode> finds <InlineCode>r650-mtl-az1</InlineCode>),
+        check each (Enter in the search checks the first one found), or <strong>Pick the n found</strong>; none
+        picked shows every pool. A search this MCE has nothing for lists what it finds <strong>on other MCEs</strong>:
+        one shows its MCE with it picked. The picked names
         are listed under it, each with its own remove button, and <strong>Unpick all</strong> empties them. They are
         names, not one MCE&apos;s: a pool is named <InlineCode>&lt;flavor&gt;-&lt;mtl|kv&lt;cpu&gt;&gt;-&lt;zone&gt;</InlineCode>,
         with no hub and no site, so the hubs of a site have the same ones. Changing the MCE keeps them: the new MCE
@@ -57,10 +59,11 @@ export function InventorySection() {
         with the MCE.
       </p>
       <p className="text-sm text-muted-foreground leading-relaxed mb-5">
-        The table&apos;s own filters narrow it further: a search on the name; <strong>Zone</strong> and{" "}
+        The table&apos;s own filters narrow it further: a search on the words of the name; <strong>Zone</strong> and{" "}
         <strong>Size</strong>, from the names that follow the convention (an older name is found by the search
         only); and <strong>Only with servers</strong>. <strong>n of m InfraEnvs</strong> says how many show; when none
-        does, <strong>Clear filters</strong> clears them and the InfraEnvs picked. Click <strong>InfraEnv</strong> or{" "}
+        does, <strong>Clear filters</strong> clears them and the InfraEnvs picked, and an InfraEnv the search finds on
+        another MCE is offered beside it. Click <strong>InfraEnv</strong> or{" "}
         <strong>Available</strong> in the header to sort by name or by available, most first. A long table scrolls in
         its own frame with its header in view.
       </p>
