@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import { Info, Lock, Wrench } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -115,6 +115,15 @@ function CandidateRow({
 }) {
   const picked = selected?.includes(c.name) ?? false;
   const can = maxHealth === undefined ? installable(c) : pickable(c, maxHealth);
+  const picker = selected !== undefined && onToggle !== undefined;
+  // In a picker the whole row picks, not only its box: a hint inside keeps its own click
+  const toggleRow = picker && can ? onToggle : undefined;
+  const onRowClick = toggleRow
+    ? (event: MouseEvent<HTMLLIElement>) => {
+        if ((event.target as HTMLElement).closest("button, a")) return;
+        toggleRow(c.name);
+      }
+    : undefined;
   return (
     <li
       data-testid="candidate"
@@ -122,7 +131,14 @@ function CandidateRow({
       data-offered={c.offered}
       data-ready={c.ready}
       data-pickable={can}
-      className={cn("flex items-center gap-2.5 px-2.5 py-1.5 text-xs", !can && "text-muted-foreground")}
+      data-picked={picker ? picked : undefined}
+      onClick={onRowClick}
+      className={cn(
+        "flex items-center gap-2.5 px-2.5 py-1.5 text-xs",
+        !can && "text-muted-foreground",
+        onRowClick && "cursor-pointer select-none transition-colors hover:bg-muted/50",
+        picker && picked && "bg-primary/5"
+      )}
     >
       {selected && onToggle && (
         <Checkbox checked={picked} disabled={!can} onCheckedChange={() => onToggle(c.name)} aria-label={`Install ${c.name}`} />

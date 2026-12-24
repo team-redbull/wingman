@@ -51,7 +51,8 @@ function Choice({ pool, checked, onToggle }: { pool: PoolCount & { infra_env: st
 
 /**
  * The InfraEnvs the table shows, several at once (none: every one). The
- * choices are this MCE's InfraEnvs, found by a part of the name; the picked
+ * choices are this MCE's InfraEnvs, found by a part of the name (Enter in the
+ * search box picks the first one found, a click or Space any); the picked
  * names are kept when the MCE changes, so those another MCE lacks stay picked
  * here too, and only Clear drops them.
  */
@@ -101,7 +102,16 @@ export function InfraEnvPicker({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => moveFocus(event, list.current, search.current)}
+            onKeyDown={(event) => {
+              // Enter picks (or unpicks) the first match and empties the box for the next name
+              if (event.key === "Enter" && shown.length > 0) {
+                event.preventDefault();
+                toggle(shown[0].infra_env);
+                setQuery("");
+                return;
+              }
+              moveFocus(event, list.current, search.current);
+            }}
             placeholder="Find an InfraEnv…"
             aria-label="Find an InfraEnv"
             className="h-9 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"

@@ -4,7 +4,9 @@ import { useId } from "react";
 import { Info } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { Hint } from "@/components/common/hint";
-import { OTHER_INFRA_ENV, infraEnvOptions, infraEnvProblem, knownInfraEnvs, mceOptions } from "@/lib/inventory/install";
+import {
+  OTHER_INFRA_ENV, infraEnvOptions, infraEnvProblem, knownInfraEnvs, mceOptions, typedInfraEnvName, typedInfraEnvOption,
+} from "@/lib/inventory/install";
 import { POOL_NAMES_HINT } from "@/lib/inventory/pools";
 import type { InventoryRun, MceInventory } from "@/types";
 
@@ -53,7 +55,8 @@ function TypedInfraEnv({ value, onChange, disabled }: { value: string; onChange:
 
 /**
  * Where to install: a day1 MCE, then one of the InfraEnvs the page knows on
- * it (its pools, and those its runs filled), or another one typed.
+ * it (its pools, and those its runs filled), or another one typed: in the
+ * field "Another InfraEnv…" opens, or straight in the search box.
  */
 export function InstallTargetFields({
   mces,
@@ -81,6 +84,13 @@ export function InstallTargetFields({
   const poolId = useId();
   const chosen = mces.find((m) => m.mce === mce);
   const known = knownInfraEnvs(chosen, runs);
+  // A name searched for and not listed is offered as itself: picking it opens the field with it typed
+  const pickPool = (next: string | null) => {
+    const name = typedInfraEnvName(next);
+    if (name === null) return onPicked(next);
+    onPicked(OTHER_INFRA_ENV);
+    onTyped(name);
+  };
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="grid min-w-0 grid-cols-1 gap-1">
@@ -104,7 +114,8 @@ export function InstallTargetFields({
           id={poolId}
           options={infraEnvOptions(known, chosen)}
           value={picked}
-          onValueChange={onPicked}
+          onValueChange={pickPool}
+          typed={(query) => typedInfraEnvOption(query, known)}
           placeholder={mce ? "Choose a pool" : "Choose an MCE first"}
           searchPlaceholder="Search InfraEnvs…"
           emptyMessage="No InfraEnv matches."

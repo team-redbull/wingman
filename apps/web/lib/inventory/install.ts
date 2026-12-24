@@ -79,6 +79,27 @@ export function poolIn(mce: MceInventory | undefined, infraEnv: string | null): 
   return mce.pools.find((p) => p.infra_env === infraEnv) ?? null;
 }
 
+/** What a typed choice's value starts with: no InfraEnv name holds a NUL. */
+const TYPED_PREFIX = `${OTHER_INFRA_ENV}:`;
+
+/**
+ * The search box's text as a choice of its own when it finds none of the
+ * InfraEnvs the page knows (every word in the name, as the list's search
+ * matches), so a search for a pool the lists lack is not a dead end ("No
+ * InfraEnv matches"). While something matches, Enter keeps choosing that.
+ */
+export function typedInfraEnvOption(query: string, known: readonly string[]): PickerOption | null {
+  const name = query.trim();
+  const words = name.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0 || known.some((k) => words.every((word) => k.toLowerCase().includes(word)))) return null;
+  return { value: `${TYPED_PREFIX}${name}`, label: name, description: "Another InfraEnv: install into this name" };
+}
+
+/** The name a typed choice carries, or `null` for any other choice. */
+export function typedInfraEnvName(value: string | null): string | null {
+  return value?.startsWith(TYPED_PREFIX) ? value.slice(TYPED_PREFIX.length) : null;
+}
+
 /** The InfraEnv the dialog would send: the picked one, or the typed one once it is a DNS label. */
 export function chosenInfraEnv(picked: string | null, typed: string): string | null {
   if (picked === null) return null;

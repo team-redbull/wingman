@@ -8,6 +8,8 @@ import {
   knownInfraEnvs,
   mceOptions,
   poolIn,
+  typedInfraEnvName,
+  typedInfraEnvOption,
 } from "./install";
 
 const pool = (infraEnv: string | null, overrides: Partial<PoolCount> = {}): PoolCount => ({
@@ -81,5 +83,27 @@ describe("the MCE picker", () => {
       { value: "a", label: "a", group: "site1", description: "2 available" },
       { value: "c", label: "c", group: "site2", description: "not in server-scan" },
     ]);
+  });
+});
+
+describe("a searched-for InfraEnv the lists lack", () => {
+  it("is offered as itself, trimmed, and its choice carries the name back", () => {
+    const option = typedInfraEnvOption("  c200-mtl-az2 ", ["r650-mtl-az1"]);
+    expect(option).toEqual({ value: expect.any(String), label: "c200-mtl-az2", description: "Another InfraEnv: install into this name" });
+    expect(typedInfraEnvName(option?.value ?? null)).toBe("c200-mtl-az2");
+  });
+
+  it("is not offered for no text, or while the search finds a listed one (Enter picks that)", () => {
+    expect(typedInfraEnvOption("   ", ["r650-mtl-az1"])).toBeNull();
+    expect(typedInfraEnvOption("r650-mtl-az1", ["r650-mtl-az1"])).toBeNull();
+    expect(typedInfraEnvOption("r650-mtl", ["r650-mtl-az1"])).toBeNull();
+    expect(typedInfraEnvOption("R650 az1", ["r650-mtl-az1"])).toBeNull();
+    expect(typedInfraEnvOption("r650-mtl-az2", ["r650-mtl-az1"])).not.toBeNull();
+  });
+
+  it("is told apart from a listed name and from Another InfraEnv…", () => {
+    expect(typedInfraEnvName("r650-mtl-az1")).toBeNull();
+    expect(typedInfraEnvName(OTHER_INFRA_ENV)).toBeNull();
+    expect(typedInfraEnvName(null)).toBeNull();
   });
 });
