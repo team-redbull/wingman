@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { getToken, isApiError } from "@/lib/api-client";
 import { day1Api } from "@/lib/api/day1";
 import { useAuthStore } from "@/stores/auth-store";
+import { loginLanding } from "@/components/layout/use-start-page";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type DevRole = "admin" | "viewer";
@@ -17,11 +18,6 @@ const ROLES: { value: DevRole; label: string }[] = [
 
 /** The day1 service's rule for dev-login usernames (application/auth.py). */
 const DEV_USERNAME = /^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/;
-
-/** Only same-site paths: `?redirect=` must never send the browser elsewhere. */
-function safeRedirect(target: string | null): string {
-  return target && target.startsWith("/") && !target.startsWith("//") ? target : "/";
-}
 
 function callbackError(err: unknown): string {
   if (isApiError(err, "FORBIDDEN")) return "You are not in a Wingman group. Ask an admin for access.";
@@ -49,7 +45,7 @@ function Spinner() {
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login, logout, isAuthenticated } = useAuthStore();
+  const { login, logout, isAuthenticated, user } = useAuthStore();
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +64,7 @@ function LoginContent() {
       try {
         const data = await day1Api.auth.callback(code);
         login(data.access_token, data.user);
-        router.replace(safeRedirect(searchParams.get("redirect")));
+        router.replace(loginLanding(searchParams.get("redirect"), data.user.role === "admin"));
       } catch (err) {
         setError(callbackError(err));
       } finally {
@@ -88,8 +84,8 @@ function LoginContent() {
       logout();
       return;
     }
-    router.replace(safeRedirect(searchParams.get("redirect")));
-  }, [isAuthenticated, searchParams, router, logout]);
+    router.replace(loginLanding(searchParams.get("redirect"), user?.role === "admin"));
+  }, [isAuthenticated, user, searchParams, router, logout]);
 
   useEffect(() => {
     day1Api.auth.config()

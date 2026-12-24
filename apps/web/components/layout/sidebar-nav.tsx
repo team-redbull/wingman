@@ -91,6 +91,14 @@ export const NAV_PAGES: Record<WorkspaceId, PageLink[]> = {
   infrastructure: pagesOf(NAV.infrastructure),
 };
 
+const withoutHelp = (groups: NavGroup[]) => groups.filter((group) => group !== HELP);
+
+/** Each workspace's pages a start page may be (`lib/start-page.ts`): the sidebar's, without Help's. */
+export const START_PAGES: Record<WorkspaceId, PageLink[]> = {
+  customers: pagesOf(withoutHelp(NAV.customers)),
+  infrastructure: pagesOf(withoutHelp(NAV.infrastructure)),
+};
+
 const LINK_OUT_ICONS: Record<LinkOut["id"], LucideIcon> = { segments: Network, "server-scan": ScanSearch };
 
 /** An overview is marked on itself only; every other entry on itself and below. */

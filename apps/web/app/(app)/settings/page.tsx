@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { Sun, Moon, Monitor, Shield, Eye, Users, AlertTriangle } from "lucide-react";
+import { StartPageChoice } from "@/components/settings/start-page-choice";
 import { useAuthStore } from "@/stores/auth-store";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { cn } from "@/lib/utils";
@@ -113,6 +114,11 @@ export default function SettingsPage() {
             <ThemeOption value="system" label="System" icon={Monitor} current={current} onClick={() => setTheme("system")} />
           </div>
         </div>
+      </SectionCard>
+
+      {/* Where a login lands, per browser (ADR-0067) */}
+      <SectionCard title="Start page">
+        <StartPageChoice />
       </SectionCard>
 
       {/* Account */}

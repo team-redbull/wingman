@@ -30,11 +30,12 @@ async function expectShellInPlace(page: Page) {
     const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
     return { sidebar: box("#app-sidebar"), header: box("header"), main: box("main"), height: window.innerHeight };
   });
-  // Within a pixel: a sticky box may sit a fraction off
-  expect(boxes.header.top).toBeCloseTo(0, 0);
-  expect(boxes.sidebar.top).toBeCloseTo(0, 0);
-  expect(boxes.sidebar.bottom).toBeCloseTo(boxes.height, 0);
-  expect(boxes.main.bottom).toBeCloseTo(boxes.height, 0);
+  // Within a pixel: on a page of a fractional height, a sticky box at the end may sit half a pixel off
+  const within = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1);
+  within(boxes.header.top, 0);
+  within(boxes.sidebar.top, 0);
+  within(boxes.sidebar.bottom, boxes.height);
+  within(boxes.main.bottom, boxes.height);
 }
 
 test.describe("Scrolling the page", () => {

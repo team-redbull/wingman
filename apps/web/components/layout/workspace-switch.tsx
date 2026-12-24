@@ -10,9 +10,11 @@ import { useIsAdmin } from "@/stores/auth-store";
 import { useShownNetwork } from "@/stores/network-store";
 import { useWorkspace } from "./use-workspace";
 
-const ICONS: Record<WorkspaceId, LucideIcon> = { customers: Users, infrastructure: Building2 };
+/** Each workspace's icon, here and in Settings' Start page. */
+export const WORKSPACE_ICONS: Record<WorkspaceId, LucideIcon> = { customers: Users, infrastructure: Building2 };
 
-const ENTRY =
+/** One entry of a workspace switch: this one, and Settings' choice of the start page's workspace. */
+export const WORKSPACE_ENTRY =
   "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium outline-none transition-[color,background-color,box-shadow,transform] duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 motion-safe:active:scale-[0.97]";
 
 /**
@@ -31,7 +33,7 @@ export function WorkspaceSwitch() {
   return (
     <nav aria-label="Workspace" className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
       {WORKSPACES.map((workspace) => {
-        const Icon = ICONS[workspace.id];
+        const Icon = WORKSPACE_ICONS[workspace.id];
         const active = workspace.id === current;
         return (
           <Link
@@ -41,7 +43,7 @@ export function WorkspaceSwitch() {
             aria-current={active ? "true" : undefined}
             data-workspace={workspace.id}
             className={cn(
-              ENTRY,
+              WORKSPACE_ENTRY,
               active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >

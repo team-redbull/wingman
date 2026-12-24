@@ -1,7 +1,7 @@
 # ADR-0067: Two workspaces, Customers and Infrastructure: seeds and KV clusters are kinds of their own, and a viewer never knows of them or of the MCEs
 
 Date: 2026-11-23
-Status: Accepted; amended by ADR-0068 (a viewer reads no MCE, no infrastructure name and no infrastructure file anywhere, and a tenant's cluster says its site but not its MCE); amended 2026-11-24 (a seed named `ocp4-<lc>-mce-seed-<site>-<id>`; a KV cluster's workers and its zone check; see the amendments)
+Status: Accepted; amended by ADR-0068 (a viewer reads no MCE, no infrastructure name and no infrastructure file anywhere, and a tenant's cluster says its site but not its MCE); amended 2026-11-24 (a seed named `ocp4-<lc>-mce-seed-<site>-<id>`; a KV cluster's workers and its zone check) and 2026-12-24 (a start page, chosen in Settings; see the amendments)
 
 ## Context
 
@@ -321,3 +321,57 @@ an edit already passes through review.
 (the workers, each problem, a name without a zone);
 `apps/day1-service/tests/api/test_kv_clusters_api.py` (the list's and the
 page's `kv`, a file with another zone and none, a tenant's `null`).
+
+## Amendment (2026-12-24): a start page, chosen in Settings
+
+**Settings has a Start page: the page a login lands on, and where a tab
+opened at Wingman's address goes on to, once. The Dashboard unless chosen;
+an admin may choose an Infrastructure page. It is kept in the browser.**
+
+The user (2026-12-24): "Inside the settings I want to be able to define my
+landing tab — maybe some admins will want to, once they log in, go directly
+to Infrastructure." Before, every login and every visit to `/` showed the
+Customers Dashboard, and an admin who works in Infrastructure clicked the
+switch each time.
+
+1. **The choice** (Settings → Start page), in two steps, as the user
+   asked ("one selection Infrastructure and Customers and then another sub
+   option, which overview is default"): an admin first picks the workspace,
+   Customers or Infrastructure, drawn like the top bar's switch, and a
+   workspace starts on its overview; then a page of that workspace from the
+   sidebar's, without Help's (`START_PAGES`), its overview marked Default.
+   A viewer has one workspace, so only the page, among Customers'. It is
+   kept as soon as it is chosen, in localStorage (`wingman-start-page`),
+   like the theme: Wingman has no database, so it is per browser, not per
+   user.
+2. **A login** (the OAuth callback, a dev login, a signed-in visit to
+   `/login`) goes to the page `?redirect=` asks for; without one, or when it
+   is only `/`, to the start page (`lib/start-page.ts` `landingAfterLogin`).
+   A deep link still wins.
+3. **A tab opened at the bare root** (`/`, nothing after it: a bookmark, the
+   typed address, the proxy sending a signed-in `/login` there) goes on to
+   the start page with `router.replace`, so Back does not return to the
+   Dashboard. Once per tab: the tab's first page, or its login, marks it
+   (sessionStorage, `wingman-landed`), so the Dashboard in the sidebar, the
+   top bar's Customers switch and a reload stay on the Dashboard. A link
+   with a query (`/?network=network2`, ADR-0081) opens what it says.
+4. **A page the user may not open** (an admin's page in a browser a viewer
+   now uses, a page no longer in the sidebar) is the Dashboard, silently:
+   only one of the user's own sidebar pages is ever navigated to, never the
+   stored text itself, and a tab goes on at most once, so it never loops.
+   With storage unavailable a tab never goes on.
+
+**Rejected:** a per-user setting in day1 (Wingman stores nothing but Git, and
+a preference is no merge request); going to the start page on every visit
+to `/` (the Dashboard could never be opened from the app); a server-side
+redirect in the proxy (the choice is in the browser's storage, and the role
+in the app's).
+
+**Verification:** `apps/web/lib/start-page.test.ts` (the choices by role,
+the fallback, a deep link against the start page, the bare root, storage
+that throws, once per tab);
+`apps/web/e2e/tests/start-page.spec.ts` (choosing the Infrastructure
+overview, then a login landing there; a deep link winning; a viewer's
+stored Infrastructure page falling back and their choices; the address once,
+then the Customers switch, a reload and Dashboard staying; a tab whose first
+page is another).
