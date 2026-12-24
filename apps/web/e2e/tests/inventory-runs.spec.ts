@@ -2,11 +2,12 @@
  * Inventory Management's runs, now and before (mocked; ADR-0057's 2026-12-24
  * amendment): Now holds every run still going and every run started in the
  * last hour, all shown; History the older ones, newest first, the newest ten
- * shown and ten more at a time. The split follows the page's ticking clock,
- * so a run leaves Now on its own an hour after it started.
+ * shown and ten more at a time. Each part is a table of its own under its own
+ * heading, the columns of both lined up. The split follows the page's ticking
+ * clock, so a run leaves Now on its own an hour after it started.
  */
 
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { go } from "../fixtures/api-handlers";
 import { R650, SITE1_A, setUpInventory } from "../fixtures/inventory";
 import type { InventoryRun } from "../../types";
@@ -23,6 +24,8 @@ const run = (id: string, overrides: Partial<InventoryRun> = {}): InventoryRun =>
 
 /** 37 runs that ended, started 2 h ago and then every 30 min before. */
 const OLDER = Array.from({ length: 37 }, (_, i) => run(`old${i}`, { started_at: ago(120 + i * 30) }));
+
+const COLUMNS = ["Started", "Who", "Pool", "Server", "Status", "Error"];
 
 const now = (page: Page) => page.getByTestId("runs-now");
 const history = (page: Page) => page.getByTestId("runs-history");
@@ -46,6 +49,17 @@ test.describe("The runs, now and before", () => {
     await expect(nowRows.nth(1)).toHaveAttribute("data-workflow", going.workflow_id);
     await expect(nowRows.nth(1)).toContainText("3 d ago");
     await expect(page.getByTestId("runs-running")).toHaveText("1 running");
+    await expect(now(page).getByTestId("runs-now-count")).toHaveText("2");
+
+    // Each part is a table of its own under its own heading, with its own column names, the columns lined up
+    await expect(page.getByRole("table", { name: /^(Runs now|Older runs)$/ })).toHaveCount(2);
+    for (const part of [now(page), history(page)]) {
+      await expect(part.getByRole("columnheader")).toHaveText(COLUMNS);
+    }
+    for (const column of COLUMNS) {
+      const left = async (part: Locator) => (await part.getByRole("columnheader", { name: column }).boundingBox())?.x;
+      expect(await left(history(page))).toBe(await left(now(page)));
+    }
 
     const rows = history(page).getByTestId("run-row");
     await expect(rows).toHaveCount(10);
@@ -76,6 +90,8 @@ test.describe("The runs, now and before", () => {
     await page.clock.fastForward("03:00");
     await expect(page.getByTestId("runs-now-empty")).toHaveText("Nothing running and no run in the last hour");
     await expect(now(page).getByTestId("run-row")).toHaveCount(0);
+    await expect(page.getByRole("table", { name: "Runs now" })).toHaveCount(0);
+    await expect(now(page).getByTestId("runs-now-count")).toHaveCount(0);
     await expect(history(page).getByTestId("run-row")).toHaveAttribute("data-workflow", ended.workflow_id);
     await expect(history(page).getByTestId("runs-history-count")).toHaveText("1");
     await expect(history(page).getByRole("button", { name: /more/ })).toHaveCount(0);

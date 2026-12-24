@@ -984,8 +984,14 @@ orchestrator's newest 50) in one table, so the runs going and the runs just
 ended sat among a day's older ones. Web only: day1's API, and the 50, do
 not change.
 
-- **Two parts of one table**, each under its own heading row, so their
-  columns line up and the header is shared: **Now** holds every run still
+- **Two parts, each a table of its own** under its own heading, with its
+  own column names (3.94.1; the user, on 3.93.0's one table with a heading
+  row between the parts: "why not to separate this to another section?").
+  Both tables sit on one CSS grid and each row is a subgrid of it, so a
+  column is as wide as its widest cell in either part and the columns still
+  line up; the error takes the rest; a narrow screen scrolls both sideways
+  together (`RunsGrid` in `components/inventory/runs-table.tsx`). Now's
+  heading counts its runs (`· 6`). **Now** holds every run still
   going (its status reads as running, `runTone`), however long ago it
   started, and every run started in the last hour, whatever its status, all
   of them shown; **History** holds every other run, a run with no start
@@ -996,7 +1002,7 @@ not change.
   with the Network switch), so a run that has ended leaves Now on its own an
   hour after it started, and its "58 min ago" and its part always agree.
 - **Nothing in Now is one quiet line** ("Nothing running and no run in the
-  last hour") in place of its rows, not an empty table; with no run at all
+  last hour", in a dashed box) in place of its table; with no run at all
   the section says so in one line. History is left out while it has no run.
 - **History is trimmed**: the newest 10 at first, its heading counting
   `· 10 of 37`, and a **Show 10 more** that adds up to 10 at a time

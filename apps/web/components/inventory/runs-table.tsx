@@ -6,7 +6,7 @@ import { Hint } from "@/components/common/hint";
 import { originHint, originLabel, readablePhase, runSubject, runTone, startedAgo, type RunTone } from "@/lib/inventory/runs";
 import { cn } from "@/lib/utils";
 import type { InventoryRun } from "@/types";
-import { DIVIDER, HEADER_CELL, STICKY_HEAD } from "./table-style";
+import { DIVIDER, HEAD_BG, HEADER_CELL } from "./table-style";
 
 const TONE: Record<RunTone, string> = {
   running: "bg-primary/12 text-primary",
@@ -66,35 +66,45 @@ function Status({ run }: { run: InventoryRun }) {
 
 const HEADERS = ["Started", "Who", "Pool", "Server", "Status", "Error"] as const;
 
+/**
+ * A row, or a part of the runs, on the columns of every part: a subgrid of the
+ * runs' grid (`RunsGrid`), so a cell of Now and one of History share a width.
+ */
+const ON_COLUMNS = "col-span-full grid grid-cols-subgrid";
+const CELL = "px-3 py-1.5";
+
 function RunRow({ run, now }: { run: InventoryRun; now: number }) {
   return (
-    <tr data-testid="run-row" data-workflow={run.workflow_id} className="transition-colors hover:bg-muted/40">
-      <td className="px-3 py-1.5 align-middle">
+    <div
+      role="row"
+      data-testid="run-row"
+      data-workflow={run.workflow_id}
+      className={cn(ON_COLUMNS, "items-center transition-colors hover:bg-muted/40")}
+    >
+      <div role="cell" className={CELL}>
         <Started run={run} now={now} />
-      </td>
-      <td className="px-3 py-1.5 align-middle">
+      </div>
+      <div role="cell" className={CELL}>
         <Origin run={run} />
-      </td>
-      <td className="px-3 py-1.5 align-middle">
-        <span className="block min-w-0">
-          <span className="block whitespace-nowrap font-mono text-xs">{run.infra_env ?? "—"}</span>
-          <span className="block whitespace-nowrap font-mono text-[11px] text-muted-foreground">{run.mce ?? run.workflow_id}</span>
-        </span>
-      </td>
-      <td className="px-3 py-1.5 align-middle">
+      </div>
+      <div role="cell" className={CELL}>
+        <span className="block whitespace-nowrap font-mono text-xs">{run.infra_env ?? "—"}</span>
+        <span className="block whitespace-nowrap font-mono text-[11px] text-muted-foreground">{run.mce ?? run.workflow_id}</span>
+      </div>
+      <div role="cell" className={CELL}>
         <span className="whitespace-nowrap font-mono text-xs">{runSubject(run)}</span>
-      </td>
-      <td className="px-3 py-1.5 align-middle">
+      </div>
+      <div role="cell" className={CELL}>
         <Status run={run} />
-      </td>
-      <td className="w-full min-w-40 max-w-0 px-3 py-1.5 align-middle">
+      </div>
+      <div role="cell" className={cn(CELL, "min-w-0")}>
         {run.error && (
           <span className="block truncate text-xs text-status-error" title={run.error}>
             {run.error}
           </span>
         )}
-      </td>
-    </tr>
+      </div>
+    </div>
   );
 }
 
@@ -103,68 +113,81 @@ export function RunRows({ runs, now }: { runs: InventoryRun[]; now: number }) {
   return runs.map((run) => <RunRow key={`${run.workflow_id}@${run.started_at ?? ""}`} run={run} now={now} />);
 }
 
-/** One line across the table, under a part's rows: its quiet note, or its Show more. */
+/** One line across a part's table, under its rows: its Show more. */
 export function RunsLine({ children }: { children: ReactNode }) {
   return (
-    <tr>
-      <td colSpan={HEADERS.length} className="px-3 py-1.5 text-xs text-muted-foreground">
+    <div role="row" className={ON_COLUMNS}>
+      <div role="cell" className="col-span-full px-3 py-1.5 text-xs text-muted-foreground">
         {children}
-      </td>
-    </tr>
-  );
-}
-
-/** A part of the runs, `Now ⓘ` or `History ⓘ · 10 of 37`: its heading row, then its rows. */
-export function RunsPart({
-  title,
-  hint,
-  count,
-  testId,
-  children,
-}: {
-  title: string;
-  hint: string;
-  count?: ReactNode;
-  testId: string;
-  children: ReactNode;
-}) {
-  return (
-    <tbody data-testid={testId} className={cn("divide-y border-t", DIVIDER.rows, DIVIDER.header)}>
-      <tr className="bg-muted/40">
-        <th scope="rowgroup" colSpan={HEADERS.length} className="px-3 py-1 text-left text-xs font-semibold text-foreground/75">
-          <span className="flex items-center gap-1">
-            {title}
-            <Hint hint={hint} label={`About ${title}`}>
-              <Info aria-hidden className="h-3 w-3 text-muted-foreground" />
-            </Hint>
-            {count}
-          </span>
-        </th>
-      </tr>
-      {children}
-    </tbody>
+      </div>
+    </div>
   );
 }
 
 /**
- * The add-server runs in parts (Now, History), one table so the parts' columns
- * line up: dense rows under a sticky header.
+ * A part of the runs, `Now ⓘ · 6` or `History ⓘ · 10 of 37`: a heading of its
+ * own over a table of its own, with its own column names. With `empty`, the
+ * part has no run and says so in one quiet line instead of a table.
  */
-export function RunsTable({ children }: { children: ReactNode }) {
+export function RunsPart({
+  title,
+  label,
+  hint,
+  count,
+  empty,
+  testId,
+  children,
+}: {
+  title: string;
+  /** The table's name for a screen reader: "Runs now". */
+  label: string;
+  hint: string;
+  count?: ReactNode;
+  empty?: ReactNode;
+  testId: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className="overflow-auto rounded-xl border bg-card">
-      <table aria-label="Add-server runs" className="w-full border-collapse text-sm">
-        <thead className={STICKY_HEAD}>
-          <tr className={cn("border-b", DIVIDER.header)}>
-            {HEADERS.map((header) => (
-              <th key={header} scope="col" className={HEADER_CELL}>
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {children}
-      </table>
+    <div data-testid={testId} className={cn(ON_COLUMNS, "gap-y-1.5")}>
+      <h3 className="col-span-full flex items-center gap-1 text-xs font-semibold text-foreground/75">
+        {title}
+        <Hint hint={hint} label={`About ${title}`}>
+          <Info aria-hidden className="h-3 w-3 text-muted-foreground" />
+        </Hint>
+        {count}
+      </h3>
+      {empty ? (
+        <p className="col-span-full rounded-xl border border-dashed px-3 py-2 text-xs text-muted-foreground">{empty}</p>
+      ) : (
+        <div role="table" aria-label={label} className={cn(ON_COLUMNS, "overflow-hidden rounded-xl border bg-card text-sm")}>
+          <div role="rowgroup" className={cn(ON_COLUMNS, HEAD_BG, "border-b", DIVIDER.header)}>
+            <div role="row" className={ON_COLUMNS}>
+              {HEADERS.map((header) => (
+                <div key={header} role="columnheader" className={HEADER_CELL}>
+                  {header}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div role="rowgroup" className={cn(ON_COLUMNS, "divide-y", DIVIDER.rows)}>
+            {children}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The add-server runs' parts (Now, then History), each a table of its own
+ * under its own heading, laid on one grid so their columns still line up: a
+ * column is as wide as its widest cell in either part, and the error takes
+ * the rest. A narrow screen scrolls the parts sideways together.
+ */
+export function RunsGrid({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto pt-0.5">
+      <div className="grid min-w-[46rem] grid-cols-[repeat(5,auto)_minmax(10rem,1fr)] gap-y-6">{children}</div>
     </div>
   );
 }
