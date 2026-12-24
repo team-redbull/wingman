@@ -5,13 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { Globe, Lock } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useNow } from "@/hooks/use-now";
 import { localTime } from "@/lib/freezes";
 import { importOf, modeHint, modeLine, modeWarns, switchEntries } from "@/lib/network-mode";
 import { readOnlyHint } from "@/lib/network-paths";
 import { switchTarget, withNetwork } from "@/lib/remote-network";
 import { cn } from "@/lib/utils";
 import { useNetworkStore, useShownNetwork } from "@/stores/network-store";
-import { useNetworkBoard, useNow } from "./use-networks";
+import { useNetworkBoard } from "./use-networks";
 
 /** The Select value of this network: never a network name (a DNS label has no underscore). */
 const LOCAL = "__local__";
