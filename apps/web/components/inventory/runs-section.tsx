@@ -10,7 +10,7 @@ import { useNow } from "@/hooks/use-now";
 import { useInventoryRuns } from "@/lib/api/inventory";
 import { HISTORY_STEP, moreRuns, runningCount, splitRuns } from "@/lib/inventory/runs";
 import type { Availability, InventoryRun } from "@/types";
-import { RunRows, RunsLine, RunsPart, RunsTable } from "./runs-table";
+import { RunRows, RunsGrid, RunsLine, RunsPart } from "./runs-table";
 
 function SectionTitle({ title, hint, children }: { title: string; hint: string; children?: ReactNode }) {
   return (
@@ -26,15 +26,22 @@ function SectionTitle({ title, hint, children }: { title: string; hint: string; 
 
 /** The runs still going and those started in the last hour, every one of them. */
 function NowPart({ runs, now }: { runs: InventoryRun[]; now: number }) {
+  const count = runs.length > 0 && (
+    <span className="font-normal tabular-nums text-muted-foreground">
+      <span aria-hidden>· </span>
+      <span data-testid="runs-now-count">{runs.length}</span>
+    </span>
+  );
   return (
-    <RunsPart testId="runs-now" title="Now" hint="Running, or started in the last hour. A run that has ended moves to History an hour after it started.">
-      {runs.length === 0 ? (
-        <RunsLine>
-          <span data-testid="runs-now-empty">Nothing running and no run in the last hour</span>
-        </RunsLine>
-      ) : (
-        <RunRows runs={runs} now={now} />
-      )}
+    <RunsPart
+      testId="runs-now"
+      title="Now"
+      label="Runs now"
+      hint="Running, or started in the last hour. A run that has ended moves to History an hour after it started."
+      count={count}
+      empty={runs.length === 0 && <span data-testid="runs-now-empty">Nothing running and no run in the last hour</span>}
+    >
+      <RunRows runs={runs} now={now} />
     </RunsPart>
   );
 }
@@ -55,6 +62,7 @@ function HistoryPart({ runs, now }: { runs: InventoryRun[]; now: number }) {
     <RunsPart
       testId="runs-history"
       title="History"
+      label="Older runs"
       hint="Older runs, newest first. Wingman reads the orchestrator's newest 50 runs; older ones are not shown."
       count={count}
     >
@@ -82,17 +90,18 @@ function RunParts({ runs }: { runs: InventoryRun[] }) {
   }
   const parts = splitRuns(runs, now);
   return (
-    <RunsTable>
+    <RunsGrid>
       <NowPart runs={parts.now} now={now} />
       <HistoryPart runs={parts.history} now={now} />
-    </RunsTable>
+    </RunsGrid>
   );
 }
 
 /**
  * Every MCE's add-server runs, whatever is picked above (ADR-0057): Now (the
  * runs going and those of the last hour, all shown) and History (the older
- * ones, trimmed; the 2026-12-24 amendment).
+ * ones, trimmed), each a table under its own heading (the 2026-12-24
+ * amendment).
  */
 export function RunsSection({ availability }: { availability: Availability }) {
   const runs = useInventoryRuns({ enabled: availability.available });

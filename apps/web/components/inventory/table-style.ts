@@ -12,7 +12,10 @@ export const DIVIDER = {
   header: "border-foreground/20 contrast-more:border-foreground/55",
 };
 
+/** The header row's background, translucent where the rows scroll under it. */
+export const HEAD_BG = "bg-muted/90 backdrop-blur supports-[backdrop-filter]:bg-muted/75";
+
 /** The header row's background: it stays in view over the rows scrolling under it. */
-export const STICKY_HEAD = "sticky top-0 z-10 bg-muted/90 backdrop-blur supports-[backdrop-filter]:bg-muted/75";
+export const STICKY_HEAD = `sticky top-0 z-10 ${HEAD_BG}`;
 
 export const HEADER_CELL = "whitespace-nowrap px-3 py-2 text-left text-xs font-semibold tracking-[0.01em] text-foreground/75";

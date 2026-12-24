@@ -178,6 +178,7 @@ already have.
 | 3.92.1 | 3.92.2: Inventory Management by hand: in Install servers' Choose servers a click on a server's row picks it (not only its small box); a search for an InfraEnv the lists lack offers the name typed instead of "No InfraEnv matches"; Enter in the InfraEnvs search picks the first one found; the InfraEnv picker and the pools' search find each word of the name (`r650 az1`) and offer what another MCE has; the window scrolls the page, so the pointer on the sidebar scrolls it too and the flavor editor no longer scrolls into an empty band | Generic |
 | 3.92.2 | 3.93.0: Inventory Management's runs in two parts (ADR-0057's 2026-12-24 amendment): Now, every run going and every run of the last hour; History, the older ones, the newest 10 and Show 10 more; "Started" says days past 24 h (`2 d ago`) | Generic |
 | 3.93.0 | 3.94.0: **a start page** (ADR-0067's 2026-12-24 amendment): Settings → Start page picks the page a login lands on, and where a tab opened at Wingman's address goes on to, once (the Dashboard unless chosen; an admin picks Customers or Infrastructure, which starts on its overview, then may pick another page in it; a deep link still wins), kept in the browser; the login's `?redirect=` refuses a path the browser reads as another site | Generic |
+| 3.94.0 | 3.94.1: Inventory Management's runs: Now and History are each a table under its own heading, with their own column names and their columns lined up (ADR-0057's 2026-12-24 amendment); Now's heading counts its runs | Generic |
 
 ### Skipping versions
 
