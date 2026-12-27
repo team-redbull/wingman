@@ -107,6 +107,8 @@ in-memory provision-cluster stands in. Each switch needs it too:
 | `upgrade-cluster` | `DAY1_UPGRADES` | the cluster page, the clusters list | ADR-0055 |
 | `uninstall-server-from-hc` | `WORKFLOWS_API_URL` with `SERVER_SCAN_URL` | the Nodes tab | ADR-0038 |
 | `add-server-to-mce` | `DAY1_ADD_SERVERS` | Inventory Management | ADR-0057 |
+| `create-upi-cluster` | `DAY1_CREATE_MCES` (off by default) | Create MCE on Customer MCEs | ADR-0082 |
+| `add-server-to-upi` | `DAY1_ADD_MCE_NODES` (off by default) | Add node in Inventory Management | ADR-0082 |
 | `update-nodepool` | `DAY1_SCALE_NODEPOOLS` (on by default since 3.53.0, with `WORKFLOWS_API_URL`; without it no Scale) | Scale on the Nodes tab | ADR-0062 |
 | `delete-cluster` | none: a contract and a panel, 501 until the workflow exists | the delete dialog | ADR-0033 |
 

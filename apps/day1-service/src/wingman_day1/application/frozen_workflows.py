@@ -2,16 +2,17 @@
 
 Each wrapper is the workflow's own port, so every use case that starts one
 (a create and a KV cluster's create through provision-cluster, an uninstall,
-Install servers, an upgrade and the decisions that move it on, Scale) passes
-the check without knowing of it. Reads pass through. A decision that holds a
-run back (pause, abort) or a proposal rejected stays allowed: a freeze stops
-change, never safety.
+Install servers, a new MCE and a node of one, an upgrade and the decisions
+that move it on, Scale) passes the check without knowing of it. Reads pass
+through. A decision that holds a run back (pause, abort) or a proposal
+rejected stays allowed: a freeze stops change, never safety.
 """
 
 from __future__ import annotations
 
 from wingman_day1.application.freezes import FreezeService
 from wingman_day1.domain.add_server import AddServerRequest, AddServerRun, AddServerStart, ListedRun
+from wingman_day1.domain.mce_workflows import AddNodeRequest, CreateMceRequest, MceRun, RunKind
 from wingman_day1.domain.scale import ScaleRequest, ScaleRun
 from wingman_day1.domain.servers import RunSummary
 from wingman_day1.domain.upgrades import (
@@ -24,6 +25,7 @@ from wingman_day1.domain.upgrades import (
 from wingman_day1.domain.workflows import ProvisionRun, WorkflowRun
 from wingman_day1.ports.workflows import (
     AddServerWorkflow,
+    MceWorkflows,
     ProvisionWorkflow,
     ScaleWorkflow,
     UninstallWorkflow,
@@ -94,6 +96,33 @@ class FrozenAddServer:
         """See AddServerWorkflow.start."""
         await self._freezes.require_mce(request.mce)
         return await self._inner.start(request)
+
+
+class FrozenMceWorkflows:
+    """``MceWorkflows``: a new MCE at a site in scope, a node of an MCE in scope, are refused."""
+
+    def __init__(self, inner: MceWorkflows, freezes: FreezeService) -> None:
+        """Start through ``inner`` once ``freezes`` allows it."""
+        self._inner = inner
+        self._freezes = freezes
+
+    async def runs(self, kind: RunKind) -> list[ListedRun]:
+        """See MceWorkflows.runs."""
+        return await self._inner.runs(kind)
+
+    async def run(self, workflow_id: str) -> MceRun | None:
+        """See MceWorkflows.run."""
+        return await self._inner.run(workflow_id)
+
+    async def create(self, request: CreateMceRequest) -> str:
+        """See MceWorkflows.create: judged by its site, since the MCE has no folder yet."""
+        await self._freezes.require_new_mce(request.site, request.name)
+        return await self._inner.create(request)
+
+    async def add_node(self, request: AddNodeRequest) -> str:
+        """See MceWorkflows.add_node."""
+        await self._freezes.require_mce(request.mce)
+        return await self._inner.add_node(request)
 
 
 class FrozenScale:

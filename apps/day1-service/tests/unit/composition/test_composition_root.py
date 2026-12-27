@@ -23,12 +23,14 @@ from wingman_day1.infrastructure.fakes.add_server import FakeAddServerWorkflow
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.fleet import FakeUninstallWorkflow
 from wingman_day1.infrastructure.fakes.hub import FakeHubApi
+from wingman_day1.infrastructure.fakes.mce_workflows import FakeMceWorkflows
 from wingman_day1.infrastructure.fakes.provision import FakeProvisionWorkflow
 from wingman_day1.infrastructure.fakes.upgrade import FakeUpgradeWorkflow
 from wingman_day1.infrastructure.hub.adapter import HttpHubApi
 from wingman_day1.infrastructure.null import NullIdentityProvider
 from wingman_day1.infrastructure.openshift_oauth import OpenShiftOAuth
 from wingman_day1.infrastructure.workflows.add_server import HttpAddServerWorkflow
+from wingman_day1.infrastructure.workflows.mce import HttpMceWorkflows
 from wingman_day1.infrastructure.workflows.provision import HttpProvisionWorkflow
 from wingman_day1.infrastructure.workflows.scale import HttpScaleWorkflow
 from wingman_day1.infrastructure.workflows.uninstall import HttpUninstallWorkflow
@@ -139,9 +141,10 @@ async def test_server_scan_and_the_orchestrator_get_real_adapters_when_configure
         assert isinstance(adapters.inventory, HttpServerInventory)
         assert isinstance(adapters.uninstall, HttpUninstallWorkflow)
         assert isinstance(adapters.add_server, HttpAddServerWorkflow), "its runs, even when off"
+        assert isinstance(adapters.mces, HttpMceWorkflows), "says what is off, and its runs"
         assert isinstance(adapters.scale, HttpScaleWorkflow), "Scale is on by default (ADR-0062)"
         assert isinstance(adapters.provision, HttpProvisionWorkflow), "every create (ADR-0042)"
-        assert len(adapters.closers) == 6
+        assert len(adapters.closers) == 7
     finally:
         await close(adapters)
 
@@ -170,8 +173,8 @@ async def test_upgrades_get_the_orchestrators_adapter_only_when_turned_on() -> N
     try:
         assert isinstance(adapters.upgrade, HttpUpgradeWorkflow)
         assert adapters.upgrade._targets_timeout.read == 70
-        assert len(adapters.closers) == 7, (
-            "day2, server-scan, uninstall, provision, add-server, upgrade, scale"
+        assert len(adapters.closers) == 8, (
+            "day2, server-scan, uninstall, provision, add-server, MCEs, upgrade, scale"
         )
     finally:
         await close(adapters)
@@ -210,6 +213,7 @@ async def test_the_fake_fleet_is_seeded_from_the_fleet_fixture(tmp_path: Path) -
         assert isinstance(adapters.inventory, FakeServerInventory)
         assert isinstance(adapters.uninstall, FakeUninstallWorkflow)
         assert isinstance(adapters.add_server, FakeAddServerWorkflow)
+        assert isinstance(adapters.mces, FakeMceWorkflows)
         demo = adapters.inventory.by_name("ocp-r650-mtl-site1-dlfake0811")
         assert demo is not None, "Inventory's demo servers join the fake fleet"
         assert len(await adapters.inventory.rows()) > 10
@@ -335,7 +339,7 @@ def test_the_app_serves_the_legacy_paths_and_no_site_or_mce_creation(app: FastAP
     }
     assert expected <= routes
     assert ("/api/day1/sites", "POST") not in routes
-    assert ("/api/day1/sites/{site}/mces", "POST") not in routes
+    assert ("/api/day1/sites/{site}/mces", "POST") in routes, "through the workflow (ADR-0082)"
     assert not any("sync-yaml" in path for path, _ in routes)
 
 

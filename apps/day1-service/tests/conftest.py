@@ -48,6 +48,7 @@ from wingman_day1.ports.hub import HubApi
 from wingman_day1.ports.networks import SeriesReader
 from wingman_day1.ports.workflows import (
     AddServerWorkflow,
+    MceWorkflows,
     ProvisionWorkflow,
     ScaleWorkflow,
     UninstallWorkflow,
@@ -235,6 +236,7 @@ def build_app(
     provision: ProvisionWorkflow | None = None,
     upgrade: UpgradeWorkflow | None = None,
     add_server: AddServerWorkflow | None = None,
+    mces: MceWorkflows | None = None,
     scale: ScaleWorkflow | None = None,
     network: NetworkSettings | None = None,
     network_reader: Callable[[ImportSource], SeriesReader] | None = None,
@@ -257,6 +259,7 @@ def build_app(
             upgrade=upgrade,
             day2_installs=day2,
             add_server=add_server,
+            mces=mces,
             scale=scale,
             charts=day2,
             **extra,

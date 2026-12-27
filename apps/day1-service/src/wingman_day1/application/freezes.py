@@ -9,7 +9,8 @@ when one is active and which writes it refuses; here the reads meet it:
   specs merge request passes before its commit, by the files it changes;
 - :meth:`FreezeService.require_mce` and :meth:`FreezeService.require_cluster`
   are what a workflow start passes, by its MCE (and the MCE's site) or its
-  cluster;
+  cluster; :meth:`FreezeService.require_new_mce` an MCE's create, by the site
+  it is asked at;
 - :meth:`FreezeService.board` is what the pages show: every freeze, active,
   upcoming or ended, who opened it and when it started (a freeze without
   ``from`` starts when its merge request merges), and the freezes' merge
@@ -106,6 +107,10 @@ class FreezeService:
         """A workflow start on ``mce``: refused while a freeze covers the MCE or its site."""
         tree = await read_tree(self._day1)
         site = next((s for s, m in tree.mces if m == mce), None)
+        await self._require([Target(site, mce)])
+
+    async def require_new_mce(self, site: str, mce: str) -> None:
+        """The create of ``mce``, which has no folder yet: by the ``site`` it is asked at."""
         await self._require([Target(site, mce)])
 
     async def require_cluster(self, name: str) -> None:

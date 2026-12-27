@@ -41,6 +41,7 @@ DEFAULT_FIXTURE = CHART / "ci/default-values.yaml"
 OBJECTS = [
     "",
     *("image", "image.day1", "image.nginx", "gitlab", "day1", "day1.upgrades", "day1.addServers"),
+    *("day1.createMces", "day1.addMceNodes"),
     *("day2", "auth", "auth.oauthClient", "devAuth", "secrets", "route", "openshiftRoute"),
     *("openshiftRoute.tls", "ingress", "tls"),
     *("serviceAccount", "resources", "resources.web", "resources.web.limits", "replicaCount"),

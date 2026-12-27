@@ -151,6 +151,15 @@ class Day1Settings(BaseSettings):
     # DAY1_FAKE_FLEET in development). The page itself needs SERVER_SCAN_URL.
     day1_add_servers: bool = False
 
+    # ── Creating MCEs and adding their nodes (ADR-0082; both off by default) ─
+    # DAY1_CREATE_MCES: admins create a Customer MCE by starting the platform's
+    # create-upi-cluster workflow. DAY1_ADD_MCE_NODES: admins join a server to an
+    # MCE's or a seed's own cluster by starting add-server-to-upi. Each needs
+    # WORKFLOWS_API_URL (or DAY1_FAKE_FLEET in development) and the platform's
+    # workers: one on the hub to create, one in every MCE or seed to add a node.
+    day1_create_mces: bool = False
+    day1_add_mce_nodes: bool = False
+
     # ── Scaling NodePools through the update-nodepool workflow (ADR-0062) ────
     # On by default since 3.53.0, wherever the orchestrator is: Scale is on
     # with WORKFLOWS_API_URL (or DAY1_FAKE_FLEET in development) and off
@@ -342,6 +351,19 @@ class Day1Settings(BaseSettings):
                 "DAY1_ADD_SERVERS=true needs WORKFLOWS_API_URL: adding servers starts the "
                 "add-server-to-mce workflow there"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _mce_workflows_have_an_orchestrator(self) -> Self:
+        """Both are the orchestrator's workflows; without it neither could start (ADR-0082)."""
+        if self.workflows_api_url or self.day1_fake_fleet:
+            return self
+        for on, name, what in (
+            (self.day1_create_mces, "DAY1_CREATE_MCES", "a create starts create-upi-cluster"),
+            (self.day1_add_mce_nodes, "DAY1_ADD_MCE_NODES", "a node starts add-server-to-upi"),
+        ):
+            if on:
+                raise ValueError(f"{name}=true needs WORKFLOWS_API_URL: {what} there")
         return self
 
     @model_validator(mode="after")

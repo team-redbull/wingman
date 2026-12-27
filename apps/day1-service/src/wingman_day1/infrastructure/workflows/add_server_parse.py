@@ -9,16 +9,18 @@ every workflow's (``parse.listed_runs``). Malformed required fields raise
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
-from typing import Final
 
 from wingman_day1.domain.add_server import AddServerRun, AddServerStart, StartedRun
 from wingman_day1.domain.servers import run_status
 from wingman_day1.infrastructure.http import JSON
-from wingman_day1.infrastructure.workflows.parse import integer, mapping, text
-
-MAX_ERROR: Final = 500
+from wingman_day1.infrastructure.workflows.parse import (
+    MAX_ERROR,
+    error_text,
+    integer,
+    mapping,
+    text,
+)
 
 
 def started(raw: JSON) -> AddServerStart:
@@ -68,18 +70,9 @@ def add_server_run(raw: JSON) -> AddServerRun:
         status=run_status(status),
         phase=text(progress, "phase"),
         server_name=text(progress, "server_name") or text(result, "server_name"),
-        error=_error(raw),
+        error=error_text(raw),
         waived=_waived(progress, result),
     )
-
-
-def _error(raw: Mapping[str, JSON]) -> str | None:
-    """The run's error: its text, or its structure (candidates by reason) as compact JSON."""
-    error = raw.get("error")
-    if error is None or error == "":
-        return None
-    found = error if isinstance(error, str) else json.dumps(error, separators=(",", ":"))
-    return found[:MAX_ERROR]
 
 
 def _waived(*sources: Mapping[str, JSON]) -> tuple[str, ...]:

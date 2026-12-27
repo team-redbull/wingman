@@ -9,7 +9,12 @@ import pytest
 
 from wingman_core.domain.freezes import ChangesFrozenError, Freeze
 from wingman_day1.application.freezes import FreezeService
-from wingman_day1.application.frozen_workflows import FrozenUninstall, FrozenUpgrade
+from wingman_day1.application.frozen_workflows import (
+    FrozenMceWorkflows,
+    FrozenUninstall,
+    FrozenUpgrade,
+)
+from wingman_day1.domain.mce_workflows import AddNodeRequest, BondMode, CreateMceRequest, RunKind
 from wingman_day1.domain.upgrades import UpgradeDecision
 
 FREEZE = Freeze("freeze-x", "why", dt.datetime(2030, 1, 1, tzinfo=dt.UTC))
@@ -25,6 +30,11 @@ class Freezes:
     async def require_mce(self, mce: str) -> None:
         self.asked.append(mce)
         if mce in self.frozen:
+            raise ChangesFrozenError(FREEZE)
+
+    async def require_new_mce(self, site: str, mce: str) -> None:
+        self.asked.append(f"{site}/{mce}")
+        if site in self.frozen:
             raise ChangesFrozenError(FREEZE)
 
     async def require_cluster(self, name: str) -> None:
@@ -71,3 +81,19 @@ async def test_an_upgrade_may_still_be_paused_aborted_or_a_proposal_rejected() -
     assert inner.calls == ["decide", "decide", "decide_action"]
     assert freezes.asked == ["ocp4-prod-lark-site1"] * 2
     assert await upgrade.targets("ocp4-prod-lark-site1") == "targets"
+
+
+async def test_a_new_mce_is_judged_by_its_site_and_a_node_by_its_mce() -> None:
+    """ADR-0082: a new MCE has no folder yet, so only the site it is asked at can hold it."""
+    inner, freezes = Recorder(), Freezes("site1", "m-a")
+    workflows = FrozenMceWorkflows(cast("Any", inner), cast("FreezeService", freezes))
+    with pytest.raises(ChangesFrozenError):
+        await workflows.create(CreateMceRequest("m-new", "site1", None, "alice"))
+    assert await workflows.create(CreateMceRequest("m-new", "site2", None, "alice")) == "create"
+    node = AddNodeRequest("m-a", "s", "/dev/sda", BondMode.LACP, "alice")
+    with pytest.raises(ChangesFrozenError):
+        await workflows.add_node(node)
+    assert await workflows.runs(RunKind.CREATE) == "runs"
+    assert await workflows.run("create-upi-cluster-m-new") == "run"
+    assert inner.calls == ["create", "runs", "run"]
+    assert freezes.asked == ["site1/m-new", "site2/m-new", "m-a"]

@@ -20,6 +20,7 @@ Families:
 - ``workflows:uninstall:...``              the orchestrator's uninstall runs: the list, one run
 - ``workflows:add-server:...``             the orchestrator's add-server runs: the list, one run
 - ``workflows:upgrade:...``                the orchestrator's upgrade runs: the list, one run
+- ``workflows:mce:...``                    its MCE creates and node runs: each list, one run
 
 Scale's update-nodepool runs are not cached: each read asks the orchestrator.
 """
@@ -130,6 +131,21 @@ def upgrade_runs() -> str:
 def upgrade_run(workflow_id: str) -> str:
     """One upgrade run, as the fleet's list reads it."""
     return f"{upgrade_runs_prefix()}run:{workflow_id}"
+
+
+def mce_runs_prefix() -> str:
+    """Every cached read of the MCE creates and node runs; cleared on a start (ADR-0082)."""
+    return "workflows:mce:"
+
+
+def mce_runs(kind: str) -> str:
+    """The newest runs of one of the two workflows."""
+    return f"{mce_runs_prefix()}runs:{kind}"
+
+
+def mce_run(workflow_id: str) -> str:
+    """One MCE create's or node's run."""
+    return f"{mce_runs_prefix()}run:{workflow_id}"
 
 
 def merge_requests_prefix(repo: str) -> str:

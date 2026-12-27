@@ -9,12 +9,16 @@ which the adapter turns into ``WorkflowsUnavailableError``.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from datetime import datetime
+from typing import Final
 
 from wingman_day1.domain.add_server import ListedRun
 from wingman_day1.domain.servers import run_status
 from wingman_day1.infrastructure.http import JSON
+
+MAX_ERROR: Final = 500
 
 
 def text(raw: Mapping[str, JSON], key: str) -> str | None:
@@ -43,6 +47,15 @@ def timestamp(raw: Mapping[str, JSON], key: str) -> datetime | None:
         return datetime.fromisoformat(value)
     except ValueError:
         return None
+
+
+def error_text(raw: Mapping[str, JSON]) -> str | None:
+    """A run's ``error``: its text, or its structure (candidates by reason) as compact JSON."""
+    error = raw.get("error")
+    if error is None or error == "":
+        return None
+    found = error if isinstance(error, str) else json.dumps(error, separators=(",", ":"))
+    return found[:MAX_ERROR]
 
 
 def listed_runs(raw: JSON) -> list[ListedRun]:

@@ -24,6 +24,7 @@ from wingman_core.settings import GitBackend, GitLabSettings, RuntimeSettings
 from wingman_day1.composition import platform_adapters as platform
 from wingman_day1.composition.closers import Close
 from wingman_day1.composition.inventory import add_server_workflow
+from wingman_day1.composition.mce_workflows import mce_workflows
 from wingman_day1.composition.scale import scale_workflow
 from wingman_day1.composition.upgrades import upgrade_workflow
 from wingman_day1.domain.handoff.sources import ImportSource
@@ -42,6 +43,7 @@ from wingman_day1.ports.hub import HubApi
 from wingman_day1.ports.networks import SeriesReader
 from wingman_day1.ports.workflows import (
     AddServerWorkflow,
+    MceWorkflows,
     ProvisionWorkflow,
     ScaleWorkflow,
     UninstallWorkflow,
@@ -72,6 +74,8 @@ class Adapters:
     """Day2 opening add-on MRs: a rollout's, a sync's, an import's; ``None``: none are asked."""
     add_server: AddServerWorkflow | None = None
     """The add-server-to-mce workflow wherever the orchestrator is (ADR-0057)."""
+    mces: MceWorkflows | None = None
+    """create-upi-cluster and add-server-to-upi wherever the orchestrator is (ADR-0082)."""
     upgrade: UpgradeWorkflow | None = None
     """The upgrade-cluster workflow; ``None`` unless ``DAY1_UPGRADES`` (ADR-0055)."""
     scale: ScaleWorkflow | None = None
@@ -119,6 +123,9 @@ def build_adapters(
     add_server = add_server_workflow(
         settings, inventory=inventory, metrics=metrics, clock=clock, closers=closers
     )
+    mces = mce_workflows(
+        settings, inventory=inventory, metrics=metrics, clock=clock, closers=closers
+    )
     return Adapters(
         gitlab=InstrumentedGitLab(gitlab, metrics),
         day2=day2,
@@ -130,6 +137,7 @@ def build_adapters(
         ledger=ledger,
         day2_installs=day2_installs,
         add_server=add_server,
+        mces=mces,
         upgrade=upgrade,
         scale=scale,
         charts=day2,

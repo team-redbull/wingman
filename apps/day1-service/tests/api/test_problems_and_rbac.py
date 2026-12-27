@@ -150,18 +150,18 @@ async def test_a_bad_path_segment_is_a_validation_problem(
     assert_problem(response, 422, "VALIDATION_ERROR")
 
 
-@pytest.mark.parametrize(
-    ("method", "path"), [("POST", "/api/day1/sites"), ("POST", "/api/day1/sites/site1/mces")]
-)
-async def test_sites_and_mces_cannot_be_created_any_more(
-    client: httpx.AsyncClient, auth: Auth, support: Any, method: str, path: str
+async def test_a_site_cannot_be_created_and_an_mce_only_by_the_platforms_workflow(
+    client: httpx.AsyncClient, auth: Auth, support: Any
 ) -> None:
     # Legacy: these opened MRs that wrote .gitkeep files, one into hostedClusters/,
-    # which broke that MCE's ApplicationSet.
-    response = await client.request(
-        method, path, json={"name": "site9"}, headers=auth(support.ALICE)
-    )
-    assert_problem(response, 405, "VALIDATION_ERROR")
+    # which broke that MCE's ApplicationSet. An MCE is create-upi-cluster's to build
+    # (ADR-0082), which this deployment has not turned on.
+    alice = auth(support.ALICE)
+    site = await client.post("/api/day1/sites", json={"name": "site9"}, headers=alice)
+    assert_problem(site, 405, "VALIDATION_ERROR")
+    body = {"name": "ocp4-prod-mce-site1-x"}
+    mce = await client.post("/api/day1/sites/site1/mces", json=body, headers=alice)
+    assert_problem(mce, 501, "FEATURE_DISABLED")
 
 
 async def test_metrics_count_requests_by_route_template_and_gitlab_calls(

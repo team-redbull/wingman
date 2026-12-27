@@ -33,6 +33,8 @@ from wingman_day1.infrastructure.http import JSON, NOT_SENT, required_text
 RUNS_PATH: Final = "/workflows/runs"
 RUNS_LIMIT: Final = 200
 """The most the run list returns; it has no cursor."""
+NO_ROUTE: Final = {"detail": "Not Found"}
+"""FastAPI's whole 404 body for a path it has no route for, unlike any answer of a route."""
 MAX_DETAIL: Final = 300
 MAX_PROBLEMS: Final = 10
 MAX_WORDS: Final = 2000
@@ -88,6 +90,16 @@ def started_id(response: httpx.Response, start: Start) -> str:
             f"the orchestrator accepted {start.subject} (202) but its answer could not be "
             f"read. {start.look_first}"
         ) from exc
+
+
+def no_route(response: httpx.Response) -> bool:
+    """Whether a 404 is FastAPI's for a path it has no route for: the workflow is not there."""
+    if response.status_code != 404:
+        return False
+    try:
+        return response.json() == NO_ROUTE
+    except ValueError:
+        return False
 
 
 def start_refused(response: httpx.Response, start: Start) -> WorkflowsError:

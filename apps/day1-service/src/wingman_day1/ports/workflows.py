@@ -16,6 +16,7 @@ from wingman_day1.domain.add_server import (
     AddServerStart,
     ListedRun,
 )
+from wingman_day1.domain.mce_workflows import AddNodeRequest, CreateMceRequest, MceRun, RunKind
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.scale import ScaleRequest, ScaleRun
 from wingman_day1.domain.servers import RunSummary
@@ -113,6 +114,39 @@ class AddServerWorkflow(Protocol):
         when nothing was started, and ``AmbiguousStartError`` when it was
         sent but the answer was lost.
         """
+        ...
+
+
+class MceWorkflows(Protocol):
+    """The orchestrator's ``create-upi-cluster`` and ``add-server-to-upi`` workflows (ADR-0082).
+
+    The first builds a Customer MCE, the second joins one server to an MCE's
+    or a seed's own cluster. The workflows own their procedures and checks;
+    Wingman starts runs and reads them. A start is never retried (ADR-0006).
+    Reads raise ``WorkflowsUnavailableError``.
+    """
+
+    async def runs(self, kind: RunKind) -> list[ListedRun]:
+        """The newest runs of one of the two workflows, newest first."""
+        ...
+
+    async def run(self, workflow_id: str) -> MceRun | None:
+        """The newest run of this id; ``None`` when the orchestrator has no such run."""
+        ...
+
+    async def create(self, request: CreateMceRequest) -> str:
+        """Start building an MCE; its run's id.
+
+        Raises ``MceWorkflowAlreadyRunningError`` for the orchestrator's 409,
+        ``MceWorkflowRefusedError`` for its 422, ``WorkflowsUnavailableError``
+        when nothing was started (among them an orchestrator without these
+        workflows), and ``AmbiguousStartError`` when it was sent but the
+        answer was lost.
+        """
+        ...
+
+    async def add_node(self, request: AddNodeRequest) -> str:
+        """Start joining one server to a cluster; its run's id. Raises as ``create``."""
         ...
 
 

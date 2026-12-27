@@ -217,6 +217,14 @@ class ScaleRefusedError(InvalidInputError):
     """The orchestrator refused a scale's body (its 422); nothing started (ADR-0062)."""
 
 
+class MceWorkflowAlreadyRunningError(AlreadyInUseError):
+    """The orchestrator already creates that MCE, or joins that server to it (its 409, ADR-0082)."""
+
+
+class MceWorkflowRefusedError(InvalidInputError):
+    """The orchestrator refused an MCE's create or a node (its 422); nothing started (ADR-0082)."""
+
+
 # ── segments-manager (a cluster's EPG, checked against Git; ADR-0039) ────────
 
 

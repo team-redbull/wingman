@@ -25,7 +25,7 @@ Writes are never retried (ADR-0006). Refused before it was sent, a start is
 
 The start route never answers 404 itself (an unknown cluster, NodePool or
 MCE is a FAILED run). A 404 whose body is FastAPI's own for a path it has no
-route for (``NO_ROUTE``) is an orchestrator that has no update-nodepool yet:
+route for (``orchestrator.no_route``) is an orchestrator that has no update-nodepool yet:
 ``WorkflowsUnavailableError`` saying it is not deployed there, nothing
 started. Once it is deployed the same request answers 202. Any other 404 is
 a refusal in the orchestrator's words. Reading a run needs only the runs
@@ -54,6 +54,7 @@ from wingman_day1.infrastructure.observed import Observer, Timer, WorkflowsOpera
 from wingman_day1.infrastructure.workflows.orchestrator import (
     Start,
     get_run,
+    no_route,
     parsed,
     post_start,
     problems,
@@ -65,8 +66,6 @@ from wingman_day1.infrastructure.workflows.scale_parse import child_run, scale_r
 
 SCALE_PATH: Final = "/workflows/server-lifecycle/update-nodepool"
 LOOK_FIRST: Final = "Look at the cluster's scale run before trying again."
-NO_ROUTE: Final = {"detail": "Not Found"}
-"""FastAPI's whole 404 body for a path it has no route for, unlike any answer of a route."""
 _CLOSED_WITH_RESULT: Final = "completed"
 
 
@@ -120,7 +119,7 @@ class HttpScaleWorkflow:
         status = response.status_code
         if status == 202:
             return ScaleRun(workflow_id=started_id(response, start), status="running")
-        if status == 404 and _no_route(response):
+        if no_route(response):
             raise WorkflowsUnavailableError(
                 f"update-nodepool is not deployed on this orchestrator yet (it has no POST "
                 f"{SCALE_PATH}): nothing was started for {cluster}. Scaling works as soon as "
@@ -168,11 +167,3 @@ def _start_body(request: ScaleRequest) -> dict[str, JSON]:
     if request.scale_down_policy is not None:
         body["scale_down_policy"] = request.scale_down_policy
     return body
-
-
-def _no_route(response: httpx.Response) -> bool:
-    """Whether a 404 is FastAPI's for a path it has no route for: the workflow is not there."""
-    try:
-        return response.json() == NO_ROUTE
-    except ValueError:
-        return False
