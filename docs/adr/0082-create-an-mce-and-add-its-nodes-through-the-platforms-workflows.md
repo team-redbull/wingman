@@ -35,7 +35,9 @@ their steps, and still writes no site or MCE folder itself.
    server to the cluster itself. That is not Install servers, which makes
    servers Agents for hosted clusters. The person picks a free server and
    types its install disk: the workflow has no default, since a wrong disk is
-   wiped, and Wingman does not guess one.
+   wiped, and Wingman does not guess one. A server whose name puts it at
+   another site is never offered; one whose name gives no site is offered with
+   a note.
 3. **Each has a setting, off by default**: `DAY1_CREATE_MCES` and
    `DAY1_ADD_MCE_NODES`. Each needs the platform's workers deployed: one on
    the hub to create, one inside every MCE or seed to add a node. Wingman
@@ -71,7 +73,12 @@ the installer takes; `bond_mode` is `802.3ad` (the default) or `active-backup`.
 
 ## Consequences
 
-- An orchestrator without the upi-lifecycle routes answers 404: Wingman says it
-  has no such workflow yet, and that nothing was started.
+- **The MCE's merge request is reviewed in GitLab**, not in Approvals: that
+  page lists Wingman's own and provision-cluster's. The create's row links to it.
+- The orchestrator says who asked for a create only once it ends, so a running
+  create may show nobody.
+- It needs orchestrator v0.1.129 or later. One without the upi-lifecycle
+  routes answers 404: Wingman says it has no such workflow yet, and that
+  nothing was started.
 - The `mce-servers` limits (ADR-0076) count an MCE's Agents, so they do not
   refuse a node of the MCE itself.
