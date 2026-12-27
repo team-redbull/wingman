@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Info, Unplug } from "lucide-react";
+import { HardDriveDownload, Info, Unplug } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/empty-state";
 import { Hint } from "@/components/common/hint";
@@ -12,10 +12,11 @@ import { useMounted } from "@/hooks/use-mounted";
 import { useIsAdmin } from "@/stores/auth-store";
 import type { InstallTarget } from "@/lib/inventory/install";
 import { totalAvailable } from "@/lib/inventory/pools";
-import { InstallServersButton } from "./install-servers-button";
+import { AddNode } from "./add-node";
 import { InstallServersDialog } from "./install-servers-dialog";
 import { McePanel } from "./mce-panel";
 import { RunsSection } from "./runs-section";
+import { StartButton } from "./start-button";
 import { useInventoryView } from "./use-inventory-view";
 
 /** Why the page cannot show anything: no server-scan. */
@@ -37,7 +38,8 @@ function Blocked() {
  * servers ready to install and those that need a fix; the InfraEnvs shown
  * picked by name (kept across MCEs) and filtered (2026-11-24 amendment);
  * installing servers into a pool through the platform's add-server-to-mce
- * workflow, from the header (on the MCE shown) or a pool's row; and every
+ * workflow, from the header (on the MCE shown) or a pool's row; adding a node
+ * to the MCE shown itself, from its panel (ADR-0082); and every
  * MCE's runs, herzi's included, whatever is picked: Now, then a trimmed
  * History (2026-12-24 amendment). Not a fleet view: a
  * server's record is server-scan's. An admin's, in the Infrastructure
@@ -94,12 +96,21 @@ export function InventoryPage() {
             {data.mces.length} MCE{data.mces.length === 1 ? "" : "s"}
           </p>
           {isAdmin && (
-            <InstallServersButton availability={data.add_servers} target={view.mce ? { site: view.mce.site, mce: view.mce.mce } : {}} onOpen={() => setTarget({ mce: view.mce?.mce ?? null, infraEnv: null })} />
+            <StartButton
+              availability={data.add_servers} target={view.mce ? { site: view.mce.site, mce: view.mce.mce } : {}} testId="install-servers"
+              onOpen={() => setTarget({ mce: view.mce?.mce ?? null, infraEnv: null })} off="Installing servers is off on this Wingman."
+            >
+              <HardDriveDownload aria-hidden className="h-4 w-4" />
+              Install servers
+            </StartButton>
           )}
         </div>
       </header>
 
-      <McePanel mces={data.mces} view={view} usedLabels={data.used_labels} canAdd={canAdd} onAdd={setTarget} />
+      <McePanel
+        mces={data.mces} view={view} usedLabels={data.used_labels} canAdd={canAdd} onAdd={setTarget}
+        action={isAdmin && view.mce && <AddNode key={view.mce.mce} mce={view.mce} />}
+      />
 
       <RunsSection availability={data.runs} />
 

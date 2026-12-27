@@ -1,15 +1,16 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Info, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Hint } from "@/components/common/hint";
 import { ProblemList } from "@/components/common/problem-list";
 import { useNow } from "@/hooks/use-now";
 import { useInventoryRuns } from "@/lib/api/inventory";
-import { HISTORY_STEP, moreRuns, runningCount, splitRuns } from "@/lib/inventory/runs";
-import type { Availability, InventoryRun } from "@/types";
+import { HISTORY_STEP, listedRuns, moreRuns, runningCount, splitRuns, type ListedRun } from "@/lib/inventory/runs";
+import { useMceRuns } from "@/lib/mce-runs";
+import type { Availability } from "@/types";
 import { RunRows, RunsGrid, RunsLine, RunsPart } from "./runs-table";
 
 function SectionTitle({ title, hint, children }: { title: string; hint: string; children?: ReactNode }) {
@@ -25,7 +26,7 @@ function SectionTitle({ title, hint, children }: { title: string; hint: string; 
 }
 
 /** The runs still going and those started in the last hour, every one of them. */
-function NowPart({ runs, now }: { runs: InventoryRun[]; now: number }) {
+function NowPart({ runs, now }: { runs: ListedRun[]; now: number }) {
   const count = runs.length > 0 && (
     <span className="font-normal tabular-nums text-muted-foreground">
       <span aria-hidden>· </span>
@@ -47,7 +48,7 @@ function NowPart({ runs, now }: { runs: InventoryRun[]; now: number }) {
 }
 
 /** Every older run, the newest ten at first, ten more at a time. */
-function HistoryPart({ runs, now }: { runs: InventoryRun[]; now: number }) {
+function HistoryPart({ runs, now }: { runs: ListedRun[]; now: number }) {
   const [shown, setShown] = useState(HISTORY_STEP);
   if (runs.length === 0) return null;
   const visible = runs.slice(0, shown);
@@ -79,7 +80,7 @@ function HistoryPart({ runs, now }: { runs: InventoryRun[]; now: number }) {
 }
 
 /** The runs split at a clock that ticks every 5 s, so a run leaves Now on its own an hour after it started. */
-function RunParts({ runs }: { runs: InventoryRun[] }) {
+function RunParts({ runs }: { runs: ListedRun[] }) {
   const now = useNow(5_000);
   if (runs.length === 0) {
     return (
@@ -97,21 +98,70 @@ function RunParts({ runs }: { runs: InventoryRun[] }) {
   );
 }
 
+/** One workflow's runs that could not be read, and why. */
+interface Unread {
+  what: string;
+  error: Error;
+}
+
 /**
- * Every MCE's add-server runs, whatever is picked above (ADR-0057): Now (the
- * runs going and those of the last hour, all shown) and History (the older
- * ones, trimmed), each a table under its own heading (the 2026-12-24
- * amendment).
+ * The page's two reads as one list: add-server-to-mce's runs (herzi's
+ * included; none without the orchestrator) and those that add a node to an
+ * MCE itself (ADR-0082). One that cannot be read leaves the other's shown.
+ */
+function useRunLists(orchestrator: boolean): { runs: ListedRun[]; isLoading: boolean; unread: Unread[] } {
+  const agents = useInventoryRuns({ enabled: orchestrator });
+  const nodes = useMceRuns();
+  const unread: Unread[] = [];
+  if (agents.error && !agents.data) unread.push({ what: "The runs that install servers into pools", error: agents.error });
+  if (nodes.error && !nodes.data) unread.push({ what: "The runs that add an MCE's own nodes", error: nodes.error });
+  return {
+    runs: listedRuns(agents.data?.runs ?? [], nodes.data?.runs ?? []),
+    isLoading: agents.isLoading || nodes.isLoading,
+    unread,
+  };
+}
+
+/** Which runs are missing from the list, in a quiet line above the others'. */
+function Missing({ unread }: { unread: Unread }) {
+  return (
+    <p role="status" className="flex items-start gap-1.5 text-xs text-status-warning-fg" data-testid="runs-missing">
+      <TriangleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0">{unread.what} are not shown: they could not be read. {unread.error.message}</span>
+    </p>
+  );
+}
+
+/** The runs that were read, and what could not be. */
+function RunsBody({ lists, availability }: { lists: ReturnType<typeof useRunLists>; availability: Availability }) {
+  const { runs, isLoading, unread } = lists;
+  if (isLoading) return <Skeleton className="h-24 w-full" />;
+  if (unread.length > 1) {
+    return unread.map(({ what, error }) => <ProblemList key={what} error={error} title={`${what} could not be read`} />);
+  }
+  return (
+    <>
+      {unread.map((one) => <Missing key={one.what} unread={one} />)}
+      {!availability.available && <p className="text-xs text-muted-foreground" data-testid="runs-off">{availability.detail}</p>}
+      {(runs.length > 0 || (availability.available && unread.length === 0)) && <RunParts runs={runs} />}
+    </>
+  );
+}
+
+/**
+ * Every MCE's add-server runs, whatever is picked above (ADR-0057), and the
+ * runs that add a node to an MCE itself (ADR-0082): Now (the runs going and
+ * those of the last hour, all shown) and History (the older ones, trimmed),
+ * each a table under its own heading (the 2026-12-24 amendment).
  */
 export function RunsSection({ availability }: { availability: Availability }) {
-  const runs = useInventoryRuns({ enabled: availability.available });
-  const list = runs.data?.runs ?? [];
-  const running = runningCount(list);
+  const lists = useRunLists(availability.available);
+  const running = runningCount(lists.runs);
   return (
     <section className="space-y-2" aria-label="Add-server runs">
       <SectionTitle
         title="Runs"
-        hint="The platform's add-server-to-mce runs on every MCE and into every InfraEnv, herzi's and people's, whichever MCE and InfraEnvs are picked above. A named install is a person's; a pool draw is herzi's or a person's, which the orchestrator does not record."
+        hint="The platform's runs on every MCE, whichever MCE and InfraEnvs are picked above: add-server-to-mce into every InfraEnv, herzi's and people's, and add-server-to-upi, which adds an MCE's own node. A named install is a person's; a pool draw is herzi's or a person's, which the orchestrator does not record."
       >
         <span className="text-xs text-muted-foreground">
           <span aria-hidden>· </span>
@@ -124,15 +174,7 @@ export function RunsSection({ availability }: { availability: Availability }) {
           )}
         </span>
       </SectionTitle>
-      {!availability.available ? (
-        <p className="text-xs text-muted-foreground" data-testid="runs-off">{availability.detail}</p>
-      ) : runs.isLoading ? (
-        <Skeleton className="h-24 w-full" />
-      ) : runs.error ? (
-        <ProblemList error={runs.error} title="The runs could not be read" />
-      ) : (
-        <RunParts runs={list} />
-      )}
+      <RunsBody lists={lists} availability={availability} />
     </section>
   );
 }

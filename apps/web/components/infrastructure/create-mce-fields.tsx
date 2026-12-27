@@ -1,134 +1,143 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { Minus, Plus } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChevronRight, Info } from "lucide-react";
+import { Hint } from "@/components/common/hint";
 import { Segmented } from "@/components/specs/flavor-editor/controls";
-import { LIFECYCLES, WORKERS_PER_ZONE, versionProblem, workersPerZone, type Lifecycle } from "@/lib/mce-preview";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Combobox } from "@/components/ui/combobox";
+import { LIFECYCLES, type Lifecycle } from "@/lib/new-mce";
 import { cn } from "@/lib/utils";
 
-/** What the preview asks for: the form's state. */
-export interface PreviewInputs {
+/** What Create MCE asks for: the form's state. */
+export interface MceInputs {
   site: string | null;
   lifecycle: Lifecycle;
-  version: string;
-  workersPerZone: number;
+  /** The MCE's `values.yaml`, as typed. */
+  values: string;
 }
 
 const LIFECYCLE_OPTIONS = LIFECYCLES.map((value) => ({ value, label: value }));
 
-const inputClass =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 font-mono text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 placeholder:text-muted-foreground/60 aria-invalid:border-status-error dark:bg-input/30";
-
-const stepClass =
-  "flex size-8 shrink-0 items-center justify-center text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground active:bg-muted-foreground/15 focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 pointer-coarse:size-10";
-
-/** One field: its label, the control, and a line under it (help, or what is wrong). */
-function Field({ id, label, note, problem, children }: { id: string; label: string; note?: ReactNode; problem?: string | null; children: ReactNode }) {
+function Label({ htmlFor, children, hint }: { htmlFor?: string; children: string; hint?: string }) {
   return (
-    <div className="grid min-w-0 gap-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-muted-foreground">{label}</label>
-      {children}
-      {problem ? (
-        <p id={`${id}-note`} className="text-xs text-status-error-fg" data-testid="mce-preview-problem">{problem}</p>
-      ) : (
-        note && <p id={`${id}-note`} className="text-xs text-muted-foreground text-pretty">{note}</p>
+    <span className="flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground">
+      {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : <span>{children}</span>}
+      {hint && (
+        <Hint hint={hint} label={`About ${children}`}>
+          <Info aria-hidden className="h-3 w-3" />
+        </Hint>
+      )}
+    </span>
+  );
+}
+
+function Problem({ id, children }: { id: string; children: ReactNode }) {
+  return <p id={id} className="text-xs text-status-error-fg" data-testid="create-mce-problem">{children}</p>;
+}
+
+/** The optional values, folded away; a problem in them shows with the fold closed too. */
+function ValuesField({ value, onChange, problem, disabled }: { value: string; onChange: (v: string) => void; problem: string | null; disabled: boolean }) {
+  const id = useId();
+  return (
+    <Collapsible className="grid min-w-0 gap-1">
+      <div className="flex items-center gap-1">
+        <CollapsibleTrigger className="group flex min-h-6 items-center gap-1 rounded text-xs font-medium text-muted-foreground hover:text-foreground" data-testid="create-mce-values-toggle">
+          <ChevronRight aria-hidden className="h-3.5 w-3.5 transition-transform duration-150 group-aria-expanded:rotate-90" />
+          Values (YAML)
+          <span className="font-normal">{value.trim() ? "· set" : "· optional"}</span>
+        </CollapsibleTrigger>
+        <Hint hint="The new MCE's values.yaml in the day1 repo. Without it, its site's values and the platform's apply alone." label="About Values">
+          <Info aria-hidden className="h-3 w-3 text-muted-foreground" />
+        </Hint>
+      </div>
+      <CollapsiblePanel>
+        <textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          rows={6}
+          spellCheck={false}
+          aria-label="Values (YAML)"
+          aria-invalid={problem !== null}
+          aria-describedby={problem ? `${id}-problem` : undefined}
+          data-testid="create-mce-values"
+          className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-status-error dark:bg-input/30"
+        />
+      </CollapsiblePanel>
+      {problem && <Problem id={`${id}-problem`}>{problem}</Problem>}
+    </Collapsible>
+  );
+}
+
+/** What stands where the name will be: its shape until a site is chosen, else why there is none. */
+function noName(site: string | null, lifecycle: Lifecycle, mcesRead: boolean): string {
+  if (site === null) return `ocp4-${lifecycle}-mce-<site>-<id>`;
+  return mcesRead ? `Every letter, a to z, is taken at ${site}.` : "Unknown until the MCEs are read.";
+}
+
+/** The name as it will be, or what it still needs. */
+function Name({ inputs: { site, lifecycle }, name, problem, mcesRead }: { inputs: MceInputs; name: string | null; problem: string | null; mcesRead: boolean }) {
+  const id = useId();
+  return (
+    <div className="rounded-xl border bg-muted/30 px-3.5 py-2.5">
+      <Label hint="ocp4-<lifecycle>-mce-<site>-<id>: the first letter no Customer MCE at the site has, nor one being created.">Name</Label>
+      <p className={cn("break-words", name ? "font-mono text-[15px] font-semibold" : "text-sm text-muted-foreground", site === null && "font-mono")} data-testid="create-mce-name">
+        {name ?? noName(site, lifecycle, mcesRead)}
+      </p>
+      {problem && <Problem id={id}>{problem}</Problem>}
+      {site !== null && !problem && (
+        <p className="mt-0.5 text-xs text-muted-foreground" data-testid="create-mce-profile">
+          Its OpenShift version and sizes come from {site}&apos;s profile.
+        </p>
       )}
     </div>
   );
 }
 
-/** − n +: the workers in each zone, by a button, the arrow keys or typed. */
-function WorkersStepper({ id, value, onValue }: { id: string; value: number; onValue: (n: number) => void }) {
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-    e.preventDefault();
-    onValue(workersPerZone(value + (e.key === "ArrowUp" ? 1 : -1)));
-  };
-  return (
-    <div className="inline-flex w-fit items-stretch overflow-hidden rounded-lg border bg-background shadow-xs dark:bg-input/30" role="group" aria-label="Workers per zone">
-      <button type="button" className={stepClass} onClick={() => onValue(workersPerZone(value - 1))} disabled={value <= WORKERS_PER_ZONE.min} aria-label="One worker fewer per zone">
-        <Minus aria-hidden className="size-4" />
-      </button>
-      <input
-        id={id}
-        type="text"
-        inputMode="numeric"
-        role="spinbutton"
-        aria-valuemin={WORKERS_PER_ZONE.min}
-        aria-valuemax={WORKERS_PER_ZONE.max}
-        aria-valuenow={value}
-        aria-describedby={`${id}-note`}
-        autoComplete="off"
-        value={String(value)}
-        onChange={(e) => onValue(workersPerZone(Number.parseInt(e.target.value, 10)))}
-        onKeyDown={onKeyDown}
-        onFocus={(e) => e.currentTarget.select()}
-        data-testid="mce-preview-workers"
-        className="w-11 min-w-0 border-x bg-transparent text-center text-sm font-semibold tabular-nums outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      />
-      <button type="button" className={stepClass} onClick={() => onValue(workersPerZone(value + 1))} disabled={value >= WORKERS_PER_ZONE.max} aria-label="One worker more per zone">
-        <Plus aria-hidden className="size-4" />
-      </button>
-    </div>
-  );
-}
-
-/**
- * The preview's four inputs: the site (the day1 repo's), the lifecycle, the
- * OpenShift version band it will serve and the workers in each zone. They
- * work, so the name, the zones and the steps follow them; nothing is sent.
- */
-export function PreviewFields({ sites, inputs, onChange }: { sites: string[]; inputs: PreviewInputs; onChange: (next: PreviewInputs) => void }) {
+/** Create MCE's inputs: the site, the lifecycle, the name they make, and the optional values. */
+export function CreateMceFields({
+  sites, inputs, onChange, name, mcesRead, nameProblem, valuesProblem, disabled,
+}: {
+  sites: string[];
+  inputs: MceInputs;
+  onChange: (next: MceInputs) => void;
+  name: string | null;
+  /** Whether day1's MCEs were read: without them the next free letter is unknown. */
+  mcesRead: boolean;
+  nameProblem: string | null;
+  valuesProblem: string | null;
+  disabled: boolean;
+}) {
   const siteId = useId();
-  const versionId = useId();
-  const workersId = useId();
-  const set = (patch: Partial<PreviewInputs>) => onChange({ ...inputs, ...patch });
-  const problem = versionProblem(inputs.version);
-  const items = sites.map((site) => ({ value: site, label: site }));
   return (
-    <div className="grid content-start gap-4" data-testid="mce-preview-fields">
-      <Field id={siteId} label="Site" note={sites.length === 0 ? "The day1 repo has no site yet." : "Where its VMs run: the site's zones."}>
-        <Select value={inputs.site} onValueChange={(site) => site && set({ site })} items={items} disabled={sites.length === 0}>
-          <SelectTrigger id={siteId} className="w-full" aria-label="Site" data-testid="mce-preview-site">
-            <SelectValue placeholder="No site" />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            {items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </Field>
-      <div className="grid min-w-0 gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground" aria-hidden>Lifecycle</span>
-        <Segmented options={LIFECYCLE_OPTIONS} value={inputs.lifecycle} onChange={(lifecycle) => set({ lifecycle })} label="Lifecycle" testId="mce-preview-lifecycle" className="w-fit" />
+    <div className="grid gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 content-start gap-1">
+          <Label htmlFor={siteId}>Site</Label>
+          <Combobox
+            id={siteId}
+            options={sites.map((site) => ({ value: site, label: site }))}
+            value={inputs.site}
+            onValueChange={(site) => onChange({ ...inputs, site })}
+            placeholder={sites.length > 0 ? "Choose a site" : "No site in the day1 repo"}
+            searchPlaceholder="Search sites…"
+            emptyMessage="No site matches."
+            disabled={disabled || sites.length === 0}
+            aria-label="Site"
+            data-testid="create-mce-site"
+          />
+        </div>
+        <div className="grid min-w-0 content-start gap-1">
+          <Label>Lifecycle</Label>
+          <Segmented
+            options={LIFECYCLE_OPTIONS} value={inputs.lifecycle} label="Lifecycle" testId="create-mce-lifecycle" className="w-fit"
+            onChange={(lifecycle) => { if (!disabled) onChange({ ...inputs, lifecycle }); }}
+          />
+        </div>
       </div>
-      <Field
-        id={versionId}
-        label="OpenShift version"
-        problem={problem}
-        note="The band it serves: a tenant's cluster may not run newer than its MCE supports."
-      >
-        <input
-          id={versionId}
-          value={inputs.version}
-          onChange={(e) => set({ version: e.target.value })}
-          placeholder="4.20"
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={problem !== null}
-          aria-describedby={`${versionId}-note`}
-          data-testid="mce-preview-version"
-          className={inputClass}
-        />
-      </Field>
-      <Field id={workersId} label="Workers per zone" note={`${WORKERS_PER_ZONE.min} to ${WORKERS_PER_ZONE.max}; acceptance test P11 builds one in each of three zones.`}>
-        <WorkersStepper id={workersId} value={inputs.workersPerZone} onValue={(n) => set({ workersPerZone: n })} />
-      </Field>
+      <Name inputs={inputs} name={name} problem={nameProblem} mcesRead={mcesRead} />
+      <ValuesField value={inputs.values} onChange={(values) => onChange({ ...inputs, values })} problem={valuesProblem} disabled={disabled} />
     </div>
   );
-}
-
-/** A small mono chip: a label, a path, a file. */
-export function Code({ children, className }: { children: ReactNode; className?: string }) {
-  return <code className={cn("rounded bg-muted px-1 py-px font-mono text-[11px] text-foreground [overflow-wrap:anywhere]", className)}>{children}</code>;
 }

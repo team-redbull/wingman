@@ -14,7 +14,8 @@ import { mcesOver, type McOver } from "@/lib/policies";
 import { plural } from "@/lib/utils";
 import { useShownNetwork } from "@/stores/network-store";
 import type { Mce } from "@/types";
-import { CreateMcePreview } from "./create-mce-preview";
+import { CreateMce } from "./create-mce-dialog";
+import { MceCreates } from "./mce-creates";
 import { Chip, OffConvention, PageHeader, SiteHeading } from "./page-parts";
 import { useMces } from "./use-infrastructure";
 
@@ -182,7 +183,7 @@ function Body() {
     return (
       <EmptyState
         icon={ServerCog} bordered title="No Customer MCEs"
-        description="Each is a folder of the day1 repo, sites/<site>/mces/<mce>/, installed by hand today; Wingman lists them and creates none. Create MCE previews how one will be made."
+        description="Each is a folder of the day1 repo, sites/<site>/mces/<mce>/, and appears here once its merge request is merged. Create MCE installs one."
         data-testid="mces-empty"
       />
     );
@@ -194,10 +195,10 @@ function Body() {
  * Customer MCEs (ADR-0067, ADR-0018): the hubs of the customers' hosted
  * clusters, by site, as the day1 repo's folders say them, each opening its
  * servers in Inventory Management, and its cluster count its hosted clusters
- * (ADR-0018's 2026-11-27 amendment). Read only: Wingman never creates or
- * changes an MCE, and Create MCE is a preview of how one will be made
- * (ADR-0018's 2026-11-24 amendment). The seeds are on their own page.
- * Another network's are its copy's, with no preview (ADR-0081).
+ * (ADR-0018's 2026-11-27 amendment). Wingman writes none of these folders:
+ * Create MCE starts the platform's workflow, whose merge request adds one, and
+ * the creates under way show above the list (ADR-0082). The seeds are on their
+ * own page. Another network's are its copy's, with no create (ADR-0081).
  */
 export function MceList() {
   const mces = useMces();
@@ -212,8 +213,9 @@ export function MceList() {
             : "The hubs of the customers' hosted clusters, by site, as the day1 repo has them; each opens its servers in Inventory Management, and its cluster count its hosted clusters. Placement picks among them for a new cluster."
         }
       >
-        {!remote && <CreateMcePreview mces={mces.data ?? []} />}
+        {!remote && <CreateMce mces={mces.data} />}
       </PageHeader>
+      <MceCreates enabled={!remote} />
       <Body />
     </div>
   );

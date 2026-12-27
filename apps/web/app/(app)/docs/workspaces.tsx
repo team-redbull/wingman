@@ -69,14 +69,15 @@ export function WorkspacesSection() {
           It needs server-scan only, not live status, and is an Admin&apos;s read,{" "}
           <InlineCode>{"GET /api/day1/clusters/{name}/kv-vms"}</InlineCode> (ADR-0074).
         </Callout>
-        <Callout type="info" title="Create MCE is a preview">
-          Customer MCEs&apos; <strong>Create MCE</strong> shows what creating one will ask for and do on the platform&apos;s
-          design: the site, the lifecycle, the OpenShift version and the workers per zone; the name,{" "}
-          <InlineCode>ocp4-&lt;lc&gt;-mce-&lt;site&gt;-&lt;id&gt;</InlineCode> with the site&apos;s next free letter; a master
-          VM in each of the site&apos;s seed zones and the workers spread over them, every VM a{" "}
-          <InlineCode>kv32</InlineCode>; and the steps, from creating the VMs to its day1 folder. Its Create stays disabled:
-          a Customer MCE is installed by hand today (the platform&apos;s procedure 12), and nothing in the preview is sent
-          or written.
+        <Callout type="info" title="Create MCE">
+          Customer MCEs&apos; <strong>Create MCE</strong> starts the platform&apos;s <InlineCode>create-upi-cluster</InlineCode>{" "}
+          workflow (ADR-0082). It asks for the site and the lifecycle, which make the name,{" "}
+          <InlineCode>ocp4-&lt;lc&gt;-mce-&lt;site&gt;-&lt;id&gt;</InlineCode> with the site&apos;s next free letter (27 characters
+          at most), and takes an optional <InlineCode>values.yaml</InlineCode>. The OpenShift version and the sizes come from
+          the site&apos;s profile. The workflow installs the MCE on vSphere, then opens a merge request with its day1 folder and
+          waits for a person to merge it. Its step, who asked, how long it has run and that merge request show above the
+          list, and stay a day after it ends. It needs <InlineCode>DAY1_CREATE_MCES</InlineCode> on (off by default) and the
+          workflows orchestrator; without them the dialog says why. A seed is not created here.
         </Callout>
         <Callout type="info" title="Each zone's fill order, and the next KV cluster">
           Seeds &amp; KV Clusters lists a seed&apos;s KV clusters oldest first by id letter, the order create-vm fills them,

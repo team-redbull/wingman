@@ -15,13 +15,7 @@ import { groupCandidates, hiddenAt, installable, listedAt, pickable, type GroupI
 import { cn } from "@/lib/utils";
 import type { Candidate, Candidates, MaxHealth } from "@/types";
 import { CandidateFilterBar, PickShown } from "./candidate-filters";
-
-const HEALTH_TONE: Record<string, string> = {
-  HEALTHY: "bg-status-ready",
-  WARNING: "bg-status-warning",
-  MAJOR: "bg-status-warning",
-  CRITICAL: "bg-status-error",
-};
+import { HealthDot } from "./health-dot";
 
 function Why({ candidate }: { candidate: Candidate }) {
   if (!candidate.why_not) return null;
@@ -143,12 +137,7 @@ function CandidateRow({
       {selected && onToggle && (
         <Checkbox checked={picked} disabled={!can} onCheckedChange={() => onToggle(c.name)} aria-label={`Install ${c.name}`} />
       )}
-      <span
-        role="img"
-        aria-label={`health ${c.health}`}
-        className={cn("h-1.5 w-1.5 shrink-0 rounded-full", HEALTH_TONE[c.health] ?? "bg-muted-foreground/50")}
-        title={c.health}
-      />
+      <HealthDot health={c.health} />
       <ServerName candidate={c} prefix={prefix} />
       <span className="hidden shrink-0 sm:inline">{hardwareLabel(c)}</span>
       <Problems candidate={c} />

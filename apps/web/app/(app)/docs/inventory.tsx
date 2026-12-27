@@ -1,5 +1,6 @@
 import { Boxes } from "lucide-react";
 import { Callout, InlineCode, SectionHeader, Step, TermCard } from "./docs-parts";
+import { AddNodeSection } from "./inventory-add-node";
 
 /** A pool row's four numbers, as the column headers' tooltips say them. */
 const COLUMNS = [
@@ -25,7 +26,7 @@ const COLUMNS = [
 export function InventorySection() {
   return (
     <section>
-      <SectionHeader id="inventory" icon={Boxes} title="Inventory Management" subtitle="An MCE's server pools, every add-server run, and installing servers" badge="Admins" />
+      <SectionHeader id="inventory" icon={Boxes} title="Inventory Management" subtitle="An MCE's server pools, every add-server run, installing servers, and adding a node to an MCE" badge="Admins" />
       <p className="text-sm text-muted-foreground leading-relaxed mb-4">
         A server reaches a hosted cluster in two steps. The platform&apos;s <InlineCode>add-server-to-mce</InlineCode>{" "}
         workflow makes it an Agent in one of an MCE&apos;s InfraEnv pools (the inventory); then any NodePool on that
@@ -190,6 +191,7 @@ export function InventorySection() {
           again, since sending again installs more.
         </Callout>
       </div>
+      <AddNodeSection />
     </section>
   );
 }
