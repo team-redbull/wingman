@@ -8,7 +8,7 @@ import { useNow } from "@/hooks/use-now";
 import { day1Keys } from "@/lib/api/day1";
 import { runTone } from "@/lib/inventory/runs";
 import { useMceRuns } from "@/lib/mce-runs";
-import { createStep, createTime, shownCreates } from "@/lib/new-mce";
+import { runStep, runTime, shownCreates } from "@/lib/new-mce";
 import type { MceRun } from "@/types";
 
 function StateIcon({ run }: { run: MceRun }) {
@@ -20,7 +20,7 @@ function StateIcon({ run }: { run: MceRun }) {
 
 /** One create: its name, its step, who asked and how long, its merge request while it waits, and a failed one's error. */
 function CreateRow({ run, now }: { run: MceRun; now: number }) {
-  const time = createTime(run, now);
+  const time = runTime(run, now);
   const facts = [run.requested_by && `asked by ${run.requested_by}`, time].filter(Boolean);
   const waits = run.merge_request_url !== null && runTone(run.status) !== "completed";
   return (
@@ -29,7 +29,7 @@ function CreateRow({ run, now }: { run: MceRun; now: number }) {
       <div className="min-w-0 flex-1 basis-64">
         <p className="font-mono text-[13px] font-medium break-all">{run.mce ?? run.workflow_id}</p>
         <p className="mt-0.5 text-xs text-muted-foreground" title={run.started_at ?? undefined}>
-          <span className="font-medium text-foreground" data-testid="mce-create-step">{createStep(run)}</span>
+          <span className="font-medium text-foreground" data-testid="mce-create-step">{runStep(run)}</span>
           {facts.length > 0 && <span className="tabular-nums" data-testid="mce-create-facts"> · {facts.join(" · ")}</span>}
         </p>
         {run.error && <p className="mt-1 text-xs text-status-error-fg [overflow-wrap:anywhere]" data-testid="mce-create-error">{run.error}</p>}

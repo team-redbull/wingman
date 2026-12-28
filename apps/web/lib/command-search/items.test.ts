@@ -45,12 +45,18 @@ describe("searchItems for an admin", () => {
     expect(labels(items, "mces")).toEqual([MCE.name, SEED.name]);
   });
 
-  it("opens a cluster at its site and MCE, a KV one tagged; a Customer MCE opens its clusters, a seed Seeds & KV Clusters", () => {
+  it("opens a cluster at its site and MCE, a KV one tagged; an MCE and a seed on their pages", () => {
     const lark = items.find((i) => i.label === LARK.name);
     expect(lark).toMatchObject({ hint: "site1 / ocp4-prod-mce-site1-a", href: "/clusters/ocp4-prod-lark-site1?site=site1&mce=ocp4-prod-mce-site1-a" });
     expect(items.find((i) => i.label === KV.name)?.tag).toBe("KV");
-    expect(items.find((i) => i.label === MCE.name)?.href).toBe("/clusters?site=site1&mce=ocp4-prod-mce-site1-a");
-    expect(items.find((i) => i.label === SEED.name)).toMatchObject({ href: "/seeds", tag: "Seed" });
+    expect(items.find((i) => i.label === MCE.name)?.href).toBe("/mces/ocp4-prod-mce-site1-a");
+    expect(items.find((i) => i.label === SEED.name)).toMatchObject({ href: "/seeds/ocp4-prod-seed-site1-az1-a", tag: "Seed" });
+  });
+
+  it("opens another network's MCE on its hosted clusters and its seed on the seeds: they have no page there", () => {
+    const remote = searchItems(sources(true, { readOnly: "network2 is read-only here" }));
+    expect(remote.find((i) => i.label === MCE.name)?.href).toBe("/clusters?site=site1&mce=ocp4-prod-mce-site1-a");
+    expect(remote.find((i) => i.label === SEED.name)?.href).toBe("/seeds");
   });
 
   it("opens a flavor, an add-on and a pending MR on their pages", () => {

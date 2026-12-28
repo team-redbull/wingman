@@ -604,11 +604,15 @@ export async function mockDashboardApis(page: Page) {
     json(route, { cluster: "", nodes: null, limits: [] })
   );
   // Neither an MCE's create nor a node of one is set up unless a test says so (mockMceRuns, ADR-0082):
-  // Customer MCEs and Inventory read both workflows' runs
+  // Customer MCEs and an MCE's page read both workflows' runs
   await page.route("**/api/day1/mce-runs", (route: Route) => {
     const off = { available: false, detail: "Off in this deployment: WORKFLOWS_API_URL is empty." };
     return json(route, { create: off, add_node: off, runs: [] });
   });
+  await page.route("**/api/day1/mces/*/openshift-versions", (route: Route) => json(route, { mce: "", versions: [], problems: [] }));
+  await page.route("**/api/day1/mces/*/nodes", (route: Route) =>
+    json(route, { mce: "", source: null, detail: "Live status is off (CLUSTER_STATUS_ENABLED=false).", nodes: [] })
+  );
   await page.route("**/api/day1/clusters/drift-summary", (route: Route) => json(route, []));
   await page.route("**/api/day1/clusters/bulk-status", (route: Route) => json(route, {}));
   // Not built yet (ADR-0033): the panel says "Not available yet" until it is.

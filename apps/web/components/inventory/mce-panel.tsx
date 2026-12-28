@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { SearchX, Server } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
@@ -164,15 +164,12 @@ export function McePanel({
   usedLabels,
   canAdd,
   onAdd,
-  action,
 }: {
   mces: MceInventory[];
   view: InventoryViewState;
   usedLabels: UsedLabels;
   canAdd: boolean;
   onAdd: (t: InstallTarget) => void;
-  /** What can be done to the MCE shown itself: its Add node. */
-  action?: ReactNode;
 }) {
   const mce = view.mce;
   if (!mce) {
@@ -183,7 +180,6 @@ export function McePanel({
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <McePicker mces={mces} value={mce.mce} onChange={view.setMce} />
         <Counts mce={mce} usedLabels={usedLabels} />
-        {action && <div className="sm:ml-auto">{action}</div>}
       </div>
       {view.unknownMce && (
         <p className="text-xs text-muted-foreground" data-testid="mce-unknown">

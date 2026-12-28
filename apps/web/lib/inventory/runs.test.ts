@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { InventoryRun, MceRun } from "@/types";
-import { HISTORY_STEP, RECENT_MS, listedRuns, moreRuns, runSubject, splitRuns, whoHint, whoLabel } from "./runs";
+import type { InventoryRun } from "@/types";
+import { HISTORY_STEP, RECENT_MS, moreRuns, splitRuns } from "./runs";
 
 const NOW = Date.parse("2026-12-24T12:00:00Z");
 const MIN = 60_000;
@@ -52,26 +52,5 @@ describe("the older runs, trimmed", () => {
     expect(moreRuns(37, 30)).toBe(7);
     expect(moreRuns(37, 37)).toBe(0);
     expect(moreRuns(8, 10)).toBe(0);
-  });
-});
-
-describe("a node's run among them (ADR-0082)", () => {
-  const node = (overrides: Partial<MceRun> = {}): MceRun => ({
-    workflow_id: "add-server-to-upi-1", kind: "add_node", mce: "ocp4-prod-seed-site1-az1-a", server_name: "ocp-r650-mtl-site1-dlfake0811",
-    status: "running", phase: "booting", error: null, requested_by: "alice", merge_request_url: null, started_at: at(5), closed_at: null, ...overrides,
-  });
-
-  it("is listed with the add-server runs; a create of an MCE is not", () => {
-    const listed = listedRuns([run("pool", { started_at: at(10) })], [node(), node({ workflow_id: "create-upi-cluster-1", kind: "create", server_name: null })]);
-    expect(listed.map((r) => [r.workflow_id, r.node])).toEqual([["pool", false], ["add-server-to-upi-1", true]]);
-    expect(ids(splitRuns(listed, NOW).now)).toEqual(["add-server-to-upi-1", "pool"]);
-    expect(runSubject(listed[1])).toBe("ocp-r650-mtl-site1-dlfake0811");
-  });
-
-  it("says who asked when it records it, and never guesses", () => {
-    const [known, unknown, draw] = [...listedRuns([], [node(), node({ requested_by: null })]), ...listedRuns([run("pool")], [])];
-    expect([whoLabel(known), whoHint(known)]).toEqual(["alice", "Who asked for it, as the run records."]);
-    expect([whoLabel(unknown), whoHint(unknown)]).toEqual(["Unknown", "The run does not record who asked."]);
-    expect(whoLabel(draw)).toBe("herzi or a person");
   });
 });

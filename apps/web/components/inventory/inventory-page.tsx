@@ -12,7 +12,6 @@ import { useMounted } from "@/hooks/use-mounted";
 import { useIsAdmin } from "@/stores/auth-store";
 import type { InstallTarget } from "@/lib/inventory/install";
 import { totalAvailable } from "@/lib/inventory/pools";
-import { AddNode } from "./add-node";
 import { InstallServersDialog } from "./install-servers-dialog";
 import { McePanel } from "./mce-panel";
 import { RunsSection } from "./runs-section";
@@ -38,10 +37,10 @@ function Blocked() {
  * servers ready to install and those that need a fix; the InfraEnvs shown
  * picked by name (kept across MCEs) and filtered (2026-11-24 amendment);
  * installing servers into a pool through the platform's add-server-to-mce
- * workflow, from the header (on the MCE shown) or a pool's row; adding a node
- * to the MCE shown itself, from its panel (ADR-0082); and every
+ * workflow, from the header (on the MCE shown) or a pool's row; and every
  * MCE's runs, herzi's included, whatever is picked: Now, then a trimmed
- * History (2026-12-24 amendment). Not a fleet view: a
+ * History (2026-12-24 amendment). An MCE's own nodes are on its page
+ * (ADR-0082). Not a fleet view: a
  * server's record is server-scan's. An admin's, in the Infrastructure
  * workspace (ADR-0067; the route mounts it under `AdminsOnly`, and day1
  * refuses a viewer's reads); Install servers is disabled with the reason
@@ -107,10 +106,7 @@ export function InventoryPage() {
         </div>
       </header>
 
-      <McePanel
-        mces={data.mces} view={view} usedLabels={data.used_labels} canAdd={canAdd} onAdd={setTarget}
-        action={isAdmin && view.mce && <AddNode key={view.mce.mce} mce={view.mce} />}
-      />
+      <McePanel mces={data.mces} view={view} usedLabels={data.used_labels} canAdd={canAdd} onAdd={setTarget} />
 
       <RunsSection availability={data.runs} />
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Mce, MceRun } from "@/types";
 import {
-  createStep, createTime, duration, mceValuesProblem, nameProblem, namesBeingCreated, newMceName, shownCreates, siteChoices,
+  runStep, runTime, duration, mceValuesProblem, nameProblem, namesBeingCreated, newMceName, shownCreates, siteChoices,
 } from "./new-mce";
 
 const mce = (name: string, site: string, extra: Partial<Mce> = {}): Mce => ({
@@ -93,19 +93,20 @@ describe("the creates above the list", () => {
   });
 
   it("say their step in the workflow's own words", () => {
-    expect(createStep(run({ phase: null }))).toBe("Starting");
-    expect(createStep(run({ phase: "awaiting-merge" }))).toBe("Awaiting merge");
-    expect(createStep(run({ phase: "registering-argocd" }))).toBe("Registering argocd");
-    expect(createStep(run({ status: "completed", phase: "completed" }))).toBe("Created");
-    expect(createStep(run({ status: "failed" }))).toBe("Failed while installing");
-    expect(createStep(run({ status: "timed_out", phase: "registering-argocd" }))).toBe("Timed out while registering argocd");
-    expect(createStep(run({ status: "failed", phase: "failed" }))).toBe("Failed");
+    expect(runStep(run({ phase: null }))).toBe("Starting");
+    expect(runStep(run({ phase: "awaiting-merge" }))).toBe("Awaiting merge");
+    expect(runStep(run({ phase: "registering-argocd" }))).toBe("Registering argocd");
+    expect(runStep(run({ status: "completed", phase: "completed" }))).toBe("Created");
+    expect(runStep(run({ status: "completed", kind: "add_node" }))).toBe("Joined");
+    expect(runStep(run({ status: "failed" }))).toBe("Failed while installing");
+    expect(runStep(run({ status: "timed_out", phase: "registering-argocd" }))).toBe("Timed out while registering argocd");
+    expect(runStep(run({ status: "failed", phase: "failed" }))).toBe("Failed");
   });
 
   it("say how long: running so far, or what they took and when they ended", () => {
-    expect(createTime(run(), NOW)).toBe("42 min");
-    expect(createTime(run({ started_at: ago(172), closed_at: ago(60) }), NOW)).toBe("took 1 h 52 min, ended 1 h ago");
-    expect(createTime(run({ started_at: null }), NOW)).toBeNull();
+    expect(runTime(run(), NOW)).toBe("42 min");
+    expect(runTime(run({ started_at: ago(172), closed_at: ago(60) }), NOW)).toBe("took 1 h 52 min, ended 1 h ago");
+    expect(runTime(run({ started_at: null }), NOW)).toBeNull();
     expect([0.5, 60, 24 * 60, 51 * 60].map((m) => duration(m * MIN))).toEqual(["under a minute", "1 h", "1 d", "2 d 3 h"]);
   });
 });

@@ -3,12 +3,12 @@
 import { useId, useState } from "react";
 import { Search } from "lucide-react";
 import { ProblemList } from "@/components/common/problem-list";
+import { HealthDot } from "@/components/inventory/health-dot";
 import { Skeleton } from "@/components/ui/skeleton";
-import { serverNote, shownServers } from "@/lib/inventory/add-node";
+import { serverNote, shownServers } from "@/lib/add-node";
 import { hardwareLabel } from "@/lib/inventory/pools";
 import { cn } from "@/lib/utils";
 import type { NodeCandidate, NodeCandidates } from "@/types";
-import { HealthDot } from "./health-dot";
 
 /** One server: the row picks it. One not offered says why under its name and cannot be picked; one whose site is unknown says so. */
 function ServerRow({ server, note, group, picked, onPick, disabled }: {

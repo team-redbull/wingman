@@ -39,6 +39,27 @@ export interface CreateMce {
   values?: string;
 }
 
+/** One of the MCE's own nodes. server-scan knows no state and no pods: both `null`; the pods can also fail to be read alone. */
+export interface OwnNode {
+  name: string;
+  role: "worker" | "infra" | "control-plane";
+  state: "ready" | "not-ready" | "cordoned" | null;
+  pods: number | null;
+  allocatable_pods: number | null;
+}
+
+/**
+ * `GET /api/day1/mces/{mce}/nodes`. `source`: the MCE's own API (`hub`, with
+ * live status on), else server-scan (its physical workers only); `null` when
+ * neither answered, so the nodes are unknown. `detail` says what is missing.
+ */
+export interface OwnNodes {
+  mce: string;
+  source: "hub" | "server-scan" | null;
+  detail: string | null;
+  nodes: OwnNode[];
+}
+
 /** A free server for a node of the MCE itself; `reason` says why it is not offered, `null` when it is. */
 export interface NodeCandidate {
   name: string;

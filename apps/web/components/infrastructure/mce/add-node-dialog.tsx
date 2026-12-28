@@ -9,7 +9,7 @@ import { Segmented } from "@/components/specs/flavor-editor/controls";
 import { buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BOND_MODES, DEFAULT_BOND, diskProblem, nodeRequest } from "@/lib/inventory/add-node";
+import { BOND_MODES, DEFAULT_BOND, diskProblem, nodeRequest } from "@/lib/add-node";
 import { isSettledStart, startRefusal, useAddMceNode, useNodeCandidates } from "@/lib/mce-runs";
 import type { BondMode } from "@/types";
 import { NodeServerPicker } from "./node-server-picker";
@@ -96,7 +96,7 @@ export function AddNodeDialog({ mce, onClose }: { mce: string; onClose: () => vo
     if (!canAdd || body === null) return;
     add.mutate(body, {
       onSuccess: () => {
-        toast.success(`Adding ${body.server_name}`, { description: `To ${mce}. Its run shows under Runs.` });
+        toast.success(`Adding ${body.server_name}`, { description: `To ${mce}. It shows under Nodes.` });
         onClose();
       },
     });
@@ -118,7 +118,7 @@ export function AddNodeDialog({ mce, onClose }: { mce: string; onClose: () => vo
           <BondField value={bond} onChange={setBond} disabled={pending || settled} />
           {Boolean(add.error) && (
             <div data-testid="add-node-error">
-              <ProblemList error={add.error} title={startRefusal(add.error, "Runs")} />
+              <ProblemList error={add.error} title={startRefusal(add.error, "Nodes")} />
             </div>
           )}
           <DialogFooter>

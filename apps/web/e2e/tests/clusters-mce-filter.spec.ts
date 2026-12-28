@@ -105,7 +105,7 @@ test.describe("The clusters list's MCE filter", () => {
 });
 
 test.describe("Customer MCEs' clusters", () => {
-  test("a row's cluster count opens its hosted clusters on the list, not Inventory", async ({ page }) => {
+  test("a row's cluster count opens its hosted clusters on the list, not its page", async ({ page }) => {
     await openOverview(page, { clusters: UPGRADES_OFF, path: "/mces" });
 
     const link = page.locator(`[data-mce="${SITE1_A}"]`).getByTestId("mce-clusters-link");
@@ -141,7 +141,7 @@ test.describe("Customer MCEs' clusters", () => {
     await expect(rows(page)).toHaveCount(1);
   });
 
-  test("on a phone the count alone is the link, and the row still opens Inventory", async ({ page }) => {
+  test("on a phone the count alone is the link, and the row still opens the MCE's page", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openOverview(page, { clusters: UPGRADES_OFF, path: "/mces" });
 
@@ -155,6 +155,6 @@ test.describe("Customer MCEs' clusters", () => {
     const box = (await row.boundingBox())!;
     const facts = (await row.getByTestId("mce-row-facts").boundingBox())!;
     await row.click({ position: { x: facts.x - box.x + 8, y: facts.y - box.y + facts.height / 2 } });
-    await expect(page).toHaveURL(new RegExp(`/inventory\\?mce=${SITE1_A}$`));
+    await expect(page).toHaveURL(new RegExp(`/mces/${SITE1_A}$`));
   });
 });

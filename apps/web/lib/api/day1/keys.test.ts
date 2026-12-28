@@ -89,6 +89,7 @@ const cases: [string, readonly unknown[], unknown[]][] = [
   ["fleet.quickLinks", day1Keys.fleet.quickLinks, ["quick-links"]],
   // mces
   ["mces.runs", day1Keys.mces.runs, ["mce-runs"]],
+  ["mces.nodes", day1Keys.mces.nodes("mce-prod-1"), ["mce-nodes", "mce-prod-1"]],
   ["mces.nodeCandidates", day1Keys.mces.nodeCandidates("mce-prod-1"), ["mce-node-candidates", "mce-prod-1"]],
   // placement and the rest
   ["placement.all", day1Keys.placement.all, ["placement"]],

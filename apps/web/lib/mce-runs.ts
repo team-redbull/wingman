@@ -9,15 +9,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
-import type { AddMceNode, CreateMce, MceRuns, NodeCandidates, StartedMceRun } from "@/types";
+import type { AddMceNode, CreateMce, MceRuns, NodeCandidates, OwnNodes, StartedMceRun } from "@/types";
 
 /** The runs are read again every 10 s while a page shows them, as Inventory's add-server runs are. */
 const RUNS_REFRESH_MS = 10_000;
+/** An MCE's own nodes, while its page shows them. */
+const NODES_REFRESH_MS = 30_000;
 
 /** A problem is day1's answer: show it, don't ask again. */
 const retryUnlessProblem = (count: number, error: unknown) => !isApiError(error) && count < 2;
 
-/** Both workflows' runs and whether each may be started here; one read, shared by Customer MCEs and Inventory. */
+/** Both workflows' runs and whether each may be started here; one read, shared by Customer MCEs and an MCE's page. */
 export function useMceRuns({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<MceRuns>({
     queryKey: day1Keys.mces.runs,
@@ -39,6 +41,17 @@ export function useCreateMce() {
       void client.invalidateQueries({ queryKey: day1Keys.mces.runs });
       void client.invalidateQueries({ queryKey: day1Keys.fleet.allMces });
     },
+  });
+}
+
+/** The MCE's or the seed's own nodes, for its page. */
+export function useMceNodes(mce: string) {
+  return useQuery<OwnNodes>({
+    queryKey: day1Keys.mces.nodes(mce),
+    queryFn: () => day1Api.mces.nodes(mce),
+    staleTime: 10_000,
+    refetchInterval: NODES_REFRESH_MS,
+    retry: retryUnlessProblem,
   });
 }
 

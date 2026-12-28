@@ -1,42 +1,10 @@
 /**
  * How an add-server run reads on the page (ADR-0057). Who started a pool draw
  * cannot be told (the orchestrator records no `requested_by`), so it is never
- * guessed; phases are the workflow's own words, only made readable. A run
- * that adds a node to an MCE itself (ADR-0082) is listed among them.
+ * guessed; phases are the workflow's own words, only made readable.
  */
 
-import type { InventoryRun, MceRun, RunOrigin } from "@/types";
-
-/** A run as the page lists it. */
-export interface ListedRun extends InventoryRun {
-  /** Its server becomes a node of the MCE itself, in no pool (ADR-0082). */
-  node: boolean;
-  /** Who asked, when the run records it: a node's run does. */
-  requested_by: string | null;
-}
-
-/** The two workflows' runs as one list; a create is Customer MCEs' (ADR-0082), so it is left out. */
-export function listedRuns(agents: readonly InventoryRun[], mceRuns: readonly MceRun[]): ListedRun[] {
-  const nodes = mceRuns.filter((run) => run.kind === "add_node");
-  return [
-    ...agents.map((run) => ({ ...run, node: false, requested_by: null })),
-    ...nodes.map(({ workflow_id, status, started_at, closed_at, mce, server_name, phase, error, requested_by }) => ({
-      workflow_id, status, started_at, closed_at, mce, server_name, phase, error, requested_by,
-      node: true, infra_env: null, slot: null, origin: null, health_checks_waived: [],
-    })),
-  ];
-}
-
-/** Who asked for a run: the name a node's run records, else what its origin tells. */
-export function whoLabel(run: ListedRun): string {
-  return run.node ? (run.requested_by ?? "Unknown") : originLabel(run.origin);
-}
-
-/** The tooltip that says why Who reads as it does. */
-export function whoHint(run: ListedRun): string {
-  if (!run.node) return originHint(run.origin);
-  return run.requested_by ? "Who asked for it, as the run records." : "The run does not record who asked.";
-}
+import type { InventoryRun, RunOrigin } from "@/types";
 
 export type RunTone = "running" | "completed" | "failed" | "other";
 
@@ -48,7 +16,7 @@ export function originLabel(origin: RunOrigin | null): string {
 }
 
 /** The tooltip that says why the origin reads as it does. */
-function originHint(origin: RunOrigin | null): string {
+export function originHint(origin: RunOrigin | null): string {
   if (origin === "named") return "A named install: herzi never names a server.";
   if (origin === "pool") return "A pool draw: herzi and people start the same request, and the orchestrator records no author.";
   return "The run's id is not one of add-server-to-mce's shapes.";
@@ -89,7 +57,7 @@ export function runTone(status: string): RunTone {
 }
 
 /** How many runs are still going: the page says so beside its heading. */
-export const runningCount = (runs: readonly InventoryRun[]): number =>
+export const runningCount = (runs: InventoryRun[]): number =>
   runs.filter((run) => runTone(run.status) === "running").length;
 
 /** How long a run that has ended stays under Now after it started: an hour. */
@@ -117,8 +85,8 @@ function newestFirst(a: InventoryRun, b: InventoryRun): number {
  * start among them. Called with the page's ticking clock, a run moves from
  * one to the other on its own.
  */
-export function splitRuns<T extends InventoryRun>(runs: readonly T[], now: number): { now: T[]; history: T[] } {
-  const recent = (run: T) => {
+export function splitRuns(runs: InventoryRun[], now: number): { now: InventoryRun[]; history: InventoryRun[] } {
+  const recent = (run: InventoryRun) => {
     if (runTone(run.status) === "running") return true;
     const at = startedAt(run);
     return at !== null && now - at < RECENT_MS;

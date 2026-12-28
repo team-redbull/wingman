@@ -86,17 +86,20 @@ export function shownCreates(runs: readonly MceRun[], now: number): MceRun[] {
     const key = run.mce ?? run.workflow_id;
     if (run.kind === "create" && !newest.has(key)) newest.set(key, run);
   }
-  return [...newest.values()].filter((run) => {
-    if (runTone(run.status) === "running") return true;
-    const ended = at(run.closed_at ?? run.started_at);
-    return now - ended < DAY_MS;
-  });
+  return [...newest.values()].filter((run) => shownRun(run, now));
 }
 
-/** Where a create stands, in the workflow's own words: `Installing`, `Created`, `Failed while installing`. */
-export function createStep(run: MceRun): string {
+// ── Either workflow's run ─────────────────────────────────────────────────────
+
+/** Whether a run still shows at `now`: while it runs, and for a day after it ended. */
+export function shownRun(run: MceRun, now: number): boolean {
+  return runTone(run.status) === "running" || now - at(run.closed_at ?? run.started_at) < DAY_MS;
+}
+
+/** Where a run stands, in the workflow's own words: `Installing`, `Failed while installing`; one done, `Created` or `Joined`. */
+export function runStep(run: MceRun): string {
   const tone = runTone(run.status);
-  if (tone === "completed") return "Created";
+  if (tone === "completed") return run.kind === "create" ? "Created" : "Joined";
   const phase = run.phase && run.phase.toLowerCase() !== run.status.toLowerCase() ? humanize(run.phase) : null;
   if (tone === "running") return phase ?? "Starting";
   return phase ? `${humanize(run.status)} while ${phase[0].toLowerCase()}${phase.slice(1)}` : humanize(run.status);
@@ -112,8 +115,8 @@ export function duration(ms: number): string {
   return hours % 24 ? `${Math.floor(hours / 24)} d ${hours % 24} h` : `${hours / 24} d`;
 }
 
-/** How long a create has run, or took and when it ended; `null` when its start is unknown. */
-export function createTime(run: MceRun, now: number): string | null {
+/** How long a run has gone on, or took and when it ended; `null` when its start is unknown. */
+export function runTime(run: MceRun, now: number): string | null {
   const [started, closed] = [at(run.started_at), at(run.closed_at)];
   if (Number.isNaN(started)) return null;
   if (Number.isNaN(closed)) return duration(Math.max(0, now - started));

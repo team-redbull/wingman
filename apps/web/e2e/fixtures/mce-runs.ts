@@ -1,12 +1,12 @@
 /**
  * Create MCE and Add node for the mocked specs (ADR-0082), typed so a shape
- * change fails `tsc`: the runs read, both starts, and the free servers a node
- * can be made of. Register them after the dashboard's defaults: mocks match
+ * change fails `tsc`: the runs read, both starts, an MCE's own nodes, and the
+ * free servers a node can be made of. Register them after the dashboard's defaults: mocks match
  * LIFO.
  */
 
 import type { Page, Route } from "@playwright/test";
-import type { AddMceNode, CreateMce, MceRun, MceRuns, NodeCandidate, NodeCandidates } from "../../types";
+import type { AddMceNode, CreateMce, MceRun, MceRuns, NodeCandidate, NodeCandidates, OwnNode, OwnNodes } from "../../types";
 import { json } from "./api-handlers";
 import { DONOR, FREE, LOCKED, R650_NAMES, SICK, SITE1_A } from "./inventory";
 
@@ -45,6 +45,26 @@ const NODE_SERVERS: NodeCandidates = {
     server(DONOR, "in maintenance"),
   ],
 };
+
+export const ownNode = (name: string, overrides: Partial<OwnNode> = {}): OwnNode => ({
+  name, role: "worker", state: "ready", pods: 60, allocatable_pods: 250, ...overrides,
+});
+
+/** The MCE read itself: two workers, one cordoned, and a control-plane node. */
+export const ownNodes = (overrides: Partial<OwnNodes> = {}): OwnNodes => ({
+  mce: SITE1_A, source: "hub", detail: null,
+  nodes: [ownNode("worker-0", { pods: 210 }), ownNode("worker-1", { state: "cordoned", pods: 0 }), ownNode("master-0", { role: "control-plane" })],
+  ...overrides,
+});
+
+/** Route an MCE's own nodes; `read` is asked again on each call, so a test may change them. */
+export async function mockOwnNodes(page: Page, read: () => OwnNodes | Handler) {
+  await page.route("**/api/day1/mces/*/nodes", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const body = read();
+    return typeof body === "function" ? body(route) : json(route, body);
+  });
+}
 
 /** What the page sent, in order: the path and the body. */
 export type MceStarts = { path: string; body: CreateMce | AddMceNode }[];

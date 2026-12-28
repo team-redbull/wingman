@@ -13,6 +13,9 @@ const byName = (a: { name: string }, b: { name: string }) =>
 
 const bySiteName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
+/** An MCE's or a seed's page (ADR-0082), each under its own list's, so the sidebar marks where it is. */
+export const mceHref = (mce: Pick<Mce, "name" | "kind">): string => `${isSeed(mce) ? "/seeds" : "/mces"}/${encodeURIComponent(mce.name)}`;
+
 /** One site's folders of one kind, sorted by name. */
 export interface SiteGroup<T> {
   site: string;

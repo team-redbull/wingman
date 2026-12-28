@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Info } from "lucide-react";
 import { Hint } from "@/components/common/hint";
-import { readablePhase, runSubject, runTone, startedAgo, whoHint, whoLabel, type ListedRun, type RunTone } from "@/lib/inventory/runs";
+import { originHint, originLabel, readablePhase, runSubject, runTone, startedAgo, type RunTone } from "@/lib/inventory/runs";
 import { cn } from "@/lib/utils";
 import type { InventoryRun } from "@/types";
 import { DIVIDER, HEAD_BG, HEADER_CELL } from "./table-style";
@@ -25,32 +25,19 @@ function Started({ run, now }: { run: InventoryRun; now: number }) {
   );
 }
 
-function Who({ run }: { run: ListedRun }) {
-  const who = whoLabel(run);
+function Origin({ run }: { run: InventoryRun }) {
   return (
-    <Hint hint={whoHint(run)} label={`${who}: why`}>
+    <Hint hint={originHint(run.origin)} label={`${originLabel(run.origin)}: why`}>
       <span
         data-testid="run-origin"
         className={cn(
           "whitespace-nowrap rounded-full px-2 py-px text-xs",
-          run.origin === "named" || run.requested_by ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+          run.origin === "named" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
         )}
       >
-        {who}
+        {originLabel(run.origin)}
       </span>
     </Hint>
-  );
-}
-
-/** The InfraEnv pool a server went into, or that it is a node of the MCE itself, in no pool; its MCE under either. */
-function Pool({ run }: { run: ListedRun }) {
-  return (
-    <>
-      <span className={cn("block whitespace-nowrap text-xs", !run.node && "font-mono")} data-testid={run.node ? "run-own-node" : undefined}>
-        {run.node ? "Own node" : (run.infra_env ?? "—")}
-      </span>
-      <span className="block whitespace-nowrap font-mono text-[11px] text-muted-foreground">{run.mce ?? run.workflow_id}</span>
-    </>
   );
 }
 
@@ -86,7 +73,7 @@ const HEADERS = ["Started", "Who", "Pool", "Server", "Status", "Error"] as const
 const ON_COLUMNS = "col-span-full grid grid-cols-subgrid";
 const CELL = "px-3 py-1.5";
 
-function RunRow({ run, now }: { run: ListedRun; now: number }) {
+function RunRow({ run, now }: { run: InventoryRun; now: number }) {
   return (
     <div
       role="row"
@@ -98,10 +85,11 @@ function RunRow({ run, now }: { run: ListedRun; now: number }) {
         <Started run={run} now={now} />
       </div>
       <div role="cell" className={CELL}>
-        <Who run={run} />
+        <Origin run={run} />
       </div>
       <div role="cell" className={CELL}>
-        <Pool run={run} />
+        <span className="block whitespace-nowrap font-mono text-xs">{run.infra_env ?? "—"}</span>
+        <span className="block whitespace-nowrap font-mono text-[11px] text-muted-foreground">{run.mce ?? run.workflow_id}</span>
       </div>
       <div role="cell" className={CELL}>
         <span className="whitespace-nowrap font-mono text-xs">{runSubject(run)}</span>
@@ -121,7 +109,7 @@ function RunRow({ run, now }: { run: ListedRun; now: number }) {
 }
 
 /** A part's runs, in the order given, timed by `now`: the section's clock, the one that split them. */
-export function RunRows({ runs, now }: { runs: ListedRun[]; now: number }) {
+export function RunRows({ runs, now }: { runs: InventoryRun[]; now: number }) {
   return runs.map((run) => <RunRow key={`${run.workflow_id}@${run.started_at ?? ""}`} run={run} now={now} />);
 }
 

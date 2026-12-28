@@ -1,5 +1,6 @@
 import { Building2 } from "lucide-react";
 import { Callout, InlineCode, SectionHeader, TermCard } from "./docs-parts";
+import { McePageSection } from "./mce-page";
 
 /** The two workspaces and what each holds, in the sidebar's order (ADR-0067). */
 const WORKSPACES = [
@@ -9,7 +10,7 @@ const WORKSPACES = [
   },
   {
     title: "Infrastructure (admins)",
-    desc: "What serves the customers: its Overview, Customer MCEs by site (each opens its servers in Inventory Management, and its cluster count its hosted clusters on the Clusters list),Seeds & KV Clusters, Inventory Management, Policies (the platform's limits and replacements), Configs (every machine config and tuning profile, what uses each, and Delete for one nothing uses), Quick Links, and links to Segments Manager's and Server Scan's own UIs.",
+    desc: "What serves the customers: its Overview, Customer MCEs by site (each opens its page, with its nodes, clusters and configuration, and its cluster count its hosted clusters on the Clusters list), Seeds & KV Clusters, Inventory Management, Policies (the platform's limits and replacements), Configs (every machine config and tuning profile, what uses each, and Delete for one nothing uses), Quick Links, and links to Segments Manager's and Server Scan's own UIs.",
   },
 ] as const;
 
@@ -31,7 +32,7 @@ export function WorkspacesSection() {
         in both and keep the workspace you came from. A Viewer is always in Customers and sees no switch: the MCEs, the
         seeds, the KV clusters and the inventory are never shown to them, and Wingman&apos;s services refuse them too.
         An Admin&apos;s Search (Ctrl K, ⌘K on a Mac) finds both workspaces&apos; pages, the KV clusters (tagged KV), the
-        Customer MCEs (each opens its hosted clusters) and the seeds; a Viewer&apos;s finds none of them. It finds no
+        Customer MCEs and the seeds (each opens its page); a Viewer&apos;s finds none of them. It finds no
         server: Inventory Management lists them by pool.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
@@ -112,6 +113,7 @@ export function WorkspacesSection() {
           tab, once your operator has set it up. A node&apos;s server on the Nodepools tab still opens its page in Server Scan.
         </Callout>
       </div>
+      <McePageSection />
     </section>
   );
 }
