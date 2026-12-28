@@ -10,8 +10,9 @@ node run takes its server in the fake server-scan at its second phase, as the
 workflow takes server-scan's lock, and fails as the workflow fails when the
 server is no longer one it takes; done, the server is ``INSTALLED`` in the
 MCE's own cluster, so it leaves every free list, and is a node of the fake
-hub. The phases are a sample for the demo, nothing more: day1 passes the real
-workflows' through.
+hub. A pick's run finds its server only then, the first free one of its type
+and zone at the MCE's site, and fails when there is none. The phases are a
+sample for the demo, nothing more: day1 passes the real workflows' through.
 """
 
 from __future__ import annotations
@@ -23,22 +24,25 @@ from datetime import datetime, timedelta
 from typing import Final
 
 from wingman_core.ports.clock import Clock, system_clock
-from wingman_day1.domain.add_server import ListedRun
+from wingman_day1.domain.add_server import MAX_SLOT, AddServerStart, ListedRun, StartedRun
 from wingman_day1.domain.errors import (
     Day1Error,
     MceWorkflowAlreadyRunningError,
     WorkflowsUnavailableError,
 )
 from wingman_day1.domain.inventory import INSTALLED_STATE
-from wingman_day1.domain.mce_nodes import node_refusal
+from wingman_day1.domain.mce_nodes import node_refusal, server_type
 from wingman_day1.domain.mce_workflows import (
-    AddNodeRequest,
+    AddNodesRequest,
     CreateMceRequest,
     MceRun,
     RunKind,
+    ServerPick,
     add_node_run_id,
     create_run_id,
+    pick_run_id,
 )
+from wingman_day1.domain.servers import ServerRow
 from wingman_day1.infrastructure.fakes.provision import MERGE_REQUESTS
 from wingman_day1.integrations.server_scan.infrastructure.fake import FakeServerInventory
 
@@ -67,6 +71,7 @@ class _Run:
     started: datetime
     phase: str
     server: str | None = None
+    pick: ServerPick | None = None
     number: int = 0
     status: str = "running"
     error: str | None = None
@@ -105,7 +110,7 @@ class FakeMceWorkflows:
         self.fail_start: Day1Error | None = None
         """When set, either start raises it (an ambiguous or refused start, for tests)."""
         self.creates: list[CreateMceRequest] = []
-        self.nodes: list[AddNodeRequest] = []
+        self.nodes: list[AddNodesRequest] = []
         self._inventory.before_read(self._advance)
 
     async def runs(self, kind: RunKind) -> list[ListedRun]:
@@ -150,21 +155,55 @@ class FakeMceWorkflows:
             )
         )
 
-    async def add_node(self, request: AddNodeRequest) -> str:
-        """See MceWorkflows.add_node."""
+    async def add_nodes(self, request: AddNodesRequest) -> AddServerStart:
+        """See MceWorkflows.add_nodes."""
         self._check()
         self.nodes.append(request)
-        return self._start(
-            _Run(
-                RunKind.ADD_NODE,
-                add_node_run_id(request.mce, request.server_name),
-                request.mce,
-                request.requested_by,
-                self._clock(),
-                NODE_PHASES[0],
-                server=request.server_name,
-            )
+        if isinstance(request.servers, ServerPick):
+            runs = self._picked(request, request.servers)
+        elif len(request.servers) == 1:
+            self._start(self._node(request, request.servers[0]))
+            return AddServerStart(1, 0, 0, (_answer(self._runs[-1], None),))
+        else:
+            runs = [self._named(request, name) for name in request.servers]
+        begun = sum(1 for run in runs if run.status == "started")
+        return AddServerStart(begun, len(runs) - begun, 0, tuple(runs))
+
+    def _node(self, request: AddNodesRequest, server: str) -> _Run:
+        return _Run(
+            RunKind.ADD_NODE,
+            add_node_run_id(request.mce, server),
+            request.mce,
+            request.requested_by,
+            self._clock(),
+            NODE_PHASES[0],
+            server=server,
         )
+
+    def _named(self, request: AddNodesRequest, server: str) -> StartedRun:
+        run = self._node(request, server)
+        try:
+            self._start(run)
+        except MceWorkflowAlreadyRunningError:
+            return StartedRun(run.workflow_id, "already_running", server_name=server)
+        return _answer(run, None)
+
+    def _picked(self, request: AddNodesRequest, pick: ServerPick) -> list[StartedRun]:
+        """``count`` new runs, each in the first free slot, the busy ones stepped over."""
+        found: list[StartedRun] = []
+        for slot in range(1, MAX_SLOT + 1):
+            if sum(1 for run in found if run.status == "started") == pick.count:
+                break
+            run = self._node(request, "")
+            run.workflow_id = pick_run_id(request.mce, pick.pool, slot)
+            run.server, run.pick = None, pick
+            try:
+                self._start(run)
+            except MceWorkflowAlreadyRunningError:
+                found.append(StartedRun(run.workflow_id, "already_running", slot=slot))
+                continue
+            found.append(_answer(run, slot))
+        return found
 
     def _start(self, run: _Run) -> str:
         if self.fail_start is not None:
@@ -213,14 +252,29 @@ class FakeMceWorkflows:
                 )
             )
 
+    def _first(self, mce: str, pick: ServerPick) -> ServerRow | None:
+        """The first free server a pick takes; the MCE's site is a word of its name."""
+        words = mce.split("-")
+        for row in self._inventory.snapshot():
+            named = any(server_type(row.name, site) == pick.server_type for site in words)
+            if named and pick.zone in (None, row.zone) and node_refusal(row) is None:
+                return row
+        return None
+
     def _take(self, run: _Run) -> bool:
         """Lock the run's server in server-scan; ``False``: the run failed on it."""
         at = run.started + TAKE_STEP * self._step
-        row = self._inventory.by_name(run.server or "")
-        reason = "server-scan has no such server" if row is None else node_refusal(row)
+        if run.pick is not None:
+            row = self._first(run.mce, run.pick)
+            run.server = row.name if row is not None else None
+            reason = f"no free server in {run.pick.pool}" if row is None else None
+        else:
+            row = self._inventory.by_name(run.server or "")
+            refusal = "server-scan has no such server" if row is None else node_refusal(row)
+            reason = f"{run.server}: {refusal}" if refusal is not None else None
         if row is None or reason is not None:
             run.status, run.phase, run.closed = "failed", NODE_PHASES[TAKE_STEP], at
-            run.error = f"ServerNotAvailableError: {run.server}: {reason} (fake)"
+            run.error = f"ServerNotAvailableError: {reason} (fake)"
             return False
         run.taken = True
         self._inventory.replace(
@@ -229,3 +283,7 @@ class FakeMceWorkflows:
             )
         )
         return True
+
+
+def _answer(run: _Run, slot: int | None) -> StartedRun:
+    return StartedRun(run.workflow_id, "started", server_name=run.server, slot=slot)

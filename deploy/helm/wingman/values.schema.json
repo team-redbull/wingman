@@ -142,7 +142,7 @@
           "properties": {
             "enabled": {
               "type": "boolean",
-              "description": "Add a node to an MCE or a seed through add-server-to-upi (ADR-0082); needs workflows.url"
+              "description": "Add nodes to an MCE or a seed through add-server-to-upi (ADR-0082); needs workflows.url and orchestrator v0.1.130 or later"
             }
           },
           "additionalProperties": false

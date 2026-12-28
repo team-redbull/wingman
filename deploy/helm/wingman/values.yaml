@@ -161,9 +161,9 @@ day1:
   # see the button disabled with the reason.
   createMces:
     enabled: false
-  # A node for an MCE or a seed itself (ADR-0082): starts the platform's
-  # add-server-to-upi workflow for one named server. Needs workflows.url and
-  # serverScan.url, and an orchestrator that has the workflow.
+  # Nodes for an MCE or a seed itself (ADR-0082): starts the platform's
+  # add-server-to-upi workflow for servers named, or picked by type and zone.
+  # Needs workflows.url and serverScan.url, and orchestrator v0.1.130 or later.
   addMceNodes:
     enabled: false
   # Scaling NodePools through the platform's update-nodepool workflow (ADR-0062):

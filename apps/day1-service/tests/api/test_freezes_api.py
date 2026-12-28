@@ -281,7 +281,7 @@ async def test_a_freeze_refuses_a_new_mce_by_its_site_and_a_node_by_its_mce(
         "servers"
     ]
     free = next(s["name"] for s in servers if s["reason"] is None)
-    node = {"server_name": free, "root_device": "/dev/sda"}
+    node = {"server_names": [free], "root_device": "/dev/sda"}
     frozen(await client.post(f"/api/day1/mces/{SITE1_A}/nodes", json=node, headers=alice))
     new = {"name": "ocp4-prod-mce-site1-d"}
     frozen(await client.post("/api/day1/sites/site1/mces", json=new, headers=alice))

@@ -11,6 +11,12 @@ install does:
   (Intersight included), never a STANDALONE server or a KubeVirt VM;
 - a name that is a DNS label, since the node is named by it.
 
+A **pick** (``ServerPick``) leaves the choice to the workflow: free servers
+named ``ocp-<type>-mtl-<site>-…``, in one zone when asked, which server-scan
+must have for the server: one it has no zone for is only in a pick from any
+zone. One is refused here when fewer such servers are offered than it asks for:
+its other runs would only fail.
+
 A server's site is the one of the day1 repo's its name has in it, between
 dashes (a site may hold dashes itself, so a name is matched, never split), else
 the one its conventional name gives (``ocp-<flavor>-<size>-<site>-<serial>``,
@@ -20,18 +26,23 @@ server offered at every site: only a person knows where it stands.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from wingman_day1.domain.infra_env_pools import NAME_PREFIX, POOL_WORD
 from wingman_day1.domain.inventory import AVAILABLE_STATE, DRAW_HEALTH, health_problems, why_not
+from wingman_day1.domain.mce_workflows import ServerPick
 from wingman_day1.domain.names import dns_label_problems
-from wingman_day1.domain.node_types import parse_server
+from wingman_day1.domain.node_types import BARE_METAL, is_zone, parse_server
 from wingman_day1.domain.servers import ServerRow
 
 BOOT_VENDORS: Final = frozenset({"cisco", "dell", "hp", "intersight"})
 """The vendors the workflow boots an ISO on, as server-scan writes them, casefolded."""
+_PICKED = re.compile(rf"^{NAME_PREFIX}(?P<type>{POOL_WORD})-{BARE_METAL}-(?P<rest>.+)$")
+"""A server a pick may take: the site and the serial are the rest."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +52,8 @@ class NodeCandidate:
     row: ServerRow
     site: str | None
     reason: str | None
+    server_type: str | None = None
+    """The type a pick takes it by (``r760``); ``None``: no pick does, it is only named."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,11 +103,18 @@ def _reason(row: ServerRow, repeated: set[str]) -> str | None:
     return node_refusal(row)
 
 
+def server_type(name: str, site: str) -> str | None:
+    """The type a pick at ``site`` takes ``name`` by; ``None`` for a name it never matches."""
+    found = _PICKED.match(name)
+    return found["type"] if found and found["rest"].startswith(f"{site}-") else None
+
+
 def node_candidates(rows: Sequence[ServerRow], *, site: str, sites: Sites) -> list[NodeCandidate]:
     """``site``'s free servers: the offered ones first, a name that gives no site last, by name."""
     repeated = _repeated(rows)
+    named = f"{sites.prefix}{site}"
     found = [
-        NodeCandidate(row, at, _reason(row, repeated))
+        NodeCandidate(row, at, _reason(row, repeated), server_type(row.name, named))
         for row in rows
         if row.state == AVAILABLE_STATE and (at := sites.of(row.name)) in (site, None)
     ]
@@ -113,3 +133,26 @@ def find_node_server(
         return None, f"its name puts it at {at}, not {site}"
     reason = _reason(row, _repeated(rows))
     return (row, None) if reason is None else (None, reason)
+
+
+def pick_problems(
+    rows: Sequence[ServerRow], pick: ServerPick, *, site: str, sites: Sites
+) -> list[str]:
+    """Why a pick at ``site`` cannot be served in full; empty when it can."""
+    problems: list[str] = []
+    if not re.fullmatch(POOL_WORD, pick.server_type):
+        problems.append(f"server_type {pick.server_type!r} is not one word of a server's name")
+    if pick.zone is not None and not is_zone(pick.zone):
+        problems.append(f"zone {pick.zone!r} is not az<number>")
+    if problems:
+        return problems
+    free = sum(
+        1
+        for candidate in node_candidates(rows, site=site, sites=sites)
+        if candidate.reason is None
+        and candidate.server_type == pick.server_type
+        and pick.zone in (None, candidate.row.zone)
+    )
+    if free >= pick.count:
+        return []
+    return [f"{pick.pool}: {free} free at {site}, not the {pick.count} asked for"]

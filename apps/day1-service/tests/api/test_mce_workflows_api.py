@@ -14,7 +14,7 @@ from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.domain.add_server import ListedRun
 from wingman_day1.domain.errors import AmbiguousStartError, WorkflowsUnavailableError
-from wingman_day1.domain.mce_workflows import BondMode, MceRun, RunKind
+from wingman_day1.domain.mce_workflows import BondMode, MceRun, RunKind, ServerPick
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.fleet import load_fleet
 from wingman_day1.infrastructure.fakes.inventory_demo import (
@@ -117,7 +117,7 @@ async def test_without_an_orchestrator_the_runs_answer_and_say_why(
     assert answer.status_code == 200
     off = {"available": False, "detail": why}
     assert answer.json() == {"create": off, "add_node": off, "runs": []}
-    node = {"server_name": SERVER, "root_device": "/dev/sda"}
+    node = {"server_names": [SERVER], "root_device": "/dev/sda"}
     for refused in (
         await client.post(CREATE, json={"name": NEW}, headers=alice),
         await client.post(NODES, json=node, headers=alice),
@@ -202,6 +202,7 @@ async def test_a_create_starts_the_workflow_logs_who_asked_and_never_the_values(
         "kind": "create",
         "mce": NEW,
         "server_name": None,
+        "pool": None,
         "status": "running",
         "phase": "awaiting-merge",
         "error": None,
@@ -288,6 +289,8 @@ async def test_the_candidates_are_the_sites_free_servers_and_why_one_is_not_offe
         "health": "HEALTHY",
         "reachable": True,
         "site": "site1",
+        "server_type": "r760",
+        "zone": next(s["zone"] for s in offered if s["name"] == SERVER),
         "reason": None,
     } in offered
     reasons = {s["name"]: s["reason"] for s in body["servers"]}
@@ -313,16 +316,17 @@ async def test_a_node_runs_and_its_server_leaves_the_free_list(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     alice = auth(support.ALICE)
-    body = {"server_name": SERVER.upper(), "root_device": "/dev/nvme0n1"}
+    body = {"server_names": [SERVER.upper()], "root_device": "/dev/nvme0n1"}
     with caplog.at_level(logging.INFO):
         started = await api.post(NODES, json=body, headers=alice)
     assert started.status_code == 202, started.text
-    workflow_id = f"add-server-to-upi-{SITE1_A}_{SERVER}"
-    assert started.json() == {"workflow_id": workflow_id}
+    answered = started.json()
+    assert (answered["started"], answered["already_running"], answered["failed"]) == (1, 0, 0)
+    assert [r["workflow_id"] for r in answered["runs"]] == [f"add-server-to-upi-{SITE1_A}_{SERVER}"]
     [sent] = workflows.nodes
-    assert (sent.server_name, sent.bond_mode.value) == (SERVER, "802.3ad"), "its own spelling"
-    [record] = [r for r in caplog.records if getattr(r, "event", "") == "mce_node_add_started"]
-    assert (record.user, record.server_name) == (  # ty: ignore[unresolved-attribute]
+    assert (sent.servers, sent.bond_mode.value) == ((SERVER,), "802.3ad"), "its own spelling"
+    [record] = [r for r in caplog.records if getattr(r, "event", "") == "mce_nodes_add_started"]
+    assert (record.user, record.servers) == (  # ty: ignore[unresolved-attribute]
         "alice",
         SERVER,
     )
@@ -345,9 +349,19 @@ async def test_a_node_runs_and_its_server_leaves_the_free_list(
         ({"root_device": "/dev/disk/by-id/wwn-1"}, "/dev/disk/by-path/<ID_PATH>"),
         ({"root_device": "/dev/sda;x"}, "root_device"),
         ({"bond_mode": "balance-rr"}, "bond_mode"),
-        ({"server_name": "ocp-r650-mtl-site1-dlfake0813"}, "in maintenance"),
-        ({"server_name": "nosuch"}, "server-scan has no such server"),
-        ({"count": 2}, "count"),
+        ({"server_names": [SERVER, "ocp-r650-mtl-site1-dlfake0813"]}, "in maintenance"),
+        ({"server_names": ["nosuch"]}, "server-scan has no such server"),
+        ({"server_names": [SERVER, SERVER.upper()]}, "named twice"),
+        ({"server_names": []}, "server_names"),
+        ({"server_names": [f"s{n}" for n in range(21)]}, "server_names"),
+        ({"server_names": [" "]}, "a server name is empty"),
+        ({"count": 2}, "zone and count go with server_type"),
+        ({"server_type": "r760"}, "give either server_names or server_type"),
+        ({"server_names": None}, "give either server_names or server_type"),
+        ({"server_names": None, "server_type": "r999"}, "r999-mtl: 0 free at site1"),
+        ({"server_names": None, "server_type": "r760", "zone": "one"}, "is not az<number>"),
+        ({"server_names": None, "server_type": "r760", "count": 21}, "count"),
+        ({"server_name": SERVER}, "server_name"),
     ],
 )
 async def test_a_node_the_workflow_would_refuse_is_refused_before_it_is_sent(
@@ -358,17 +372,43 @@ async def test_a_node_the_workflow_would_refuse_is_refused_before_it_is_sent(
     body: dict[str, object],
     says: str,
 ) -> None:
-    asked = {"server_name": SERVER, "root_device": "/dev/sda", **body}
+    asked = {"server_names": [SERVER], "root_device": "/dev/sda", **body}
     refused = await api.post(NODES, json=asked, headers=auth(support.ALICE))
     problem(refused, 422, "VALIDATION_ERROR")
     assert says in refused.text
     assert workflows.nodes == []
 
 
+async def test_a_pick_starts_a_run_each_and_shows_its_pool_until_it_has_a_server(
+    api: httpx.AsyncClient,
+    auth: Auth,
+    support: Any,
+    workflows: FakeMceWorkflows,
+    frozen_time: Clock,
+) -> None:
+    alice = auth(support.ALICE)
+    offered = (await api.get(CANDIDATES, headers=alice)).json()["servers"]
+    free = [s["name"] for s in offered if s["server_type"] == "r760" and s["reason"] is None]
+    body = {"server_type": "r760", "count": len(free), "root_device": "/dev/sda"}
+    started = await api.post(NODES, json=body, headers=alice)
+    assert started.status_code == 202, started.text
+    assert started.json()["started"] == len(free)
+    assert [r["slot"] for r in started.json()["runs"]] == list(range(1, len(free) + 1))
+    assert workflows.nodes[0].servers == ServerPick("r760", None, len(free))
+    runs = (await api.get(RUNS, headers=alice)).json()["runs"]
+    assert {(r["mce"], r["pool"], r["server_name"]) for r in runs} == {(SITE1_A, "r760-mtl", None)}
+    frozen_time.now += timedelta(seconds=7)
+    runs = (await api.get(RUNS, headers=alice)).json()["runs"]
+    assert sorted(r["server_name"] for r in runs) == sorted(free), "each run its own server"
+    none_left = await api.post(NODES, json={**body, "count": 1}, headers=alice)
+    problem(none_left, 422, "VALIDATION_ERROR")
+    assert "r760-mtl: 0 free at site1" in none_left.text
+
+
 async def test_a_node_may_ask_for_the_other_bond_mode(
     api: httpx.AsyncClient, auth: Auth, support: Any, workflows: FakeMceWorkflows
 ) -> None:
-    body = {"server_name": SERVER, "root_device": "/dev/sda", "bond_mode": "active-backup"}
+    body = {"server_names": [SERVER], "root_device": "/dev/sda", "bond_mode": "active-backup"}
     started = await api.post(NODES, json=body, headers=auth(support.ALICE))
     assert started.status_code == 202, started.text
     assert workflows.nodes[0].bond_mode is BondMode.ACTIVE_BACKUP
@@ -378,9 +418,9 @@ async def test_a_node_needs_its_disk_named_and_an_mce_of_day1(
     api: httpx.AsyncClient, auth: Auth, support: Any, workflows: FakeMceWorkflows
 ) -> None:
     alice = auth(support.ALICE)
-    without = await api.post(NODES, json={"server_name": SERVER}, headers=alice)
+    without = await api.post(NODES, json={"server_names": [SERVER]}, headers=alice)
     problem(without, 422, "VALIDATION_ERROR")
-    body = {"server_name": SERVER, "root_device": "/dev/sda"}
+    body = {"server_names": [SERVER], "root_device": "/dev/sda"}
     unknown = await api.post(f"/api/day1/mces/{NEW}/nodes", json=body, headers=alice)
     problem(unknown, 404, "NOT_FOUND")
     assert workflows.nodes == []
@@ -398,11 +438,11 @@ async def test_an_unanswered_start_is_ambiguous_and_logged_with_who_asked(
 ) -> None:
     alice = auth(support.ALICE)
     workflows.fail_start = AmbiguousStartError("no answer: it may have started")
-    node = {"server_name": SERVER, "root_device": "/dev/sda"}
+    node = {"server_names": [SERVER], "root_device": "/dev/sda"}
     problem(await api.post(CREATE, json={"name": NEW}, headers=alice), 504, "AMBIGUOUS_WRITE")
     problem(await api.post(NODES, json=node, headers=alice), 504, "AMBIGUOUS_WRITE")
     events = [r.event for r in caplog.records if hasattr(r, "event") and r.levelname == "WARNING"]
-    assert events == ["mce_create_unconfirmed", "mce_node_add_unconfirmed"]
+    assert events == ["mce_create_unconfirmed", "mce_nodes_add_unconfirmed"]
 
 
 class ManyRuns(FakeMceWorkflows):
@@ -451,6 +491,22 @@ async def test_the_runs_of_both_are_one_list_and_only_the_newest_are_read(
         repeated = [r for r in found if r["workflow_id"] == node]
         assert [r["phase"] for r in repeated] == ["joining", None], "a read is the newest run's"
         assert {(r["mce"], r["server_name"]) for r in repeated} == {(SITE1_A, SERVER)}
+
+
+async def test_every_run_still_going_is_read_however_many_there_are(
+    support: Any, gitlab: InMemoryGitLab, clock: Any, auth: Auth
+) -> None:
+    """A pick's server is only in its run: unread, the page could not name it."""
+    start = datetime(2026, 11, 13, tzinfo=UTC)
+    slots = [f"add-server-to-upi-{SITE1_A}_r760-mtl_{n}" for n in range(1, 31)]
+    going = [
+        ListedRun(slot, "running", started_at=start + timedelta(minutes=n))
+        for n, slot in enumerate(slots)
+    ]
+    runs = ManyRuns(creates=[], nodes=going)
+    async for client in serve(support, gitlab, clock, mces=runs, **URLS, **BOTH):
+        assert (await client.get(RUNS, headers=auth(support.ALICE))).status_code == 200
+        assert sorted(runs.read) == sorted(slots)
 
 
 @pytest.mark.parametrize("kind", list(RunKind))

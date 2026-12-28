@@ -24,7 +24,7 @@ export function RolesSection() {
               "Install a flavor's missing add-ons from a cluster's Drift tab",
               "See a cluster's nodes, the servers it runs on: each zone's nodes on its Nodepools tab and the nodes under each nodepool",
               "Approve, edit or reject other people's MRs",
-              "Start the platform's workflows: Upgrade, Uninstall a server, Install servers, Add node, Create MCE and Scale, each where it is set up",
+              "Start the platform's workflows: Upgrade, Uninstall a server, Install servers, Add nodes, Create MCE and Scale, each where it is set up",
               "Switch to the Infrastructure workspace: the Customer MCEs, the seeds and their KV clusters, Inventory Management, the platform's Policies and Configs, Quick Links, and the links to Segments Manager and Server Scan",
               "Everything a Viewer can do",
             ].map((item) => (

@@ -7,10 +7,11 @@ import { HealthDot } from "@/components/inventory/health-dot";
 import { Skeleton } from "@/components/ui/skeleton";
 import { serverNote, shownServers } from "@/lib/add-node";
 import { hardwareLabel } from "@/lib/inventory/pools";
+import { MAX_SERVERS, toggled } from "@/lib/inventory/start";
 import { cn } from "@/lib/utils";
 import type { NodeCandidate, NodeCandidates } from "@/types";
 
-/** One server: the row picks it. One not offered says why under its name and cannot be picked; one whose site is unknown says so. */
+/** One server: the row checks it. One not offered says why under its name and cannot be picked; one whose site is unknown says so. */
 function ServerRow({ server, note, group, picked, onPick, disabled }: {
   server: NodeCandidate; note: string | null; group: string; picked: boolean; onPick: () => void; disabled: boolean;
 }) {
@@ -25,7 +26,7 @@ function ServerRow({ server, note, group, picked, onPick, disabled }: {
         )}
       >
         <input
-          type="radio" name={group} value={server.name} checked={picked} disabled={!offered || disabled} onChange={onPick}
+          type="checkbox" checked={picked} disabled={!offered || disabled} onChange={onPick}
           aria-label={server.name} aria-describedby={note ? `${group}-${server.name}` : undefined}
           className="size-3.5 shrink-0 accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50"
         />
@@ -41,23 +42,23 @@ function ServerRow({ server, note, group, picked, onPick, disabled }: {
             </span>
           )}
         </span>
-        <span className="hidden shrink-0 text-muted-foreground sm:inline">{hardwareLabel(server)}</span>
+        <span className="hidden shrink-0 text-muted-foreground sm:inline">{[server.zone, hardwareLabel(server)].filter(Boolean).join(" · ")}</span>
       </label>
     </li>
   );
 }
 
 /**
- * The free servers a node can be made of, one picked: found by the words of
- * their name or hardware, as the InfraEnv search finds. Enter in the search
- * picks the first one offered, and never sends the form.
+ * The free servers a node can be made of, up to `MAX_SERVERS` chosen: found by
+ * the words of their name or hardware, as the InfraEnv search finds. Enter in
+ * the search chooses the first one offered, and never sends the form.
  */
 export function NodeServerPicker({ candidates, isLoading, error, picked, onPick, disabled }: {
   candidates: NodeCandidates | undefined;
   isLoading: boolean;
   error: unknown;
-  picked: string | null;
-  onPick: (name: string) => void;
+  picked: string[];
+  onPick: (names: string[]) => void;
   disabled: boolean;
 }) {
   const group = useId();
@@ -69,11 +70,12 @@ export function NodeServerPicker({ candidates, isLoading, error, picked, onPick,
     return <p className="rounded-lg border border-dashed px-3 py-4 text-xs text-muted-foreground" data-testid="node-servers-none">No free server in server-scan at its site.</p>;
   }
   const shown = shownServers(servers, query);
-  const first = shown.find((s) => s.reason === null);
+  const first = shown.find((s) => s.reason === null && !picked.includes(s.name));
+  const full = picked.length >= MAX_SERVERS;
   const offered = servers.filter((s) => s.reason === null).length;
   return (
     <fieldset className="min-w-0 overflow-hidden rounded-lg border">
-      <legend className="sr-only">Server</legend>
+      <legend className="sr-only">Servers</legend>
       <div className="flex items-center gap-2 border-b px-3">
         <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <input
@@ -81,13 +83,13 @@ export function NodeServerPicker({ candidates, isLoading, error, picked, onPick,
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             e.preventDefault();
-            if (query.trim() && first) onPick(first.name);
+            if (query.trim() && first) onPick(toggled(picked, first.name));
           }}
           placeholder="Find a server…" aria-label="Find a server"
           className="h-9 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
         />
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums" data-testid="node-servers-count">
-          {offered} of {servers.length} can be added
+          {picked.length > 0 ? `${picked.length} chosen${full ? ", the most at once" : ""}` : `${offered} of ${servers.length} can be added`}
         </span>
       </div>
       {shown.length === 0 ? (
@@ -97,7 +99,8 @@ export function NodeServerPicker({ candidates, isLoading, error, picked, onPick,
           {shown.map((server) => (
             <ServerRow
               key={server.name} server={server} note={serverNote(server, candidates.site)} group={group}
-              picked={server.name === picked} onPick={() => onPick(server.name)} disabled={disabled}
+              picked={picked.includes(server.name)} onPick={() => onPick(toggled(picked, server.name))}
+              disabled={disabled || (full && !picked.includes(server.name))}
             />
           ))}
         </ul>

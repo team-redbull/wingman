@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_day1.domain.add_server import AddServerRequest, AddServerRun, AddServerStart, ListedRun
-from wingman_day1.domain.mce_workflows import AddNodeRequest, CreateMceRequest, MceRun, RunKind
+from wingman_day1.domain.mce_workflows import AddNodesRequest, CreateMceRequest, MceRun, RunKind
 from wingman_day1.domain.servers import RunSummary
 from wingman_day1.domain.upgrades import UpgradeDecision, UpgradeRequest, UpgradeRun, UpgradeTargets
 from wingman_day1.domain.workflows import WorkflowRun
@@ -176,9 +176,9 @@ class CachedMceWorkflows:
         finally:
             self._cache.invalidate_prefix(keys.mce_runs_prefix())
 
-    async def add_node(self, request: AddNodeRequest) -> str:
-        """See MceWorkflows.add_node: never retried; the cached runs are dropped after it."""
+    async def add_nodes(self, request: AddNodesRequest) -> AddServerStart:
+        """See MceWorkflows.add_nodes: never retried; the cached runs are dropped after it."""
         try:
-            return await self._inner.add_node(request)
+            return await self._inner.add_nodes(request)
         finally:
             self._cache.invalidate_prefix(keys.mce_runs_prefix())

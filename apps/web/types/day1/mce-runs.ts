@@ -1,4 +1,4 @@
-// ── Creating a Customer MCE, and adding a node to an MCE or a seed (ADR-0082) ──
+// ── Creating a Customer MCE, and adding nodes to an MCE or a seed (ADR-0082) ──
 //
 // Both start the platform's own workflows, for admins only. `Availability`
 // says why not when a setting or the orchestrator is missing.
@@ -12,8 +12,10 @@ export interface MceRun {
   workflow_id: string;
   kind: MceRunKind;
   mce: string | null;
-  /** The server an `add_node` run joins; `null` for a create. */
+  /** The server an `add_node` run joins; `null` for a create, and until the workflow has picked one. */
   server_name: string | null;
+  /** What the workflow picks its server from (`r760-mtl-az1`); `null` for a named server and a create. */
+  pool: string | null;
   status: string;
   /** The workflow's own word, passed through. */
   phase: string | null;
@@ -68,6 +70,10 @@ export interface NodeCandidate {
   health: string;
   reachable: boolean;
   site: string | null;
+  /** The type it is picked by (`r760`); `null`: its name gives none, so it can only be named. */
+  server_type: string | null;
+  /** server-scan's zone for it; without one no pick from a zone takes it. */
+  zone: string | null;
   reason: string | null;
 }
 
@@ -81,14 +87,17 @@ export interface NodeCandidates {
 /** How the node's two network cards are bonded; `802.3ad` when not sent. */
 export type BondMode = "802.3ad" | "active-backup";
 
-/** `POST /api/day1/mces/{mce}/nodes`; `root_device` is the disk the install wipes. */
-export interface AddMceNode {
-  server_name: string;
+/**
+ * `POST /api/day1/mces/{mce}/nodes`: those servers, or `count` free ones of a
+ * type (in a zone, or in any). `root_device` is the disk the install wipes, on
+ * every one of them.
+ */
+export type AddMceNodes = ({ server_names: string[] } | { server_type: string; zone?: string; count: number }) & {
   root_device: string;
   bond_mode?: BondMode;
-}
+};
 
-/** Either start's `202`: the run, read back from `GET /mce-runs`. */
+/** A create's `202`: the run, read back from `GET /mce-runs`. */
 export interface StartedMceRun {
   workflow_id: string;
 }

@@ -12,16 +12,23 @@ const startedAt = (run: MceRun): number => (run.started_at ? Date.parse(run.star
 
 /**
  * The runs that add a node to `mce`, one per server, its newest: those going,
- * and for a day those that ended without their server being a node yet.
+ * and for a day those that ended without their server being a node yet. One
+ * with no server yet shows on its own; a slot started again replaces its
+ * older run, and one that joined unread is already a node.
  */
 export function joiningRuns(runs: readonly MceRun[], mce: string, nodes: readonly OwnNode[], now: number): MceRun[] {
   const joined = new Set(nodes.map((node) => node.name));
+  const ids = new Set<string>();
   const newest = new Map<string, MceRun>();
   for (const run of [...runs].sort((a, b) => startedAt(b) - startedAt(a))) {
-    if (run.kind !== "add_node" || run.mce !== mce || run.server_name === null || newest.has(run.server_name)) continue;
-    newest.set(run.server_name, run);
+    const key = run.server_name ?? run.workflow_id;
+    if (run.kind !== "add_node" || run.mce !== mce || ids.has(run.workflow_id) || newest.has(key)) continue;
+    ids.add(run.workflow_id);
+    newest.set(key, run);
   }
-  return [...newest.values()].filter((run) => shownRun(run, now) && (runTone(run.status) === "running" || !joined.has(run.server_name!)));
+  const waiting = ({ status, server_name }: MceRun) =>
+    runTone(status) === "running" || (server_name === null ? runTone(status) !== "completed" : !joined.has(server_name));
+  return [...newest.values()].filter((run) => shownRun(run, now) && waiting(run));
 }
 
 /** `6, all ready`, `5 of 6 ready`; the number alone when no state is known. */

@@ -1,4 +1,4 @@
-"""Create a Customer MCE, add a node to an MCE or a seed, and show both workflows' runs (ADR-0082).
+"""Create a Customer MCE, add nodes to an MCE or a seed, and show both workflows' runs (ADR-0082).
 
 Both are the platform's workflows (``create-upi-cluster`` and
 ``add-server-to-upi``): Wingman starts a run and shows how it is going, and
@@ -6,7 +6,8 @@ writes no site or MCE folder itself. Day1 refuses, before anything is sent,
 only what it can see is wrong: a new MCE's name (``domain/new_mce.py``) that
 is off the convention or taken at any site, values that are not one YAML
 mapping, an MCE that is no day1 folder, a server the workflow would not take
-(``domain/mce_nodes.py``) or a disk it does not accept. Everything else is
+or a pick larger than what is free (``domain/mce_nodes.py``), or a disk it
+does not accept. Everything else is
 the workflow's to judge.
 
 A start is never retried (ADR-0006), is refused by a change freeze
@@ -20,14 +21,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
 from wingman_core.domain.users import User
 from wingman_day1.application.inventory import Availability
 from wingman_day1.application.sites import SiteCatalog
-from wingman_day1.domain.add_server import ListedRun
+from wingman_day1.domain.add_server import AddServerStart, ListedRun
 from wingman_day1.domain.errors import (
     AlreadyInUseError,
     AmbiguousStartError,
@@ -40,19 +41,22 @@ from wingman_day1.domain.mce_nodes import (
     Sites,
     find_node_server,
     node_candidates,
+    pick_problems,
 )
 from wingman_day1.domain.mce_workflows import (
-    AddNodeRequest,
+    AddNodesRequest,
     BondMode,
     CreateMceRequest,
     MceRun,
     MceRunTarget,
     RunKind,
+    ServerPick,
     requested_by,
     root_device_problems,
     run_target,
 )
 from wingman_day1.domain.new_mce import mce_values_problems, new_mce_problems
+from wingman_day1.domain.servers import ServerRow
 from wingman_day1.integrations.server_scan.ports import ServerInventory
 from wingman_day1.ports.workflows import MceWorkflows
 
@@ -68,7 +72,9 @@ NO_SERVER_SCAN: Final = "server-scan is not configured (SERVER_SCAN_URL): it lis
 SHOWN_RUNS: Final = 50
 """The newest runs shown, both workflows together."""
 READ_RUNS: Final = 20
-"""The newest runs read one by one for their phase, error, merge request and who asked."""
+"""The newest runs read one by one for their phase, error, merge request and who asked;
+one still going is read however many there are: a pick's server is only in its run."""
+GOING: Final = "running"
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,9 +93,14 @@ class ShownMceRun:
 
     @property
     def server_name(self) -> str | None:
-        """A node run's server: its own word, else its id's (lowercased)."""
+        """A node run's server: its own word, else its id's; ``None`` until a pick has one."""
         named = self.target.server_name if self.target is not None else None
         return self.detail.server_name or named
+
+    @property
+    def pool(self) -> str | None:
+        """What a pick's run picks from (``r760-mtl-az1``); ``None`` for any other run."""
+        return self.target.pool if self.target is not None else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,14 +171,16 @@ class MceWorkflowService:
     async def _runs(self, workflows: MceWorkflows) -> tuple[ShownMceRun, ...]:
         """The newest runs; the newest few read by id.
 
-        An id is one MCE's, or one server's on it, so several runs may share
-        it, and a read by id answers for the newest of them: only that one
+        An id is one MCE's, or one server's or slot's on it, so several runs
+        may share it, and a read by id answers for the newest of them: only that one
         gets the read.
         """
         lists = await asyncio.gather(*(workflows.runs(kind) for kind in RunKind))
         found = [(kind, run) for kind, runs in zip(RunKind, lists, strict=True) for run in runs]
         listed = sorted(found, key=lambda entry: _started(entry[1]), reverse=True)[:SHOWN_RUNS]
-        newest = list(dict.fromkeys(run.workflow_id for _, run in listed))[:READ_RUNS]
+        ids = list(dict.fromkeys(run.workflow_id for _, run in listed))
+        going = {run.workflow_id for _, run in listed if run.status == GOING}
+        newest = [each for n, each in enumerate(ids) if n < READ_RUNS or each in going]
         details = await asyncio.gather(*(workflows.run(workflow_id) for workflow_id in newest))
         read: dict[str, MceRun | None] = dict(zip(newest, details, strict=True))
         return tuple(
@@ -214,35 +227,46 @@ class MceWorkflowService:
         rows = await self._server_scan().rows()
         return MceNodeServers(mce, site, tuple(node_candidates(rows, site=site, sites=sites)))
 
-    async def add_node(
-        self, mce: str, server_name: str, *, root_device: str, bond_mode: BondMode, user: User
-    ) -> str:
-        """Start joining ``server_name`` to ``mce``'s own cluster; its run's id. Never retried."""
+    async def add_nodes(
+        self,
+        mce: str,
+        servers: Sequence[str] | ServerPick,
+        *,
+        root_device: str,
+        bond_mode: BondMode,
+        user: User,
+    ) -> AddServerStart:
+        """Start joining ``servers`` to ``mce``'s own cluster, a run each. Never retried."""
         workflows = self._on(self.add_node_availability)
         site, sites = await self._site_of(mce)
         problems = root_device_problems(root_device)
         rows = await self._server_scan().rows()
-        server, reason = find_node_server(rows, server_name, site=site, sites=sites)
-        if reason is not None:
-            problems.append(f"{server_name}: {reason}")
-        if problems or server is None:
-            raise InvalidInputError(f"the server cannot be added to {mce}", problems)
+        chosen: tuple[str, ...] | ServerPick
+        if isinstance(servers, ServerPick):
+            chosen = servers
+            problems += pick_problems(rows, servers, site=site, sites=sites)
+        else:
+            chosen, refused = _named(rows, servers, site=site, sites=sites)
+            problems += refused
+        if problems:
+            raise InvalidInputError(f"the servers cannot be added to {mce}", problems)
         asked = requested_by(user.username)
-        request = AddNodeRequest(mce, server.name, root_device, bond_mode, asked)
+        request = AddNodesRequest(mce, chosen, root_device, bond_mode, asked)
         event = {
             "user": user.username,
             "mce": mce,
-            "server_name": server.name,
+            "servers": request.what if isinstance(chosen, ServerPick) else ",".join(chosen),
             "root_device": root_device,
             "bond_mode": bond_mode.value,
         }
         try:
-            workflow_id = await workflows.add_node(request)
+            start = await workflows.add_nodes(request)
         except AmbiguousStartError:
-            _log_unconfirmed("mce_node_add_unconfirmed", "MCE node add", event)
+            _log_unconfirmed("mce_nodes_add_unconfirmed", "MCE nodes add", event)
             raise
-        _log_started("mce_node_add_started", "MCE node add", {**event, "workflow_id": workflow_id})
-        return workflow_id
+        ids = ",".join(start.workflow_ids)
+        _log_started("mce_nodes_add_started", "MCE nodes add", {**event, "workflow_ids": ids})
+        return start
 
     def _on(self, availability: Availability) -> MceWorkflows:
         """The orchestrator, or the 501 that says why this deployment does without."""
@@ -262,6 +286,23 @@ class MceWorkflowService:
         if site is None:
             raise ResourceNotFoundError(f"MCE {mce!r} does not exist in the day1 repo")
         return site, Sites(tuple(tree.sites), self._sites.site_prefix)
+
+
+def _named(
+    rows: Sequence[ServerRow], names: Sequence[str], *, site: str, sites: Sites
+) -> tuple[tuple[str, ...], list[str]]:
+    """server-scan's own spelling of each server, and why any of them cannot be a node."""
+    found: list[str] = []
+    problems: list[str] = []
+    for name in names:
+        server, reason = find_node_server(rows, name, site=site, sites=sites)
+        if server is None:
+            problems.append(f"{name}: {reason}")
+        elif server.name in found:
+            problems.append(f"{name}: named twice")
+        else:
+            found.append(server.name)
+    return tuple(found), problems
 
 
 def _started(run: ListedRun) -> float:

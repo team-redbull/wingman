@@ -7,8 +7,10 @@ import pytest
 from wingman_day1.domain.mce_workflows import (
     MceRunTarget,
     RunKind,
+    ServerPick,
     add_node_run_id,
     create_run_id,
+    pick_run_id,
     requested_by,
     root_device_problems,
     run_target,
@@ -24,6 +26,15 @@ def test_a_runs_id_says_its_mce_and_its_server() -> None:
     node = add_node_run_id(MCE, SERVER)
     assert node == f"add-server-to-upi-{MCE}_ocp-r760-mtl-site1-dlfake0801"
     assert run_target(node) == MceRunTarget(RunKind.ADD_NODE, MCE, SERVER.lower())
+
+
+@pytest.mark.parametrize(("zone", "pool"), [("az1", "r760-mtl-az1"), (None, "r760-mtl")])
+def test_a_picks_run_id_says_its_pool_and_never_a_server(zone: str | None, pool: str) -> None:
+    pick = ServerPick("r760", zone, 2)
+    assert pick.pool == pool
+    run = pick_run_id(MCE, pick.pool, 12)
+    assert run == f"add-server-to-upi-{MCE}_{pool}_12"
+    assert run_target(run) == MceRunTarget(RunKind.ADD_NODE, MCE, server_name=None, pool=pool)
 
 
 @pytest.mark.parametrize(

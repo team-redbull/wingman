@@ -171,9 +171,9 @@ start. Time-series legends list only the series with something to show.
   runs, each kept 10 seconds).
 - `workflows` `start_create_upi_cluster` is an admin creating an MCE from
   Customer MCEs (`DAY1_CREATE_MCES`), and `start_add_server_to_upi` one adding
-  a server to an MCE or a seed as a node of it (`DAY1_ADD_MCE_NODES`),
-  ADR-0082. `conflict`: a run of that MCE, or of that server on it, is going
-  (the orchestrator's 409). `rejected`: a request the orchestrator refused
+  servers to an MCE or a seed as nodes of it (`DAY1_ADD_MCE_NODES`; one
+  request, however many servers), ADR-0082. `conflict`: a run of that MCE, or
+  of the one server named, is going (the orchestrator's 409). `rejected`: a request the orchestrator refused
   (its 422). `ambiguous`: sent, answer lost; look at the runs before asking
   again (never retried: a create builds VMs). `unavailable`: nothing started,
   because the orchestrator could not be reached, failed, or has no such
