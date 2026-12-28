@@ -26,7 +26,7 @@ const MIN = 60_000;
 const ago = (minutes: number) => new Date(NOW - minutes * MIN).toISOString();
 const run = (overrides: Partial<MceRun> = {}): MceRun => ({
   workflow_id: `create-upi-cluster-${overrides.mce ?? "ocp4-prod-mce-site1-d"}`, kind: "create", mce: "ocp4-prod-mce-site1-d",
-  server_name: null, status: "running", phase: "installing", error: null, requested_by: "alice", merge_request_url: null,
+  server_name: null, pool: null, status: "running", phase: "installing", error: null, requested_by: "alice", merge_request_url: null,
   started_at: ago(42), closed_at: null, ...overrides,
 });
 

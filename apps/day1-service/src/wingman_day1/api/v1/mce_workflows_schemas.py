@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from wingman_day1.api.v1.inventory_schemas import AvailabilityOut
 from wingman_day1.application.mce_own_nodes import NodesSource, OwnNodes
 from wingman_day1.application.mce_workflows import MceNodeServers, MceRunBoard, ShownMceRun
+from wingman_day1.domain.add_server import MAX_SERVERS
 from wingman_day1.domain.mce_nodes import NodeCandidate
 from wingman_day1.domain.mce_own_nodes import NodeRole, NodeState, OwnNode
-from wingman_day1.domain.mce_workflows import BondMode, RunKind
+from wingman_day1.domain.mce_workflows import BondMode, RunKind, ServerPick
 
 
 class MceRunOut(BaseModel):
@@ -19,6 +22,9 @@ class MceRunOut(BaseModel):
     kind: RunKind
     mce: str | None
     server_name: str | None
+    """``null`` for a create, and for a pick until the workflow has a server."""
+    pool: str | None
+    """What a pick picks from (``r760-mtl-az1``); ``null`` for any other run."""
     status: str
     phase: str | None
     error: str | None
@@ -37,6 +43,7 @@ class MceRunOut(BaseModel):
             kind=shown.kind,
             mce=shown.mce,
             server_name=shown.server_name,
+            pool=shown.pool,
             status=detail.status,
             phase=detail.phase,
             error=detail.error,
@@ -83,6 +90,10 @@ class NodeCandidateOut(BaseModel):
     reachable: bool
     site: str | None
     """The site its conventional name gives; ``null`` for a name off the convention."""
+    server_type: str | None
+    """The type a pick takes it by; ``null``: it can only be named."""
+    zone: str | None
+    """server-scan's zone for it; without one only a pick from any zone takes it."""
     reason: str | None
 
     @classmethod
@@ -96,6 +107,8 @@ class NodeCandidateOut(BaseModel):
             health=row.health,
             reachable=row.reachable,
             site=candidate.site,
+            server_type=candidate.server_type,
+            zone=row.zone,
             reason=candidate.reason,
         )
 
@@ -152,18 +165,44 @@ class OwnNodesOut(BaseModel):
         return cls(mce=found.mce, source=found.source, detail=found.detail, nodes=nodes)
 
 
-class AddNodeIn(BaseModel):
-    """``POST /mces/{mce}/nodes``: the server, the disk to install on, and its bond."""
+class AddNodesIn(BaseModel):
+    """``POST /mces/{mce}/nodes``: the servers, the disk to install on, and their bond.
+
+    Either ``server_names``, or a pick: ``count`` free servers (one when not
+    said) of a ``server_type``, in a ``zone`` or in any.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    server_name: str = Field(min_length=1, max_length=253)
+    server_names: list[str] | None = Field(default=None, min_length=1, max_length=MAX_SERVERS)
+    server_type: str | None = Field(default=None, min_length=1, max_length=32)
+    zone: str | None = Field(default=None, min_length=1, max_length=32)
+    count: int | None = Field(default=None, ge=1, le=MAX_SERVERS)
     root_device: str = Field(min_length=1, max_length=255)
-    """``/dev/<name>`` or ``/dev/disk/by-path/<ID_PATH>``. No default: a wrong disk is wiped."""
+    """``/dev/<name>`` or ``/dev/disk/by-path/<ID_PATH>``, the same on every server of the
+    request. No default: a wrong disk is wiped."""
     bond_mode: BondMode = BondMode.LACP
+
+    @model_validator(mode="after")
+    def _names_or_a_pick(self) -> Self:
+        if (self.server_names is None) == (self.server_type is None):
+            raise ValueError("give either server_names or server_type")
+        if self.server_names is not None:
+            if self.zone is not None or self.count is not None:
+                raise ValueError("zone and count go with server_type, not server_names")
+            if not all(0 < len(name.strip()) <= 253 for name in self.server_names):
+                raise ValueError("a server name is empty or longer than 253 characters")
+        return self
+
+    @property
+    def servers(self) -> tuple[str, ...] | ServerPick:
+        """The servers named, or the pick."""
+        if self.server_type is not None:
+            return ServerPick(self.server_type, self.zone, self.count or 1)
+        return tuple(self.server_names or ())
 
 
 class MceStartedOut(BaseModel):
-    """A start's ``202``: the run's id, as ``GET /mce-runs`` lists it."""
+    """A create's ``202``: the run's id, as ``GET /mce-runs`` lists it."""
 
     workflow_id: str

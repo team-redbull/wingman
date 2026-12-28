@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from wingman_day1.application.freezes import FreezeService
 from wingman_day1.domain.add_server import AddServerRequest, AddServerRun, AddServerStart, ListedRun
-from wingman_day1.domain.mce_workflows import AddNodeRequest, CreateMceRequest, MceRun, RunKind
+from wingman_day1.domain.mce_workflows import AddNodesRequest, CreateMceRequest, MceRun, RunKind
 from wingman_day1.domain.scale import ScaleRequest, ScaleRun
 from wingman_day1.domain.servers import RunSummary
 from wingman_day1.domain.upgrades import (
@@ -119,10 +119,10 @@ class FrozenMceWorkflows:
         await self._freezes.require_new_mce(request.site, request.name)
         return await self._inner.create(request)
 
-    async def add_node(self, request: AddNodeRequest) -> str:
-        """See MceWorkflows.add_node."""
+    async def add_nodes(self, request: AddNodesRequest) -> AddServerStart:
+        """See MceWorkflows.add_nodes."""
         await self._freezes.require_mce(request.mce)
-        return await self._inner.add_node(request)
+        return await self._inner.add_nodes(request)
 
 
 class FrozenScale:

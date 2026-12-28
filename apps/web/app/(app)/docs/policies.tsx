@@ -90,7 +90,7 @@ spec:
         While it is active, every page shows a red bar to everyone (&quot;Changes frozen until … · reason · scope&quot;,
         who opened it on hover), the write buttons in its scope are disabled with the freeze in their hint, and day1 and
         day2 refuse every write in scope (<InlineCode>423 CHANGES_FROZEN</InlineCode>): a cluster&apos;s create, edit,
-        delete, sync, import and rollout, Scale, upgrades, Install servers, Add node, an uninstall, Create MCE, a KV
+        delete, sync, import and rollout, Scale, upgrades, Install servers, Add nodes, an uninstall, Create MCE, a KV
         cluster&apos;s create, add-ons, and merging in Approvals. Flavors, policies and configs are the platform&apos;s: only a whole-platform
         freeze holds them. A freeze&apos;s own merge request is never refused: <strong>Lift</strong> on the bar (or on
         its row in the Freezes list above the policies) opens the one that ends it now, and a second admin approves it

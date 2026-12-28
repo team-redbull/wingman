@@ -1,7 +1,9 @@
 # ADR-0082: Create a Customer MCE, and add a node to an MCE or a seed, through the platform's workflows
 
 Date: 2026-12-27
-Status: Accepted 2026-12-28 (the user), with an MCE's page, where Add node is
+Status: Accepted 2026-12-28 (the user), with an MCE's page, where Add node is.
+Amended 2026-12-28: several nodes at once, named or picked by type and zone
+(the end of this document)
 
 ## Context
 
@@ -108,8 +110,43 @@ the installer takes; `bond_mode` is `802.3ad` (the default) or `active-backup`.
   page lists Wingman's own and provision-cluster's. The create's row links to it.
 - The orchestrator says who asked for a create only once it ends, so a running
   create may show nobody.
-- It needs orchestrator v0.1.129 or later. One without the upi-lifecycle
+- It needs orchestrator v0.1.129 or later (v0.1.130 to add nodes, see the
+  amendment). One without the upi-lifecycle
   routes answers 404: Wingman says it has no such workflow yet, and that
   nothing was started.
 - The `mce-servers` limits (ADR-0076) count an MCE's Agents, so they do not
   refuse a node of the MCE itself.
+
+## Amendment, 2026-12-28: several nodes at once, named or picked
+
+The workflow changed the day after (orchestrator v0.1.130): it takes
+`server_names`, up to 20, or picks servers itself by type and zone, and
+refuses the single `server_name` Wingman sent. The user: "add the
+server_names and lets pick by zone as we are already doing in the install
+server to inventory which is good".
+
+1. **The page's button is Add nodes**, and its dialog has Install servers' two
+   ways: **Let the pool pick** (how many, of a server type, in a zone or in
+   any) and **Choose servers** (up to 20 by name).
+2. **Server type and zone are chosen apart.** Install servers picks from an
+   InfraEnv, whose name holds both; an MCE's own nodes have no InfraEnv. The
+   workflow calls the type `flavor`; Wingman says **server type**, since a
+   flavor here is a cluster's.
+3. **What can be picked is what server-scan has**: the types of the free
+   servers named `ocp-<type>-mtl-<site>-...` at the MCE's site that a node can
+   be made of, each with its zones and how many are ready. One with no zone is
+   counted only in any zone, since the workflow never takes it for a zone.
+   Day1 refuses a pick larger than what is free: its other runs would only
+   fail.
+4. **One request has one install disk**, wiped at that path on every server of
+   it; the dialog says so once there is more than one. Servers whose disk is
+   elsewhere go in a request of their own.
+5. **One run per server.** A picked one's id has a slot instead of a name, so
+   its row shows what it picks from (`r760-mtl-az1`) until the workflow has a
+   server. A run still going is therefore always read, however many there are.
+
+`POST /api/day1/mces/{mce}/nodes` takes exactly one of `server_names` or
+`server_type` (with `zone?` and `count?`, 1 to 20, one when not said), beside
+`root_device` and `bond_mode?`, and answers `202 {started, already_running,
+failed, runs}` as Install servers does; `server_name` is a 422. A candidate
+gains `server_type` and `zone`, a run gains `pool`.

@@ -73,7 +73,7 @@ Explicit user instructions; violating one is a real mistake, not style.
     every other day1 change by its own MR (edit, delete, sync, import,
     rollouts). The orchestrator API has no auth; that is accepted.
 14. **Wingman writes no site or MCE folder** (user decision 2026-11-07).
-    Create MCE and an MCE's or seed's Add node start the platform's
+    Create MCE and an MCE's or seed's Add nodes start the platform's
     workflows (the user, 2026-12-27; ADR-0082), off by default; the workflow
     opens the MCE's merge request. A site is never created here.
 15. **Don't add network policies** — they cause connectivity issues.
@@ -200,32 +200,21 @@ Then the step no command covers: re-read the docs your change made wrong.
 you finish yours, move this entry to the top of `docs/notes/session-log.md`
 and write yours here.
 
-**2026-12-28 — 3.80.7 to 3.95.0: a flavor's logical nodepools, policies and freezes, other networks, an MCE's page, Create MCE and Add node.**
-- **A flavor owns what it declares** (3.81.0 to 3.85.0, ADR-0075, ADR-0078):
-  its locks hold in Edit cluster, its add-ons stay on its clusters, a logical
-  nodepool spans node types; the cluster page has one Nodepools tab, where an
-  existing NodePool's size is Scale's alone.
-- **Policies, unused configs, change freeze** (3.86.0 to 3.88.0, ADR-0076,
-  0077, 0079): files under `policies/` in the day1 repo; an active freeze
-  refuses every write in its scope (423), so a new write needs its check
-  (`application/frozen_workflows.py` for a workflow).
-- **Search** (3.89.0, ADR-0080), **KV clusters follow the `kv` flavor**
-  (3.90.0, ADR-0069's 2026-12-19 amendment), **other networks read-only**
-  (3.91.0, 3.92.0, ADR-0081), **a start page** (3.94.0, ADR-0067's
-  2026-12-24 amendment), Inventory's runs as Now and History (3.93.0,
-  3.94.1).
-- **An MCE's page, Create MCE and Add node** (3.95.0, ADR-0082): `/mces/<name>`
-  and `/seeds/<name>` show the cluster's own nodes (`GET /mces/{mce}/nodes`:
-  the MCE, else server-scan, else unknown), its clusters and its
-  configuration. Both starts are the platform's upi-lifecycle workflows, off
-  by default. Day1's half is
-  `application/mce_workflows.py` and `infrastructure/workflows/mce.py`, the
-  web's `components/infrastructure/create-mce-dialog.tsx` and
-  `components/infrastructure/mce/`. Neither has run against a real
-  orchestrator yet, only against its schema and the fakes.
+**2026-12-28 — 3.96.0: Add nodes, several at once.**
+- An MCE's or a seed's Add node is **Add nodes** (ADR-0082's 2026-12-28
+  amendment): up to 20 servers in one request, chosen by name or picked by
+  the workflow from a **server type** (the workflow's `flavor`; never call it
+  that here) and a zone. All are installed on the one disk path typed.
+- It follows the workflow's change in orchestrator v0.1.130, which refuses
+  the `server_name` 3.95.0 sent; 3.96.0 needs v0.1.130 or later.
+- A picked run's id is `add-server-to-upi-<cluster>_<type>-mtl[-<zone>]_<slot>`:
+  its server is only in the run, so every run still going is read
+  (`MceWorkflowService.board`), and the page shows the pool until there is one.
+  Day1's rules for a pick are `pick_problems` in `domain/mce_nodes.py`, the
+  dialog's `lib/add-node.ts`.
 
 **Next:**
-- Create MCE and Add node for real: the platform deploys
+- Create MCE and Add nodes for real: the platform deploys
   `upi-cluster-worker` on the hub and `upi-server-worker` in each MCE and
   seed, then the two settings go on. Create seed waits for
   create-upi-cluster to take a seed's name.

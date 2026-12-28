@@ -6,7 +6,15 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wingman_day1.domain.mce_nodes import Sites, find_node_server, node_candidates, node_refusal
+from wingman_day1.domain.mce_nodes import (
+    Sites,
+    find_node_server,
+    node_candidates,
+    node_refusal,
+    pick_problems,
+    server_type,
+)
+from wingman_day1.domain.mce_workflows import ServerPick
 from wingman_day1.domain.servers import ServerRow
 
 NAME = "ocp-r760-mtl-site1-{}"
@@ -128,3 +136,68 @@ def test_a_server_named_off_the_convention_is_still_refused_at_another_site() ->
     assert node_candidates([there], site="site1", sites=SITES) == []
     refusal = find_node_server([there], there.name, site="site1", sites=SITES)
     assert refusal == (None, "its name puts it at site2, not site1")
+
+
+@pytest.mark.parametrize(
+    ("name", "site", "found"),
+    [
+        ("ocp-r760-mtl-site1-FCH1", "site1", "r760"),
+        ("ocp-r760-mtl-site1-north-fch1", "site1-north", "r760"),
+        # The trailing dash: site1 never takes site12's
+        ("ocp-r760-mtl-site12-fch1", "site1", None),
+        ("ocp-r760-mtl-site2-fch1", "site1", None),
+        ("ocp-r760-kv32-site1-fch1", "site1", None),
+        ("ocp-dell-r660-site1-128c-1024gb-1", "site1", None),
+        ("blade-7", "site1", None),
+    ],
+)
+def test_a_pick_takes_the_servers_the_convention_names(
+    name: str, site: str, found: str | None
+) -> None:
+    assert server_type(name, site) == found
+
+
+def test_a_candidate_says_the_type_a_pick_takes_it_by() -> None:
+    rows = [server("a"), server(name="ocp-hp-gen11-site1-64c-1")]
+    found = node_candidates(rows, site="site1", sites=SITES)
+    assert {c.row.name: c.server_type for c in found} == {
+        NAME.format("a"): "r760",
+        "ocp-hp-gen11-site1-64c-1": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("pick", "problems"),
+    [
+        (ServerPick("r760", "az1", 2), []),
+        # One server-scan has no zone for is in a pick from any zone, and in no zone's
+        (ServerPick("r760", None, 4), []),
+        (ServerPick("r760", None, 5), ["r760-mtl: 4 free at site1, not the 5 asked for"]),
+        (ServerPick("r760", "az1", 3), ["r760-mtl-az1: 2 free at site1, not the 3 asked for"]),
+        (ServerPick("r650", None, 1), ["r650-mtl: 0 free at site1, not the 1 asked for"]),
+        (
+            ServerPick("r760-mtl", "zone1", 1),
+            [
+                "server_type 'r760-mtl' is not one word of a server's name",
+                "zone 'zone1' is not az<number>",
+            ],
+        ),
+        (
+            ServerPick(".*", None, 1),
+            ["server_type '.*' is not one word of a server's name"],
+        ),
+    ],
+)
+def test_a_pick_is_refused_when_fewer_are_free_than_it_asks(
+    pick: ServerPick, problems: list[str]
+) -> None:
+    rows = [
+        server("a", zone="az1"),
+        server("b", zone="az1"),
+        server("c", zone="az2"),
+        server("d"),
+        server("e", zone="az1", maintenance=True),
+        server("f", zone="az1", health="WARNING"),
+        server(name="ocp-r760-mtl-site2-g", zone="az1"),
+    ]
+    assert pick_problems(rows, pick, site="site1", sites=SITES) == problems

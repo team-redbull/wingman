@@ -15,7 +15,7 @@ that got no answer, or not a 200, is ``WorkflowsUnavailableError``.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 from urllib.parse import quote
@@ -62,7 +62,7 @@ async def post_start(
     start: Start,
     *,
     json: JSON = None,
-    params: Mapping[str, str] | None = None,
+    params: Mapping[str, str | Sequence[str]] | None = None,
     content: bytes | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> httpx.Response:
@@ -83,8 +83,13 @@ async def post_start(
 
 def started_id(response: httpx.Response, start: Start) -> str:
     """A 202's ``workflow_id``; an answer that cannot be read is ambiguous: a run began."""
+    return started_runs(response, start, lambda raw: required_text(raw, "workflow_id"))
+
+
+def started_runs[T](response: httpx.Response, start: Start, parse: Callable[[JSON], T]) -> T:
+    """``parse`` of a 202's per-run answer; one it cannot read is ambiguous: runs began."""
     try:
-        return required_text(response.json(), "workflow_id")
+        return parse(response.json())
     except (ValueError, KeyError, TypeError) as exc:
         raise AmbiguousStartError(
             f"the orchestrator accepted {start.subject} (202) but its answer could not be "

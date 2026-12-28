@@ -18,9 +18,9 @@ function useAddNodeAvailability(): Availability {
 }
 
 /**
- * Add node (ADR-0082), beside an MCE's or a seed's own nodes: a server joins
- * that cluster itself. Inventory Management's Install servers makes a server
- * an Agent for the hosted clusters instead.
+ * Add nodes (ADR-0082), beside an MCE's or a seed's own nodes: servers join
+ * that cluster itself. Inventory Management's Install servers makes servers
+ * Agents for the hosted clusters instead.
  */
 export function AddNode({ mce }: { mce: Pick<Mce, "site" | "name"> }) {
   const availability = useAddNodeAvailability();
@@ -32,7 +32,7 @@ export function AddNode({ mce }: { mce: Pick<Mce, "site" | "name"> }) {
         off="Adding a node is off on this Wingman." testId="add-node" variant="outline"
       >
         <CirclePlus aria-hidden />
-        Add node
+        Add nodes
       </StartButton>
       {open && <AddNodeDialog mce={mce.name} onClose={() => setOpen(false)} />}
     </>

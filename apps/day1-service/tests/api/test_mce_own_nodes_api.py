@@ -12,7 +12,7 @@ import pytest
 from wingman_core.domain.users import User
 from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.domain.mce_capacity import NodeObservation
-from wingman_day1.domain.mce_workflows import AddNodeRequest, BondMode, RunKind
+from wingman_day1.domain.mce_workflows import AddNodesRequest, BondMode, RunKind
 from wingman_day1.domain.servers import ServerRow
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.hub import FakeHubApi
@@ -145,7 +145,7 @@ async def test_the_demos_finished_run_makes_a_node_of_the_mce() -> None:
     free = ServerRow("srv_2", "ocp-r760-mtl-site1-dl0002", "AVAILABLE", "HEALTHY", vendor="dell")
     mce = hub()
     runs = FakeMceWorkflows(FakeServerInventory([free]), clock=lambda: now, joined=mce.join)
-    await runs.add_node(AddNodeRequest(MCE, free.name, "/dev/sda", BondMode.LACP, "alice"))
+    await runs.add_nodes(AddNodesRequest(MCE, (free.name,), "/dev/sda", BondMode.LACP, "alice"))
     assert free.name not in [n.name for n in await mce.nodes(MCE)]
     now += timedelta(hours=1)
     [run] = await runs.runs(RunKind.ADD_NODE)

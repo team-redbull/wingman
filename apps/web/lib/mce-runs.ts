@@ -1,6 +1,6 @@
 /**
  * Starting the platform's create-upi-cluster (a Customer MCE) and
- * add-server-to-upi (a node of an MCE or a seed) and reading their runs
+ * add-server-to-upi (nodes of an MCE or a seed) and reading their runs
  * (ADR-0082). Wingman only starts them: their steps and checks are the
  * workflows', and no phase is listed here. A start is sent once and never
  * retried (ADR-0006); whatever its answer, the runs are read again.
@@ -9,7 +9,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
-import type { AddMceNode, CreateMce, MceRuns, NodeCandidates, OwnNodes, StartedMceRun } from "@/types";
+import type { AddMceNodes, AddServersResult, CreateMce, MceRuns, NodeCandidates, OwnNodes, StartedMceRun } from "@/types";
 
 /** The runs are read again every 10 s while a page shows them, as Inventory's add-server runs are. */
 const RUNS_REFRESH_MS = 10_000;
@@ -65,11 +65,11 @@ export function useNodeCandidates(mce: string) {
   });
 }
 
-/** Start add-server-to-upi: one server joins `mce` itself as a node. */
-export function useAddMceNode(mce: string) {
+/** Start add-server-to-upi: servers join `mce` itself as nodes, a run each. */
+export function useAddMceNodes(mce: string) {
   const client = useQueryClient();
-  return useMutation<StartedMceRun, unknown, AddMceNode>({
-    mutationFn: (body) => day1Api.mces.addNode(mce, body),
+  return useMutation<AddServersResult, unknown, AddMceNodes>({
+    mutationFn: (body) => day1Api.mces.addNodes(mce, body),
     retry: false,
     onSettled: () => {
       void client.invalidateQueries({ queryKey: day1Keys.mces.runs });

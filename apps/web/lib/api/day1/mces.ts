@@ -1,11 +1,11 @@
 /**
- * Creating a Customer MCE and adding a node to an MCE or a seed, through the
+ * Creating a Customer MCE and adding nodes to an MCE or a seed, through the
  * platform's workflows (ADR-0082). Admins only (403 for anyone else); both
  * starts are sent once and never retried (ADR-0006).
  */
 
 import { api } from "@/lib/api-client";
-import type { AddMceNode, CreateMce, MceRuns, NodeCandidates, OwnNodes, StartedMceRun } from "@/types";
+import type { AddMceNodes, AddServersResult, CreateMce, MceRuns, NodeCandidates, OwnNodes, StartedMceRun } from "@/types";
 
 const mcePath = (mce: string) => `/api/day1/mces/${encodeURIComponent(mce)}`;
 
@@ -17,5 +17,5 @@ export const mcesApi = {
   nodes: (mce: string) => api.get<OwnNodes>(`${mcePath(mce)}/nodes`),
   /** The free servers at the MCE's site; one that cannot be a node says why. */
   nodeCandidates: (mce: string) => api.get<NodeCandidates>(`${mcePath(mce)}/node-candidates`),
-  addNode: (mce: string, body: AddMceNode) => api.post<StartedMceRun>(`${mcePath(mce)}/nodes`, body),
+  addNodes: (mce: string, body: AddMceNodes) => api.post<AddServersResult>(`${mcePath(mce)}/nodes`, body),
 };

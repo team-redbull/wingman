@@ -4,6 +4,30 @@ Newest first. Each entry is the "Where to continue right now" section of
 `CLAUDE.md` as it stood when the next unit of work started. Together with
 `git log` and the ADRs each entry names, this is the record of the work.
 
+**2026-12-28 — 3.80.7 to 3.95.0: a flavor's logical nodepools, policies and freezes, other networks, an MCE's page, Create MCE and Add node.**
+- **A flavor owns what it declares** (3.81.0 to 3.85.0, ADR-0075, ADR-0078):
+  its locks hold in Edit cluster, its add-ons stay on its clusters, a logical
+  nodepool spans node types; the cluster page has one Nodepools tab, where an
+  existing NodePool's size is Scale's alone.
+- **Policies, unused configs, change freeze** (3.86.0 to 3.88.0, ADR-0076,
+  0077, 0079): files under `policies/` in the day1 repo; an active freeze
+  refuses every write in its scope (423), so a new write needs its check
+  (`application/frozen_workflows.py` for a workflow).
+- **Search** (3.89.0, ADR-0080), **KV clusters follow the `kv` flavor**
+  (3.90.0, ADR-0069's 2026-12-19 amendment), **other networks read-only**
+  (3.91.0, 3.92.0, ADR-0081), **a start page** (3.94.0, ADR-0067's
+  2026-12-24 amendment), Inventory's runs as Now and History (3.93.0,
+  3.94.1).
+- **An MCE's page, Create MCE and Add node** (3.95.0, ADR-0082): `/mces/<name>`
+  and `/seeds/<name>` show the cluster's own nodes (`GET /mces/{mce}/nodes`:
+  the MCE, else server-scan, else unknown), its clusters and its
+  configuration. Both starts are the platform's upi-lifecycle workflows, off
+  by default. Day1's half is
+  `application/mce_workflows.py` and `infrastructure/workflows/mce.py`, the
+  web's `components/infrastructure/create-mce-dialog.tsx` and
+  `components/infrastructure/mce/`. Neither has run against a real
+  orchestrator yet, only against its schema and the fakes.
+
 **2026-12-12 — 3.78.1 to 3.80.5: max health on installs, a `dev` environment, warm day2 reads, code organisation done.**
 - **Max health** (3.78.2, 3.79.0, ADR-0057's 2026-12-05 amendments): the
   platform's add-server-to-mce takes `max_health` instead of

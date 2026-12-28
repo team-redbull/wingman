@@ -1,12 +1,12 @@
 /**
- * Create MCE and Add node for the mocked specs (ADR-0082), typed so a shape
+ * Create MCE and Add nodes for the mocked specs (ADR-0082), typed so a shape
  * change fails `tsc`: the runs read, both starts, an MCE's own nodes, and the
  * free servers a node can be made of. Register them after the dashboard's defaults: mocks match
  * LIFO.
  */
 
 import type { Page, Route } from "@playwright/test";
-import type { AddMceNode, CreateMce, MceRun, MceRuns, NodeCandidate, NodeCandidates, OwnNode, OwnNodes } from "../../types";
+import type { AddMceNodes, AddServersResult, CreateMce, MceRun, MceRuns, NodeCandidate, NodeCandidates, OwnNode, OwnNodes } from "../../types";
 import { json } from "./api-handlers";
 import { DONOR, FREE, LOCKED, R650_NAMES, SICK, SITE1_A } from "./inventory";
 
@@ -15,12 +15,12 @@ export const R760 = "ocp-r760-mtl-site1-dlfake0701";
 export const BY_PATH = "/dev/disk/by-path/pci-0000:00:17.0-ata-1";
 
 export const createRun = (overrides: Partial<MceRun> = {}): MceRun => ({
-  workflow_id: `create-upi-cluster-${overrides.mce ?? NEW_MCE}`, kind: "create", mce: NEW_MCE, server_name: null, status: "running",
+  workflow_id: `create-upi-cluster-${overrides.mce ?? NEW_MCE}`, kind: "create", mce: NEW_MCE, server_name: null, pool: null, status: "running",
   phase: "installing", error: null, requested_by: "alice", merge_request_url: null, started_at: null, closed_at: null, ...overrides,
 });
 
 export const nodeRun = (overrides: Partial<MceRun> = {}): MceRun => ({
-  workflow_id: `add-server-to-upi-${SITE1_A}_${overrides.server_name ?? R760}`, kind: "add_node", mce: SITE1_A, server_name: R760,
+  workflow_id: `add-server-to-upi-${SITE1_A}_${overrides.server_name ?? R760}`, kind: "add_node", mce: SITE1_A, server_name: R760, pool: null,
   status: "running", phase: "booting", error: null, requested_by: "alice", merge_request_url: null, started_at: null, closed_at: null, ...overrides,
 });
 
@@ -30,8 +30,21 @@ const ON = { available: true, detail: null };
 export const mceRuns = (runs: MceRun[] = [], overrides: Partial<MceRuns> = {}): MceRuns => ({ create: ON, add_node: ON, runs, ...overrides });
 
 const server = (name: string, reason: string | null = null, overrides: Partial<NodeCandidate> = {}): NodeCandidate => ({
-  name, vendor: "dell", model: "PowerEdge R650", health: "HEALTHY", reachable: true, site: "site1", reason, ...overrides,
+  name, vendor: "dell", model: "PowerEdge R650", health: "HEALTHY", reachable: true, site: "site1",
+  server_type: name.split("-")[1], zone: "az1", reason, ...overrides,
 });
+
+/** A run of a pick from `r650-mtl-az1`, before it has a server. */
+export const pickRun = (slot: number, overrides: Partial<MceRun> = {}): MceRun =>
+  nodeRun({ workflow_id: `add-server-to-upi-${SITE1_A}_r650-mtl-az1_${slot}`, server_name: null, pool: "r650-mtl-az1", phase: null, ...overrides });
+
+const started = (body: AddMceNodes): AddServersResult => {
+  const names = "server_names" in body ? body.server_names : Array.from({ length: body.count }, () => null);
+  const runs = names.map((server_name, n) => ({
+    workflow_id: `add-server-to-upi-${SITE1_A}_${server_name ?? n + 1}`, status: "started", server_name, slot: server_name ? null : n + 1, error: null,
+  }));
+  return { started: runs.length, already_running: 0, failed: 0, runs };
+};
 
 const NODE_SERVERS: NodeCandidates = {
   mce: SITE1_A,
@@ -41,7 +54,7 @@ const NODE_SERVERS: NodeCandidates = {
     server(SICK, "health CRITICAL: a node must be HEALTHY with a reachable BMC", { health: "CRITICAL", reachable: false }),
     server(FREE),
     server(R760, null, { model: "PowerEdge R760" }),
-    server(`${R650_NAMES}dlfake0816`),
+    server(`${R650_NAMES}dlfake0816`, null, { zone: null }),
     server(DONOR, "in maintenance"),
   ],
 };
@@ -67,7 +80,7 @@ export async function mockOwnNodes(page: Page, read: () => OwnNodes | Handler) {
 }
 
 /** What the page sent, in order: the path and the body. */
-export type MceStarts = { path: string; body: CreateMce | AddMceNode }[];
+export type MceStarts = { path: string; body: CreateMce | AddMceNodes }[];
 
 type Handler = (route: Route) => Promise<void> | void;
 
@@ -88,11 +101,10 @@ export async function mockMceRuns(
   await page.route(/\/api\/day1\/(sites\/[^/]+\/mces|mces\/[^/]+\/nodes)$/, (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const path = new URL(route.request().url()).pathname;
-    const body = route.request().postDataJSON() as CreateMce | AddMceNode;
+    const body = route.request().postDataJSON() as CreateMce | AddMceNodes;
     starts.push({ path, body });
     if (start) return start(route);
-    const id = "server_name" in body ? `add-server-to-upi-${SITE1_A}_${body.server_name}` : `create-upi-cluster-${body.name}`;
-    return json(route, { workflow_id: id }, 202);
+    return json(route, "root_device" in body ? started(body) : { workflow_id: `create-upi-cluster-${body.name}` }, 202);
   });
   return starts;
 }

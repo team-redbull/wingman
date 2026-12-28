@@ -16,7 +16,7 @@ from wingman_day1.domain.add_server import (
     AddServerStart,
     ListedRun,
 )
-from wingman_day1.domain.mce_workflows import AddNodeRequest, CreateMceRequest, MceRun, RunKind
+from wingman_day1.domain.mce_workflows import AddNodesRequest, CreateMceRequest, MceRun, RunKind
 from wingman_day1.domain.paths import ClusterRef
 from wingman_day1.domain.scale import ScaleRequest, ScaleRun
 from wingman_day1.domain.servers import RunSummary
@@ -120,8 +120,8 @@ class AddServerWorkflow(Protocol):
 class MceWorkflows(Protocol):
     """The orchestrator's ``create-upi-cluster`` and ``add-server-to-upi`` workflows (ADR-0082).
 
-    The first builds a Customer MCE, the second joins one server to an MCE's
-    or a seed's own cluster. The workflows own their procedures and checks;
+    The first builds a Customer MCE, the second joins servers to an MCE's or
+    a seed's own cluster, a run each. The workflows own their procedures and checks;
     Wingman starts runs and reads them. A start is never retried (ADR-0006).
     Reads raise ``WorkflowsUnavailableError``.
     """
@@ -145,8 +145,12 @@ class MceWorkflows(Protocol):
         """
         ...
 
-    async def add_node(self, request: AddNodeRequest) -> str:
-        """Start joining one server to a cluster; its run's id. Raises as ``create``."""
+    async def add_nodes(self, request: AddNodesRequest) -> AddServerStart:
+        """Start one run per server; what became of each. Raises as ``create``.
+
+        A server already joining is the 409 when it is the only one named,
+        else ``already_running`` in the answer.
+        """
         ...
 
 

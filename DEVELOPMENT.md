@@ -147,7 +147,7 @@ uninstall walks a few sample phases, about 8 s each, then leaves the server a fr
 MCE and removes its Machine; the NodePool's replacement Machine then waits for a free Agent. On Inventory Management
 (`/inventory`), add `DAY1_ADD_SERVERS=true` to add servers: a run walks a few sample phases,
 about 8 s each, takes a server and leaves it in the MCE's inventory; herzi's runs show beside it. Add
-`DAY1_CREATE_MCES=true` and `DAY1_ADD_MCE_NODES=true` for Create MCE and Add node (ADR-0082): a fake
+`DAY1_CREATE_MCES=true` and `DAY1_ADD_MCE_NODES=true` for Create MCE and Add nodes (ADR-0082): a fake
 create ends waiting for its merge, and a fake node takes its server. The fake fleet is
 refused unless `WINGMAN_ENVIRONMENT=development`, and it works with either Git backend.
 

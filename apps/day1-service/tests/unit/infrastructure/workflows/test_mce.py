@@ -19,6 +19,7 @@ from prometheus_client import CollectorRegistry
 
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_core.observability.metrics import WingmanMetrics
+from wingman_day1.domain.add_server import MAX_SERVERS
 from wingman_day1.domain.errors import (
     AlreadyInUseError,
     AmbiguousStartError,
@@ -29,10 +30,11 @@ from wingman_day1.domain.errors import (
     WorkflowsUnavailableError,
 )
 from wingman_day1.domain.mce_workflows import (
-    AddNodeRequest,
+    AddNodesRequest,
     BondMode,
     CreateMceRequest,
     RunKind,
+    ServerPick,
 )
 from wingman_day1.domain.new_mce import MAX_VALUES_BYTES
 from wingman_day1.infrastructure.workflows.cached import CachedMceWorkflows
@@ -50,13 +52,14 @@ DISK = "/dev/disk/by-path/pci-0000:3b:00.0-scsi-0:2:0:0"
 CREATE_ID = f"create-upi-cluster-{MCE}"
 NODE_ID = f"add-server-to-upi-{MCE}_{SERVER.lower()}"
 CREATE = CreateMceRequest(MCE, "site1", "mastertag: 4.20.24-x86_64\n", "alice")
-NODE = AddNodeRequest(MCE, SERVER, DISK, BondMode.LACP, "alice")
+NODE = AddNodesRequest(MCE, (SERVER,), DISK, BondMode.LACP, "alice")
+PICK = replace(NODE, servers=ServerPick("r760", "az1", 2))
 OPENAPI = (
     Path(__file__).resolve().parents[6] / "docs/ecosystem/notes/workflows-orchestrator-openapi.json"
 )
 
 Handler = Callable[[httpx.Request], httpx.Response]
-Starter = Callable[[HttpMceWorkflows], Awaitable[str]]
+Starter = Callable[[HttpMceWorkflows], Awaitable[object]]
 
 
 def make(
@@ -89,15 +92,19 @@ def raises(error: Exception) -> Handler:
     return handler
 
 
-async def create(workflows: HttpMceWorkflows) -> str:
+async def create(workflows: HttpMceWorkflows) -> object:
     return await workflows.create(CREATE)
 
 
-async def add_node(workflows: HttpMceWorkflows) -> str:
-    return await workflows.add_node(NODE)
+async def add_node(workflows: HttpMceWorkflows) -> object:
+    return await workflows.add_nodes(NODE)
 
 
-STARTS = pytest.mark.parametrize("start", [create, add_node])
+async def pick(workflows: HttpMceWorkflows) -> object:
+    return await workflows.add_nodes(PICK)
+
+
+STARTS = pytest.mark.parametrize("start", [create, add_node, pick])
 
 # ── Start ────────────────────────────────────────────────────────────────────
 
@@ -123,17 +130,53 @@ def test_a_create_without_values_sends_none() -> None:
 
 async def test_a_node_is_query_parameters_each_once_and_no_body() -> None:
     workflows, requests = make(answer(202, {"workflow_id": NODE_ID, "run_id": "r1"}))
-    assert await workflows.add_node(NODE) == NODE_ID
+    start = await workflows.add_nodes(NODE)
+    assert (start.started, start.workflow_ids) == (1, (NODE_ID,))
     [request] = requests
     assert (request.method, request.url.path) == ("POST", ADD_NODE_PATH)
     assert request.content == b""
     assert request.url.params.multi_items() == [
         ("cluster", MCE),
-        ("server_name", SERVER),
+        ("server_names", SERVER),
         ("root_device", DISK),
         ("bond_mode", "802.3ad"),
         ("requested_by", "alice"),
     ]
+
+
+async def test_several_nodes_repeat_server_names_and_are_answered_per_run() -> None:
+    report = {
+        "started": 1,
+        "already_running": 1,
+        "failed": 0,
+        "results": [
+            {"slot": None, "server_name": SERVER, "workflow_id": NODE_ID,
+             "status": "started", "run_id": "r1", "error": None},
+            {"slot": None, "server_name": "other", "workflow_id": "w2",
+             "status": "already_running", "run_id": None, "error": None},
+        ],
+    }  # fmt: skip
+    workflows, requests = make(answer(202, report))
+    start = await workflows.add_nodes(replace(NODE, servers=(SERVER, "other")))
+    assert requests[0].url.params.get_list("server_names") == [SERVER, "other"]
+    assert (start.started, start.already_running, start.failed) == (1, 1, 0)
+    assert [(r.server_name, r.status) for r in start.runs] == [
+        (SERVER, "started"),
+        ("other", "already_running"),
+    ]
+
+
+@pytest.mark.parametrize("zone", ["az1", None])
+async def test_a_pick_sends_its_type_as_the_workflows_flavor(zone: str | None) -> None:
+    report = {"started": 1, "already_running": 0, "failed": 0,
+              "results": [{"slot": 3, "workflow_id": "w3", "status": "started"}]}  # fmt: skip
+    workflows, requests = make(answer(202, report))
+    start = await workflows.add_nodes(replace(NODE, servers=ServerPick("r760", zone, 1)))
+    sent = dict(requests[0].url.params.multi_items())
+    asked = {"flavor": "r760", "count": "1"} | ({"zone": zone} if zone else {})
+    assert {k: v for k, v in sent.items() if k in {"flavor", "zone", "count"}} == asked
+    assert "server_names" not in sent
+    assert [(r.slot, r.server_name) for r in start.runs] == [(3, None)]
 
 
 def test_the_bond_mode_asked_for_is_the_one_sent() -> None:
@@ -298,7 +341,7 @@ async def test_each_start_is_counted_under_its_own_operation() -> None:
     accepted = answer(202, {"workflow_id": CREATE_ID})
     for handler in (accepted, answer(409, {}), answer(422, {}), answer(504, {})):
         workflows, _ = make(handler, metrics=metrics)
-        for start in (create, add_node):
+        for start in (create, pick):
             with contextlib.suppress(AlreadyInUseError, InvalidInputError, AmbiguousStartError):
                 await start(workflows)
     for operation in ("start_create_upi_cluster", "start_add_server_to_upi"):
@@ -322,8 +365,12 @@ def test_the_orchestrators_openapi_takes_what_day1_sends() -> None:
     assert "requestBody" not in node
     params = {p["name"]: p for p in node["parameters"]}
     assert all(p["in"] == "query" for p in params.values())
-    assert set(add_node_params(NODE)) <= set(params)
-    assert {n for n, p in params.items() if p["required"]} <= set(add_node_params(NODE))
+    for request in (NODE, PICK):
+        assert set(add_node_params(request)) <= set(params)
+        assert {n for n, p in params.items() if p["required"]} <= set(add_node_params(request))
+    assert params["server_names"]["schema"]["type"] == "array", "the one that may repeat"
+    most = next(o for o in params["count"]["schema"]["anyOf"] if o["type"] == "integer")
+    assert most["maximum"] == MAX_SERVERS
     assert params["bond_mode"]["schema"]["enum"] == [mode.value for mode in BondMode]
     for path in (CREATE_PATH, ADD_NODE_PATH):
         assert "202" in document["paths"][path]["post"]["responses"]
@@ -332,7 +379,7 @@ def test_the_orchestrators_openapi_takes_what_day1_sends() -> None:
 @pytest.mark.parametrize("start_status", [202, 504])
 @STARTS
 async def test_the_cache_reads_once_per_ttl_and_either_start_forgets_it(
-    start: Callable[[CachedMceWorkflows], Awaitable[str]], start_status: int
+    start: Callable[[CachedMceWorkflows], Awaitable[object]], start_status: int
 ) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.method == "POST":

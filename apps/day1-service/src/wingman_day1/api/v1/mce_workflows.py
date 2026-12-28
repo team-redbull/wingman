@@ -15,8 +15,9 @@ from fastapi import APIRouter, Path
 
 from wingman_core.web.auth import AdminUser
 from wingman_day1.api.deps import MceNodes, MceWorkflowUse
+from wingman_day1.api.v1.inventory_schemas import AddServersOut
 from wingman_day1.api.v1.mce_workflows_schemas import (
-    AddNodeIn,
+    AddNodesIn,
     CreateMceIn,
     MceRunsOut,
     MceStartedOut,
@@ -67,19 +68,19 @@ async def list_nodes(mce: Name, user: AdminUser, service: MceNodes) -> OwnNodesO
 
 
 @router.post("/mces/{mce}/nodes", status_code=202)
-async def add_node(
-    mce: Name, body: AddNodeIn, user: AdminUser, service: MceWorkflowUse
-) -> MceStartedOut:
-    """Start add-server-to-upi: one server joins the MCE's own cluster. Never retried.
+async def add_nodes(
+    mce: Name, body: AddNodesIn, user: AdminUser, service: MceWorkflowUse
+) -> AddServersOut:
+    """Start add-server-to-upi: servers join the MCE's own cluster, a run each. Never retried.
 
     Not Install servers: that makes servers Agents for hosted clusters.
-    ``root_device`` is wiped.
+    ``root_device`` is wiped on every one of them.
     """
-    workflow_id = await service.add_node(
+    start = await service.add_nodes(
         mce,
-        body.server_name,
+        body.servers,
         root_device=body.root_device,
         bond_mode=body.bond_mode,
         user=user,
     )
-    return MceStartedOut(workflow_id=workflow_id)
+    return AddServersOut.of(start)

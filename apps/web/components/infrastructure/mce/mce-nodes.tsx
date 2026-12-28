@@ -63,14 +63,20 @@ const JOINING = {
   other: { icon: CircleX, tint: "bg-status-error/5", tone: "text-status-error-fg" },
 } as const;
 
-/** A server on its way in, or whose run ended in the last day: its step, who asked, how long, and a failed one's error. */
+/**
+ * A server on its way in, or whose run ended in the last day: its step, who asked, how long, and a failed one's error.
+ * Until the workflow has picked a server, what it picks from stands in for the name.
+ */
 function JoiningRow({ run, now }: { run: MceRun; now: number }) {
   const tone = runTone(run.status);
   const { icon: Icon, tint, tone: color } = JOINING[tone === "failed" ? "other" : tone];
   const facts = [run.requested_by && `asked by ${run.requested_by}`, runTime(run, now)].filter(Boolean).join(" · ");
   return (
     <li className={cn("px-4 py-2.5 text-xs", tint)} data-testid="mce-node-joining" data-server={run.server_name} data-status={run.status}>
-      <span className={cn(NAME, "block")}>{run.server_name}</span>
+      <span className={cn(NAME, "block")}>
+        {run.server_name ?? run.pool ?? "—"}
+        {run.server_name === null && <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">no server yet</span>}
+      </span>
       <span className="mt-1 flex flex-wrap items-center gap-x-1.5">
         <Icon aria-hidden className={cn("h-3.5 w-3.5", color)} />
         <span className="font-medium">{runStep(run)}</span>

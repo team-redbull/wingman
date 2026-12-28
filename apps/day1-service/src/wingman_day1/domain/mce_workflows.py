@@ -2,16 +2,19 @@
 
 ``create-upi-cluster`` builds an MCE on vSphere, opens the day1 merge request
 that adds its folder and waits for a person to merge it.
-``add-server-to-upi`` joins one physical server to an MCE's or a seed's own
-cluster as a Node: not Install servers (``add_server.py``), which makes
-servers Agents for hosted clusters. Wingman starts runs and shows them; the
+``add-server-to-upi`` joins physical servers to an MCE's or a seed's own
+cluster as Nodes, one run each: not Install servers (``add_server.py``), which
+makes servers Agents for hosted clusters. A request names its servers, or picks
+them by type and zone (``ServerPick``), as Install servers does by InfraEnv: an
+MCE's own nodes have no InfraEnv. Wingman starts runs and shows them; the
 procedure, its phases and its checks are the workflows'.
 
 Run ids are the orchestrator's (``shared/workflow_ids.py``):
-``create-upi-cluster-<cluster>`` and
-``add-server-to-upi-<cluster>_<server, lowercased>``. Neither name holds an
-underscore, so the first one splits them. A cluster and a server each have
-one id, reused by every run of theirs.
+``create-upi-cluster-<cluster>``, a named server's
+``add-server-to-upi-<cluster>_<server, lowercased>`` and a pick's
+``add-server-to-upi-<cluster>_<type>-mtl[-<zone>]_<slot>``. No name holds an
+underscore, so they split there. A cluster, a server and a slot each have one
+id, reused by every run of theirs; a pick's server is only in its run.
 """
 
 from __future__ import annotations
@@ -20,6 +23,8 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
+
+from wingman_day1.domain.node_types import BARE_METAL
 
 CREATE_MCE_PREFIX: Final = "create-upi-cluster-"
 ADD_NODE_PREFIX: Final = "add-server-to-upi-"
@@ -54,23 +59,50 @@ class CreateMceRequest:
 
 
 @dataclass(frozen=True, slots=True)
-class AddNodeRequest:
-    """One node: ``server_name`` joins ``mce``'s own cluster, installed on ``root_device``."""
+class ServerPick:
+    """Let the workflow pick ``count`` free servers of a type, in ``zone`` or in any."""
+
+    server_type: str
+    """The type word of the servers' names (``r760`` of ``ocp-r760-mtl-site1-…``): what the
+    workflow calls ``flavor``, no cluster flavor of Wingman's."""
+    zone: str | None
+    count: int
+
+    @property
+    def pool(self) -> str:
+        """``r760-mtl-az1``, or ``r760-mtl`` for any zone: the pool in its runs' ids."""
+        return "-".join(part for part in (self.server_type, BARE_METAL, self.zone) if part)
+
+
+@dataclass(frozen=True, slots=True)
+class AddNodesRequest:
+    """Servers that join ``mce``'s own cluster, a run each, all installed on ``root_device``."""
 
     mce: str
-    server_name: str
+    servers: tuple[str, ...] | ServerPick
+    """Those servers, by name, or a pick."""
     root_device: str
     bond_mode: BondMode
     requested_by: str
 
+    @property
+    def what(self) -> str:
+        """The servers in a few words: the one named, ``3 servers``, ``2 of r760-mtl-az1``."""
+        if isinstance(self.servers, ServerPick):
+            return f"{self.servers.count} of {self.servers.pool}"
+        return self.servers[0] if len(self.servers) == 1 else f"{len(self.servers)} servers"
+
 
 @dataclass(frozen=True, slots=True)
 class MceRunTarget:
-    """What a run's id says: its cluster, and a node run's server (lowercased, as in the id)."""
+    """What a run's id says: its cluster, and a node run's server or the pool it picks from."""
 
     kind: RunKind
     mce: str
     server_name: str | None = None
+    """A named server, lowercased as in the id."""
+    pool: str | None = None
+    """A pick's ``<type>-mtl[-<zone>]``: its server is not in its id."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +132,11 @@ def add_node_run_id(mce: str, server_name: str) -> str:
     return f"{ADD_NODE_PREFIX}{mce}_{server_name.lower()}"
 
 
+def pick_run_id(mce: str, pool: str, slot: int) -> str:
+    """The id of every run in ``slot`` of a pick from ``pool`` for ``mce``."""
+    return f"{ADD_NODE_PREFIX}{mce}_{pool}_{slot}"
+
+
 def run_target(workflow_id: str) -> MceRunTarget | None:
     """What a run's id says; ``None`` for an id of neither shape."""
     created = workflow_id.removeprefix(CREATE_MCE_PREFIX)
@@ -109,7 +146,12 @@ def run_target(workflow_id: str) -> MceRunTarget | None:
     if joined == workflow_id:
         return None
     mce, _, server = joined.partition("_")
-    return MceRunTarget(RunKind.ADD_NODE, mce, server) if mce and server else None
+    if not mce or not server:
+        return None
+    pool, _, slot = server.partition("_")
+    if slot.isdigit():
+        return MceRunTarget(RunKind.ADD_NODE, mce, pool=pool)
+    return MceRunTarget(RunKind.ADD_NODE, mce, server)
 
 
 def requested_by(username: str) -> str:
