@@ -155,7 +155,8 @@ switch between them, for admins.
 - **Customer MCEs** lists each site's Customer MCEs from `GET /api/day1/mces`
   (env, hub version, cluster count, an off-convention name and stray files
   marked), each row opening its servers in Inventory Management
-  (`/inventory?mce=<name>`); its Create MCE was a preview that wrote nothing
+  (`/inventory?mce=<name>`), and since 2026-12-28 its own page
+  (`/mces/<name>`, ADR-0082), as a seed's name does (`/seeds/<name>`); its Create MCE was a preview that wrote nothing
   (ADR-0018's 2026-11-24 amendment) and starts the platform's workflow since
   2026-12-27 (ADR-0082). The default mastertag is the create
   form's, not the list's (2026-11-24, the user). **Seeds & KV Clusters** lists each site's seeds

@@ -1,7 +1,7 @@
 # ADR-0018: Sites and MCEs are read-only folders in Wingman
 
 Date: 2026-11-07
-Status: Accepted; amended 2026-11-24: Customer MCEs' Create MCE is a preview of the vision that writes nothing; amended 2026-11-27: a Customer MCE's cluster count opens its hosted clusters; amended 2026-12-27 by ADR-0082: Create MCE starts the platform's create-upi-cluster workflow (see the amendments)
+Status: Accepted; amended 2026-11-24: Customer MCEs' Create MCE is a preview of the vision that writes nothing; amended 2026-11-27: a Customer MCE's cluster count opens its hosted clusters; amended 2026-12-27 by ADR-0082: Create MCE starts the platform's create-upi-cluster workflow, and a Customer MCE's row opens its page (see the amendments)
 
 ## Context
 
@@ -125,3 +125,7 @@ person merges it. `POST /api/day1/sites` stays a `405`; `POST
 `DAY1_CREATE_MCES` is on. The preview's arithmetic
 (`apps/web/lib/mce-preview.ts`) is gone with it; the name's next free letter
 is in `apps/web/lib/new-mce.ts`.
+
+A Customer MCE's row opens the MCE's own page, `/mces/<name>`, in place of its
+servers in Inventory Management (the 2026-11-24 amendment); its cluster count
+still opens its hosted clusters.

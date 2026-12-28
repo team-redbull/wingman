@@ -569,8 +569,8 @@ what it counts, do not change.
   back shows them again. An MCE with none of them says so, with Clear
   filters.
 - **In the URL, and remembered.** `?mce=<name>&infraEnv=<a>,<b>` (also
-  repeated `infraEnv`): a link opens one MCE (each Customer MCE and the
-  Overview's Free Servers rows link to theirs, through one helper,
+  repeated `infraEnv`): a link opens one MCE (each Customer MCE's page,
+  ADR-0082, and the Overview's Free Servers rows link to theirs, through one helper,
   `inventoryHref` in `lib/inventory/view.ts`), and a reload keeps the view. Each change replaces the history entry, as the
   clusters list's filters do. Both parts are also kept per viewer in
   `localStorage` (`wingman-inventory-view`, `{mce, infraEnvs}`), read and

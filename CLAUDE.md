@@ -200,7 +200,7 @@ Then the step no command covers: re-read the docs your change made wrong.
 you finish yours, move this entry to the top of `docs/notes/session-log.md`
 and write yours here.
 
-**2026-12-27 — 3.80.7 to 3.95.0: a flavor's logical nodepools, policies and freezes, other networks, Create MCE and Add node.**
+**2026-12-28 — 3.80.7 to 3.95.0: a flavor's logical nodepools, policies and freezes, other networks, an MCE's page, Create MCE and Add node.**
 - **A flavor owns what it declares** (3.81.0 to 3.85.0, ADR-0075, ADR-0078):
   its locks hold in Edit cluster, its add-ons stay on its clusters, a logical
   nodepool spans node types; the cluster page has one Nodepools tab, where an
@@ -214,11 +214,14 @@ and write yours here.
   (3.91.0, 3.92.0, ADR-0081), **a start page** (3.94.0, ADR-0067's
   2026-12-24 amendment), Inventory's runs as Now and History (3.93.0,
   3.94.1).
-- **Create MCE and Add node** (3.95.0, ADR-0082): both start the platform's
-  upi-lifecycle workflows, off by default. Day1's half is
+- **An MCE's page, Create MCE and Add node** (3.95.0, ADR-0082): `/mces/<name>`
+  and `/seeds/<name>` show the cluster's own nodes (`GET /mces/{mce}/nodes`:
+  the MCE, else server-scan, else unknown), its clusters and its
+  configuration. Both starts are the platform's upi-lifecycle workflows, off
+  by default. Day1's half is
   `application/mce_workflows.py` and `infrastructure/workflows/mce.py`, the
   web's `components/infrastructure/create-mce-dialog.tsx` and
-  `components/inventory/add-node-dialog.tsx`. Neither has run against a real
+  `components/infrastructure/mce/`. Neither has run against a real
   orchestrator yet, only against its schema and the fakes.
 
 **Next:**
