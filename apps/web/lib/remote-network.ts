@@ -73,10 +73,10 @@ export function shownInRemote(pathname: string): boolean {
 
 /**
  * Where the switch goes from `pathname`: the same page, or a detail page's
- * list (a cluster or a flavor may not exist in the other network). Its
- * filters are left behind: they name the other network's sites and MCEs.
+ * list (a cluster, a flavor or an MCE may not exist in the other network).
+ * Its filters are left behind: they name the other network's sites and MCEs.
  */
 export function switchTarget(pathname: string, network: string | null): string {
-  const list = /^\/(clusters|specs)\/[^/]+/.exec(pathname);
+  const list = /^\/(clusters|specs|mces|seeds)\/[^/]+/.exec(pathname);
   return withNetwork(list ? `/${list[1]}` : pathname, network);
 }

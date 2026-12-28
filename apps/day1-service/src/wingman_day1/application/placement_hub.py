@@ -29,12 +29,12 @@ async def read_pools(
         return ([], []), None
     wanted = sorted({name for node, _ in needs for name in infra_envs_in(node)})
     (agents, agents_error), (found, found_error) = await asyncio.gather(
-        _read(
+        read_hub(
             mce,
             "Agents",
             hub.infra_env_agents(mce, infra_envs=wanted, namespace=namespace),
         ),
-        _read(mce, "InfraEnvs", hub.infra_envs(mce, namespace=namespace)),
+        read_hub(mce, "InfraEnvs", hub.infra_envs(mce, namespace=namespace)),
     )
     names = None
     if found is not None:
@@ -58,8 +58,8 @@ async def read_free_pods(hub: HubApi | None, mce: str) -> tuple[FreePods | None,
     return free_pods(nodes, pods), None
 
 
-async def _read[T](mce: str, what: str, read: Awaitable[T]) -> tuple[T | None, str | None]:
-    """A read of an MCE's hub, or why it failed, in the placement panel's words."""
+async def read_hub[T](mce: str, what: str, read: Awaitable[T]) -> tuple[T | None, str | None]:
+    """A read of an MCE's hub, or why it failed, in the words the pages show."""
     try:
         return await read, None
     except HubNotConfiguredError:

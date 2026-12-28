@@ -30,6 +30,7 @@ from wingman_day1.application.flavor_locks import FlavorLocks
 from wingman_day1.application.freezes import FreezeService
 from wingman_day1.application.frozen_workflows import (
     FrozenAddServer,
+    FrozenMceWorkflows,
     FrozenProvision,
     FrozenScale,
     FrozenUninstall,
@@ -38,6 +39,7 @@ from wingman_day1.application.frozen_workflows import (
 from wingman_day1.application.imports.service import ImportService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
+from wingman_day1.application.mce_own_nodes import MceNodeService
 from wingman_day1.application.network import NetworkService
 from wingman_day1.application.network_export import NetworkExport
 from wingman_day1.application.placement import PlacementService
@@ -52,6 +54,7 @@ from wingman_day1.composition.configs import config_service
 from wingman_day1.composition.hubs import node_service, node_type_service, status_service
 from wingman_day1.composition.inventory import inventory_service
 from wingman_day1.composition.kv import kv_vm_service
+from wingman_day1.composition.mce_workflows import mce_workflow_service
 from wingman_day1.composition.networks import network_imports
 from wingman_day1.composition.platform_links import platforms
 from wingman_day1.composition.quick_links import quick_links_service
@@ -269,6 +272,10 @@ def build_context(
             cache=cache,
             policies=policies,
         ),
+        mce_workflows=mce_workflow_service(
+            settings, sites, inventory=inventory, workflows=adapters.mces, cache=cache
+        ),
+        mce_nodes=MceNodeService(sites, hub, inventory),
         platforms=platforms(settings, ledger=adapters.ledger, inventory=adapters.inventory),
         policies=PolicyService(
             policies,
@@ -384,6 +391,7 @@ def _frozen(adapters: Adapters, freezes: FreezeService) -> Adapters:
         provision=FrozenProvision(adapters.provision, freezes),
         uninstall=FrozenUninstall(adapters.uninstall, freezes) if adapters.uninstall else None,
         add_server=FrozenAddServer(adapters.add_server, freezes) if adapters.add_server else None,
+        mces=FrozenMceWorkflows(adapters.mces, freezes) if adapters.mces else None,
         upgrade=FrozenUpgrade(adapters.upgrade, freezes) if adapters.upgrade else None,
     )
 

@@ -1,21 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Scale, ServerCog, TriangleAlert } from "lucide-react";
+import { ChevronRight, Scale, ServerCog } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Hint } from "@/components/common/hint";
 import { usePolicies } from "@/components/policies/use-policies";
 import { ProblemList } from "@/components/common/problem-list";
 import { Skeleton } from "@/components/ui/skeleton";
-import { customerMcesBySite } from "@/lib/infrastructure";
+import { customerMcesBySite, mceHref } from "@/lib/infrastructure";
 import { clustersHref } from "@/lib/clusters";
-import { inventoryHref } from "@/lib/inventory/view";
 import { mcesOver, type McOver } from "@/lib/policies";
 import { plural } from "@/lib/utils";
 import { useShownNetwork } from "@/stores/network-store";
 import type { Mce } from "@/types";
-import { CreateMcePreview } from "./create-mce-preview";
-import { Chip, OffConvention, PageHeader, SiteHeading } from "./page-parts";
+import { CreateMce } from "./create-mce-dialog";
+import { MceCreates } from "./mce-creates";
+import { Chip, MceProblems, OffConvention, PageHeader, SiteHeading } from "./page-parts";
 import { useMces } from "./use-infrastructure";
 
 const CELL = "px-4 py-2.5 align-middle";
@@ -23,32 +23,12 @@ const CELL = "px-4 py-2.5 align-middle";
 const WIDE = "hidden sm:table-cell";
 const NONE = <span className="text-muted-foreground">—</span>;
 
-function MceProblems({ mce }: { mce: Mce }) {
-  const lines = [
-    ...mce.problems,
-    ...(mce.stray_files.length > 0
-      ? [`${plural(mce.stray_files.length, "file")} in hostedClusters/ that ${mce.stray_files.length === 1 ? "is" : "are"} not a cluster, each a broken Application: ${mce.stray_files.join(", ")}`]
-      : []),
-  ];
-  if (lines.length === 0) return null;
-  return (
-    <ul className="mt-1 space-y-0.5 text-[11px] text-status-warning-fg" data-testid="mce-problems">
-      {lines.map((line) => (
-        <li key={line} className="flex items-start gap-1 break-words">
-          <TriangleAlert aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
-          {line}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /**
  * The MCE's hosted clusters, on the clusters list filtered to it
  * (`/clusters?site=&mce=`). Above the row's stretched link, so it opens the
- * list, not Inventory, with a hit area taller than it looks for a finger; on
- * a phone only the count shows, under the column's heading. Quiet, and no
- * link, while the MCE has no cluster.
+ * list, not the MCE's page, with a hit area taller than it looks for a
+ * finger; on a phone only the count shows, under the column's heading.
+ * Quiet, and no link, while the MCE has no cluster.
  */
 function ClustersLink({ mce }: { mce: Mce }) {
   const count = mce.cluster_count;
@@ -91,11 +71,11 @@ function OverLimit({ over }: { over: McOver | undefined }) {
 }
 
 /**
- * One Customer MCE. The whole row opens its servers in Inventory Management:
- * the name is the link, stretched over the row, so a click anywhere, a
- * middle-click and the keyboard all reach the same place. Its cluster count
- * is a link of its own, to its hosted clusters; another network's copy has
- * no inventory, so its rows open them too (ADR-0081).
+ * One Customer MCE. The whole row opens its page (ADR-0082): the name is the
+ * link, stretched over the row, so a click anywhere, a middle-click and the
+ * keyboard all reach the same place. Its cluster count is a link of its own,
+ * to its hosted clusters; another network's copy has no nodes, so its rows
+ * open them too (ADR-0081).
  */
 function MceRow({ mce, over }: { mce: Mce; over?: McOver }) {
   const remote = useShownNetwork() !== null;
@@ -108,8 +88,8 @@ function MceRow({ mce, over }: { mce: Mce; over?: McOver }) {
       <td className={CELL}>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={remote ? clustersHref({ site: mce.site, mce: mce.name }) : inventoryHref(mce.name)}
-            aria-label={remote ? `${mce.name}: its hosted clusters` : `${mce.name}: its servers in Inventory Management`}
+            href={remote ? clustersHref({ site: mce.site, mce: mce.name }) : mceHref(mce)}
+            aria-label={remote ? `${mce.name}: its hosted clusters` : `${mce.name}: its nodes, clusters and configuration`}
             className="font-mono text-[13px] font-medium break-all outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/60"
             data-testid="mce-link"
           >
@@ -139,7 +119,6 @@ function MceRow({ mce, over }: { mce: Mce; over?: McOver }) {
 }
 
 function SiteMces({ site, mces, over }: { site: string; mces: Mce[]; over: Map<string, McOver> }) {
-  const remote = useShownNetwork() !== null;
   return (
     <section className="space-y-2" aria-label={`Site ${site}`} data-testid="mce-site" data-site={site}>
       <SiteHeading site={site} count={plural(mces.length, "MCE")} />
@@ -152,7 +131,7 @@ function SiteMces({ site, mces, over }: { site: string; mces: Mce[]; over: Map<s
               <th scope="col" className={`${WIDE} w-[14%] px-4 py-2 font-medium`}>Env</th>
               <th scope="col" className={`${WIDE} w-[24%] px-4 py-2 font-medium`} title="version.yaml: the hub's own OpenShift version">Hub version</th>
               <th scope="col" className="w-20 px-4 py-2 text-right font-medium sm:w-32">Clusters</th>
-              <th scope="col" className="w-9"><span className="sr-only">{remote ? "Open" : "Servers"}</span></th>
+              <th scope="col" className="w-9"><span className="sr-only">Open</span></th>
             </tr>
           </thead>
           <tbody>
@@ -182,7 +161,7 @@ function Body() {
     return (
       <EmptyState
         icon={ServerCog} bordered title="No Customer MCEs"
-        description="Each is a folder of the day1 repo, sites/<site>/mces/<mce>/, installed by hand today; Wingman lists them and creates none. Create MCE previews how one will be made."
+        description="Each is a folder of the day1 repo, sites/<site>/mces/<mce>/, and appears here once its merge request is merged. Create MCE installs one."
         data-testid="mces-empty"
       />
     );
@@ -193,11 +172,11 @@ function Body() {
 /**
  * Customer MCEs (ADR-0067, ADR-0018): the hubs of the customers' hosted
  * clusters, by site, as the day1 repo's folders say them, each opening its
- * servers in Inventory Management, and its cluster count its hosted clusters
- * (ADR-0018's 2026-11-27 amendment). Read only: Wingman never creates or
- * changes an MCE, and Create MCE is a preview of how one will be made
- * (ADR-0018's 2026-11-24 amendment). The seeds are on their own page.
- * Another network's are its copy's, with no preview (ADR-0081).
+ * page, and its cluster count its hosted clusters (ADR-0018's 2026-11-27
+ * amendment). Wingman writes none of these folders:
+ * Create MCE starts the platform's workflow, whose merge request adds one, and
+ * the creates under way show above the list (ADR-0082). The seeds are on their
+ * own page. Another network's are its copy's, with no create (ADR-0081).
  */
 export function MceList() {
   const mces = useMces();
@@ -209,11 +188,12 @@ export function MceList() {
         subtitle={
           remote
             ? "The hubs of the customers' hosted clusters, by site; each opens its hosted clusters."
-            : "The hubs of the customers' hosted clusters, by site, as the day1 repo has them; each opens its servers in Inventory Management, and its cluster count its hosted clusters. Placement picks among them for a new cluster."
+            : "The hubs of the customers' hosted clusters, by site, as the day1 repo has them; each opens its nodes, clusters and configuration."
         }
       >
-        {!remote && <CreateMcePreview mces={mces.data ?? []} />}
+        {!remote && <CreateMce mces={mces.data} />}
       </PageHeader>
+      <MceCreates enabled={!remote} />
       <Body />
     </div>
   );

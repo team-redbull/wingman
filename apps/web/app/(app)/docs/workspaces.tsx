@@ -1,5 +1,6 @@
 import { Building2 } from "lucide-react";
 import { Callout, InlineCode, SectionHeader, TermCard } from "./docs-parts";
+import { McePageSection } from "./mce-page";
 
 /** The two workspaces and what each holds, in the sidebar's order (ADR-0067). */
 const WORKSPACES = [
@@ -9,7 +10,7 @@ const WORKSPACES = [
   },
   {
     title: "Infrastructure (admins)",
-    desc: "What serves the customers: its Overview, Customer MCEs by site (each opens its servers in Inventory Management, and its cluster count its hosted clusters on the Clusters list),Seeds & KV Clusters, Inventory Management, Policies (the platform's limits and replacements), Configs (every machine config and tuning profile, what uses each, and Delete for one nothing uses), Quick Links, and links to Segments Manager's and Server Scan's own UIs.",
+    desc: "What serves the customers: its Overview, Customer MCEs by site (each opens its page, with its nodes, clusters and configuration, and its cluster count its hosted clusters on the Clusters list), Seeds & KV Clusters, Inventory Management, Policies (the platform's limits and replacements), Configs (every machine config and tuning profile, what uses each, and Delete for one nothing uses), Quick Links, and links to Segments Manager's and Server Scan's own UIs.",
   },
 ] as const;
 
@@ -31,7 +32,7 @@ export function WorkspacesSection() {
         in both and keep the workspace you came from. A Viewer is always in Customers and sees no switch: the MCEs, the
         seeds, the KV clusters and the inventory are never shown to them, and Wingman&apos;s services refuse them too.
         An Admin&apos;s Search (Ctrl K, ⌘K on a Mac) finds both workspaces&apos; pages, the KV clusters (tagged KV), the
-        Customer MCEs (each opens its hosted clusters) and the seeds; a Viewer&apos;s finds none of them. It finds no
+        Customer MCEs and the seeds (each opens its page); a Viewer&apos;s finds none of them. It finds no
         server: Inventory Management lists them by pool.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
@@ -69,14 +70,15 @@ export function WorkspacesSection() {
           It needs server-scan only, not live status, and is an Admin&apos;s read,{" "}
           <InlineCode>{"GET /api/day1/clusters/{name}/kv-vms"}</InlineCode> (ADR-0074).
         </Callout>
-        <Callout type="info" title="Create MCE is a preview">
-          Customer MCEs&apos; <strong>Create MCE</strong> shows what creating one will ask for and do on the platform&apos;s
-          design: the site, the lifecycle, the OpenShift version and the workers per zone; the name,{" "}
-          <InlineCode>ocp4-&lt;lc&gt;-mce-&lt;site&gt;-&lt;id&gt;</InlineCode> with the site&apos;s next free letter; a master
-          VM in each of the site&apos;s seed zones and the workers spread over them, every VM a{" "}
-          <InlineCode>kv32</InlineCode>; and the steps, from creating the VMs to its day1 folder. Its Create stays disabled:
-          a Customer MCE is installed by hand today (the platform&apos;s procedure 12), and nothing in the preview is sent
-          or written.
+        <Callout type="info" title="Create MCE">
+          Customer MCEs&apos; <strong>Create MCE</strong> starts the platform&apos;s <InlineCode>create-upi-cluster</InlineCode>{" "}
+          workflow (ADR-0082). It asks for the site and the lifecycle, which make the name,{" "}
+          <InlineCode>ocp4-&lt;lc&gt;-mce-&lt;site&gt;-&lt;id&gt;</InlineCode> with the site&apos;s next free letter (27 characters
+          at most), and takes an optional <InlineCode>values.yaml</InlineCode>. The OpenShift version and the sizes come from
+          the site&apos;s profile. The workflow installs the MCE on vSphere, then opens a merge request with its day1 folder and
+          waits for a person to merge it. Its step, who asked, how long it has run and that merge request show above the
+          list, and stay a day after it ends. It needs <InlineCode>DAY1_CREATE_MCES</InlineCode> on (off by default) and the
+          workflows orchestrator; without them the dialog says why. A seed is not created here.
         </Callout>
         <Callout type="info" title="Each zone's fill order, and the next KV cluster">
           Seeds &amp; KV Clusters lists a seed&apos;s KV clusters oldest first by id letter, the order create-vm fills them,
@@ -111,6 +113,7 @@ export function WorkspacesSection() {
           tab, once your operator has set it up. A node&apos;s server on the Nodepools tab still opens its page in Server Scan.
         </Callout>
       </div>
+      <McePageSection />
     </section>
   );
 }

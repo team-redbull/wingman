@@ -72,11 +72,10 @@ Explicit user instructions; violating one is a real mistake, not style.
     and tests run on the in-memory `FakeProvisionWorkflow`. Wingman still owns
     every other day1 change by its own MR (edit, delete, sync, import,
     rollouts). The orchestrator API has no auth; that is accepted.
-14. **Site and MCE are read-only in Wingman** (user decision 2026-11-07).
-    Wingman never creates them; MCE onboarding happens elsewhere. Customer
-    MCEs' Create MCE is a preview of the vision (the user, 2026-11-24): its
-    form works, its Create stays disabled with the reason, and it calls no
-    API and writes nothing (ADR-0018's amendment).
+14. **Wingman writes no site or MCE folder** (user decision 2026-11-07).
+    Create MCE and an MCE's or seed's Add node start the platform's
+    workflows (the user, 2026-12-27; ADR-0082), off by default; the workflow
+    opens the MCE's merge request. A site is never created here.
 15. **Don't add network policies** — they cause connectivity issues.
 16. **Files and functions stay small** (ADR-0056): a source file ≤ 500 lines
     (a test ≤ 800), Python complexity ≤ 12, a web function ≤ 200 lines and
@@ -201,43 +200,35 @@ Then the step no command covers: re-read the docs your change made wrong.
 you finish yours, move this entry to the top of `docs/notes/session-log.md`
 and write yours here.
 
-**2026-12-12 — 3.78.1 to 3.80.5: max health on installs, a `dev` environment, warm day2 reads, code organisation done.**
-- **Max health** (3.78.2, 3.79.0, ADR-0057's 2026-12-05 amendments): the
-  platform's add-server-to-mce takes `max_health` instead of
-  `allow_unhealthy` (orchestrator v0.1.110 and later; an older one refuses
-  only an install below HEALTHY, `docs/upgrade/3.78.1-to-3.78.2.md`).
-  Install servers has one Max health selector for both tabs: Let the pool
-  pick sends `{count, max_health}`, Choose servers lists only the servers
-  within it.
-- **A KV cluster's VMs say "available"** (3.78.3, ADR-0074's 2026-12-05
-  amendment); each VM's node comes from server-scan's list since
-  server-scan 7.9.0 (`vm_host`), with no Wingman change.
-- **A rollout's plan is reused only while its inputs are equal** (3.79.2,
-  ADR-0044's 2026-12-06 amendment, `application/rollout_plans.py`): the
-  flavor, both catalogs and the cluster file, not the flavor version alone.
-- **`dev` is a fourth environment** (3.80.0, ADR-0014's 2026-12-08
-  amendment): `ocp4-dev-…` names, `sites/<site>/dev/` in a team's day2 repo,
-  a default's `values-dev.yaml`; MCE placement still offers prod and prep
-  only.
-- **day2 keeps its reads warm while it is used** (3.80.2, ADR-0041's
-  2026-12-11 amendment): every 45 s, while a logged-in day2 request came in
-  the last 30 minutes, it reads the teams, each repo's head, Wingman's
-  access and the chart repos looked up again (`Activity` and
-  `start_keep_warm` in `wingman_core.infrastructure.warm_up`); a chart
-  repo's project and versions may be 10 minutes old; the metric
-  `wingman_keep_warm_rounds_total{outcome}`. `scripts/dev/bench_day2_reads.py`
-  measures the reads.
-- **Code organisation is done** (3.79.3 to 3.80.5, all five steps of
-  `docs/ideas/code-organisation.md`, ADR-0056's amendments): day2's
-  `application/changes/` and `application/authoring/`, day1's
-  `composition/` package and `Off(why)`, the pages as
-  `components/<area>/…` with tested models, `lib/api/day2/` and
-  `useCatalog`, day1's ports by area, `types/day1/`, `lib/scale/`,
-  `lib/upgrade/` and `useListState`. The size baseline has 5 files left.
-- CI runs vulture (3.79.1); the "Also draws from" e2e no longer waits for a
-  placement request the form rightly answers from cache (3.80.1).
+**2026-12-28 — 3.80.7 to 3.95.0: a flavor's logical nodepools, policies and freezes, other networks, an MCE's page, Create MCE and Add node.**
+- **A flavor owns what it declares** (3.81.0 to 3.85.0, ADR-0075, ADR-0078):
+  its locks hold in Edit cluster, its add-ons stay on its clusters, a logical
+  nodepool spans node types; the cluster page has one Nodepools tab, where an
+  existing NodePool's size is Scale's alone.
+- **Policies, unused configs, change freeze** (3.86.0 to 3.88.0, ADR-0076,
+  0077, 0079): files under `policies/` in the day1 repo; an active freeze
+  refuses every write in its scope (423), so a new write needs its check
+  (`application/frozen_workflows.py` for a workflow).
+- **Search** (3.89.0, ADR-0080), **KV clusters follow the `kv` flavor**
+  (3.90.0, ADR-0069's 2026-12-19 amendment), **other networks read-only**
+  (3.91.0, 3.92.0, ADR-0081), **a start page** (3.94.0, ADR-0067's
+  2026-12-24 amendment), Inventory's runs as Now and History (3.93.0,
+  3.94.1).
+- **An MCE's page, Create MCE and Add node** (3.95.0, ADR-0082): `/mces/<name>`
+  and `/seeds/<name>` show the cluster's own nodes (`GET /mces/{mce}/nodes`:
+  the MCE, else server-scan, else unknown), its clusters and its
+  configuration. Both starts are the platform's upi-lifecycle workflows, off
+  by default. Day1's half is
+  `application/mce_workflows.py` and `infrastructure/workflows/mce.py`, the
+  web's `components/infrastructure/create-mce-dialog.tsx` and
+  `components/infrastructure/mce/`. Neither has run against a real
+  orchestrator yet, only against its schema and the fakes.
 
 **Next:**
+- Create MCE and Add node for real: the platform deploys
+  `upi-cluster-worker` on the hub and `upi-server-worker` in each MCE and
+  seed, then the two settings go on. Create seed waits for
+  create-upi-cluster to take a seed's name.
 - The lab's `day1.excludedAgentLabels: ["redbull.io/claimed"]` (a
   redbull-platform PR, on the user's OK): the lab's specs template already
   writes it.
@@ -251,9 +242,8 @@ and write yours here.
   Approvals and the audit log; the 5 files left in the baseline; the two
   names that wait for the user (spec or flavor, operators or add-ons).
 - Removing the zone-label split, when the user confirms the team's choice.
-- Logical nodepools left for later (ADR-0072): Edit cluster changing a
-  logical nodepool's config in every zone at once, Scale per logical
-  nodepool, a NodePool for a zone an MCE gains later.
+- Left for later (ADR-0072): Scale per logical nodepool, and a NodePool for a
+  zone an MCE gains later.
 - The team: server-scan's zone per server (ACI leaf, in progress);
   add-server-to-mce labelling Agents by zone; the seed name; ADR-0069's
   open questions.

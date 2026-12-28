@@ -40,7 +40,7 @@ Key rationale files: `README.md` (61 KB), `CLAUDE.md` (108 KB; ยง2 naming/API, ย
 
 > **Since v0.1.111 (`2cd8e3c`, 2026-11-30), read 2026-12-17 at `main` `0f2a933`.** The team runs
 > release-2026-12-14-`e698f81`: orchestrator v0.1.121, server-lifecycle-worker v1.0.74. The saved OpenAPI is
-> v0.1.121's (29 operations, 43 schemas); `e698f81` and `0f2a933` serve the same one. What matters to Wingman:
+> v0.1.121's (29 operations, 43 schemas); `e698f81` and `0f2a933` serve the same one. The saved spec has two more of each since 2026-12-27: `create-upi-cluster` and `add-server-to-upi` (ADR-0082). What matters to Wingman:
 > - **The API**: only two operations are new, `POST /workflows/segment-lifecycle/allocate-pflex-segment` and
 >   `release-pflex-segment` (`{csi_path, branch}`, 202/422). Every request Wingman sends is unchanged.
 > - **update-nodepool** is on `main`, unchanged: the same request schema, and its workflow files last changed in

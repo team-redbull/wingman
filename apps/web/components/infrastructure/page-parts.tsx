@@ -1,5 +1,7 @@
 import { MapPin, TriangleAlert } from "lucide-react";
 import { Hint } from "@/components/common/hint";
+import { plural } from "@/lib/utils";
+import type { Mce } from "@/types";
 
 /** An Infrastructure page's title and what it holds. */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle: string; children?: React.ReactNode }) {
@@ -46,5 +48,26 @@ export function Chip({ children, title }: { children: React.ReactNode; title?: s
     <span title={title} className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
       {children}
     </span>
+  );
+}
+
+/** What is wrong with the MCE's folder in the day1 repo: files that do not parse, and those that are no cluster. */
+export function MceProblems({ mce }: { mce: Mce }) {
+  const lines = [
+    ...mce.problems,
+    ...(mce.stray_files.length > 0
+      ? [`${plural(mce.stray_files.length, "file")} in hostedClusters/ that ${mce.stray_files.length === 1 ? "is" : "are"} not a cluster, each a broken Application: ${mce.stray_files.join(", ")}`]
+      : []),
+  ];
+  if (lines.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-0.5 text-[11px] text-status-warning-fg" data-testid="mce-problems">
+      {lines.map((line) => (
+        <li key={line} className="flex items-start gap-1 break-words">
+          <TriangleAlert aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
+          {line}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -47,7 +47,7 @@ Operations of the other dependencies (day1):
 | `openshift_oauth` | `discover`, `exchange_code`, `get_user` |
 | `day2` | `list_installed_addons`, `list_open_installs`, `install_addons` |
 | `server_scan` | `list_server_rows`, `get_server`, `list_manager_servers` |
-| `workflows` | `list_runs`, `get_run`, `start_uninstall`, `start_provision`, `upgrade_targets`, `start_upgrade`, `decide_upgrade`, `start_add_server`, `start_update_nodepool` |
+| `workflows` | `list_runs`, `get_run`, `start_uninstall`, `start_provision`, `upgrade_targets`, `start_upgrade`, `decide_upgrade`, `start_add_server`, `start_update_nodepool`, `start_create_upi_cluster`, `start_add_server_to_upi` |
 | `segments_manager` | `get_segment` |
 
 day2 calls one system beside GitLab: the day1 service (`dependency="day1"`), with two
@@ -169,6 +169,17 @@ start. Time-series legends list only the series with something to show.
   slot of the pool busy. `rejected`: a body the orchestrator refused (its
   422). Inventory's run list is `list_runs` and `get_run` (the 20 newest
   runs, each kept 10 seconds).
+- `workflows` `start_create_upi_cluster` is an admin creating an MCE from
+  Customer MCEs (`DAY1_CREATE_MCES`), and `start_add_server_to_upi` one adding
+  a server to an MCE or a seed as a node of it (`DAY1_ADD_MCE_NODES`),
+  ADR-0082. `conflict`: a run of that MCE, or of that server on it, is going
+  (the orchestrator's 409). `rejected`: a request the orchestrator refused
+  (its 422). `ambiguous`: sent, answer lost; look at the runs before asking
+  again (never retried: a create builds VMs). `unavailable`: nothing started,
+  because the orchestrator could not be reached, failed, or has no such
+  workflow yet (its 404 for a path it has no route for). Their run list is
+  `list_runs`, once per workflow, and `get_run` (the 20 newest runs, each
+  kept 10 seconds). No MCE, site or server in the labels.
 - `workflows` `start_update_nodepool` is an admin scaling a cluster's
   NodePools from its Nodes tab, one NodePool a run, through
   the update-nodepool workflow (`DAY1_SCALE_NODEPOOLS`, ADR-0062); a

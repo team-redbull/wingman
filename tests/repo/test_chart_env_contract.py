@@ -281,6 +281,28 @@ def test_adding_servers_is_off_unless_enabled_and_needs_the_orchestrator() -> No
     assert "day1.addServers.enabled needs workflows.url" in refused.stderr
 
 
+@pytest.mark.parametrize(
+    ("value", "setting"),
+    [("createMces", "DAY1_CREATE_MCES"), ("addMceNodes", "DAY1_ADD_MCE_NODES")],
+)
+def test_the_mce_workflows_are_off_unless_enabled_and_need_the_orchestrator(
+    value: str, setting: str
+) -> None:
+    """ADR-0082: each value sets its own setting only, also off for values kept from a release
+    before it; on, it needs ``workflows.url``."""
+    enabled = ("--set", f"day1.{value}.enabled=true")
+    both = {"DAY1_CREATE_MCES", "DAY1_ADD_MCE_NODES"}
+    off = render(*ALL_ON)["wingman-config"]["data"]
+    assert {off[name] for name in both} == {"false"}
+    kept = render("--set", f"day1.{value}=null")["wingman-config"]["data"]
+    assert kept[setting] == "false"
+    on = render(*ALL_ON, *enabled)["wingman-config"]["data"]
+    assert {name for name in both if on[name] == "true"} == {setting}
+    refused = template(*NO_ORCHESTRATOR, *enabled)
+    assert refused.returncode != 0
+    assert f"day1.{value}.enabled needs workflows.url" in refused.stderr
+
+
 def scale(*extra: str) -> str:
     return render(*extra)["wingman-config"]["data"]["DAY1_SCALE_NODEPOOLS"]
 

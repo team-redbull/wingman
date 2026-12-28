@@ -2,22 +2,28 @@
 
 A cluster's nodes need the fleet's newest uninstall runs (one list) and, for
 the nodes that have one, the run itself (its step and error); Inventory
-Management the newest add-server runs and their phases (ADR-0057); the
-clusters list's "Upgrading" rows the newest upgrade runs (ADR-0055). All are
-cached for a short TTL per replica (ADR-0011). Starting a run clears that
-workflow's reads, whatever the answer, so the next read sees the run if it
-exists. A failure is not cached.
+Management the newest add-server runs and their phases (ADR-0057), and the
+MCE creates and node runs (ADR-0082); the clusters list's "Upgrading" rows
+the newest upgrade runs (ADR-0055). All are cached for a short TTL per
+replica (ADR-0011). Starting a run clears that workflow's reads, whatever the
+answer, so the next read sees the run if it exists. A failure is not cached.
 """
 
 from __future__ import annotations
 
 from wingman_core.infrastructure.cache import TtlCache
 from wingman_day1.domain.add_server import AddServerRequest, AddServerRun, AddServerStart, ListedRun
+from wingman_day1.domain.mce_workflows import AddNodeRequest, CreateMceRequest, MceRun, RunKind
 from wingman_day1.domain.servers import RunSummary
 from wingman_day1.domain.upgrades import UpgradeDecision, UpgradeRequest, UpgradeRun, UpgradeTargets
 from wingman_day1.domain.workflows import WorkflowRun
 from wingman_day1.infrastructure import cache_keys as keys
-from wingman_day1.ports.workflows import AddServerWorkflow, UninstallWorkflow, UpgradeWorkflow
+from wingman_day1.ports.workflows import (
+    AddServerWorkflow,
+    MceWorkflows,
+    UninstallWorkflow,
+    UpgradeWorkflow,
+)
 
 
 class CachedUninstallWorkflow:
@@ -138,3 +144,41 @@ class CachedAddServerWorkflow:
             return await self._inner.start(request)
         finally:
             self._cache.invalidate_prefix(keys.add_server_runs_prefix())
+
+
+class CachedMceWorkflows:
+    """``MceWorkflows`` that cache ``inner``'s reads and forget them on either start."""
+
+    def __init__(self, inner: MceWorkflows, cache: TtlCache, *, ttl: float) -> None:
+        """Cache ``inner``'s reads in ``cache`` for ``ttl`` seconds."""
+        self._inner = inner
+        self._cache = cache
+        self._ttl = ttl
+
+    async def runs(self, kind: RunKind) -> list[ListedRun]:
+        """See MceWorkflows.runs."""
+        return list(
+            await self._cache.get_or_fetch(
+                keys.mce_runs(kind), lambda: self._inner.runs(kind), ttl=self._ttl
+            )
+        )
+
+    async def run(self, workflow_id: str) -> MceRun | None:
+        """See MceWorkflows.run."""
+        return await self._cache.get_or_fetch(
+            keys.mce_run(workflow_id), lambda: self._inner.run(workflow_id), ttl=self._ttl
+        )
+
+    async def create(self, request: CreateMceRequest) -> str:
+        """See MceWorkflows.create: never retried; the cached runs are dropped after it."""
+        try:
+            return await self._inner.create(request)
+        finally:
+            self._cache.invalidate_prefix(keys.mce_runs_prefix())
+
+    async def add_node(self, request: AddNodeRequest) -> str:
+        """See MceWorkflows.add_node: never retried; the cached runs are dropped after it."""
+        try:
+            return await self._inner.add_node(request)
+        finally:
+            self._cache.invalidate_prefix(keys.mce_runs_prefix())

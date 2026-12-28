@@ -194,6 +194,10 @@ class FakeHubApi:
         self._check(mce)
         return sorted(self._nodes.get(mce, []), key=lambda node: node.name)
 
+    def join(self, mce: str, name: str) -> None:
+        """A server joined ``mce`` itself as a worker (the fake add-server-to-upi's end)."""
+        self._nodes.setdefault(mce, []).append(NodeObservation(name, True, False, False, 250))
+
     async def infra_env_agents(
         self, mce: str, *, infra_envs: Sequence[str], namespace: str | None
     ) -> list[AgentObservation]:

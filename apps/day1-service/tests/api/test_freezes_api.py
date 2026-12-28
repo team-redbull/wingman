@@ -18,6 +18,7 @@ from wingman_core.infrastructure.fake_gitlab import InMemoryGitLab
 from wingman_day1.infrastructure.fakes.add_server import FakeAddServerWorkflow
 from wingman_day1.infrastructure.fakes.day2 import FakeDay2Addons
 from wingman_day1.infrastructure.fakes.fleet import load_fleet
+from wingman_day1.infrastructure.fakes.mce_workflows import FakeMceWorkflows
 from wingman_day1.infrastructure.fakes.scale import FakePool, FakeScaleWorkflow
 from wingman_day1.infrastructure.fakes.upgrade import FakeUpgradeWorkflow
 from wingman_day1.infrastructure.fakes.upgrade_script import (
@@ -53,6 +54,8 @@ async def client(
         inventory=inventory, add_server=FakeAddServerWorkflow(inventory, clock=clock),
         upgrade=FakeUpgradeWorkflow(load_upgrade_script(default_upgrade_file()), clock=clock),
         scale=FakeScaleWorkflow(clock=clock, pools=_pools), day1_upgrades=True,
+        mces=FakeMceWorkflows(inventory, clock=clock), DAY1_CREATE_MCES=True,
+        DAY1_ADD_MCE_NODES=True,
         DAY1_ADD_SERVERS=True, workflows_api_url="http://workflows.test",
         server_scan_url="http://server-scan.test",
     )  # fmt: skip
@@ -266,6 +269,25 @@ async def test_a_freeze_refuses_every_workflow_start_in_its_scope(
             "/api/day1/seeds/ocp4-prod-seed-site1-az1-a/kv-clusters", json=kv, headers=alice
         )
     )
+
+
+async def test_a_freeze_refuses_a_new_mce_by_its_site_and_a_node_by_its_mce(
+    client: httpx.AsyncClient, auth: Auth, support: Any, gitlab: InMemoryGitLab
+) -> None:
+    """ADR-0082: a new MCE has no folder, so its site is what a freeze can name."""
+    alice = auth(support.ALICE)
+    await freeze(client, gitlab, support, sites=["site1"])
+    servers = (await client.get(f"/api/day1/mces/{SITE1_A}/node-candidates", headers=alice)).json()[
+        "servers"
+    ]
+    free = next(s["name"] for s in servers if s["reason"] is None)
+    node = {"server_name": free, "root_device": "/dev/sda"}
+    frozen(await client.post(f"/api/day1/mces/{SITE1_A}/nodes", json=node, headers=alice))
+    new = {"name": "ocp4-prod-mce-site1-d"}
+    frozen(await client.post("/api/day1/sites/site1/mces", json=new, headers=alice))
+    elsewhere = {"name": "ocp4-prod-mce-site2-d"}
+    started = await client.post("/api/day1/sites/site2/mces", json=elsewhere, headers=alice)
+    assert started.status_code == 202, started.text
 
 
 async def test_a_whole_platform_freeze_refuses_flavors_policies_and_configs_but_never_a_freeze(

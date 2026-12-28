@@ -130,6 +130,7 @@ test.describe("Network switch", () => {
     const seed = page.locator(`[data-seed="${SEED}"]`);
     const kv = seed.locator(`[data-cluster="${KV}"]`);
     await expect(kv).toContainText("12/40");
+    await expect(seed.getByTestId("seed-link"), "its page is this network's").toHaveCount(0);
     await expect(kv).toContainText("Provisioning");
     await expect(seed.getByTestId("seed-create-kv")).toBeDisabled();
     await seed.getByTestId("seed-create-kv-frozen").hover();

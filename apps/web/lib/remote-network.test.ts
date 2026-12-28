@@ -26,7 +26,7 @@ describe("the shown network in the URL (ADR-0081)", () => {
     for (const path of ["/", "/clusters", "/clusters/ocp4-prod-x-site1", "/clusters/ocp4-prod-x-site1/addons", "/specs", "/specs/web", "/infrastructure", "/mces", "/seeds", "/policies", "/docs", "/docs/x", "/settings"]) {
       expect(shownInRemote(path), path).toBe(true);
     }
-    for (const path of ["/clusters/new", "/specs/new", "/specs/web/edit", "/approvals", "/audit", "/lints", "/inventory", "/configs", "/quick-links", "/addons"]) {
+    for (const path of ["/clusters/new", "/specs/new", "/specs/web/edit", "/mces/ocp4-prod-mce-site1-a", "/seeds/ocp4-prod-seed-site1-az1-a", "/approvals", "/audit", "/lints", "/inventory", "/configs", "/quick-links", "/addons"]) {
       expect(shownInRemote(path), path).toBe(false);
     }
   });
@@ -35,6 +35,8 @@ describe("the shown network in the URL (ADR-0081)", () => {
     expect(switchTarget("/clusters/ocp4-prod-x-site1", "network2")).toBe("/clusters?network=network2");
     expect(switchTarget("/clusters/ocp4-prod-x-site1/addons", null)).toBe("/clusters");
     expect(switchTarget("/specs/web", "network2")).toBe("/specs?network=network2");
+    expect(switchTarget("/mces/ocp4-prod-mce-site1-a", "network2")).toBe("/mces?network=network2");
+    expect(switchTarget("/seeds/ocp4-prod-seed-site1-az1-a", "network2")).toBe("/seeds?network=network2");
     expect(switchTarget("/policies", "network2")).toBe("/policies?network=network2");
     expect(switchTarget("/", null)).toBe("/");
   });

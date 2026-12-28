@@ -11,6 +11,7 @@ import type { LucideIcon } from "lucide-react";
 import { approvalHref } from "@/lib/approvals";
 import { clusterHref, clustersHref, placeOf } from "@/lib/clusters";
 import { addonHref } from "@/lib/day2";
+import { mceHref } from "@/lib/infrastructure";
 import { isKvCluster, isSeed, tenantClusters } from "@/lib/workspaces";
 import type { ClusterStatus, Mce, MRDetail, SpecEntry } from "@/types";
 import type { CatalogEntry } from "@/types/day2";
@@ -109,9 +110,10 @@ function approvalItem(mr: MRDetail): SearchItem {
   };
 }
 
-/** A Customer MCE opens its hosted clusters (ADR-0018's 2026-11-27 amendment); a seed, Seeds & KV Clusters. */
-function mceItem(mce: Mce): SearchItem {
+/** An MCE or a seed opens its page (ADR-0082); another network's has none, so its hosted clusters, or the seeds' list (ADR-0081). */
+function mceItem(mce: Mce, remote: boolean): SearchItem {
   const seed = isSeed(mce);
+  const list = seed ? "/seeds" : clustersHref({ site: mce.site, mce: mce.name });
   return {
     id: `mce:${mce.site}/${mce.name}`,
     group: "mces",
@@ -119,7 +121,7 @@ function mceItem(mce: Mce): SearchItem {
     hint: mce.site,
     keywords: [mce.site, mce.zone ?? ""],
     tag: seed ? "Seed" : undefined,
-    href: seed ? "/seeds" : clustersHref({ site: mce.site, mce: mce.name }),
+    href: remote ? list : mceHref(mce),
   };
 }
 
@@ -166,6 +168,6 @@ export function searchItems(sources: SearchSources): SearchItem[] {
     ...(sources.specs ?? []).map(flavorItem),
     ...(sources.addons ?? []).map(addonItem),
     ...(sources.approvals ?? []).map(approvalItem),
-    ...(admin ? (sources.mces ?? []).map(mceItem) : []),
+    ...(admin ? (sources.mces ?? []).map((mce) => mceItem(mce, Boolean(sources.readOnly))) : []),
   ];
 }

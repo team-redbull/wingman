@@ -111,6 +111,15 @@ const seeds = {
   kvDraft: (seed: string, choices: KvChoices) => ["seeds", seed, "kv-cluster-draft", choices] as const,
 };
 
+/** The workflows that create an MCE and add a node to one (ADR-0082). */
+const mces = {
+  /** Both workflows' runs, and whether each may be started here. */
+  runs: ["mce-runs"] as const,
+  /** Its own nodes, not its hosted clusters'. */
+  nodes: (mce: string) => ["mce-nodes", mce] as const,
+  nodeCandidates: (mce: string) => ["mce-node-candidates", mce] as const,
+};
+
 /** The platform's policies (ADR-0076): a write or a merged policy MR reads them again. */
 const policies = {
   all: ["policies"] as const,
@@ -139,6 +148,7 @@ export const day1Keys = {
   audit,
   configs,
   fleet,
+  mces,
   placement,
   policies,
   seeds,

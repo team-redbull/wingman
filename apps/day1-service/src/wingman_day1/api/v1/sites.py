@@ -4,8 +4,9 @@ An MCE's node types and zones answer with or without its hub (ADR-0072's
 2026-12-02 amendment): from the hub with live status, else from the day1
 repo, and say which. ``/infraenvs`` stays the hub's alone (501 without it).
 
-``POST /api/day1/sites`` and ``POST /api/day1/sites/{site}/mces`` are gone:
-Wingman no longer creates sites or MCEs (they answer 405). Every read here is
+``POST /api/day1/sites`` is gone: Wingman creates no site (it answers 405). An
+MCE is created by the platform's workflow (``mce_workflows.py``, ADR-0082).
+Every read here is
 an admin's (``AdminUser``, ADR-0067): a viewer never receives a list of sites,
 MCEs or seeds, so a viewer's ``403`` comes before anything is read. Each MCE
 says its kind: a Customer MCE or a seed.

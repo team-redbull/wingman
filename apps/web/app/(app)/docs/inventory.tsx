@@ -40,8 +40,8 @@ export function InventorySection() {
         The picker at the top shows one MCE: day1&apos;s MCEs by site, each with its available Agents. An MCE
         server-scan names no server on is still offered, marked <strong>not in server-scan</strong>. The page opens on
         the MCE you picked last in this browser, else the first with something to show. The MCE is in the address,{" "}
-        <InlineCode>/inventory?mce=&lt;name&gt;</InlineCode>, so a link opens it (each Customer MCE and each MCE
-        on the Infrastructure Overview&apos;s Free Servers does); an MCE the day1 repo does not have shows the
+        <InlineCode>/inventory?mce=&lt;name&gt;</InlineCode>, so a link opens it (each Customer MCE&apos;s page and each MCE
+        on the Infrastructure Overview&apos;s Free Servers have one); an MCE the day1 repo does not have shows the
         first one, saying so. The header&apos;s total available is every MCE&apos;s, and its <strong>Install servers</strong> opens on the MCE
         shown.
       </p>

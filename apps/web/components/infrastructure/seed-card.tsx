@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Plus, Sprout, TriangleAlert } from "lucide-react";
 import { FrozenHint } from "@/components/freezes/frozen-hint";
 import { useFrozen } from "@/components/freezes/use-freezes";
 import { buttonVariants } from "@/components/ui/button";
 import type { WriteBlock } from "@/lib/freezes";
-import type { SeedWithClusters } from "@/lib/infrastructure";
+import { mceHref, type SeedWithClusters } from "@/lib/infrastructure";
 import { noStandbyWarning, zoneChains, type ZoneChain } from "@/lib/kv-clusters";
 import type { LiveStatuses } from "@/lib/live-status";
 import { plural } from "@/lib/utils";
+import { useShownNetwork } from "@/stores/network-store";
 import { KvClusterDialog, type KvDialogStart } from "./kv-cluster-dialog";
 import { KvClusterRow } from "./kv-cluster-row";
 import { Chip, OffConvention } from "./page-parts";
@@ -69,18 +71,24 @@ function Zone({ chain, many, status, frozen, onCreate }: {
 /**
  * A seed: its zone and hub, its KV clusters by zone in the order create-vm
  * fills them (ADR-0069), and Create KV cluster, which opens the draft; held
- * under a change freeze and for another network (ADR-0079, ADR-0081).
+ * under a change freeze and for another network (ADR-0079, ADR-0081). Its
+ * name opens its page (ADR-0082), which another network's copy has none of.
  */
 export function SeedCard({ entry, status }: { entry: SeedWithClusters; status: LiveStatuses | undefined }) {
   const { seed, clusters } = entry;
   const [creating, setCreating] = useState<KvDialogStart | null>(null);
   const frozen = useFrozen({ site: seed.site, mce: seed.name });
+  const remote = useShownNetwork() !== null;
   const chains = zoneChains(clusters, seed.zone ?? null);
   return (
     <article className="overflow-hidden rounded-xl border bg-card shadow-sm" data-testid="seed" data-seed={seed.name}>
       <header className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-4 py-3">
         <Sprout aria-hidden className="h-4 w-4 shrink-0 text-status-ready" />
-        <h3 className="min-w-0 font-mono text-[13px] font-semibold break-all">{seed.name}</h3>
+        <h3 className="min-w-0 font-mono text-[13px] font-semibold break-all">
+          {remote ? seed.name : (
+            <Link href={mceHref(seed)} className="underline-offset-4 hover:text-primary hover:underline" data-testid="seed-link">{seed.name}</Link>
+          )}
+        </h3>
         {seed.zone && <Chip title="Availability zone">{seed.zone}</Chip>}
         {seed.env && <Chip title="Lifecycle">{seed.env}</Chip>}
         <OffConvention problems={seed.naming_problems} testId="seed-off-convention" />

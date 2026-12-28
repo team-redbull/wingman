@@ -395,6 +395,17 @@ def test_adding_servers_is_off_by_default_and_needs_an_orchestrator() -> None:
     assert dev(day1_add_servers=True, day1_fake_fleet=True).day1_add_servers is True
 
 
+@pytest.mark.parametrize("name", ["day1_create_mces", "day1_add_mce_nodes"])
+def test_the_mce_workflows_are_off_by_default_and_each_needs_an_orchestrator(name: str) -> None:
+    """ADR-0082: each starts a workflow of the orchestrator's; neither turns the other on."""
+    assert getattr(dev(), name) is False
+    with pytest.raises(ValidationError, match=f"{name.upper()}=true needs WORKFLOWS_API_URL"):
+        dev(**{name: True})
+    on = dev(workflows_api_url=WORKFLOWS, server_scan_url=SERVER_SCAN, **{name: True})
+    assert (on.day1_create_mces, on.day1_add_mce_nodes).count(True) == 1
+    assert getattr(dev(day1_fake_fleet=True, **{name: True}), name) is True
+
+
 def test_excluded_agent_labels_are_none_by_default_and_travel_with_the_workflow_keys(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

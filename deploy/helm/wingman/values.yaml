@@ -153,6 +153,19 @@ day1:
   # the workflow checks the MCE has it. Off, admins see the button disabled.
   addServers:
     enabled: false
+  # Create MCE on Customer MCEs (ADR-0082): starts the platform's
+  # create-upi-cluster workflow, which builds the cluster (VMs on vSphere) and
+  # opens the day1 merge request a person merges. Needs workflows.url and an
+  # orchestrator that has the workflow; without it a create says so and starts
+  # nothing. The workflow must read the same day1 repo as Wingman. Off, admins
+  # see the button disabled with the reason.
+  createMces:
+    enabled: false
+  # A node for an MCE or a seed itself (ADR-0082): starts the platform's
+  # add-server-to-upi workflow for one named server. Needs workflows.url and
+  # serverScan.url, and an orchestrator that has the workflow.
+  addMceNodes:
+    enabled: false
   # Scaling NodePools through the platform's update-nodepool workflow (ADR-0062):
   # an admin's Scale on the cluster page's Nodes tab starts it for one NodePool
   # at a time; it commits the replicas to day1 main and syncs

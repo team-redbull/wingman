@@ -1,7 +1,8 @@
 """Sites and MCEs: read-only views of folders that already exist (ADR-0018).
 
-Wingman never creates a site or an MCE: an MCE needs a hub Argo cluster
-secret, its own GitOps operator and herzi, none of which a folder gives it.
+Wingman writes no site or MCE folder: an MCE needs a hub Argo cluster secret,
+its own GitOps operator and herzi, none of which a folder gives it. A new
+Customer MCE is the platform's workflow to build (``mce_workflows.py``, ADR-0082).
 For each MCE this shows the default ``mastertag`` its ``values.yaml`` sets for
 hosted clusters, the hub's own version from ``version.yaml``, and the
 OpenShift releases a new cluster on it may use, from the day1 repo's

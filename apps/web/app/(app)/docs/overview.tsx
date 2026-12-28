@@ -51,7 +51,7 @@ export function OverviewSection() {
         <FeatureCard
           icon={Workflow}
           title="Platform Workflows"
-          description="With the platform's workflows orchestrator: create through provision-cluster, scale a NodePool and uninstall a server; where your operator turns them on, upgrade a cluster, install servers into an MCE's pool. Wingman starts the platform's workflow and shows its run in the workflow's own words."
+          description="With the platform's workflows orchestrator: create through provision-cluster, scale a NodePool and uninstall a server; where your operator turns them on, upgrade a cluster, install servers into an MCE's pool, create an MCE and add a node to one. Wingman starts the platform's workflow and shows its run in the workflow's own words."
         />
         <FeatureCard
           icon={Server}
