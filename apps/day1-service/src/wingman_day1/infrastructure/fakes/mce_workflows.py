@@ -9,13 +9,15 @@ person: nothing here merges it, and nothing is written to the day1 repo. A
 node run takes its server in the fake server-scan at its second phase, as the
 workflow takes server-scan's lock, and fails as the workflow fails when the
 server is no longer one it takes; done, the server is ``INSTALLED`` in the
-MCE's own cluster, so it leaves every free list. The phases are a sample for
-the demo, nothing more: day1 passes the real workflows' through.
+MCE's own cluster, so it leaves every free list, and is a node of the fake
+hub. The phases are a sample for the demo, nothing more: day1 passes the real
+workflows' through.
 """
 
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
@@ -88,12 +90,17 @@ class FakeMceWorkflows:
         clock: Clock = system_clock,
         phase_seconds: float = PHASE_SECONDS,
         unavailable: bool = False,
+        joined: Callable[[str, str], None] | None = None,
     ) -> None:
-        """Take servers in ``inventory``; ``unavailable`` fails every call, as if it were down."""
+        """Take servers in ``inventory``; ``unavailable`` fails every call, as if it were down.
+
+        ``joined`` is told the MCE and the server once a node has joined (the fake hub).
+        """
         self._inventory = inventory or FakeServerInventory()
         self._clock = clock
         self._step = timedelta(seconds=phase_seconds)
         self._runs: list[_Run] = []
+        self._joined = joined
         self.unavailable = unavailable
         self.fail_start: Day1Error | None = None
         """When set, either start raises it (an ambiguous or refused start, for tests)."""
@@ -191,6 +198,8 @@ class FakeMceWorkflows:
             return
         run.status, run.phase = "completed", "completed"
         run.closed = run.started + len(NODE_PHASES) * self._step
+        if self._joined is not None:
+            self._joined(run.mce, run.server or "")
         row = self._inventory.by_name(run.server or "")
         if row is not None:
             self._inventory.replace(

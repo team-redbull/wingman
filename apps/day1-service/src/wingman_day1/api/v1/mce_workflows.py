@@ -1,6 +1,7 @@
 """Create a Customer MCE and add nodes to one, through the platform's workflows (ADR-0082).
 
-``GET /api/day1/mce-runs`` always answers: what is off says why. The other
+``GET /api/day1/mce-runs`` always answers: what is off says why. So does an
+MCE's own nodes (``GET /mces/{mce}/nodes``), whatever is on here. The other
 three answer 501 while their setting is off or there is no orchestrator.
 Admins only (``AdminUser``), reads too: a viewer sees no MCE and no server
 (ADR-0067). ``POST /api/day1/sites`` stays gone (405): Wingman makes no site.
@@ -13,13 +14,14 @@ from typing import Annotated
 from fastapi import APIRouter, Path
 
 from wingman_core.web.auth import AdminUser
-from wingman_day1.api.deps import MceWorkflowUse
+from wingman_day1.api.deps import MceNodes, MceWorkflowUse
 from wingman_day1.api.v1.mce_workflows_schemas import (
     AddNodeIn,
     CreateMceIn,
     MceRunsOut,
     MceStartedOut,
     NodeCandidatesOut,
+    OwnNodesOut,
 )
 
 router = APIRouter(prefix="/api/day1", tags=["mces"])
@@ -52,6 +54,16 @@ async def list_node_candidates(
 ) -> NodeCandidatesOut:
     """The free servers of the MCE's (or the seed's) site, and why one is not offered."""
     return NodeCandidatesOut.of(await service.candidates(mce))
+
+
+@router.get("/mces/{mce}/nodes")
+async def list_nodes(mce: Name, user: AdminUser, service: MceNodes) -> OwnNodesOut:
+    """The nodes of the MCE's (or the seed's) own cluster, not of its hosted clusters.
+
+    From the MCE with live status, else the physical workers server-scan has
+    for it; ``source`` says which and ``detail`` why.
+    """
+    return OwnNodesOut.of(await service.nodes(mce))
 
 
 @router.post("/mces/{mce}/nodes", status_code=202)

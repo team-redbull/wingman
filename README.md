@@ -132,7 +132,8 @@ wingman/
 | **Marketplace addon picker** | Browse and select Day2 addons from a marketplace UI on the spec creation/edit pages. Configure which fields are overrideable per cluster. |
 | **YAML fields everywhere** | Dynamic form fields accept plain YAML — no JSON syntax required. Scalars (`high-perf-tuned`), maps, and lists all work naturally. |
 | **Sites and MCEs from GitLab folders** | Site and MCE dropdowns list the day1 repo's folders. Wingman writes neither (ADR-0018). |
-| **Create MCE and Add node** | Off by default (`DAY1_CREATE_MCES`, `DAY1_ADD_MCE_NODES`; ADR-0082). Customer MCEs' **Create MCE** starts the platform's `create-upi-cluster` workflow, which builds the MCE on vSphere and opens the merge request that adds its folder; a person merges it in GitLab. **Add node**, on an MCE's or a seed's panel in Inventory Management, starts `add-server-to-upi`: one free server, on the install disk the admin types, joins that cluster itself. Both show their runs with who asked. |
+| **Create MCE and Add node** | Off by default (`DAY1_CREATE_MCES`, `DAY1_ADD_MCE_NODES`; ADR-0082). Customer MCEs' **Create MCE** starts the platform's `create-upi-cluster` workflow, which builds the MCE on vSphere and opens the merge request that adds its folder; a person merges it in GitLab. **Add node**, on an MCE's or a seed's page, starts `add-server-to-upi`: one free server, on the install disk the admin types, joins that cluster itself. Both show their runs with who asked. |
+| **An MCE's page** | A Customer MCE's row and a seed's name open its page (`/mces/<name>`, `/seeds/<name>`; ADR-0082): its own nodes with their role, state and pods (from the MCE with live status on, else its physical workers from server-scan, else unknown with why), the servers joining it, the clusters it hosts and its configuration, read-only. |
 | **OCP versions per MCE** | The OpenShift version dropdown offers the day1 repo's upgrade ladder (`upgrade/ladder.yaml`) in the minors the chosen MCE can host (`upgrade/mces/<mce>.yaml`); an MCE without its file offers none, and create refuses a version the MCE can't host. |
 | **Open folder in GitLab** | Each installed chart's ⋮ menu links to its folder in the team repo. |
 | **In-app documentation** | `/docs` route with full platform guide, concept explanations, worked examples, and troubleshooting. |
@@ -269,12 +270,13 @@ placement and Inventory Management are admins' reads (`403`). A viewer's answers
 
 #### Create an MCE, and its nodes (admins only, ADR-0082)
 
-Through the platform's `create-upi-cluster` and `add-server-to-upi` workflows; Wingman writes no folder itself. All but the runs answer `501 FEATURE_DISABLED` while their setting (`DAY1_CREATE_MCES`, `DAY1_ADD_MCE_NODES`) or `WORKFLOWS_API_URL` is off. A change freeze refuses both starts (`423`).
+Through the platform's `create-upi-cluster` and `add-server-to-upi` workflows; Wingman writes no folder itself. All but the runs and the MCE's nodes answer `501 FEATURE_DISABLED` while their setting (`DAY1_CREATE_MCES`, `DAY1_ADD_MCE_NODES`) or `WORKFLOWS_API_URL` is off. A change freeze refuses both starts (`423`).
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/day1/mce-runs` | Whether each is offered here (`create`, `add_node`: `available`, `detail`), and both workflows' newest 50 runs: MCE, server, phase, error, who asked, the day1 merge request. `200` with the reason when nothing is configured |
 | `POST` | `/api/day1/sites/{site}/mces` | `{name, values?}`: starts building the MCE; `202 {workflow_id}`. `values` is its `values.yaml`, one YAML mapping of at most 64 KiB. Refused before anything is sent: a name off the convention, over 27 characters, a seed's, or already in day1 at any site |
+| `GET` | `/api/day1/mces/{mce}/nodes` | The MCE's (or seed's) own nodes: `source` is `hub` (the MCE itself, live status on: `role`, `state`, `pods`, `allocatable_pods`), `server-scan` (its physical workers, no state) or `null` (unknown), and `detail` says what is missing. Needs no setting of its own |
 | `GET` | `/api/day1/mces/{mce}/node-candidates` | The free servers of the MCE's (or seed's) site, and why one is not offered (`reason`); a server whose name gives no site is last, with `site: null` |
 | `POST` | `/api/day1/mces/{mce}/nodes` | `{server_name, root_device, bond_mode?}`: joins that server to the MCE's own cluster; `202 {workflow_id}`. `root_device` is `/dev/<name>` or a `/dev/disk/by-path/` link; `bond_mode` is `802.3ad` (the default) or `active-backup` |
 

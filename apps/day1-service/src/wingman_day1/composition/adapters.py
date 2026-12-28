@@ -124,7 +124,12 @@ def build_adapters(
         settings, inventory=inventory, metrics=metrics, clock=clock, closers=closers
     )
     mces = mce_workflows(
-        settings, inventory=inventory, metrics=metrics, clock=clock, closers=closers
+        settings,
+        inventory=inventory,
+        fake_hub=fake_hub,
+        metrics=metrics,
+        clock=clock,
+        closers=closers,
     )
     return Adapters(
         gitlab=InstrumentedGitLab(gitlab, metrics),

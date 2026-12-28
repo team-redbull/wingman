@@ -39,6 +39,7 @@ from wingman_day1.application.frozen_workflows import (
 from wingman_day1.application.imports.service import ImportService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.machine_configs import MachineConfigService
+from wingman_day1.application.mce_own_nodes import MceNodeService
 from wingman_day1.application.network import NetworkService
 from wingman_day1.application.network_export import NetworkExport
 from wingman_day1.application.placement import PlacementService
@@ -274,6 +275,7 @@ def build_context(
         mce_workflows=mce_workflow_service(
             settings, sites, inventory=inventory, workflows=adapters.mces, cache=cache
         ),
+        mce_nodes=MceNodeService(sites, hub, inventory),
         platforms=platforms(settings, ledger=adapters.ledger, inventory=adapters.inventory),
         policies=PolicyService(
             policies,

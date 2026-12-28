@@ -17,6 +17,7 @@ from wingman_day1.composition.inventory import RUNS_TTL_SECONDS
 from wingman_day1.infrastructure.workflows.cached import CachedMceWorkflows
 from wingman_day1.infrastructure.workflows.mce import HttpMceWorkflows
 from wingman_day1.integrations.server_scan.ports import ServerInventory
+from wingman_day1.ports.hub import HubApi
 from wingman_day1.ports.workflows import MceWorkflows
 from wingman_day1.settings import Day1Settings
 
@@ -44,12 +45,14 @@ def mce_workflows(
     settings: Day1Settings,
     *,
     inventory: ServerInventory | None,
+    fake_hub: HubApi | None = None,
     metrics: WingmanMetrics,
     clock: Clock,
     closers: list[Close],
 ) -> MceWorkflows | None:
-    """Both workflows wherever the orchestrator is; the fake fleet's act on its server-scan."""
+    """Both workflows wherever the orchestrator is; the fake fleet's act on its own fakes."""
     if settings.day1_fake_fleet:
+        from wingman_day1.infrastructure.fakes.hub import FakeHubApi
         from wingman_day1.infrastructure.fakes.mce_workflows import FakeMceWorkflows
         from wingman_day1.integrations.server_scan.infrastructure.fake import (
             FakeServerInventory,
@@ -57,7 +60,8 @@ def mce_workflows(
 
         if not isinstance(inventory, FakeServerInventory):
             raise TypeError("the fake fleet's MCE workflows need its fake server-scan")
-        return FakeMceWorkflows(inventory, clock=clock)
+        joined = fake_hub.join if isinstance(fake_hub, FakeHubApi) else None
+        return FakeMceWorkflows(inventory, clock=clock, joined=joined)
     if not settings.workflows_api_url:
         return None
     workflows = HttpMceWorkflows(

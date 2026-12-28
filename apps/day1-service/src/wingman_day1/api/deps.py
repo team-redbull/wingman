@@ -30,6 +30,7 @@ from wingman_day1.application.inventory import InventoryService
 from wingman_day1.application.kv_clusters import KvClusterService
 from wingman_day1.application.kv_vms import KvVmService
 from wingman_day1.application.machine_configs import MachineConfigService
+from wingman_day1.application.mce_own_nodes import MceNodeService
 from wingman_day1.application.mce_workflows import MceWorkflowService
 from wingman_day1.application.network import NetworkService
 from wingman_day1.application.network_export import NetworkExport
@@ -90,6 +91,8 @@ class Day1Context:
     """A new KV cluster on a seed (ADR-0069)."""
     mce_workflows: MceWorkflowService
     """A new Customer MCE and an MCE's nodes, by workflow; it says what is off (ADR-0082)."""
+    mce_nodes: MceNodeService
+    """An MCE's own nodes, from its hub or server-scan (ADR-0082)."""
     node_types: NodeTypeService
     """Node types and zones, from a hub or the day1 repo (ADR-0072)."""
     platforms: tuple[Platform, ...]
@@ -209,6 +212,11 @@ def mce_workflow_service(context: Context) -> MceWorkflowService:
     return context.mce_workflows
 
 
+def mce_node_service(context: Context) -> MceNodeService:
+    """An MCE's own nodes (ADR-0082)."""
+    return context.mce_nodes
+
+
 def node_type_service(context: Context) -> NodeTypeService:
     """Node types and zones (ADR-0072)."""
     return context.node_types
@@ -219,6 +227,7 @@ DeleteWorkflow = Annotated[ClusterDeleteWorkflow, Depends(delete_workflow)]
 Inventory = Annotated[InventoryService, Depends(inventory_service)]
 KvClusters = Annotated[KvClusterService, Depends(kv_cluster_service)]
 KvVms = Annotated[KvVmService, Depends(kv_vm_service)]
+MceNodes = Annotated[MceNodeService, Depends(mce_node_service)]
 MceWorkflowUse = Annotated[MceWorkflowService, Depends(mce_workflow_service)]
 Nodes = Annotated[NodeService, Depends(node_service)]
 NodeTypes = Annotated[NodeTypeService, Depends(node_type_service)]

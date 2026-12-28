@@ -5,8 +5,10 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from wingman_day1.api.v1.inventory_schemas import AvailabilityOut
+from wingman_day1.application.mce_own_nodes import NodesSource, OwnNodes
 from wingman_day1.application.mce_workflows import MceNodeServers, MceRunBoard, ShownMceRun
 from wingman_day1.domain.mce_nodes import NodeCandidate
+from wingman_day1.domain.mce_own_nodes import NodeRole, NodeState, OwnNode
 from wingman_day1.domain.mce_workflows import BondMode, RunKind
 
 
@@ -110,6 +112,44 @@ class NodeCandidatesOut(BaseModel):
         """From the use case."""
         servers = [NodeCandidateOut.of(candidate) for candidate in found.servers]
         return cls(mce=found.mce, site=found.site, servers=servers)
+
+
+class OwnNodeOut(BaseModel):
+    """One node of the MCE itself; what its source does not say is ``null``."""
+
+    name: str
+    role: NodeRole
+    state: NodeState | None
+    pods: int | None
+    allocatable_pods: int | None
+
+    @classmethod
+    def of(cls, node: OwnNode) -> OwnNodeOut:
+        """From the domain."""
+        return cls(
+            name=node.name,
+            role=node.role,
+            state=node.state,
+            pods=node.pods,
+            allocatable_pods=node.allocatable_pods,
+        )
+
+
+class OwnNodesOut(BaseModel):
+    """``GET /mces/{mce}/nodes``: the MCE's own nodes, and where they come from."""
+
+    mce: str
+    source: NodesSource | None
+    """``server-scan`` has only the physical workers; ``null``: the nodes are unknown."""
+    detail: str | None
+    """Why the MCE, or its pods, could not be read; ``null`` when all of it was."""
+    nodes: list[OwnNodeOut]
+
+    @classmethod
+    def of(cls, found: OwnNodes) -> OwnNodesOut:
+        """From the use case."""
+        nodes = [OwnNodeOut.of(node) for node in found.nodes]
+        return cls(mce=found.mce, source=found.source, detail=found.detail, nodes=nodes)
 
 
 class AddNodeIn(BaseModel):
