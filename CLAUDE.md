@@ -200,18 +200,20 @@ Then the step no command covers: re-read the docs your change made wrong.
 you finish yours, move this entry to the top of `docs/notes/session-log.md`
 and write yours here.
 
-**2026-12-28 — 3.96.0: Add nodes, several at once.**
-- An MCE's or a seed's Add node is **Add nodes** (ADR-0082's 2026-12-28
-  amendment): up to 20 servers in one request, chosen by name or picked by
-  the workflow from a **server type** (the workflow's `flavor`; never call it
-  that here) and a zone. All are installed on the one disk path typed.
-- It follows the workflow's change in orchestrator v0.1.130, which refuses
-  the `server_name` 3.95.0 sent; 3.96.0 needs v0.1.130 or later.
-- A picked run's id is `add-server-to-upi-<cluster>_<type>-mtl[-<zone>]_<slot>`:
-  its server is only in the run, so every run still going is read
-  (`MceWorkflowService.board`), and the page shows the pool until there is one.
-  Day1's rules for a pick are `pick_problems` in `domain/mce_nodes.py`, the
-  dialog's `lib/add-node.ts`.
+**2026-12-28 — 3.97.0: a new MCE's values are filled in, as a form.**
+- Create MCE's `values.yaml` starts as another Customer MCE's of the site
+  (ADR-0082's second 2026-12-28 amendment), with the new name where that
+  one's stood, and is edited as fields or as YAML. Day1 only reads:
+  `GET /api/day1/mce-values`; the web's half is `lib/mce-values.ts` and
+  `components/infrastructure/create-mce-values.tsx`.
+- Wingman lists no chart key of its own: the keys offered are those the
+  fleet's files set. What the site and the platform set is not sent to the
+  browser (those files can hold a secret).
+- A draft holds a mark in the new name's place (`lift`, then the name is
+  filled in), so an edited file still follows the site and the lifecycle.
+- A list or map field that does not parse holds its form's submit by the
+  field's own validity (`components/common/value-input.tsx`, shared with the
+  add-on values editor).
 
 **Next:**
 - Create MCE and Add nodes for real: the platform deploys

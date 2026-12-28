@@ -41,6 +41,14 @@ export interface CreateMce {
   values?: string;
 }
 
+/** `GET /api/day1/mce-values`, one per Customer MCE: what its `values.yaml` sets. With a `problem` the file could not be used and `values` is empty. */
+export interface MceValues {
+  site: string;
+  mce: string;
+  values: Record<string, unknown>;
+  problem: string | null;
+}
+
 /** One of the MCE's own nodes. server-scan knows no state and no pods: both `null`; the pods can also fail to be read alone. */
 export interface OwnNode {
   name: string;

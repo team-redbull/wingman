@@ -1,6 +1,7 @@
 /**
  * Create MCE (mocked; ADR-0082): the site and the lifecycle make the name,
- * the button says the name it creates, and it is sent once. Off here, too
+ * the button says the name it creates, and it is sent once. Its values start
+ * as another MCE's of the site, as fields or as the file. Off here, too
  * long a name, bad values, a freeze or no answer each hold it with the
  * reason. The creates running, and those ended in the last day, show above
  * the list with their step, who asked, how long and their merge request.
@@ -9,7 +10,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fulfillProblem, go, injectAdminAuth, json, mockDashboardApis } from "../fixtures/api-handlers";
 import { board, freeze, mockFreezes } from "../fixtures/freezes";
-import { NEW_MCE, createRun, mceRuns, mockMceRuns, nodeRun } from "../fixtures/mce-runs";
+import { SITE1_A } from "../fixtures/inventory";
+import { NEW_MCE, createRun, mceRuns, mockMceRuns, mockMceValues, nodeRun } from "../fixtures/mce-runs";
 import { MCES } from "../fixtures/overview";
 import type { MceRuns } from "../../types";
 
@@ -17,9 +19,12 @@ const LONG_SITE = "a-long-site-name";
 const NOW = new Date("2026-12-24T12:00:00Z");
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 
-const dialog = (page: Page) => page.getByRole("dialog");
+const dialog = (page: Page) => page.getByTestId("create-mce-dialog");
 const submit = (page: Page) => page.getByTestId("create-mce-submit");
 const name = (page: Page) => page.getByTestId("create-mce-name");
+const values = (page: Page) => page.getByTestId("create-mce-values");
+const row = (page: Page, key: string) => page.getByTestId(`create-mce-value-${key}`);
+const field = (page: Page, key: string) => row(page, key).getByRole("textbox");
 
 /** Sign in with day1's MCEs: site1's two Customer MCEs (a, b) and az1 seed, site2's one (a); site3 has none. */
 async function open(page: Page, read: () => MceRuns = () => mceRuns(), options: Parameters<typeof mockMceRuns>[2] = {}) {
@@ -76,24 +81,121 @@ test.describe("Create MCE", () => {
     await expect(name(page)).toHaveText("ocp4-prod-mce-site1-d");
   });
 
-  test("its values are optional, folded away, and must be a mapping", async ({ page }) => {
+  test("its values start as another MCE's of the site, under the new name, and are edited as fields", async ({ page }) => {
     const starts = await open(page);
+    await mockMceValues(page);
     await openDialog(page);
-    await chooseSite(page, "site2");
-    await expect(page.getByTestId("create-mce-values")).toBeHidden();
+    await expect(values(page)).toHaveCount(0);
+    await chooseSite(page, "site1");
 
-    await page.getByTestId("create-mce-values-toggle").click();
-    const values = page.getByTestId("create-mce-values");
-    await values.fill("- a list");
+    await expect(page.getByTestId("create-mce-values-from")).toContainText(SITE1_A);
+    await expect(field(page, "certificate.mceName")).toHaveValue(NEW_MCE);
+    await expect(field(page, "dns.zone")).toHaveValue("example.internal");
+    // The site's MCEs disagree on the version alone
+    await expect(row(page, "mastertag").getByRole("button", { name: "Check mastertag" }))
+      .toHaveAccessibleDescription("Also at site1: 4.17.58-x86_64 (ocp4-prod-mce-site1-b)");
+    await expect(page.getByTestId("create-mce-value-look")).toHaveCount(1);
+
+    await field(page, "mastertag").fill("4.17.58-x86_64");
+    await dialog(page).getByRole("switch", { name: "disableProxy" }).click();
+    await row(page, "dns.zone").getByRole("button", { name: "Remove dns.zone" }).click();
+    await expect(row(page, "dns.zone")).toHaveCount(0);
+
+    // Another MCE's key, with what it is there; then one no MCE sets, which is marked
+    await page.getByTestId("create-mce-value-add").click();
+    await page.getByRole("option", { name: /^extraImageRegistries/ }).click();
+    await expect(field(page, "extraImageRegistries")).toHaveValue("[registry-dr.example.internal]");
+    await page.getByTestId("create-mce-value-add").click();
+    await page.getByPlaceholder("Search or type a key…").fill("etcd.size");
+    await page.getByRole("option", { name: /^etcd\.size/ }).click();
+    await field(page, "etcd.size").fill("20Gi");
+    await expect(row(page, "etcd.size").getByRole("button", { name: "Check etcd.size" })).toHaveAccessibleDescription("No other MCE sets it.");
+
+    // The edits stay and the name in them follows the choices
+    await dialog(page).getByRole("radio", { name: "test" }).click();
+    await expect(field(page, "certificate.mceName")).toHaveValue("ocp4-test-mce-site1-c");
+    await expect(field(page, "etcd.size")).toHaveValue("20Gi");
+    await submit(page).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(starts).toEqual([{
+      path: "/api/day1/sites/site1/mces",
+      body: {
+        name: "ocp4-test-mce-site1-c",
+        values: [
+          "mastertag: 4.17.58-x86_64", "certificate:", "  mceName: ocp4-test-mce-site1-c", "disableProxy: false",
+          "extraImageRegistries:", "  - registry-dr.example.internal", "etcd:", "  size: 20Gi", "",
+        ].join("\n"),
+      },
+    }]);
+  });
+
+  test("they are the file itself in YAML, which must be a mapping; another site starts again", async ({ page }) => {
+    const starts = await open(page);
+    await mockMceValues(page);
+    await openDialog(page);
+    await chooseSite(page, "site1");
+    const view = page.getByTestId("create-mce-values-view");
+    await view.getByRole("radio", { name: "YAML" }).click();
+    const yaml = page.getByTestId("create-mce-values-yaml");
+    await expect(yaml).toHaveValue(new RegExp(`mceName: ${NEW_MCE}\n`));
+
+    await yaml.fill("- a list");
     await expect(page.getByTestId("create-mce-problem")).toHaveText("A values file must be a mapping (key: value)");
     await expect(submit(page)).toBeDisabled();
-    await values.fill("mastertag: 4.20.44-x86_64\n");
+    // What does not parse has no fields
+    await view.getByRole("radio", { name: "Form" }).click();
+    await expect(yaml).toHaveValue("- a list");
+
+    await chooseSite(page, "site2");
     await expect(page.getByTestId("create-mce-problem")).toHaveCount(0);
+    await expect(field(page, "dns.site")).toHaveValue("site2");
+    await view.getByRole("radio", { name: "YAML" }).click();
+    await yaml.fill("# Kept as typed\nmastertag: 4.20.44-x86_64\n");
     await submit(page).click();
     await expect(dialog(page)).toHaveCount(0);
     expect(starts).toEqual([
-      { path: "/api/day1/sites/site2/mces", body: { name: "ocp4-prod-mce-site2-b", values: "mastertag: 4.20.44-x86_64\n" } },
+      { path: "/api/day1/sites/site2/mces", body: { name: "ocp4-prod-mce-site2-b", values: "# Kept as typed\nmastertag: 4.20.44-x86_64\n" } },
     ]);
+  });
+
+  test("a list that does not parse holds Create", async ({ page }) => {
+    const starts = await open(page);
+    await mockMceValues(page);
+    await openDialog(page);
+    await chooseSite(page, "site1");
+    await page.getByTestId("create-mce-values-from").click();
+    await page.getByRole("option", { name: "ocp4-prod-mce-site1-b" }).click();
+    await field(page, "extraImageRegistries").fill("[registry");
+    await expect(row(page, "extraImageRegistries")).toContainText("Invalid YAML");
+    await submit(page).click();
+    await expect(dialog(page)).toBeVisible();
+    expect(starts).toEqual([]);
+
+    // Empty: the site's and the platform's values alone, so no file is sent
+    await page.getByTestId("create-mce-values-from").click();
+    await page.getByRole("option", { name: "Empty" }).click();
+    await expect(page.getByTestId("create-mce-values-empty")).toHaveText("Only site1's and the platform's values apply.");
+    await submit(page).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(starts).toEqual([{ path: "/api/day1/sites/site1/mces", body: { name: NEW_MCE } }]);
+  });
+
+  test("values that could not be read are said, never taken for none", async ({ page }) => {
+    await open(page);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => { answer = resolve; });
+    await mockMceValues(page, async (route) => {
+      await held;
+      await fulfillProblem(route, 502, "DEPENDENCY_UNAVAILABLE", "GitLab did not answer.");
+    });
+    await openDialog(page);
+    await chooseSite(page, "site1");
+    // Not known yet: an empty file is not sent in its place
+    await expect(page.getByTestId("create-mce-values-reading")).toBeVisible();
+    await expect(submit(page)).toBeDisabled();
+    answer();
+    await expect(page.getByTestId("create-mce-values-unread")).toHaveText("Not filled in: the other MCEs' values could not be read. GitLab did not answer.");
+    await expect(submit(page)).toBeEnabled();
   });
 
   test("a name longer than the workflow takes is refused, with why", async ({ page }) => {

@@ -1,8 +1,9 @@
 """Create a Customer MCE and add nodes to one, through the platform's workflows (ADR-0082).
 
-``GET /api/day1/mce-runs`` always answers: what is off says why. So does an
-MCE's own nodes (``GET /mces/{mce}/nodes``), whatever is on here. The other
-three answer 501 while their setting is off or there is no orchestrator.
+``GET /api/day1/mce-runs`` always answers: what is off says why. So do the
+Customer MCEs' values (``GET /mce-values``) and an MCE's own nodes
+(``GET /mces/{mce}/nodes``), whatever is on here. The other three answer 501
+while their setting is off or there is no orchestrator.
 Admins only (``AdminUser``), reads too: a viewer sees no MCE and no server
 (ADR-0067). ``POST /api/day1/sites`` stays gone (405): Wingman makes no site.
 """
@@ -14,13 +15,14 @@ from typing import Annotated
 from fastapi import APIRouter, Path
 
 from wingman_core.web.auth import AdminUser
-from wingman_day1.api.deps import MceNodes, MceWorkflowUse
+from wingman_day1.api.deps import Context, MceNodes, MceWorkflowUse
 from wingman_day1.api.v1.inventory_schemas import AddServersOut
 from wingman_day1.api.v1.mce_workflows_schemas import (
     AddNodesIn,
     CreateMceIn,
     MceRunsOut,
     MceStartedOut,
+    MceValuesOut,
     NodeCandidatesOut,
     OwnNodesOut,
 )
@@ -34,6 +36,12 @@ Name = Annotated[str, Path(min_length=1, max_length=63)]
 async def list_mce_runs(user: AdminUser, service: MceWorkflowUse) -> MceRunsOut:
     """Whether each start works here, and the newest runs of both workflows, newest first."""
     return MceRunsOut.of(await service.board())
+
+
+@router.get("/mce-values")
+async def list_mce_values(context: Context, user: AdminUser) -> list[MceValuesOut]:
+    """What each Customer MCE's ``values.yaml`` sets: Create MCE fills a new one's from them."""
+    return [MceValuesOut.of(file) for file in await context.sites.customer_mce_values()]
 
 
 @router.post("/sites/{site}/mces", status_code=202)

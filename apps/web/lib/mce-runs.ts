@@ -9,7 +9,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api-client";
 import { day1Api, day1Keys } from "@/lib/api/day1";
-import type { AddMceNodes, AddServersResult, CreateMce, MceRuns, NodeCandidates, OwnNodes, StartedMceRun } from "@/types";
+import type { AddMceNodes, AddServersResult, CreateMce, MceRuns, MceValues, NodeCandidates, OwnNodes, StartedMceRun } from "@/types";
 
 /** The runs are read again every 10 s while a page shows them, as Inventory's add-server runs are. */
 const RUNS_REFRESH_MS = 10_000;
@@ -29,6 +29,11 @@ export function useMceRuns({ enabled = true }: { enabled?: boolean } = {}) {
     retry: retryUnlessProblem,
     enabled,
   });
+}
+
+/** What each Customer MCE's `values.yaml` sets, read when Create MCE opens. */
+export function useMceValues() {
+  return useQuery<MceValues[]>({ queryKey: day1Keys.mces.values, queryFn: day1Api.mces.values, staleTime: 60_000, retry: retryUnlessProblem });
 }
 
 /** Start create-upi-cluster for a new Customer MCE at `site`. */

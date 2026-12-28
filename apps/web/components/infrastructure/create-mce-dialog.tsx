@@ -11,10 +11,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { day1Api, day1Keys } from "@/lib/api/day1";
 import { PLATFORM } from "@/lib/freezes";
-import { isSettledStart, startRefusal, useCreateMce, useMceRuns } from "@/lib/mce-runs";
+import { isSettledStart, startRefusal, useCreateMce, useMceRuns, useMceValues } from "@/lib/mce-runs";
+import { draftText, sourceOf, valuesToSend } from "@/lib/mce-values";
 import { mceValuesProblem, nameProblem, namesBeingCreated, newMceName, siteChoices } from "@/lib/new-mce";
 import type { Mce } from "@/types";
 import { CreateMceFields, type MceInputs } from "./create-mce-fields";
+import { CreateMceValues } from "./create-mce-values";
+
+/** In the values while the site has no free name: Create is then held anyway. */
+const NO_NAME = "<name>";
 
 /** Why Create cannot be sent whatever the choices are: day1's reason, or that it is not known yet; `null` when it can. */
 function useUnavailable(): string | null {
@@ -33,17 +38,26 @@ function useName(mces: readonly Mce[] | undefined, inputs: MceInputs, sent: stri
   return sent ?? (inputs.site && mces ? newMceName(mces, inputs.site, inputs.lifecycle, creating) : null);
 }
 
+/** The new MCE's `values.yaml` for the choices: the file it starts from, its text, and whether it is still being read. */
+function useValues(inputs: MceInputs, name: string | null) {
+  const read = useMceValues();
+  const files = read.data ?? [];
+  const source = inputs.site === null ? null : sourceOf(inputs.values, files, inputs.site, inputs.lifecycle);
+  const text = inputs.site === null ? "" : draftText(inputs.values, source, files, name ?? NO_NAME);
+  return { files, source, text, problem: mceValuesProblem(text), reading: read.isPending, readError: read.data ? null : read.error };
+}
+
 /**
  * Create a Customer MCE through the platform's create-upi-cluster workflow
  * (ADR-0082): the site and the lifecycle make the name; the version and the
- * sizes are the site profile's, so nothing else is asked but the optional
- * values. It builds real VMs, so the button says the name it creates. Sent
+ * sizes are the site profile's, and its values start as another MCE's of the
+ * site. It builds real VMs, so the button says the name it creates. Sent
  * once and never retried; after an unanswered start it sends nothing more.
  * Mount it while open: its state is one create's.
  */
 function CreateMceDialog({ mces, onClose }: { mces: readonly Mce[] | undefined; onClose: () => void }) {
   const reasonId = useId();
-  const [inputs, setInputs] = useState<MceInputs>({ site: null, lifecycle: "prod", values: "" });
+  const [inputs, setInputs] = useState<MceInputs>({ site: null, lifecycle: "prod", values: {} });
   const sites = useQuery<string[]>({ queryKey: day1Keys.fleet.sites, queryFn: day1Api.fleet.sites, staleTime: 60_000 });
   const create = useCreateMce();
   const settled = isSettledStart(create.error);
@@ -52,16 +66,16 @@ function CreateMceDialog({ mces, onClose }: { mces: readonly Mce[] | undefined; 
   const frozen = useFrozen({ site: inputs.site });
   const name = useName(mces, inputs, pending || settled ? (create.variables?.body.name ?? null) : null);
   const badName = name ? nameProblem(name) : null;
-  const badValues = mceValuesProblem(inputs.values);
-  const ready = inputs.site !== null && name !== null && badName === null && badValues === null;
+  const values = useValues(inputs, name);
+  const ready = inputs.site !== null && name !== null && badName === null && !values.reading && values.problem === null;
   const canCreate = ready && unavailable === null && frozen === null && !pending && !settled;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canCreate || inputs.site === null || name === null) return;
-    const values = inputs.values.trim() ? { values: inputs.values } : {};
+    const file = valuesToSend(values.text);
     create.mutate(
-      { site: inputs.site, body: { name, ...values } },
+      { site: inputs.site, body: { name, ...(file === undefined ? {} : { values: file }) } },
       {
         onSuccess: () => {
           toast.success(`Creating ${name}`, { description: "Its steps show above the list." });
@@ -73,7 +87,7 @@ function CreateMceDialog({ mces, onClose }: { mces: readonly Mce[] | undefined; 
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg" showCloseButton={false} data-testid="create-mce-dialog">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl" showCloseButton={false} data-testid="create-mce-dialog">
         <form onSubmit={submit} className="grid min-w-0 gap-4">
           <DialogHeader>
             <DialogTitle>Create a Customer MCE</DialogTitle>
@@ -81,8 +95,14 @@ function CreateMceDialog({ mces, onClose }: { mces: readonly Mce[] | undefined; 
           </DialogHeader>
           <CreateMceFields
             sites={siteChoices(sites.data ?? [], mces ?? [])} inputs={inputs} onChange={setInputs} name={name} mcesRead={mces !== undefined}
-            nameProblem={badName} valuesProblem={badValues} disabled={pending || settled}
+            nameProblem={badName} disabled={pending || settled}
           />
+          {inputs.site !== null && (
+            <CreateMceValues
+              {...values} site={inputs.site} name={name ?? NO_NAME} disabled={pending || settled}
+              onChange={(next) => setInputs((now) => ({ ...now, values: next }))}
+            />
+          )}
           {Boolean(create.error) && (
             <div data-testid="create-mce-error">
               <ProblemList error={create.error} title={startRefusal(create.error, "the creates above the list")} />

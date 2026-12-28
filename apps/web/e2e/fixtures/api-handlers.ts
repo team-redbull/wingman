@@ -609,6 +609,7 @@ export async function mockDashboardApis(page: Page) {
     const off = { available: false, detail: "Off in this deployment: WORKFLOWS_API_URL is empty." };
     return json(route, { create: off, add_node: off, runs: [] });
   });
+  await page.route("**/api/day1/mce-values", (route: Route) => json(route, []));
   await page.route("**/api/day1/mces/*/openshift-versions", (route: Route) => json(route, { mce: "", versions: [], problems: [] }));
   await page.route("**/api/day1/mces/*/nodes", (route: Route) =>
     json(route, { mce: "", source: null, detail: "Live status is off (CLUSTER_STATUS_ENABLED=false).", nodes: [] })

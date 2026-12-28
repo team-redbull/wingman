@@ -2,3 +2,10 @@
 # No cluster file yet: an MCE folder needs no hostedClusters/ until its first
 # cluster, and an empty file there would be a broken Application.
 mastertag: 4.16.27-x86_64
+# What the hostedclusters-setup chart takes from the MCE (docs/ecosystem/notes/hosted-clusters.md).
+imagePath: registry.example.internal/openshift
+dns:
+  site: site1
+  zone: example.internal
+certificate:
+  mceName: ocp4-prod-mce-site1-c

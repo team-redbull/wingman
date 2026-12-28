@@ -115,6 +115,8 @@ const seeds = {
 const mces = {
   /** Both workflows' runs, and whether each may be started here. */
   runs: ["mce-runs"] as const,
+  /** What each Customer MCE's `values.yaml` sets. */
+  values: ["mce-values"] as const,
   /** Its own nodes, not its hosted clusters'. */
   nodes: (mce: string) => ["mce-nodes", mce] as const,
   nodeCandidates: (mce: string) => ["mce-node-candidates", mce] as const,

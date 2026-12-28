@@ -6,7 +6,7 @@
  */
 
 import type { Page, Route } from "@playwright/test";
-import type { AddMceNodes, AddServersResult, CreateMce, MceRun, MceRuns, NodeCandidate, NodeCandidates, OwnNode, OwnNodes } from "../../types";
+import type { AddMceNodes, AddServersResult, CreateMce, MceRun, MceRuns, MceValues, NodeCandidate, NodeCandidates, OwnNode, OwnNodes } from "../../types";
 import { json } from "./api-handlers";
 import { DONOR, FREE, LOCKED, R650_NAMES, SICK, SITE1_A } from "./inventory";
 
@@ -28,6 +28,21 @@ const ON = { available: true, detail: null };
 
 /** Both starts available, with these runs. */
 export const mceRuns = (runs: MceRun[] = [], overrides: Partial<MceRuns> = {}): MceRuns => ({ create: ON, add_node: ON, runs, ...overrides });
+
+const SITE1_B = "ocp4-prod-mce-site1-b";
+const mceFile = (mce: string, values: MceValues["values"], overrides: Partial<MceValues> = {}): MceValues => ({ site: "site1", mce, values, problem: null, ...overrides });
+
+/** What day1's Customer MCEs set: site1's two agree but on their version, and only b sets a mirror; site2's has a zone of its own. */
+const MCE_VALUES: MceValues[] = [
+  mceFile(SITE1_A, { mastertag: "4.16.27-x86_64", dns: { zone: "example.internal" }, certificate: { mceName: SITE1_A }, disableProxy: true }),
+  mceFile(SITE1_B, { mastertag: "4.17.58-x86_64", dns: { zone: "example.internal" }, certificate: { mceName: SITE1_B }, extraImageRegistries: ["registry-dr.example.internal"] }),
+  mceFile("ocp4-prod-mce-site2-a", { mastertag: "4.18.56-x86_64", dns: { zone: "site2.example.internal", site: "site2" } }, { site: "site2" }),
+];
+
+/** Route the MCEs' values; a `Handler` answers itself. */
+export async function mockMceValues(page: Page, values: MceValues[] | Handler = MCE_VALUES) {
+  await page.route("**/api/day1/mce-values", (route) => (typeof values === "function" ? values(route) : json(route, values)));
+}
 
 const server = (name: string, reason: string | null = null, overrides: Partial<NodeCandidate> = {}): NodeCandidate => ({
   name, vendor: "dell", model: "PowerEdge R650", health: "HEALTHY", reachable: true, site: "site1",

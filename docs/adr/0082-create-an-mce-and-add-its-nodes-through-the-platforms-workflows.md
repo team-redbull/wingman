@@ -2,8 +2,9 @@
 
 Date: 2026-12-27
 Status: Accepted 2026-12-28 (the user), with an MCE's page, where Add node is.
-Amended 2026-12-28: several nodes at once, named or picked by type and zone
-(the end of this document)
+Amended 2026-12-28: several nodes at once, named or picked by type and zone;
+and a new MCE's values start as another MCE's (both at the end of this
+document)
 
 ## Context
 
@@ -150,3 +151,38 @@ server to inventory which is good".
 `root_device` and `bond_mode?`, and answers `202 {started, already_running,
 failed, runs}` as Install servers does; `server_name` is a 422. A candidate
 gains `server_type` and `zone`, a run gains `pool`.
+
+## Amendment, 2026-12-28: a new MCE's values start as another MCE's
+
+Create MCE asked for the MCE's `values.yaml` as an empty, optional text. The
+user: "can the available values to insert be prefilled ? or be looked as a
+form ?". An empty file is rarely right: an MCE's file says where its images
+come from, its DNS zone and its own name for certificates, and its hosted
+clusters are rendered with them.
+
+1. **They are filled in from another Customer MCE**: the site's first of the
+   same lifecycle, else another of the site's. **Start from** chooses another
+   one, or Empty. The new name replaces that MCE's wherever it stands in a
+   value, and follows the site and the lifecycle, edits kept. Another site
+   starts again: the first one's values are not its own.
+2. **They are fields**, one per value, of the value's own type, or the file
+   itself as **YAML**. Comments are not copied: they are about the other MCE.
+3. **The keys are the ones the fleet's files set.** Wingman lists no chart key
+   of its own, since each deployment's chart has its own. **Add value** offers
+   those the file lacks, with what they are at the site first, and takes a
+   typed one.
+4. **An amber dot marks a value worth a look**: the site's MCEs of the same
+   lifecycle have another one, or none there sets the key. It holds nothing.
+5. **Nothing is guessed when they cannot be read**: the dialog says so, and
+   Create waits while they are being read, so an empty file is never sent for
+   want of an answer.
+
+`GET /api/day1/mce-values` (admins) answers `[{site, mce, values, problem}]`,
+one per Customer MCE, read from the day1 repo as Helm reads them (through
+JSON); a file that cannot be used has its `problem` and no values. What the
+site and the platform set above the MCE is not shown: a file there can hold
+what is not for a screen. The create's own request is unchanged.
+
+Rejected: **a fixed form of the chart's keys** (it would be wrong wherever the
+chart differs), and **sending `install_config`** the same way (sizes stay the
+site profile's, as above).

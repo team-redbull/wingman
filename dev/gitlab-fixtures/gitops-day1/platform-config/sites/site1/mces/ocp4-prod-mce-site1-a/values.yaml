@@ -1,1 +1,8 @@
 mastertag: 4.16.27-x86_64
+# What the hostedclusters-setup chart takes from the MCE (docs/ecosystem/notes/hosted-clusters.md).
+imagePath: registry.example.internal/openshift
+dns:
+  site: site1
+  zone: example.internal
+certificate:
+  mceName: ocp4-prod-mce-site1-a

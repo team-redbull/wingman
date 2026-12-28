@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from wingman_day1.api.v1.inventory_schemas import AvailabilityOut
 from wingman_day1.application.mce_own_nodes import NodesSource, OwnNodes
 from wingman_day1.application.mce_workflows import MceNodeServers, MceRunBoard, ShownMceRun
+from wingman_day1.application.sites import MceValues
 from wingman_day1.domain.add_server import MAX_SERVERS
 from wingman_day1.domain.mce_nodes import NodeCandidate
 from wingman_day1.domain.mce_own_nodes import NodeRole, NodeState, OwnNode
@@ -52,6 +53,21 @@ class MceRunOut(BaseModel):
             started_at=listed.started_at.isoformat() if listed.started_at else None,
             closed_at=listed.closed_at.isoformat() if listed.closed_at else None,
         )
+
+
+class MceValuesOut(BaseModel):
+    """What one Customer MCE's ``values.yaml`` sets, for a new MCE to start from."""
+
+    site: str
+    mce: str
+    values: dict[str, object]
+    problem: str | None
+    """Why the file could not be used; ``values`` is then empty, not what the MCE has."""
+
+    @classmethod
+    def of(cls, file: MceValues) -> MceValuesOut:
+        """From the catalog's read."""
+        return cls(site=file.site, mce=file.mce, values=dict(file.values), problem=file.problem)
 
 
 class MceRunsOut(BaseModel):

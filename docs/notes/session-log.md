@@ -4,6 +4,19 @@ Newest first. Each entry is the "Where to continue right now" section of
 `CLAUDE.md` as it stood when the next unit of work started. Together with
 `git log` and the ADRs each entry names, this is the record of the work.
 
+**2026-12-28 — 3.96.0: Add nodes, several at once.**
+- An MCE's or a seed's Add node is **Add nodes** (ADR-0082's 2026-12-28
+  amendment): up to 20 servers in one request, chosen by name or picked by
+  the workflow from a **server type** (the workflow's `flavor`; never call it
+  that here) and a zone. All are installed on the one disk path typed.
+- It follows the workflow's change in orchestrator v0.1.130, which refuses
+  the `server_name` 3.95.0 sent; 3.96.0 needs v0.1.130 or later.
+- A picked run's id is `add-server-to-upi-<cluster>_<type>-mtl[-<zone>]_<slot>`:
+  its server is only in the run, so every run still going is read
+  (`MceWorkflowService.board`), and the page shows the pool until there is one.
+  Day1's rules for a pick are `pick_problems` in `domain/mce_nodes.py`, the
+  dialog's `lib/add-node.ts`.
+
 **2026-12-28 — 3.80.7 to 3.95.0: a flavor's logical nodepools, policies and freezes, other networks, an MCE's page, Create MCE and Add node.**
 - **A flavor owns what it declares** (3.81.0 to 3.85.0, ADR-0075, ADR-0078):
   its locks hold in Edit cluster, its add-ons stay on its clusters, a logical

@@ -1,1 +1,11 @@
 mastertag: 4.20.9-x86_64
+# What the hostedclusters-setup chart takes from the MCE (docs/ecosystem/notes/hosted-clusters.md).
+imagePath: registry-prep.example.internal/openshift
+dns:
+  site: site1
+  zone: example.internal
+certificate:
+  mceName: ocp4-prep-mce-site1-a
+etcd:
+  storageClassName: lvms-etcd
+disableProxy: true

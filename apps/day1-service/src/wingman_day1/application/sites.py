@@ -12,7 +12,7 @@ OpenShift releases a new cluster on it may use, from the day1 repo's
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from wingman_core.domain.cluster_kinds import MceKind, mce_kind
@@ -23,6 +23,7 @@ from wingman_day1.domain import paths
 from wingman_day1.domain.cluster_file import load_values
 from wingman_day1.domain.errors import InvalidClusterFileError, ResourceNotFoundError
 from wingman_day1.domain.kind_names import describe_hub
+from wingman_day1.domain.mce_values import mce_values
 from wingman_day1.domain.names import MceNaming
 from wingman_day1.domain.openshift_versions import (
     OpenShiftVersions,
@@ -59,6 +60,17 @@ class MceView:
     def kind(self) -> MceKind:
         """A Customer MCE or a seed (ADR-0067); a seed's ``cluster_count`` is its KV clusters."""
         return mce_kind(self.name)
+
+
+@dataclass(frozen=True, slots=True)
+class MceValues:
+    """What a Customer MCE's ``values.yaml`` sets."""
+
+    site: str
+    mce: str
+    values: Mapping[str, object]
+    problem: str | None
+    """Why the file could not be used; ``values`` is then empty, not what the MCE has."""
 
 
 class SiteCatalog:
@@ -129,6 +141,18 @@ class SiteCatalog:
         """The MCE's default ``mastertag`` for new clusters, if it sets one."""
         tag, _ = await self._mastertag(paths.mce_values(site, mce))
         return tag
+
+    async def customer_mce_values(self) -> list[MceValues]:
+        """Every Customer MCE's ``values.yaml``, for a new one to start from; no seed's."""
+        pairs = [(s, m) for s, m in (await self.tree()).mces if mce_kind(m) is MceKind.MCE]
+        return list(await asyncio.gather(*(self._values(s, m) for s, m in pairs)))
+
+    async def _values(self, site: str, mce: str) -> MceValues:
+        path = paths.mce_values(site, mce)
+        try:
+            return MceValues(site, mce, mce_values(await self._optional(path) or ""), None)
+        except InvalidClusterFileError as exc:
+            return MceValues(site, mce, {}, f"{path}: {'; '.join(exc.problems) or exc}")
 
     async def _view(self, tree: Day1Tree, site: str, mce: str) -> MceView:
         (default, default_problem), (hub, hub_problem) = await asyncio.gather(
